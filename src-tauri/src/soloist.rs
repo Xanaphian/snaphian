@@ -264,12 +264,16 @@ impl Soloist {
         // Naphian güncellenirken ya da çökerken arkada kalmış eski Soloist'i kapat;
         // yoksa yenisi aynı veri klasörünü kullanamayıp hemen kapanıyor.
         kill_stale(&data);
+        kill_by_path(&exe);
         // Önceki çalıştırmadan kalan port dosyalarını sil ki yenisini bekleyebilelim.
         let _ = std::fs::remove_file(data.join("ws.port"));
         let _ = std::fs::remove_file(data.join("ws.addr"));
 
         let name = sanitize_device_name(device_name);
-        let log = std::fs::File::create(self.log_path()).map_err(|e| e.to_string())?;
+        // Günlük dosyası hâlâ eski bir süreçte açık olabilir: olmazsa yedek adla aç.
+        let log = std::fs::File::create(self.log_path())
+            .or_else(|_| std::fs::File::create(self.dirs.logs.join("soloist-2.log")))
+            .map_err(|e| format!("soloist_spawn: {e}"))?;
         let log_err = log.try_clone().map_err(|e| e.to_string())?;
         let mut cmd = Command::new(&exe);
         cmd.arg("--device-name")
@@ -400,6 +404,32 @@ impl Soloist {
 
     pub fn log_tail(&self) -> String {
         tail_of(&self.log_path())
+    }
+}
+
+/// Bizim Soloist dosyamızdan (yol eşleşmesiyle) çalışan bütün süreçleri kapatır.
+/// Başka programların (ör. Retrofy) Soloist'ine dokunmaz.
+#[allow(unused_variables)]
+fn kill_by_path(exe: &std::path::Path) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let name = exe.file_name().and_then(|n| n.to_str()).unwrap_or("soloist.exe").replace('\'', "''");
+        let path = exe.display().to_string().replace('\'', "''");
+        let script = format!(
+            "$n=0; Get-CimInstance Win32_Process -Filter \"Name='{name}'\" | Where-Object {{ $_.ExecutablePath -and ($_.ExecutablePath -ieq '{path}') }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $n++ }}; Write-Output $n"
+        );
+        let out = Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        if let Ok(o) = out {
+            let n: u32 = String::from_utf8_lossy(&o.stdout).trim().parse().unwrap_or(0);
+            if n > 0 {
+                std::thread::sleep(Duration::from_millis(800));
+            }
+        }
     }
 }
 
