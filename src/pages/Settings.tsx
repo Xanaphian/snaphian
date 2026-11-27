@@ -121,7 +121,10 @@ function Engine() {
         {s.phase === "error" && s.error ? <div class="err-line">{soloistErrorText(s.error)}</div> : null}
         {s.phase === "waiting_pair" ? (
           <div class="pair-box">
-            Spotify uygulamasında (telefon ya da bilgisayar, aynı Wi-Fi) cihazlar listesinden <b>"{name}"</b> cihazını seç ve bir şarkı başlat.
+            <Icon name="disc" size={28} class="spin" />
+            <div>
+              <b>Tek seferlik eşleştirme:</b> Telefonunda Spotify'ı aç (bilgisayarla aynı Wi-Fi), bir şarkı başlat, alttaki <b>cihazlar</b> simgesine bas ve listeden <b>"{name}"</b> cihazını seç. Naphian bunu görünce kendiliğinden "Hazır" olur. Listede yoksa Windows güvenlik duvarında Naphian'a izin ver ve Yeniden başlat'a bas.
+            </div>
           </div>
         ) : null}
         <div class="row gap wrap">
