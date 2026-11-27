@@ -13,6 +13,8 @@ export interface AuthStatus {
   logged_in: boolean;
   redirect_uri: string;
   scope_ok: boolean;
+  /** Client ID bu derlemeye gömülü: kullanıcı sadece "Spotify ile giriş yap"a basar. */
+  builtin?: boolean;
 }
 
 export interface SoloistStatus {
@@ -21,6 +23,7 @@ export interface SoloistStatus {
   version: string | null;
   installed_at: number | null;
   has_key: boolean;
+  builtin_key?: boolean;
   running: boolean;
   port: number | null;
   downloads_page: string;
@@ -76,6 +79,37 @@ export function SpotifyAppStep({ status, onChange }: { status: AuthStatus | null
     }
     setBusy(false);
   };
+  if (status?.builtin) {
+    const login = async () => {
+      setBusy(true);
+      setErr(null);
+      try {
+        onChange(await invoke<AuthStatus>("auth_login"));
+        toast("SPOTIFY GİRİŞİ TAMAM", "ok");
+        loadLibrary(true);
+      } catch (e) {
+        setErr(authErrorText(e));
+      }
+      setBusy(false);
+    };
+    return (
+      <div class="step-body">
+        <p class="lead">Tarayıcında Spotify'ın kendi giriş sayfası açılacak. Giriş yapıp "Kabul et"e basman yeterli, sonra buraya dönebilirsin.</p>
+        <div class="row gap">
+          <button class="btn primary big" disabled={busy} onClick={login}>
+            {busy ? "TARAYICIDA ONAY BEKLENİYOR…" : status.logged_in ? "TEKRAR GİRİŞ YAP" : "SPOTIFY İLE GİRİŞ YAP"}
+          </button>
+          {busy ? (
+            <button class="btn" onClick={() => invoke("auth_cancel")}>
+              VAZGEÇ
+            </button>
+          ) : null}
+        </div>
+        {status.logged_in ? <div class="ok-line">✓ SPOTIFY HESABINA BAĞLANDI</div> : null}
+        {err ? <div class="err-line">{err}</div> : null}
+      </div>
+    );
+  }
   return (
     <div class="step-body">
       <ol class="steps-list">
@@ -159,7 +193,7 @@ export function SoloistStep({ status, onChange }: { status: SoloistStatus | null
         <span>MOTOR</span>
         <span class={status?.installed ? "ok" : "warn"}>{status?.installed ? `KURULU ${status.version ? "· " + status.version : ""}` : "KURULU DEĞİL"}</span>
         <span>ANAHTAR</span>
-        <span class={status?.has_key ? "ok" : "warn"}>{status?.has_key ? "GİRİLDİ" : "GİRİLMEDİ"}</span>
+        <span class={status?.has_key ? "ok" : "warn"}>{status?.builtin_key ? "HAZIR (DALGA'DA GÖMÜLÜ)" : status?.has_key ? "GİRİLDİ" : "GİRİLMEDİ"}</span>
       </div>
       <div class="row gap wrap">
         <button class="btn primary" disabled={!!busy || status?.supported === false} onClick={install}>
@@ -175,6 +209,8 @@ export function SoloistStep({ status, onChange }: { status: SoloistStatus | null
         ) : null}
       </div>
       {status?.supported === false ? <div class="err-line">SOLOIST BU İŞLETİM SİSTEMİNİ DESTEKLEMİYOR (WINDOWS x64, APPLE SILICON MAC, LINUX)</div> : null}
+      {status?.builtin_key ? null : (
+      <>
       <ol class="steps-list">
         <li>
           <button class="btn sm" onClick={() => openUrl(status?.key_page ?? "https://developer.spotify.com/dashboard/soloist")}>
@@ -190,6 +226,8 @@ export function SoloistStep({ status, onChange }: { status: SoloistStatus | null
           KAYDET
         </button>
       </div>
+      </>
+      )}
       {err ? <div class="err-line">{err}</div> : null}
     </div>
   );
@@ -244,7 +282,7 @@ export function SetupPage() {
     setSetting("setupDone", true);
     go({ page: "home" });
   };
-  const steps = ["HOŞ GELDİN", "Spotify hesabı", "SES MOTORU", "EŞLEŞTİRME"];
+  const steps = ["HOŞ GELDİN", auth?.builtin ? "SPOTIFY GİRİŞİ" : "Spotify hesabı", "SES MOTORU", "EŞLEŞTİRME"];
   const canNext = step === 0 || (step === 1 && auth?.logged_in) || (step === 2 && sol?.installed && sol?.has_key) || step === 3;
   return (
     <div class="setup">
@@ -266,7 +304,11 @@ export function SetupPage() {
             <p class="lead">Dalga, Spotify hesabınla çalışan retro hi-fi görünümlü bir müzik çalar. Bilgisayarındaki ses dosyalarını da "kaset" olarak çalabilir.</p>
             <ul class="check-list">
               <li>Spotify Premium hesabı (Spotify'ın geliştirici kuralı)</li>
-              <li>5 dakika: bir Spotify geliştirici uygulaması ve bir Soloist anahtarı oluşturacağız</li>
+              {auth?.builtin && sol?.builtin_key ? (
+                <li>Hiçbir anahtar girmen gerekmiyor: Spotify ile giriş yapıp ses motorunu tek tıkla indireceğiz</li>
+              ) : (
+                <li>5 dakika: bir Spotify geliştirici uygulaması ve bir Soloist anahtarı oluşturacağız</li>
+              )}
               <li>İlk seferde telefonundaki Spotify'dan cihaz olarak "Dalga"yı seçmen gerekecek</li>
             </ul>
             <p class="note">Dalga'nın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese açık geliştirici araçlarını (Web API ve Soloist) kullanır.</p>

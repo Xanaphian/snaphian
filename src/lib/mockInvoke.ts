@@ -6,6 +6,7 @@ const store: Record<string, unknown> = {};
 export async function mockInvoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
   const params = new URLSearchParams(location.search);
   const setup = params.has("setup");
+  const easy = params.has("easy");
   switch (cmd) {
     case "settings_get":
       return { setupDone: !setup, theme: params.get("theme") ?? "ceviz", ...store };
@@ -13,14 +14,15 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       Object.assign(store, (args as any)?.patch ?? {});
       return store;
     case "auth_status":
-      return { client_id: setup ? null : "0123456789abcdef0123456789abcdef", logged_in: !setup, redirect_uri: "http://127.0.0.1:5589/callback", scope_ok: true };
+      return { client_id: setup && !easy ? null : "0123456789abcdef0123456789abcdef", logged_in: !setup, redirect_uri: "http://127.0.0.1:5589/callback", scope_ok: true, builtin: easy };
     case "soloist_status":
       return {
         supported: true,
         installed: !setup,
         version: setup ? null : "soloist 1.4.2 (2026-11-20)",
         installed_at: 1764000000,
-        has_key: !setup,
+        has_key: !setup || easy,
+        builtin_key: easy,
         running: !setup,
         port: 40123,
         downloads_page: "https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates",

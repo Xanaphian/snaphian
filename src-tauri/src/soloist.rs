@@ -42,6 +42,11 @@ const EXE_NAME: &str = "soloist.exe";
 #[cfg(not(windows))]
 const EXE_NAME: &str = "soloist";
 
+/// Derleme sırasında gömülebilen Soloist anahtarı (DALGA_SOLOIST_KEY). Kullanıcının girdiği anahtar önceliklidir.
+fn builtin_key() -> Option<&'static str> {
+    option_env!("DALGA_SOLOIST_KEY").map(str::trim).filter(|s| s.len() >= 16)
+}
+
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct Secrets {
     api_key: Option<String>,
@@ -57,6 +62,8 @@ pub struct SoloistStatus {
     pub version: Option<String>,
     pub installed_at: Option<i64>,
     pub has_key: bool,
+    /// Anahtar bu derlemeye gömülü ve kullanıcı ayrıca girmemiş.
+    pub builtin_key: bool,
     pub running: bool,
     pub port: Option<u16>,
     pub downloads_page: &'static str,
@@ -137,7 +144,8 @@ impl Soloist {
             installed: self.exe().exists(),
             version: s.version,
             installed_at: s.installed_at,
-            has_key: s.api_key.is_some(),
+            has_key: s.api_key.is_some() || builtin_key().is_some(),
+            builtin_key: s.api_key.is_none() && builtin_key().is_some(),
             running: running.is_some(),
             port: running.as_ref().map(|r| r.port),
             downloads_page: DOWNLOADS_PAGE,
@@ -240,7 +248,7 @@ impl Soloist {
         if !exe.exists() {
             return Err("soloist_missing".into());
         }
-        let key = self.secrets.lock().unwrap().api_key.clone().ok_or("soloist_key_missing")?;
+        let key = self.secrets.lock().unwrap().api_key.clone().or_else(|| builtin_key().map(str::to_string)).ok_or("soloist_key_missing")?;
         let data = self.data_dir();
         let cache = self.cache_dir();
         std::fs::create_dir_all(&data).map_err(|e| e.to_string())?;

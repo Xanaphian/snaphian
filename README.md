@@ -25,6 +25,17 @@ Dalga'nın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese a�
 1. `Dalga_x.y.z_x64-setup.exe` dosyasını çalıştır. Yönetici izni istemez, kullanıcı klasörüne kurulur.
 2. Dalga açılınca kurulum sihirbazı adım adım yönlendirir:
 
+### Anahtarları derlemeye gömmek (önerilen, kişisel kullanım)
+
+Client ID ve Soloist anahtarı derleme sırasında exe'nin içine gömülebilir. O zaman ilk açılış şuna iner: **Spotify ile giriş yap**, **ses motorunu indir**, telefondan bir kez **Dalga**'yı seç. Hiçbir şey yapıştırılmaz.
+
+- Yerelde: `DALGA_CLIENT_ID=... DALGA_SOLOIST_KEY=... npx tauri build`
+- GitHub Actions: Settings > Secrets > Actions altına `DALGA_CLIENT_ID` ve istersen `DALGA_SOLOIST_KEY` ekle.
+
+Client ID gizli değildir (PKCE ile giriş, sır yoktur). Soloist anahtarı ise exe'nin içinden çıkarılabilir: anahtarlı kurulum dosyasını başkasıyla paylaşma. Spotify geliştirme modundaki uygulamaya yalnızca Dashboard > **User Management** listesine eklediğin hesaplar girebilir.
+
+Gömülü değer yoksa sihirbaz aşağıdaki adımları sorar.
+
 ### 1. Spotify geliştirici uygulaması (Client ID)
 
 1. https://developer.spotify.com/dashboard adresine Spotify hesabınla gir ve **Create app** de.

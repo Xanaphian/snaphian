@@ -65,6 +65,8 @@ pub struct AuthStatus {
     pub logged_in: bool,
     pub redirect_uri: &'static str,
     pub scope_ok: bool,
+    /// Client ID bu derlemeye gömülü mü (kullanıcı geliştirici uygulaması oluşturmaz).
+    pub builtin: bool,
 }
 
 #[derive(Deserialize)]
@@ -79,6 +81,11 @@ struct TokenResponse {
 struct TokenError {
     error: String,
     error_description: Option<String>,
+}
+
+/// Derleme sırasında gömülebilen Client ID (DALGA_CLIENT_ID). Varsa kullanıcı hiçbir şey girmez.
+pub fn builtin_client_id() -> Option<&'static str> {
+    option_env!("DALGA_CLIENT_ID").map(str::trim).filter(|s| valid_client_id(s))
 }
 
 pub fn valid_client_id(id: &str) -> bool {
@@ -125,7 +132,10 @@ background:#120d0a;text-align:center}}h1{{font-size:22px;letter-spacing:3px;marg
 impl Auth {
     pub fn load(dirs: &Dirs) -> Self {
         let path = dirs.config.join("spotify_auth.json");
-        let tokens: Tokens = read_json(&path);
+        let mut tokens: Tokens = read_json(&path);
+        if tokens.client_id.is_none() {
+            tokens.client_id = builtin_client_id().map(str::to_string);
+        }
         Auth {
             path,
             dirs: dirs.clone(),
@@ -155,6 +165,7 @@ impl Auth {
             logged_in: t.refresh_token.is_some(),
             redirect_uri: REDIRECT_URI,
             scope_ok,
+            builtin: builtin_client_id().is_some() && t.client_id.as_deref() == builtin_client_id(),
         }
     }
 
