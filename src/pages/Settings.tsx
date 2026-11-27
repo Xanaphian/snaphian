@@ -28,7 +28,7 @@ const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
 ];
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout }));
   return (
     <>
       <SetCard title="Tema" hint="Naphian'ın rengi ve havası. Seçtiğin anda uygulanır.">
@@ -58,6 +58,7 @@ function Appearance() {
         <SetRow title="Sol alt kapak paneli" hint="Kitaplığın altında büyük kapak ve saat. Panelin üst kenarından sürükleyerek de boyutlandırabilirsin.">
           <div class="row-ctl">
             {st.cover ? <Segmented small value={coverSizeOpt(st.coverSize)} options={COVER_OPTS} onChange={(v) => setSetting("sideCoverSize", v)} /> : null}
+            {st.cover ? <Segmented small value={st.coverLayout} options={LAYOUT_OPTS} onChange={(v) => setSetting("sideCoverLayout", v)} /> : null}
             <Switch label="Sol alt kapak paneli" value={st.cover} onChange={(v) => setSetting("sideCover", v)} />
           </div>
         </SetRow>
@@ -315,13 +316,17 @@ function errDetail(e: string) {
   return i < 0 ? "" : e.slice(i + 1).trim().slice(0, 400);
 }
 
+const LAYOUT_OPTS = [
+  ["stack", "Üst üste"],
+  ["side", "Yan yana"],
+] as const;
 const COVER_OPTS = [
   [130, "Küçük"],
   [170, "Orta"],
-  [280, "Büyük"],
+  [360, "Büyük"],
 ] as const;
-function coverSizeOpt(n: number): 130 | 170 | 280 {
-  return n >= 250 ? 280 : n >= 150 ? 170 : 130;
+function coverSizeOpt(n: number): 130 | 170 | 360 {
+  return n >= 250 ? 360 : n >= 150 ? 170 : 130;
 }
 
 function About() {

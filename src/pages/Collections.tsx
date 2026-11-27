@@ -12,7 +12,7 @@ import { useStore } from "../lib/store";
 import { isOwn, library, loadLibrary } from "../lib/library";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
 
-function Header({
+export function Header({
   img,
   kind,
   title,

@@ -15,6 +15,7 @@ export type Route =
   | { page: "lyrics" }
   | { page: "kaset"; tape?: string }
   | { page: "stats" }
+  | { page: "profile" }
   | { page: "settings"; tab?: string }
   | { page: "setup" };
 

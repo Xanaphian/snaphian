@@ -6,7 +6,7 @@ import { Spectrum, VuMeters } from "./Visualizer";
 import { useStore } from "../lib/store";
 import { go, goBack, goForward, openMenu, ui, type Route } from "../lib/ui";
 import { library, loadLibrary } from "../lib/library";
-import { bestImage, idFromUri } from "../lib/spotify";
+import { bestImage, idFromUri, sp } from "../lib/spotify";
 import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, toggleShuffle, togglePlay, useNow, refreshLiked } from "../lib/player";
 import { soloist } from "../lib/soloist";
 import { kaset, setFx } from "../lib/kaset";
@@ -17,12 +17,24 @@ import { enterMini } from "../lib/window";
 import { invoke, isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
 
-function isOn(route: Route, target: Route) {
-  if (route.page !== target.page) return false;
-  return JSON.stringify(route) === JSON.stringify(target) || !("id" in target || "tape" in target);
-}
 
 /** Spotify düzeni: üstte gezinme kutusu, altında "Kitaplığın" kutusu. */
+type LibTab = "lists" | "artists" | "albums" | "shows";
+type SortMode = "custom" | "az" | "za";
+const libCache: Partial<Record<Exclude<LibTab, "lists">, { at: number; items: any[] }>> = {};
+async function loadLibTab(tab: Exclude<LibTab, "lists">, force = false): Promise<any[]> {
+  const c = libCache[tab];
+  if (c && !force && Date.now() - c.at < 10 * 60 * 1000) return c.items;
+  const items =
+    tab === "artists"
+      ? await sp.followedArtists()
+      : tab === "albums"
+        ? (await sp.savedAlbums()).items
+        : (await sp.savedShows()).items;
+  libCache[tab] = { at: Date.now(), items: items.filter(Boolean) };
+  return libCache[tab]!.items;
+}
+
 export function Sidebar() {
   const route = useStore(ui, (s) => s.route);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded, me: s.me }));
@@ -31,93 +43,109 @@ export function Sidebar() {
   const src = useStore(player, (s) => s.source);
   const kTape = useStore(kaset, (s) => (s.playing ? s.tapeId ?? "all" : null));
   const [filter, setFilter] = useState("");
-  const [searching, setSearching] = useState(false);
-  const [chip, setChip] = useState<"all" | "lists" | "tapes">("all");
+  const [tab, setTab] = useState<LibTab>("lists");
+  const [sort, setSort] = useState<SortMode>("custom");
+  const [extra, setExtra] = useState<{ tab: LibTab; items: any[]; loading: boolean; error: boolean }>({ tab: "lists", items: [], loading: false, error: false });
+  useEffect(() => {
+    if (tab === "lists") return;
+    let alive = true;
+    setExtra({ tab, items: libCache[tab]?.items ?? [], loading: true, error: false });
+    loadLibTab(tab)
+      .then((items) => alive && setExtra({ tab, items, loading: false, error: false }))
+      .catch(() => alive && setExtra({ tab, items: [], loading: false, error: true }));
+    return () => {
+      alive = false;
+    };
+  }, [tab]);
   const f = filter.toLocaleLowerCase("tr-TR");
-  const lists = lib.playlists.filter((p) => !f || p.name.toLocaleLowerCase("tr-TR").includes(f));
-  const tapeRows = tapes.tapes.filter((t) => !f || t.name.toLocaleLowerCase("tr-TR").includes(f));
-  const navItem = (r: Route, label: string, icon: string) => (
-    <button class={`snav ${isOn(route, r) ? "on" : ""}`} onClick={() => go(r)}>
-      <Icon name={icon} size={20} />
-      <span>{label}</span>
-    </button>
-  );
+  const match = (n: string) => !f || n.toLocaleLowerCase("tr-TR").includes(f);
+  const sorted = <T,>(arr: T[], name: (x: T) => string) =>
+    sort === "custom" ? arr : [...arr].sort((a, b) => name(a).localeCompare(name(b), "tr") * (sort === "az" ? 1 : -1));
+  const lists = sorted(lib.playlists.filter((p) => match(p.name)), (p) => p.name);
+  const tapeRows = sorted(tapes.tapes.filter((t) => match(t.name)), (t) => t.name);
+  const extraRows = sorted(extra.items.filter((x) => match(x.name ?? "")), (x) => x.name ?? "");
+  const sortLabel = sort === "custom" ? "Özel sıra" : sort === "az" ? "A → Z" : "Z → A";
+  const sortMenu = (e: MouseEvent) =>
+    openMenu(e, [
+      { label: (sort === "custom" ? "● " : "  ") + "ÖZEL SIRA", run: () => setSort("custom") },
+      { label: (sort === "az" ? "● " : "  ") + "A → Z", run: () => setSort("az") },
+      { label: (sort === "za" ? "● " : "  ") + "Z → A", run: () => setSort("za") },
+    ]);
+  const plusMenu = (e: MouseEvent) =>
+    openMenu(e, [
+      { label: "YENİ ÇALMA LİSTESİ", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
+      { label: "KASETLERE DOSYA EKLE", run: () => go({ page: "kaset" }) },
+      { label: "KİTAPLIĞI YENİLE", run: () => { loadLibrary(true); if (tab !== "lists") loadLibTab(tab, true).then((items) => setExtra({ tab, items, loading: false, error: false })); } },
+    ]);
+  const TABS: [LibTab, string][] = [
+    ["lists", "Liste"],
+    ["artists", "Sanatçı"],
+    ["albums", "Albüm"],
+    ["shows", "Podcast"],
+  ];
   return (
     <aside class="sidebar">
-      <nav class="side-box side-nav">
-        <div class="brand">
-          <span class="brand-word">NAPHIAN</span>
-          <span class="brand-sub">HI-FI</span>
-        </div>
-        {navItem({ page: "home" }, "Ana sayfa", "home")}
-        {navItem({ page: "search" }, "Ara", "search")}
-      </nav>
       <section class="side-box side-lib">
         <header class="lib-head">
           <button class="lib-title" onClick={() => go({ page: "library" })} title="Kitaplığı aç">
-            <Icon name="library" size={20} />
+            <Icon name="library" size={18} />
             <span>Kitaplığın</span>
           </button>
-          <button class="icon-btn round" title="Yeni çalma listesi" onClick={() => ui.set({ dialog: { kind: "newPlaylist" } })}>
-            <Icon name="plus" size={14} />
-          </button>
         </header>
-        <div class="lib-chips">
-          {(
-            [
-              ["lists", "Çalma listeleri"],
-              ["tapes", "Kasetler"],
-            ] as const
-          ).map(([k, l]) => (
-            <button key={k} class={`pill ${chip === k ? "on" : ""}`} onClick={() => setChip(chip === k ? "all" : k)}>
+        <label class="lib-search">
+          <Icon name="search" size={14} />
+          <input placeholder="Kitaplıkta ara" value={filter} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />
+          {filter ? (
+            <button class="icon-btn" title="Temizle" onClick={() => setFilter("")}>
+              <Icon name="close" size={12} />
+            </button>
+          ) : null}
+        </label>
+        <div class="lib-tabs" role="tablist">
+          {TABS.map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={tab === k} class={`lib-tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>
               {l}
             </button>
           ))}
         </div>
         <div class="lib-tools">
-          {searching ? (
-            <input
-              class="lib-filter"
-              autoFocus
-              placeholder="Kitaplığında ara"
-              value={filter}
-              onInput={(e) => setFilter((e.target as HTMLInputElement).value)}
-              onBlur={() => !filter && setSearching(false)}
-            />
-          ) : (
-            <button class="icon-btn" title="Kitaplığında ara" onClick={() => setSearching(true)}>
-              <Icon name="search" size={14} />
-            </button>
-          )}
-          <span class="lib-sort">Son çalınanlar</span>
+          <button class="lib-tool" title="Ekle" onClick={plusMenu}>
+            <Icon name="plus" size={14} />
+          </button>
+          <button class="lib-tool sort" onClick={sortMenu} title="Sıralama">
+            {sortLabel} <Icon name="queue" size={12} />
+          </button>
         </div>
         <div class="side-list">
-          {chip !== "tapes" ? (
-            <button class={`lrow ${route.page === "liked" ? "on" : ""}`} onClick={() => go({ page: "liked" })}>
-              <span class="lcover liked">
-                <Icon name="heart" size={18} />
-              </span>
-              <span class="lrow-text">
-                <span class="lrow-name">Beğenilen Şarkılar</span>
-                <span class="lrow-sub">
-                  <Icon name="pin" size={10} class="pinned" /> Çalma listesi
-                </span>
-              </span>
-            </button>
-          ) : null}
-          {chip !== "lists" ? (
-            <button class={`lrow ${route.page === "kaset" && !(route as any).tape ? "on" : ""} ${kTape === "all" && src === "kaset" ? "playing" : ""}`} onClick={() => go({ page: "kaset" })}>
-              <span class="lcover tape">
-                <Icon name="tape" size={18} />
-              </span>
-              <span class="lrow-text">
-                <span class="lrow-name">Tüm kasetler</span>
-                <span class="lrow-sub">Kaset · {tapes.count} şarkı</span>
-              </span>
-            </button>
-          ) : null}
-          {chip !== "lists"
-            ? tapeRows.map((t) => (
+          {tab === "lists" ? (
+            <>
+              {match("Beğenilen Şarkılar") ? (
+                <button class={`lrow ${route.page === "liked" ? "on" : ""}`} onClick={() => go({ page: "liked" })}>
+                  <span class="lcover liked">
+                    <Icon name="heart" size={18} />
+                  </span>
+                  <span class="lrow-text">
+                    <span class="lrow-name">Beğenilen Şarkılar</span>
+                    <span class="lrow-sub">
+                      <Icon name="pin" size={10} class="pinned" /> Çalma listesi
+                    </span>
+                  </span>
+                </button>
+              ) : null}
+              {match("Kasetçalar") ? (
+                <button class={`lrow ${route.page === "kaset" && !(route as any).tape ? "on" : ""} ${kTape === "all" && src === "kaset" ? "playing" : ""}`} onClick={() => go({ page: "kaset" })}>
+                  <span class="lcover tape">
+                    <Icon name="tape" size={18} />
+                  </span>
+                  <span class="lrow-text">
+                    <span class="lrow-name">Kasetçalar</span>
+                    <span class="lrow-sub">
+                      <Icon name="pin" size={10} class="pinned" /> Yerel · {tapes.count} şarkı · {tapes.tapes.length} kaset
+                    </span>
+                  </span>
+                </button>
+              ) : null}
+              {tapeRows.map((t) => (
                 <button
                   key={t.id}
                   class={`lrow ${route.page === "kaset" && (route as any).tape === t.id ? "on" : ""} ${kTape === t.id && src === "kaset" ? "playing" : ""}`}
@@ -131,11 +159,9 @@ export function Sidebar() {
                     <span class="lrow-sub">Kaset · {t.track_ids.length} şarkı</span>
                   </span>
                 </button>
-              ))
-            : null}
-          {chip !== "tapes" && !lib.loaded ? <div class="side-loading">Yükleniyor…</div> : null}
-          {chip !== "tapes"
-            ? lists.map((p) => (
+              ))}
+              {!lib.loaded ? <div class="side-loading">Yükleniyor…</div> : null}
+              {lists.map((p) => (
                 <button
                   key={p.id}
                   class={`lrow ${route.page === "playlist" && (route as any).id === p.id ? "on" : ""} ${ctx === p.uri && src === "spotify" ? "playing" : ""}`}
@@ -149,43 +175,75 @@ export function Sidebar() {
                   }
                   title={p.name}
                 >
-                  <Cover src={bestImage(p.images, 64)} size={48} label={p.name} />
+                  <Cover src={bestImage(p.images, 64)} size={44} label={p.name} />
                   <span class="lrow-text">
                     <span class="lrow-name">{p.name}</span>
-                    <span class="lrow-sub">Çalma listesi · {p.owner.display_name ?? ""}</span>
+                    <span class="lrow-sub">{p.owner.display_name ?? "Çalma listesi"}</span>
                   </span>
                   {ctx === p.uri && src === "spotify" ? <Icon name="volume" size={14} class="lrow-playing" /> : null}
                 </button>
-              ))
-            : null}
+              ))}
+            </>
+          ) : (
+            <>
+              {extra.loading && !extraRows.length ? <div class="side-loading">Yükleniyor…</div> : null}
+              {extra.error ? <div class="side-loading">Spotify bu listeyi şu an vermedi.</div> : null}
+              {!extra.loading && !extra.error && !extraRows.length ? <div class="side-loading">Burada henüz bir şey yok.</div> : null}
+              {extraRows.map((x) => {
+                const page = tab === "artists" ? "artist" : tab === "albums" ? "album" : "show";
+                const on = route.page === page && (route as any).id === x.id;
+                const sub = tab === "artists" ? "Sanatçı" : tab === "albums" ? (x.artists?.map((a: any) => a.name).join(", ") ?? "Albüm") : (x.publisher ?? "Podcast");
+                return (
+                  <button key={x.id} class={`lrow ${on ? "on" : ""} ${ctx === x.uri && src === "spotify" ? "playing" : ""}`} onClick={() => go({ page, id: x.id } as Route)} title={x.name}>
+                    <Cover src={bestImage(x.images, 64)} size={44} round={tab === "artists"} label={x.name} />
+                    <span class="lrow-text">
+                      <span class="lrow-name">{x.name}</span>
+                      <span class="lrow-sub">{sub}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </>
+          )}
         </div>
       </section>
       <SideCover />
+      <SideResizer />
     </aside>
   );
 }
 
-/** Sol alttaki büyük kapak + saat paneli. Üst kenarından sürükleyerek boyutlanır. */
+/** Sol alttaki büyük kapak paneli. Üst kenarından sürükleyerek boyutlanır, çift tık eski haline döndürür. */
+const COVER_DEFAULT = 170;
 function SideCover() {
-  const st = useStore(settings, (x) => ({ on: x.sideCover, size: x.sideCoverSize }));
+  const st = useStore(settings, (x) => ({ on: x.sideCover, size: x.sideCoverSize, layout: x.sideCoverLayout }));
   const now = useNow();
-  const [clock, setClock] = useState(() => new Date());
+  const [pos, setPos] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
+  const [width, setWidth] = useState(300);
+  const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!st.on) return;
-    const t = setInterval(() => setClock(new Date()), 10000);
+    const tick = () => setPos(positionNow());
+    tick();
+    const t = setInterval(tick, now.playing ? 500 : 2000);
     return () => clearInterval(t);
+  }, [st.on, now.playing, now.item?.uri]);
+  useEffect(() => {
+    if (!ref.current) return;
+    const ro = new ResizeObserver(() => ref.current && setWidth(ref.current.clientWidth));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
   }, [st.on]);
   if (!st.on) return null;
   const size = drag ?? st.size;
-  const stack = size >= 250;
   const startDrag = (e: PointerEvent) => {
     e.preventDefault();
     const y0 = e.clientY;
     const s0 = size;
     let cur = s0;
     const move = (ev: PointerEvent) => {
-      cur = Math.max(110, Math.min(360, s0 + (y0 - ev.clientY)));
+      cur = Math.max(110, Math.min(520, s0 + (y0 - ev.clientY)));
       setDrag(cur);
     };
     const up = () => {
@@ -197,37 +255,78 @@ function SideCover() {
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   };
-  const art = stack ? 260 : Math.max(70, size - (document.documentElement.classList.contains("pixel") ? 48 : 24));
+  const pixel = document.documentElement.classList.contains("pixel");
+  const inner = size - (pixel ? 56 : 24);
+  const stack = st.layout === "stack";
+  const innerW = width - (pixel ? 32 : 24);
+  // Üst üste: kapak genişliği kadar, altına ad + saat satırı sığsın.
+  // Yan yana: kapak yükseklik kadar, sağdaki bilgi sütununa en az 120 piksel kalsın.
+  const art = stack ? Math.max(64, Math.min(innerW, inner - 44)) : Math.max(64, Math.min(inner, innerW - 132));
   const item = now.item;
+  const dur = now.durationMs || 0;
+  const pct = dur ? Math.min(1, pos / dur) : 0;
+  const dashes = 14;
+  const lit = Math.round(pct * dashes);
+  const big = art >= 200;
   return (
-    <section class={`side-box side-cover ${stack ? "stack" : ""}`} style={stack ? undefined : { height: `${size}px` }}>
-      <div class="sc-grip" onPointerDown={startDrag} title="Sürükleyerek boyutlandır" />
+    <section ref={ref} class={`side-box side-cover ${big ? "big" : ""} ${stack ? "stack" : ""}`} style={{ height: `${size}px` }}>
+      <div class="sc-grip" onPointerDown={startDrag} onDblClick={() => setSetting("sideCoverSize", COVER_DEFAULT)} title="Sürükleyerek boyutlandır, çift tıklayınca eski haline döner" />
       <button class="sc-art" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
         <Cover src={item?.cover} size={art} label={item?.name ?? "N"} />
       </button>
-      <div class="sc-info">
-        {stack ? (
-          <>
-            <div class="sc-text">
-              <div class="sc-title">{item?.name ?? "Bir şarkı seç"}</div>
-              <div class="sc-artist">{item?.artists?.map((a) => a.name).join(", ") ?? ""}</div>
-            </div>
-            <div class="sc-clock">{clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</div>
-          </>
-        ) : (
-          <>
-            <div class="sc-clock">{clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</div>
-            <div class="sc-title">{item?.name ?? "Bir şarkı seç"}</div>
+      {stack ? (
+        <div class="sc-row">
+          <div class="sc-text">
+            {item ? <Marquee text={item.name} class="sc-title" /> : <div class="sc-title">Bir şarkı seç</div>}
             <div class="sc-artist">{item?.artists?.map((a) => a.name).join(", ") ?? ""}</div>
-            <div class={`sc-state ${now.playing ? "on" : ""}`}>{item ? (now.playing ? "▶ ÇALIYOR" : "❚❚ DURDU") : ""}</div>
-          </>
-        )}
+          </div>
+          <div class="sc-clock" title="Geçen süre">{fmtTime(pos)}</div>
+        </div>
+      ) : (
+      <div class="sc-info">
+        <div class="sc-clock" title="Geçen süre">{fmtTime(pos)}</div>
+        <div class="sc-dash" aria-hidden="true">
+          {Array.from({ length: dashes }, (_, k) => (
+            <i key={k} class={k < lit ? "on" : ""} />
+          ))}
+        </div>
+        {item ? <Marquee text={item.name} class="sc-title" /> : <div class="sc-title">Bir şarkı seç</div>}
+        <div class="sc-artist">{item?.artists?.map((a) => a.name).join(", ") ?? ""}</div>
+        {big && item?.album?.name ? <div class="sc-album">{item.album.name}</div> : null}
+        <div class={`sc-state ${now.playing ? "on" : ""}`}>{item ? (now.playing ? "▶ ÇALIYOR" : "❚❚ DURDU") : ""}</div>
       </div>
+      )}
       <button class="icon-btn sc-close" title="Paneli gizle (Ayarlar > Görünüm'den geri açılır)" onClick={() => setSetting("sideCover", false)}>
         <Icon name="close" size={14} />
       </button>
     </section>
   );
+}
+
+/** Sol sütunun sağ kenarı: sürükleyerek genişlet, çift tıkla eski haline. */
+export function SideResizer() {
+  const start = (e: PointerEvent) => {
+    e.preventDefault();
+    const side = document.querySelector(".sidebar") as HTMLElement | null;
+    if (!side) return;
+    const x0 = e.clientX;
+    const w0 = side.getBoundingClientRect().width;
+    let cur = w0;
+    const app = document.querySelector(".app") as HTMLElement | null;
+    app?.classList.add("wide-side");
+    const move = (ev: PointerEvent) => {
+      cur = Math.max(220, Math.min(Math.round(window.innerWidth * 0.5), w0 + ev.clientX - x0));
+      app?.style.setProperty("--side-w", `${cur}px`);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setSetting("sideWidth", Math.round(cur));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return <div class="side-resizer" onPointerDown={start} onDblClick={() => setSetting("sideWidth", 0)} title="Sürükleyerek genişlet, çift tıklayınca eski haline döner" />;
 }
 
 /** Çerçevesiz pencere için küçült / büyüt / kapat (Spotify gibi sağ üstte). */
@@ -305,6 +404,7 @@ export function TopBar() {
   const quick = useStore(ui, (x) => x.quick);
   const meMenu = (e: MouseEvent) =>
     openMenu(e, [
+      { label: "PROFİL", run: () => go({ page: "profile" }) },
       { label: "HESAP", run: () => go({ page: "settings", tab: "hesap" }) },
       { label: "İSTATİSTİKLER", run: () => go({ page: "stats" }) },
       { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
@@ -322,11 +422,11 @@ export function TopBar() {
         <button class="icon-btn round dark" disabled={!s.fwd} onClick={goForward} title="İleri (Alt+→)">
           <Icon name="forward" />
         </button>
+        <button class={`icon-btn round dark home-left ${s.route.page === "home" ? "on" : ""}`} onClick={() => go({ page: "home" })} title="Ana sayfa">
+          <Icon name="home" size={18} />
+        </button>
       </div>
       <div class="tb-center" data-tauri-drag-region>
-        <button class={`home-btn ${s.route.page === "home" ? "on" : ""}`} onClick={() => go({ page: "home" })} title="Ana sayfa">
-          <Icon name="home" size={20} />
-        </button>
         <form class="search-pill" onSubmit={submit}>
           <Icon name="search" size={18} />
           <input
@@ -426,6 +526,48 @@ function SeekBar({ durationMs }: { durationMs: number }) {
   );
 }
 
+/** Merdiven biçiminde ses göstergesi: tıkla ya da sürükle. */
+function StairVolume({ vol }: { vol: number }) {
+  const N = 24;
+  const set = (e: PointerEvent, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setVolume(Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 100));
+  };
+  const lit = Math.round((vol / 100) * N);
+  return (
+    <div
+      class="stair-vol"
+      role="slider"
+      aria-label="Ses"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={vol}
+      tabIndex={0}
+      title={`Ses ${vol}`}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") setVolume(Math.min(100, vol + 5));
+        if (e.key === "ArrowLeft" || e.key === "ArrowDown") setVolume(Math.max(0, vol - 5));
+      }}
+      onPointerDown={(e) => {
+        const el = e.currentTarget as HTMLElement;
+        el.setPointerCapture(e.pointerId);
+        set(e, el);
+        const move = (ev: PointerEvent) => set(ev, el);
+        const up = () => {
+          el.removeEventListener("pointermove", move);
+          el.removeEventListener("pointerup", up);
+        };
+        el.addEventListener("pointermove", move);
+        el.addEventListener("pointerup", up);
+      }}
+    >
+      {Array.from({ length: N }, (_, i) => (
+        <i key={i} class={i < lit ? "on" : ""} style={{ height: `${25 + (75 * (i + 1)) / N}%` }} />
+      ))}
+    </div>
+  );
+}
+
 function Volume() {
   const vol = useStore(settings, (s) => s.volume);
   const [before, setBefore] = useState(70);
@@ -443,7 +585,7 @@ function Volume() {
       >
         <Icon name={vol ? "volume" : "mute"} />
       </button>
-      <input type="range" min={0} max={100} value={vol} onInput={(e) => setVolume(Number((e.target as HTMLInputElement).value))} title={`Ses ${vol}`} />
+      <StairVolume vol={vol} />
       <span class="lcd vol-n">{String(vol).padStart(2, "0")}</span>
     </div>
   );
@@ -453,7 +595,7 @@ function Volume() {
 export function PlayerBar() {
   const now = useNow();
   const route = useStore(ui, (s) => s.route);
-  const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, phase: s.phase }));
+  const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, phase: s.phase, active: s.isActive }));
   const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel }));
   const liked = useStore(player, (s) => (now.item ? s.liked[now.item.uri] : false));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
@@ -490,7 +632,6 @@ export function PlayerBar() {
             <div class="deck-text">
               <Marquee text={now.item.name} class="deck-title" />
               <div class="deck-artist">
-                {isK ? <span class="badge">KASET</span> : null}
                 {now.item.artists.map((a, i) => (
                   <span key={i}>
                     {i ? ", " : ""}
@@ -498,6 +639,7 @@ export function PlayerBar() {
                   </span>
                 ))}
               </div>
+              <span class={`dev-tag ${isK || sol.active ? "here" : ""}`}>{isK ? "KASET · BU BİLGİSAYAR" : sol.active ? "NAPHIAN'DA ÇALIYOR" : "BAŞKA CİHAZDA ÇALIYOR"}</span>
             </div>
             {!isK ? (
               <button class={`like ${liked ? "on" : ""}`} title={liked ? "Beğenilenlerden çıkar (Ctrl+S)" : "Beğenilenlere ekle (Ctrl+S)"} onClick={() => setLiked([now.item!.uri], !liked)}>
@@ -534,28 +676,38 @@ export function PlayerBar() {
       </div>
 
       <div class="deck-right">
-        <button class={`tbtn ${kSet.fx !== "off" ? "lit" : ""}`} onClick={fxMenu} title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Kaset efekti (yalnız kasetlerde)"}>
-          <Icon name="fx" />
-        </button>
-        <button class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => go({ page: "lyrics" })} title="Sözler">
-          <Icon name="lyrics" />
-        </button>
-        <button class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra">
-          <Icon name="queue" />
-        </button>
-        <button class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı">
-          <Icon name="moon" />
-        </button>
-        <button class={`tbtn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Şimdi çalıyor paneli">
-          <Icon name="panel" />
-        </button>
+        <div class="deck-tools">
+          <button class={`tbtn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Şimdi çalıyor paneli">
+            <Icon name="panel" />
+          </button>
+          <button class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => go({ page: "lyrics" })} title="Sözler">
+            <Icon name="mic" />
+          </button>
+          <button class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra">
+            <Icon name="queue" />
+          </button>
+          <button class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı">
+            <Icon name="moon" />
+          </button>
+          <button class={`tbtn ${kSet.fx !== "off" ? "lit" : ""}`} onClick={fxMenu} title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Kaset efekti (yalnız kasetlerde)"}>
+            <Icon name="fx" />
+          </button>
+          <button
+            class="tbtn"
+            title="Daha fazla"
+            onClick={(e) =>
+              openMenu(e, [
+                { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
+                { label: "HI-FI GÖRÜNÜMÜ  (CTRL+D)", run: () => ui.set({ view: "deck" }) },
+                { label: "SÖZLER SAYFASI", run: () => go({ page: "lyrics" }) },
+                { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
+              ])
+            }
+          >
+            <Icon name="more" />
+          </button>
+        </div>
         <Volume />
-        <button class="tbtn" onClick={enterMini} title="Mini oynatıcı (Ctrl+Shift+M)">
-          <Icon name="mini" />
-        </button>
-        <button class="tbtn" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
-          <Icon name="expand" />
-        </button>
       </div>
     </footer>
   );

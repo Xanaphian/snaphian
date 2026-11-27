@@ -19,6 +19,10 @@ export interface Settings {
   /** sol alttaki büyük kapak + saat paneli */
   sideCover: boolean;
   sideCoverSize: number;
+  /** sol sütun genişliği (0 = varsayılan) */
+  sideWidth: number;
+  /** sol alt kapak düzeni: stack = kapak üstte, altında ad + saat; side = kapak solda, bilgi sağda */
+  sideCoverLayout: "stack" | "side";
   motion: boolean;
   lastRoute: string;
   setupDone: boolean;
@@ -44,6 +48,8 @@ export const defaults: Settings = {
   closeToTray: true,
   sideCover: true,
   sideCoverSize: 170,
+  sideWidth: 0,
+  sideCoverLayout: "side",
   motion: true,
   lastRoute: "home",
   setupDone: false,

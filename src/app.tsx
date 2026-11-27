@@ -1,4 +1,5 @@
 import { startAutoUpdate } from "./lib/updater";
+import { ProfilePage } from "./pages/Profile";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "./lib/store";
 import { go, goBack, goForward, routeKey, ui, type Route, replaceRoute } from "./lib/ui";
@@ -50,6 +51,8 @@ function Page({ route }: { route: Route }) {
       return <LyricsPage />;
     case "kaset":
       return <KasetPage tape={route.tape} />;
+    case "profile":
+      return <ProfilePage />;
     case "stats":
       return <StatsPage />;
     case "settings":
@@ -163,6 +166,7 @@ export function App() {
   const route = useStore(ui, (s) => s.route);
   const view = useStore(ui, (s) => s.view);
   const st = useStore(settings, (s) => ({ theme: s.theme, panel: s.rightPanel, crt: s.crtLines, scale: s.uiScale, motion: s.motion, perf: s.perf }));
+  const sideW = useStore(settings, (s) => s.sideWidth);
   useShortcuts();
 
   useEffect(() => {
@@ -280,7 +284,7 @@ export function App() {
   }
 
   return (
-    <div class={`app ${st.panel ? "with-right" : ""}`}>
+    <div class={`app ${st.panel ? "with-right" : ""} ${sideW ? "wide-side" : ""}`} style={sideW ? { "--side-w": `${sideW}px` } : undefined}>
       {theme.animated && st.perf !== "eco" ? <WaveBackground /> : null}
       {theme.pixel && st.perf !== "eco" && st.motion ? (
         <>

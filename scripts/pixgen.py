@@ -14,8 +14,7 @@ import os
 import random
 import sys
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "src/assets/pixel"
-os.makedirs(OUT, exist_ok=True)
+OUT = sys.argv[1] if len(sys.argv) > 1 and __name__ == "__main__" else "src/assets/pixel"
 
 
 class G:
@@ -509,11 +508,14 @@ def kumsal():
     return frame(e, c), oa, ob, bg, fx
 
 
-for name, fn in {"bahce": bahce, "kis": kis, "atari": atari, "kumsal": kumsal}.items():
+THEMES = {"bahce": bahce, "kis": kis, "atari": atari, "kumsal": kumsal}
+
+if __name__ == "__main__":
+  for name, fn in THEMES.items():
     fr, oa, ob, bg, fx = fn()
     save(f"{name}-frame.svg", fr)
     save(f"{name}-orn-a.svg", oa)
     save(f"{name}-orn-b.svg", ob)
     save(f"{name}-bg.svg", bg)
     save(f"{name}-fx.svg", fx)
-print("ok")
+  print("ok")
