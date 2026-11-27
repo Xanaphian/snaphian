@@ -4,6 +4,7 @@
 import { isTauri } from "./tauri";
 import { toast } from "./ui";
 import { createStore } from "./store";
+import { invoke, listen } from "./tauri";
 
 const FIRST_CHECK_MS = 15_000;
 const EVERY_MS = 60 * 60 * 1000;
@@ -64,6 +65,7 @@ export async function checkForUpdate(manual = false): Promise<"none" | "ready" |
     });
     pending = u;
     updates.set({ phase: "ready", pct: null });
+    invoke("tray_set_update", { version: u.version }).catch(() => {});
     toast(`NAPHIAN ${u.version} HAZIR`, "ok", { label: "ŞİMDİ GÜNCELLE", run: () => void installUpdate() }, 20_000);
     return "ready";
   } catch (e) {
@@ -78,6 +80,8 @@ export async function checkForUpdate(manual = false): Promise<"none" | "ready" |
 
 export function startAutoUpdate() {
   if (!isTauri) return;
+  // Sağ alttaki simgenin menüsünden "Güncelle"
+  listen("tray-update", () => (pending ? void installUpdate() : void checkForUpdate(true)));
   window.setTimeout(() => checkForUpdate(), FIRST_CHECK_MS);
   window.setInterval(() => checkForUpdate(), EVERY_MS);
 }

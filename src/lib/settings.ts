@@ -14,6 +14,8 @@ export interface Settings {
   discordAppId: string;
   discordEnabled: boolean;
   notifySong: boolean;
+  /** X düğmesi uygulamayı kapatmak yerine sağ alttaki simgeye gizlesin */
+  closeToTray: boolean;
   motion: boolean;
   lastRoute: string;
   setupDone: boolean;
@@ -36,6 +38,7 @@ export const defaults: Settings = {
   discordAppId: "",
   discordEnabled: false,
   notifySong: false,
+  closeToTray: true,
   motion: true,
   lastRoute: "home",
   setupDone: false,

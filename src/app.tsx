@@ -175,6 +175,16 @@ export function App() {
       startEnergyLoop();
       loadKaset();
       startAutoUpdate();
+      {
+        // X düğmesi tepsiye mi gizlesin, kapatsın mı: Rust tarafına bildir.
+        let tray = settings.get().closeToTray;
+        invoke("set_close_to_tray", { on: tray }).catch(() => {});
+        settings.sub(() => {
+          if (settings.get().closeToTray === tray) return;
+          tray = settings.get().closeToTray;
+          invoke("set_close_to_tray", { on: tray }).catch(() => {});
+        });
+      }
       let loggedIn = false;
       try {
         const auth = await invoke<{ logged_in: boolean }>("auth_status");

@@ -7,6 +7,7 @@
 mod auth;
 mod discord;
 mod fetch;
+mod tray;
 mod kaset;
 mod media;
 mod settings;
@@ -26,6 +27,7 @@ pub struct App {
     kaset: kaset::Kaset,
     discord: discord::Discord,
     media: media::Media,
+    tray: Option<tray::Tray>,
 }
 
 type S<'a> = State<'a, App>;
@@ -224,18 +226,36 @@ fn discord_set(s: S, app_id: String, presence: Option<discord::Presence>) {
 
 #[tauri::command]
 fn media_update(s: S, info: Option<media::MediaInfo>) {
+    if let Some(t) = &s.tray {
+        t.now_playing(info.as_ref().map(|i| (i.title.as_str(), i.artist.as_str())), info.as_ref().map_or(false, |i| i.playing));
+    }
     s.media.update(info);
+}
+
+#[tauri::command]
+fn tray_set_update(s: S, version: Option<String>) {
+    if let Some(t) = &s.tray {
+        t.set_update(version.as_deref());
+    }
+}
+
+#[tauri::command]
+fn set_close_to_tray(s: S, on: bool) {
+    if let Some(t) = &s.tray {
+        t.close_to_tray.store(on, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+fn app_quit(app: AppHandle) {
+    tray::quit(&app);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
+            tray::show_main(app);
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -258,9 +278,27 @@ pub fn run() {
                 kaset: kaset::Kaset::load(&dirs),
                 discord: discord::Discord::new(),
                 media: media::Media::new(handle.clone(), hwnd),
+                tray: match tray::build(&handle) {
+                    Ok(t) => Some(t),
+                    Err(e) => {
+                        store::log_line(&dirs, &format!("tray: {e}"));
+                        None
+                    }
+                },
                 dirs,
             });
             Ok(())
+        })
+        .on_window_event(|w, ev| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
+                if w.label() == "main" {
+                    let hide = w.app_handle().try_state::<App>().and_then(|s| s.tray.as_ref().map(|t| t.closes_to_tray())).unwrap_or(false);
+                    if hide {
+                        api.prevent_close();
+                        let _ = w.hide();
+                    }
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
@@ -292,6 +330,9 @@ pub fn run() {
             kaset_prune,
             discord_set,
             media_update,
+            tray_set_update,
+            set_close_to_tray,
+            app_quit,
         ])
         .build(tauri::generate_context!())
         .expect("Naphian başlatılamadı");

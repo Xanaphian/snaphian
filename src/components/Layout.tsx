@@ -14,7 +14,7 @@ import { settings, setSetting, type FxMode } from "../lib/settings";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini } from "../lib/window";
-import { isTauri } from "../lib/tauri";
+import { invoke, isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
 
 function isOn(route: Route, target: Route) {
@@ -245,6 +245,7 @@ export function TopBar() {
       { label: "AYARLAR", run: () => go({ page: "settings" }) },
       { label: "", sep: true },
       { label: "KOMUT PALETİ  (CTRL+K)", run: () => ui.set({ palette: true }) },
+      ...(isTauri ? [{ label: "", sep: true }, { label: "TAMAMEN KAPAT", run: () => void invoke("app_quit") }] : []),
     ]);
   return (
     <header class="topbar" data-tauri-drag-region>

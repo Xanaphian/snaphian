@@ -28,7 +28,7 @@ const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
 ];
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray }));
   return (
     <>
       <SetCard title="Tema" hint="Naphian'ın rengi ve havası. Seçtiğin anda uygulanır.">
@@ -54,6 +54,9 @@ function Appearance() {
         </SetRow>
         <SetRow title="Tarama çizgileri" hint="Saat ve göstergelerde eski ekran (CRT) çizgileri.">
           <Switch label="Tarama çizgileri" value={st.crt} onChange={(v) => setSetting("crtLines", v)} />
+        </SetRow>
+        <SetRow title="Kapatınca arkada çalmaya devam et" hint="Açıkken X düğmesi Naphian'ı sağ alttaki simgeye gizler, müzik sürer. Tamamen kapatmak için simgeye sağ tıklayıp Tamamen kapat'ı seç.">
+          <Switch label="Kapatınca arkada çalmaya devam et" value={st.tray} onChange={(v) => setSetting("closeToTray", v)} />
         </SetRow>
       </SetCard>
       <SetCard title="Performans" hint="Ses kalitesi bu ayardan etkilenmez.">
