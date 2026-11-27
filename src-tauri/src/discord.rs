@@ -1,0 +1,134 @@
+//! Discord "Dinliyor" durumu (isteğe bağlı). Kullanıcı Discord Developer
+//! Portal'dan kendi uygulama kimliğini girer. Discord kapalıysa sessizce
+//! bekler, açılınca tekrar bağlanır.
+
+use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
+use serde::Deserialize;
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::time::Duration;
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Presence {
+    pub title: String,
+    pub artist: String,
+    pub album: Option<String>,
+    pub cover_url: Option<String>,
+    /// Unix milisaniye; çalıyorsa başlangıç ve bitiş.
+    pub start_ms: Option<i64>,
+    pub end_ms: Option<i64>,
+    pub url: Option<String>,
+}
+
+enum Msg {
+    Set { app_id: String, presence: Option<Presence> },
+}
+
+pub struct Discord {
+    tx: Sender<Msg>,
+}
+
+impl Discord {
+    pub fn new() -> Self {
+        let (tx, rx) = channel();
+        std::thread::Builder::new()
+            .name("discord".into())
+            .spawn(move || worker(rx))
+            .expect("discord iş parçacığı");
+        Discord { tx }
+    }
+
+    pub fn set(&self, app_id: String, presence: Option<Presence>) {
+        let _ = self.tx.send(Msg::Set { app_id, presence });
+    }
+}
+
+fn clip(s: &str, n: usize) -> String {
+    let s: String = s.chars().take(n).collect();
+    // Discord en az 2 karakter istiyor.
+    if s.chars().count() < 2 {
+        format!("{s}  ")
+    } else {
+        s
+    }
+}
+
+fn worker(rx: Receiver<Msg>) {
+    let mut client: Option<(String, DiscordIpcClient)> = None;
+    let mut wanted: Option<(String, Option<Presence>)> = None;
+    let mut dirty = false;
+    loop {
+        match rx.recv_timeout(Duration::from_secs(15)) {
+            Ok(Msg::Set { app_id, presence }) => {
+                wanted = Some((app_id, presence));
+                dirty = true;
+            }
+            Err(RecvTimeoutError::Timeout) => {
+                // Bağlantı yoksa ara ara yeniden dene.
+                if client.is_none() && matches!(&wanted, Some((_, Some(_)))) {
+                    dirty = true;
+                }
+            }
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+        if !dirty {
+            continue;
+        }
+        dirty = false;
+        let Some((app_id, presence)) = wanted.clone() else { continue };
+
+        // Kimlik değiştiyse ya da boşsa eski bağlantıyı kapat.
+        if app_id.trim().is_empty() || client.as_ref().map(|(id, _)| id != &app_id).unwrap_or(false) {
+            if let Some((_, mut c)) = client.take() {
+                let _ = c.clear_activity();
+                let _ = c.close();
+            }
+        }
+        if app_id.trim().is_empty() {
+            continue;
+        }
+        if client.is_none() {
+            let Ok(mut c) = DiscordIpcClient::new(&app_id) else { continue };
+            if c.connect().is_err() {
+                continue;
+            }
+            client = Some((app_id.clone(), c));
+        }
+        let Some((_, c)) = client.as_mut() else { continue };
+        let result = match &presence {
+            None => c.clear_activity(),
+            Some(p) => {
+                let details = clip(&p.title, 120);
+                let state = clip(&p.artist, 120);
+                let large_text = p.album.as_deref().map(|a| clip(a, 120));
+                let mut assets = activity::Assets::new();
+                if let Some(url) = &p.cover_url {
+                    assets = assets.large_image(url);
+                }
+                if let Some(t) = &large_text {
+                    assets = assets.large_text(t);
+                }
+                let mut act = activity::Activity::new()
+                    .activity_type(activity::ActivityType::Listening)
+                    .details(&details)
+                    .state(&state)
+                    .assets(assets);
+                if let (Some(s), Some(e)) = (p.start_ms, p.end_ms) {
+                    act = act.timestamps(activity::Timestamps::new().start(s).end(e));
+                }
+                let buttons;
+                if let Some(url) = &p.url {
+                    buttons = vec![activity::Button::new("Spotify'da aç", url)];
+                    act = act.buttons(buttons);
+                }
+                c.set_activity(act)
+            }
+        };
+        if result.is_err() {
+            // Discord kapanmış olabilir; bir sonraki turda yeniden bağlan.
+            if let Some((_, mut c)) = client.take() {
+                let _ = c.close();
+            }
+            dirty = presence.is_some();
+        }
+    }
+}

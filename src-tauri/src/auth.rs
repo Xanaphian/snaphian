@@ -1,0 +1,382 @@
+//! Spotify Web API girişi: kullanıcının kendi Client ID'si ile OAuth PKCE.
+//!
+//! Akış: tarayıcıda Spotify'ın izin sayfası açılır, Spotify kullanıcıyı
+//! http://127.0.0.1:5589/callback adresine geri yollar, burada küçük bir yerel
+//! sunucu kodu yakalar ve jetonla değiştirir. Jetonlar config klasöründe durur.
+
+use crate::store::{log_line, now_secs, read_json, write_json, Dirs};
+use base64::Engine;
+use rand::Rng;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::sync::Mutex;
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use tokio::sync::oneshot;
+
+pub const REDIRECT_PORT: u16 = 5589;
+pub const REDIRECT_URI: &str = "http://127.0.0.1:5589/callback";
+const AUTH_URL: &str = "https://accounts.spotify.com/authorize";
+const TOKEN_URL: &str = "https://accounts.spotify.com/api/token";
+
+pub const SCOPES: &[&str] = &[
+    "user-read-private",
+    "user-library-read",
+    "user-library-modify",
+    "playlist-read-private",
+    "playlist-read-collaborative",
+    "playlist-modify-private",
+    "playlist-modify-public",
+    "user-read-recently-played",
+    "user-top-read",
+    "user-follow-read",
+    "user-follow-modify",
+    "user-read-playback-state",
+    "user-modify-playback-state",
+    "user-read-currently-playing",
+    "user-read-playback-position",
+    "ugc-image-upload",
+];
+
+#[derive(Serialize, Deserialize, Default, Clone)]
+struct Tokens {
+    client_id: Option<String>,
+    access_token: Option<String>,
+    refresh_token: Option<String>,
+    /// Unix saniye.
+    expires_at: i64,
+    scope: Option<String>,
+}
+
+pub struct Auth {
+    path: std::path::PathBuf,
+    dirs: Dirs,
+    tokens: Mutex<Tokens>,
+    cancel: Mutex<Option<oneshot::Sender<()>>>,
+    /// Aynı anda iki yenileme isteği gitmesin.
+    refresh_lock: tokio::sync::Mutex<()>,
+    http: reqwest::Client,
+}
+
+#[derive(Serialize)]
+pub struct AuthStatus {
+    pub client_id: Option<String>,
+    pub logged_in: bool,
+    pub redirect_uri: &'static str,
+    pub scope_ok: bool,
+}
+
+#[derive(Deserialize)]
+struct TokenResponse {
+    access_token: String,
+    refresh_token: Option<String>,
+    expires_in: i64,
+    scope: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct TokenError {
+    error: String,
+    error_description: Option<String>,
+}
+
+pub fn valid_client_id(id: &str) -> bool {
+    id.len() == 32 && id.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+fn random_string(len: usize) -> String {
+    const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+    let mut rng = rand::thread_rng();
+    (0..len).map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char).collect()
+}
+
+fn challenge(verifier: &str) -> String {
+    let hash = Sha256::digest(verifier.as_bytes());
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(hash)
+}
+
+/// "GET /callback?code=..&state=.. HTTP/1.1" satırından sorgu parametrelerini çıkar.
+fn parse_callback(request: &str) -> Option<Vec<(String, String)>> {
+    let line = request.lines().next()?;
+    let target = line.split_whitespace().nth(1)?;
+    let url = url::Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
+    if url.path() != "/callback" {
+        return None;
+    }
+    Some(url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect())
+}
+
+fn page(title: &str, body: &str) -> String {
+    let html = format!(
+        "<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><title>Dalga</title>\
+<style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#1b1410;color:#ffb54a;\
+font:18px/1.5 'Courier New',monospace}}main{{max-width:460px;padding:28px;border:2px solid #6b4a2b;\
+background:#120d0a;text-align:center}}h1{{font-size:22px;letter-spacing:3px;margin:0 0 12px}}</style></head>\
+<body><main><h1>{title}</h1><p>{body}</p></main></body></html>"
+    );
+    format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        html.len(),
+        html
+    )
+}
+
+impl Auth {
+    pub fn load(dirs: &Dirs) -> Self {
+        let path = dirs.config.join("spotify_auth.json");
+        let tokens: Tokens = read_json(&path);
+        Auth {
+            path,
+            dirs: dirs.clone(),
+            tokens: Mutex::new(tokens),
+            cancel: Mutex::new(None),
+            refresh_lock: tokio::sync::Mutex::new(()),
+            http: reqwest::Client::builder()
+                .timeout(Duration::from_secs(20))
+                .build()
+                .expect("http istemcisi"),
+        }
+    }
+
+    fn save(&self, t: &Tokens) -> Result<(), String> {
+        write_json(&self.path, t)
+    }
+
+    pub fn status(&self) -> AuthStatus {
+        let t = self.tokens.lock().unwrap();
+        let scope_ok = t
+            .scope
+            .as_deref()
+            .map(|s| SCOPES.iter().all(|need| s.split(' ').any(|have| have == *need)))
+            .unwrap_or(false);
+        AuthStatus {
+            client_id: t.client_id.clone(),
+            logged_in: t.refresh_token.is_some(),
+            redirect_uri: REDIRECT_URI,
+            scope_ok,
+        }
+    }
+
+    pub fn set_client_id(&self, id: &str) -> Result<(), String> {
+        let id = id.trim();
+        if !valid_client_id(id) {
+            return Err("client_id_invalid".into());
+        }
+        let mut t = self.tokens.lock().unwrap();
+        if t.client_id.as_deref() != Some(id) {
+            // Başka bir uygulamaya geçildi: eski jetonlar geçersiz.
+            *t = Tokens { client_id: Some(id.to_string()), ..Default::default() };
+        }
+        self.save(&t)
+    }
+
+    pub fn logout(&self) -> Result<(), String> {
+        let mut t = self.tokens.lock().unwrap();
+        let client_id = t.client_id.take();
+        *t = Tokens { client_id, ..Default::default() };
+        self.save(&t)
+    }
+
+    pub fn cancel_login(&self) {
+        if let Some(tx) = self.cancel.lock().unwrap().take() {
+            let _ = tx.send(());
+        }
+    }
+
+    /// Tarayıcıda giriş sayfasını açar ve geri dönüşü bekler (en çok 5 dakika).
+    pub async fn login(&self, open_url: impl FnOnce(&str) -> Result<(), String>) -> Result<(), String> {
+        let client_id = self
+            .tokens
+            .lock()
+            .unwrap()
+            .client_id
+            .clone()
+            .ok_or("client_id_missing")?;
+
+        self.cancel_login();
+        let listener = TcpListener::bind(("127.0.0.1", REDIRECT_PORT))
+            .await
+            .map_err(|e| format!("port_busy: {e}"))?;
+
+        let verifier = random_string(96);
+        let state = random_string(24);
+        let mut url = url::Url::parse(AUTH_URL).unwrap();
+        url.query_pairs_mut()
+            .append_pair("client_id", &client_id)
+            .append_pair("response_type", "code")
+            .append_pair("redirect_uri", REDIRECT_URI)
+            .append_pair("code_challenge_method", "S256")
+            .append_pair("code_challenge", &challenge(&verifier))
+            .append_pair("state", &state)
+            .append_pair("scope", &SCOPES.join(" "));
+        open_url(url.as_str())?;
+
+        let (tx, mut rx) = oneshot::channel();
+        *self.cancel.lock().unwrap() = Some(tx);
+
+        let deadline = tokio::time::sleep(Duration::from_secs(300));
+        tokio::pin!(deadline);
+        let code = loop {
+            tokio::select! {
+                _ = &mut deadline => return Err("login_timeout".into()),
+                _ = &mut rx => return Err("login_cancelled".into()),
+                conn = listener.accept() => {
+                    let Ok((mut sock, _)) = conn else { continue };
+                    let mut buf = vec![0u8; 8192];
+                    let n = match tokio::time::timeout(Duration::from_secs(5), sock.read(&mut buf)).await {
+                        Ok(Ok(n)) => n,
+                        _ => continue,
+                    };
+                    let req = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let Some(params) = parse_callback(&req) else {
+                        // favicon vb. istekler
+                        let _ = sock.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+                        continue;
+                    };
+                    let get = |k: &str| params.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone());
+                    if let Some(err) = get("error") {
+                        let _ = sock.write_all(page("GİRİŞ YAPILMADI", "Spotify izin vermedi. Dalga'ya dönüp yeniden deneyebilirsin.").as_bytes()).await;
+                        return Err(format!("login_denied: {err}"));
+                    }
+                    if get("state").as_deref() != Some(state.as_str()) {
+                        let _ = sock.write_all(page("HATA", "Bu bağlantı bu giriş denemesine ait değil.").as_bytes()).await;
+                        continue;
+                    }
+                    let Some(code) = get("code") else { continue };
+                    let _ = sock.write_all(page("GİRİŞ TAMAM", "Bu sekmeyi kapatıp Dalga'ya dönebilirsin.").as_bytes()).await;
+                    let _ = sock.shutdown().await;
+                    break code;
+                }
+            }
+        };
+        self.cancel.lock().unwrap().take();
+
+        let resp = self
+            .http
+            .post(TOKEN_URL)
+            .form(&[
+                ("grant_type", "authorization_code"),
+                ("code", code.as_str()),
+                ("redirect_uri", REDIRECT_URI),
+                ("client_id", client_id.as_str()),
+                ("code_verifier", verifier.as_str()),
+            ])
+            .send()
+            .await
+            .map_err(|e| format!("network: {e}"))?;
+        let tokens = self.read_token_response(resp).await?;
+        let mut t = self.tokens.lock().unwrap();
+        t.access_token = Some(tokens.access_token);
+        t.refresh_token = tokens.refresh_token;
+        t.expires_at = now_secs() + tokens.expires_in;
+        t.scope = tokens.scope;
+        self.save(&t)?;
+        log_line(&self.dirs, "auth: logged in");
+        Ok(())
+    }
+
+    async fn read_token_response(&self, resp: reqwest::Response) -> Result<TokenResponse, String> {
+        let status = resp.status();
+        let text = resp.text().await.map_err(|e| format!("network: {e}"))?;
+        if status.is_success() {
+            return serde_json::from_str(&text).map_err(|e| format!("bad_token_response: {e}"));
+        }
+        let err: Option<TokenError> = serde_json::from_str(&text).ok();
+        let msg = err
+            .map(|e| format!("{}: {}", e.error, e.error_description.unwrap_or_default()))
+            .unwrap_or_else(|| format!("http {status}"));
+        log_line(&self.dirs, &format!("auth: token error {msg}"));
+        Err(format!("token_error: {msg}"))
+    }
+
+    /// Geçerli bir erişim jetonu döndürür; süresi dolmak üzereyse yeniler.
+    pub async fn token(&self, force_refresh: bool) -> Result<String, String> {
+        {
+            let t = self.tokens.lock().unwrap();
+            if t.refresh_token.is_none() {
+                return Err("not_logged_in".into());
+            }
+            if !force_refresh && t.expires_at - 60 > now_secs() {
+                if let Some(a) = &t.access_token {
+                    return Ok(a.clone());
+                }
+            }
+        }
+        let _guard = self.refresh_lock.lock().await;
+        // Başka bir istek biz beklerken yenilemiş olabilir.
+        let (client_id, refresh) = {
+            let t = self.tokens.lock().unwrap();
+            if !force_refresh && t.expires_at - 60 > now_secs() {
+                if let Some(a) = &t.access_token {
+                    return Ok(a.clone());
+                }
+            }
+            (
+                t.client_id.clone().ok_or("client_id_missing")?,
+                t.refresh_token.clone().ok_or("not_logged_in")?,
+            )
+        };
+        let resp = self
+            .http
+            .post(TOKEN_URL)
+            .form(&[
+                ("grant_type", "refresh_token"),
+                ("refresh_token", refresh.as_str()),
+                ("client_id", client_id.as_str()),
+            ])
+            .send()
+            .await
+            .map_err(|e| format!("network: {e}"))?;
+        match self.read_token_response(resp).await {
+            Ok(tokens) => {
+                let mut t = self.tokens.lock().unwrap();
+                t.access_token = Some(tokens.access_token.clone());
+                if tokens.refresh_token.is_some() {
+                    t.refresh_token = tokens.refresh_token;
+                }
+                if tokens.scope.is_some() {
+                    t.scope = tokens.scope;
+                }
+                t.expires_at = now_secs() + tokens.expires_in;
+                self.save(&t)?;
+                Ok(tokens.access_token)
+            }
+            Err(e) => {
+                if e.contains("invalid_grant") {
+                    // Yenileme jetonu iptal edilmiş: yeniden giriş gerekir.
+                    let _ = self.logout();
+                    return Err("session_expired".into());
+                }
+                Err(e)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pkce_challenge_matches_rfc_example() {
+        // RFC 7636 Ek B
+        assert_eq!(
+            challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        );
+    }
+
+    #[test]
+    fn parses_callback() {
+        let p = parse_callback("GET /callback?code=abc&state=xyz HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+        assert!(p.contains(&("code".into(), "abc".into())));
+        assert!(parse_callback("GET /favicon.ico HTTP/1.1").is_none());
+    }
+
+    #[test]
+    fn client_id_check() {
+        assert!(valid_client_id("0123456789abcdef0123456789ABCDEF"));
+        assert!(!valid_client_id("spak_123"));
+    }
+}

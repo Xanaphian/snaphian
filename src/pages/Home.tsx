@@ -1,0 +1,187 @@
+import { useEffect, useState } from "preact/hooks";
+import { bestImage, sp } from "../lib/spotify";
+import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
+import { Card, ErrorBox, Shelf, SkeletonGrid } from "../components/common";
+import { go } from "../lib/ui";
+import { playSpotify } from "../lib/player";
+import { useStore } from "../lib/store";
+import { library } from "../lib/library";
+import { greeting } from "../lib/format";
+import { kaset, playKaset, coverSrc } from "../lib/kaset";
+
+interface HomeData {
+  recent: Track[];
+  recentContexts: { uri: string; type: string }[];
+  topTracks: Track[];
+  topArtists: Artist[];
+  albums: AlbumRef[];
+  shows: Show[];
+}
+
+let cached: { at: number; data: HomeData } | null = null;
+
+async function loadHome(): Promise<HomeData> {
+  if (cached && Date.now() - cached.at < 5 * 60000) return cached.data;
+  // Biri başarısız olursa diğerleri yine gösterilsin.
+  const safe = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
+  const [recent, top, artists, albums, shows] = await Promise.all([
+    safe(sp.recentlyPlayed(), [] as { track: Track; context: any }[]),
+    safe(sp.topTracks("short_term"), { items: [] as Track[], total: 0, next: null, offset: 0 }),
+    safe(sp.topArtists("medium_term"), { items: [] as Artist[], total: 0, next: null, offset: 0 }),
+    safe(sp.savedAlbums(), { items: [] as AlbumRef[], total: 0, next: null, offset: 0 }),
+    safe(sp.savedShows(), { items: [] as Show[], total: 0, next: null, offset: 0 }),
+  ]);
+  const seen = new Set<string>();
+  const recentTracks: Track[] = [];
+  const ctxSeen = new Set<string>();
+  const recentContexts: { uri: string; type: string }[] = [];
+  for (const r of recent as { track: Track; context: any }[]) {
+    if (!seen.has(r.track.uri)) {
+      seen.add(r.track.uri);
+      recentTracks.push(r.track);
+    }
+    const c = r.context;
+    if (c?.uri && !ctxSeen.has(c.uri)) {
+      ctxSeen.add(c.uri);
+      recentContexts.push({ uri: c.uri, type: c.type });
+    }
+  }
+  const data = { recent: recentTracks, recentContexts, topTracks: top.items, topArtists: artists.items, albums: albums.items, shows: shows.items };
+  cached = { at: Date.now(), data };
+  return data;
+}
+
+export function HomePage() {
+  const [data, setData] = useState<HomeData | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me, error: s.error }));
+  const kTracks = useStore(kaset, (s) => s.library.tracks);
+  const load = () => {
+    setErr(null);
+    loadHome().then(setData, setErr);
+  };
+  useEffect(load, []);
+
+  const recentPlaylists: Playlist[] = (data?.recentContexts ?? [])
+    .filter((c) => c.type === "playlist")
+    .map((c) => lib.playlists.find((p) => p.uri === c.uri))
+    .filter((p): p is Playlist => !!p);
+
+  return (
+    <div class="page home">
+      <h1 class="page-title">
+        {greeting()}
+        {lib.me?.display_name ? `, ${lib.me.display_name.toLocaleUpperCase("tr-TR")}` : ""}
+      </h1>
+      {lib.error ? <ErrorBox error={lib.error} /> : null}
+      {err ? <ErrorBox error={err} retry={load} /> : null}
+
+      {recentPlaylists.length || lib.playlists.length ? (
+        <div class="quick-grid">
+          {(recentPlaylists.length ? recentPlaylists : lib.playlists).slice(0, 8).map((p) => (
+            <button key={p.id} class="quick" onClick={() => go({ page: "playlist", id: p.id })}>
+              <img src={bestImage(p.images, 60)} alt="" />
+              <span>{p.name}</span>
+              <span
+                class="quick-play"
+                title="Çal"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playSpotify({ contextUri: p.uri });
+                }}
+              >
+                ▶
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {!data && !err ? <SkeletonGrid n={6} /> : null}
+
+      {data?.recent.length ? (
+        <Shelf title="SON ÇALINANLAR" count={data.recent.length}>
+          {data.recent.slice(0, 18).map((t) => (
+            <Card
+              key={t.uri}
+              img={bestImage(t.album?.images)}
+              title={t.name}
+              sub={t.artists.map((a) => a.name).join(", ")}
+              onOpen={() => t.album && go({ page: "album", id: t.album.id })}
+              onPlay={() => playSpotify({ uris: data.recent.map((x) => x.uri), startUri: t.uri })}
+            />
+          ))}
+        </Shelf>
+      ) : null}
+
+      {data?.topTracks.length ? (
+        <Shelf title="BU ARALAR ÇOK DİNLEDİKLERİN" count={data.topTracks.length}>
+          {data.topTracks.slice(0, 18).map((t) => (
+            <Card
+              key={t.uri}
+              img={bestImage(t.album?.images)}
+              title={t.name}
+              sub={t.artists.map((a) => a.name).join(", ")}
+              onOpen={() => t.album && go({ page: "album", id: t.album.id })}
+              onPlay={() => playSpotify({ uris: data.topTracks.map((x) => x.uri), startUri: t.uri })}
+            />
+          ))}
+        </Shelf>
+      ) : null}
+
+      {data?.topArtists.length ? (
+        <Shelf title="SANATÇILARIN" count={data.topArtists.length}>
+          {data.topArtists.slice(0, 18).map((a) => (
+            <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="SANATÇI" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+          ))}
+        </Shelf>
+      ) : null}
+
+      {lib.playlists.length ? (
+        <Shelf title="ÇALMA LİSTELERİN" count={lib.playlists.length}>
+          {lib.playlists.slice(0, 24).map((p) => (
+            <Card
+              key={p.id}
+              img={bestImage(p.images)}
+              title={p.name}
+              sub={p.owner.display_name ?? ""}
+              onOpen={() => go({ page: "playlist", id: p.id })}
+              onPlay={() => playSpotify({ contextUri: p.uri })}
+            />
+          ))}
+        </Shelf>
+      ) : null}
+
+      {data?.albums.length ? (
+        <Shelf title="KAYDETTİĞİN ALBÜMLER" count={data.albums.length}>
+          {data.albums.slice(0, 18).map((a) => (
+            <Card
+              key={a.id}
+              img={bestImage(a.images)}
+              title={a.name}
+              sub={a.artists?.map((x) => x.name).join(", ")}
+              onOpen={() => go({ page: "album", id: a.id })}
+              onPlay={() => playSpotify({ contextUri: a.uri })}
+            />
+          ))}
+        </Shelf>
+      ) : null}
+
+      {data?.shows.length ? (
+        <Shelf title="PODCAST'LERİN" count={data.shows.length}>
+          {data.shows.slice(0, 18).map((s) => (
+            <Card key={s.id} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "PODCAST"} onOpen={() => go({ page: "show", id: s.id })} />
+          ))}
+        </Shelf>
+      ) : null}
+
+      {kTracks.length ? (
+        <Shelf title="KASETLERİN" count={kTracks.length} more={() => go({ page: "kaset" })}>
+          {kTracks.slice(0, 6).map((t) => (
+            <Card key={t.id} img={coverSrc(t)} title={t.title} sub={t.artist} onOpen={() => go({ page: "kaset" })} onPlay={() => playKaset(kTracks.map((x) => x.id), t.id)} />
+          ))}
+        </Shelf>
+      ) : null}
+    </div>
+  );
+}

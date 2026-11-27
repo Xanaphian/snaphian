@@ -1,0 +1,240 @@
+import { useEffect, useState } from "preact/hooks";
+import { useStore } from "./lib/store";
+import { go, goBack, goForward, routeKey, ui, type Route, replaceRoute } from "./lib/ui";
+import { loadSettings, settings } from "./lib/settings";
+import { invoke, isTauri, setMock } from "./lib/tauri";
+import { loadLibrary } from "./lib/library";
+import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
+import { loadKaset } from "./lib/kaset";
+import { initPlayer, next, prev, setLiked, setVolume, togglePlay, useNow, player } from "./lib/player";
+import { initHistory } from "./lib/history";
+import { themeById } from "./lib/themes";
+import { PlayerBar, RightPanel, Sidebar, TopBar } from "./components/Layout";
+import { CommandPalette, ContextMenu, Dialogs, Toasts } from "./components/Overlays";
+import { WaveBackground, startEnergyLoop } from "./components/Visualizer";
+import { SetupPage } from "./pages/Setup";
+import { HomePage } from "./pages/Home";
+import { SearchPage } from "./pages/Search";
+import { AlbumPage, ArtistPage, LikedPage, PlaylistPage, ShowPage } from "./pages/Collections";
+import { LibraryPage, LyricsPage, QueuePage, StatsPage } from "./pages/Misc";
+import { KasetPage } from "./pages/Kaset";
+import { SettingsPage } from "./pages/Settings";
+import { mockInvoke } from "./lib/mockInvoke";
+
+if (!isTauri) setMock(mockInvoke);
+
+function Page({ route }: { route: Route }) {
+  switch (route.page) {
+    case "home":
+      return <HomePage />;
+    case "search":
+      return <SearchPage q={route.q} />;
+    case "library":
+      return <LibraryPage tab={route.tab} />;
+    case "liked":
+      return <LikedPage />;
+    case "playlist":
+      return <PlaylistPage id={route.id} />;
+    case "album":
+      return <AlbumPage id={route.id} />;
+    case "artist":
+      return <ArtistPage id={route.id} />;
+    case "show":
+      return <ShowPage id={route.id} />;
+    case "queue":
+      return <QueuePage />;
+    case "lyrics":
+      return <LyricsPage />;
+    case "kaset":
+      return <KasetPage tape={route.tape} />;
+    case "stats":
+      return <StatsPage />;
+    case "settings":
+      return <SettingsPage tab={route.tab} />;
+    default:
+      return <HomePage />;
+  }
+}
+
+function isTyping(e: KeyboardEvent) {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+}
+
+function useShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && (e.key === "k" || e.key === "K" || e.key === "p" || e.key === "P")) {
+        e.preventDefault();
+        ui.set({ palette: !ui.get().palette });
+        return;
+      }
+      if (ctrl && (e.key === "l" || e.key === "L")) {
+        e.preventDefault();
+        const el = document.getElementById("global-search") as HTMLInputElement | null;
+        el?.focus();
+        el?.select();
+        return;
+      }
+      if (e.altKey && e.key === "ArrowLeft") {
+        e.preventDefault();
+        goBack();
+        return;
+      }
+      if (e.altKey && e.key === "ArrowRight") {
+        e.preventDefault();
+        goForward();
+        return;
+      }
+      if (isTyping(e) || ui.get().dialog || ui.get().palette) return;
+      if (e.key === " " && !ctrl) {
+        e.preventDefault();
+        togglePlay();
+      } else if (ctrl && e.key === "ArrowRight") {
+        e.preventDefault();
+        next();
+      } else if (ctrl && e.key === "ArrowLeft") {
+        e.preventDefault();
+        prev();
+      } else if (ctrl && e.key === "ArrowUp") {
+        e.preventDefault();
+        setVolume(settings.get().volume + 5);
+      } else if (ctrl && e.key === "ArrowDown") {
+        e.preventDefault();
+        setVolume(settings.get().volume - 5);
+      } else if (ctrl && (e.key === "s" || e.key === "S")) {
+        e.preventDefault();
+        const uri = (window as any).__dalgaNowUri as string | undefined;
+        if (uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+      }
+    };
+    // Fare yan tuşları ile geri/ileri
+    const onMouse = (e: MouseEvent) => {
+      if (e.button === 3) goBack();
+      if (e.button === 4) goForward();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mouseup", onMouse);
+    // Sağ tık menüsü yalnız bizim menülerimizde; tarayıcınınkini kapat (yazı alanları hariç).
+    const noCtx = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.tagName !== "INPUT" && t.tagName !== "TEXTAREA") e.preventDefault();
+    };
+    window.addEventListener("contextmenu", noCtx);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mouseup", onMouse);
+      window.removeEventListener("contextmenu", noCtx);
+    };
+  }, []);
+}
+
+function NowUriBridge() {
+  const now = useNow();
+  (window as any).__dalgaNowUri = now.item?.uri;
+  return null;
+}
+
+export function App() {
+  const [booted, setBooted] = useState(false);
+  const route = useStore(ui, (s) => s.route);
+  const st = useStore(settings, (s) => ({ theme: s.theme, panel: s.rightPanel, crt: s.crtLines, scale: s.uiScale, motion: s.motion }));
+  useShortcuts();
+
+  useEffect(() => {
+    (async () => {
+      await loadSettings();
+      initSoloistEvents();
+      initPlayer();
+      initHistory();
+      startEnergyLoop();
+      loadKaset();
+      let loggedIn = false;
+      try {
+        const auth = await invoke<{ logged_in: boolean }>("auth_status");
+        loggedIn = auth.logged_in;
+      } catch {}
+      const s = settings.get();
+      if (!loggedIn && !s.setupDone) {
+        replaceRoute({ page: "setup" });
+      } else {
+        try {
+          const last = JSON.parse(s.lastRoute) as Route;
+          if (last && typeof last === "object" && last.page) replaceRoute(last);
+        } catch {
+          replaceRoute({ page: "home" });
+        }
+        if (loggedIn) {
+          loadLibrary();
+          try {
+            const sol = await invoke<{ installed: boolean; has_key: boolean }>("soloist_status");
+            if (sol.installed && sol.has_key) ensureSoloist().catch(() => {});
+          } catch {}
+        }
+      }
+      setBooted(true);
+    })();
+  }, []);
+
+  // Sayfa değişince kaydırmayı geri yükle
+  useEffect(() => {
+    const el = document.querySelector(".main-scroll");
+    if (!el) return;
+    const y = ui.get().scrollMemory[routeKey(route)] ?? 0;
+    requestAnimationFrame(() => (el.scrollTop = y));
+  }, [route]);
+
+  const theme = themeById(st.theme);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme.id;
+    document.documentElement.classList.toggle("light", !!theme.light);
+    document.documentElement.classList.toggle("crt", st.crt);
+    document.documentElement.classList.toggle("no-motion", !st.motion);
+    document.documentElement.style.setProperty("--ui-scale", String(st.scale));
+    (document.body.style as any).zoom = String(st.scale);
+  }, [theme.id, st.crt, st.scale, st.motion]);
+
+  if (!booted) {
+    return (
+      <div class="boot">
+        <span class="brand-word big">DALGA</span>
+        <span class="lcd blink">AÇILIYOR…</span>
+      </div>
+    );
+  }
+
+  if (route.page === "setup") {
+    return (
+      <>
+        {theme.animated ? <WaveBackground /> : null}
+        <SetupPage />
+        <Toasts />
+      </>
+    );
+  }
+
+  return (
+    <div class={`app ${st.panel ? "with-right" : ""}`}>
+      {theme.animated ? <WaveBackground /> : null}
+      <NowUriBridge />
+      <Sidebar />
+      <TopBar />
+      <main class="main panel">
+        <div class="main-scroll" key={route.page === "search" ? "search" : routeKey(route)}>
+          <div class="page-anim">
+            <Page route={route} />
+          </div>
+        </div>
+      </main>
+      {st.panel ? <RightPanel /> : null}
+      <PlayerBar />
+      <ContextMenu />
+      <Dialogs />
+      <CommandPalette />
+      <Toasts />
+    </div>
+  );
+}
+
+export { go };

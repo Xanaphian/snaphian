@@ -1,0 +1,131 @@
+// Sayfa gezintisi, bildirimler ve diyaloglar.
+import { createStore } from "./store";
+import { setSetting } from "./settings";
+
+export type Route =
+  | { page: "home" }
+  | { page: "search"; q?: string }
+  | { page: "library"; tab?: string }
+  | { page: "liked" }
+  | { page: "playlist"; id: string }
+  | { page: "album"; id: string }
+  | { page: "artist"; id: string }
+  | { page: "show"; id: string }
+  | { page: "queue" }
+  | { page: "lyrics" }
+  | { page: "kaset"; tape?: string }
+  | { page: "stats" }
+  | { page: "settings"; tab?: string }
+  | { page: "setup" };
+
+export interface Toast {
+  id: number;
+  text: string;
+  kind: "info" | "error" | "ok";
+  action?: { label: string; run: () => void };
+}
+
+interface UiState {
+  route: Route;
+  back: Route[];
+  forward: Route[];
+  toasts: Toast[];
+  palette: boolean;
+  dialog: null | { kind: "addToPlaylist"; uris: string[] } | { kind: "newPlaylist"; uris?: string[] } | { kind: "editPlaylist"; id: string } | { kind: "sleep" } | { kind: "about" } | { kind: "confirm"; text: string; ok: string; danger?: boolean; done: (v: boolean) => void } | { kind: "prompt"; title: string; value: string; done: (v: string | null) => void };
+  menu: null | { x: number; y: number; items: MenuItem[] };
+  scrollMemory: Record<string, number>;
+}
+
+export interface MenuItem {
+  label: string;
+  run?: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+  sep?: boolean;
+}
+
+export const ui = createStore<UiState>({
+  route: { page: "home" },
+  back: [],
+  forward: [],
+  toasts: [],
+  palette: false,
+  dialog: null,
+  menu: null,
+  scrollMemory: {},
+});
+
+export const routeKey = (r: Route) => JSON.stringify(r);
+
+const persistable = (r: Route) => !["setup", "search"].includes(r.page);
+
+export function go(route: Route) {
+  const cur = ui.get().route;
+  if (routeKey(cur) === routeKey(route)) return;
+  rememberScroll();
+  ui.set((s) => ({ route, back: [...s.back.slice(-50), cur], forward: [] }));
+  if (persistable(route)) setSetting("lastRoute", routeKey(route));
+}
+
+export function replaceRoute(route: Route) {
+  ui.set({ route });
+}
+
+export function goBack() {
+  const s = ui.get();
+  const prev = s.back[s.back.length - 1];
+  if (!prev) return;
+  rememberScroll();
+  ui.set({ route: prev, back: s.back.slice(0, -1), forward: [s.route, ...s.forward] });
+}
+
+export function goForward() {
+  const s = ui.get();
+  const next = s.forward[0];
+  if (!next) return;
+  rememberScroll();
+  ui.set({ route: next, forward: s.forward.slice(1), back: [...s.back, s.route] });
+}
+
+function rememberScroll() {
+  const el = document.querySelector(".main-scroll");
+  if (!el) return;
+  const key = routeKey(ui.get().route);
+  ui.set((s) => ({ scrollMemory: { ...s.scrollMemory, [key]: el.scrollTop } }));
+}
+
+let toastId = 0;
+export function toast(text: string, kind: Toast["kind"] = "info", action?: Toast["action"], ms = 4200) {
+  const id = ++toastId;
+  ui.set((s) => ({ toasts: [...s.toasts.slice(-3), { id, text, kind, action }] }));
+  window.setTimeout(() => ui.set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), action ? ms + 3000 : ms);
+}
+
+export function errText(e: unknown): string {
+  if (e && typeof e === "object" && "message" in e) return String((e as any).message);
+  return String(e);
+}
+
+export function toastError(e: unknown, prefix = "") {
+  toast((prefix ? prefix + ": " : "") + errText(e).toLocaleUpperCase("tr-TR").slice(0, 160), "error");
+}
+
+export function openMenu(e: MouseEvent, items: MenuItem[]) {
+  e.preventDefault();
+  e.stopPropagation();
+  ui.set({ menu: { x: e.clientX, y: e.clientY, items } });
+}
+
+export function closeMenu() {
+  ui.set({ menu: null });
+}
+
+/** Uygulama içi onay penceresi (tarayıcının confirm()'i yerine). */
+export function askConfirm(text: string, ok = "TAMAM", danger = false): Promise<boolean> {
+  return new Promise((resolve) => ui.set({ dialog: { kind: "confirm", text, ok, danger, done: resolve } }));
+}
+
+/** Uygulama içi metin sorusu (prompt() yerine). Vazgeçilirse null. */
+export function askText(title: string, value = ""): Promise<string | null> {
+  return new Promise((resolve) => ui.set({ dialog: { kind: "prompt", title, value, done: resolve } }));
+}

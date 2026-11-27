@@ -1,0 +1,75 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Dalga",
+  "version": "0.1.0",
+  "identifier": "com.dalga.player",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Dalga",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 940,
+        "minHeight": 600,
+        "center": true,
+        "decorations": true,
+        "dragDropEnabled": true,
+        "backgroundColor": "#15100c"
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "connect-src": "'self' ipc: http://ipc.localhost ws://127.0.0.1:* https://api.spotify.com https://lrclib.net",
+        "img-src": "'self' asset: http://asset.localhost https://*.scdn.co https://*.spotifycdn.com https://*.spotify.com https://*.fbsbx.com https://*.fbcdn.net data: blob:",
+        "media-src": "'self' asset: http://asset.localhost blob:",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self' data:",
+        "script-src": "'self'"
+      },
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["**"]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "publisher": "Dalga",
+    "category": "Music",
+    "shortDescription": "Retro hi-fi Spotify istemcisi",
+    "longDescription": "Spotify hesabınla çalışan, retro hi-fi görünümlü masaüstü müzik çalar. Ses Spotify'ın resmi Soloist motoruyla çalınır.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Turkish", "English"],
+        "displayLanguageSelector": false
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI1OTk0QjhFMjU4NkM5M0YKUldRL3lZWWxqa3VadGU0RGpUSDdvcEdqTkxkL3lQWG9rb21SSHhPZWFzOUFnbUFLL1RCMWVWZTIK",
+      "endpoints": ["https://github.com/Xanaphian/dalga/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

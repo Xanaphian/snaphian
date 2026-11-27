@@ -1,0 +1,73 @@
+// Kalıcı arayüz ayarları (Rust tarafında settings.json'a yazılır).
+import { createStore } from "./store";
+import { invoke } from "./tauri";
+
+export type FxMode = "off" | "plak" | "kaset" | "radyo" | "salon" | "bas" | "lofi";
+
+export interface Settings {
+  theme: string;
+  deviceName: string;
+  volume: number; // 0..100 (Spotify ve kaset ortak)
+  fxMode: FxMode;
+  fxAmount: number; // 0..1
+  rightPanel: boolean;
+  discordAppId: string;
+  discordEnabled: boolean;
+  notifySong: boolean;
+  motion: boolean;
+  lastRoute: string;
+  setupDone: boolean;
+  crtLines: boolean;
+  uiScale: number;
+  recentSearches: string[];
+  kasetRepeat: "off" | "all" | "one";
+  kasetShuffle: boolean;
+}
+
+export const defaults: Settings = {
+  theme: "ceviz",
+  deviceName: "Dalga",
+  volume: 70,
+  fxMode: "off",
+  fxAmount: 0.5,
+  rightPanel: true,
+  discordAppId: "",
+  discordEnabled: false,
+  notifySong: false,
+  motion: true,
+  lastRoute: "home",
+  setupDone: false,
+  crtLines: true,
+  uiScale: 1,
+  recentSearches: [],
+  kasetRepeat: "off",
+  kasetShuffle: false,
+};
+
+export const settings = createStore<Settings>({ ...defaults });
+let loaded = false;
+let saveTimer: number | undefined;
+let pending: Partial<Settings> = {};
+
+export async function loadSettings() {
+  try {
+    const raw = await invoke<Partial<Settings>>("settings_get");
+    settings.set({ ...defaults, ...(raw ?? {}) });
+  } catch {
+    settings.set({ ...defaults });
+  }
+  loaded = true;
+}
+
+/** Ayarı hemen uygula, diske 400 ms sonra toplu yaz. */
+export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+  settings.set({ [key]: value } as Partial<Settings>);
+  if (!loaded) return;
+  pending[key] = value;
+  clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    const patch = pending;
+    pending = {};
+    invoke("settings_set", { patch }).catch(() => {});
+  }, 400);
+}

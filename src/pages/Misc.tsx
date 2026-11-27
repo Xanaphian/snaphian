@@ -1,0 +1,379 @@
+// Kitaplık, sıra, sözler ve istatistik sayfaları.
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { bestImage, idFromUri, sp } from "../lib/spotify";
+import type { AlbumRef, Artist, Show, Track } from "../lib/types";
+import { Card, Cover, Empty, ErrorBox, SkeletonGrid, useAsync } from "../components/common";
+import { TrackList } from "../components/TrackList";
+import { go, openMenu, ui } from "../lib/ui";
+import { playSpotify, positionNow, useNow, seek } from "../lib/player";
+import { useStore } from "../lib/store";
+import { library, loadLibrary } from "../lib/library";
+import { soloist, send } from "../lib/soloist";
+import { kaset } from "../lib/kaset";
+import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
+import { fmtTime, upper } from "../lib/format";
+import { history } from "../lib/history";
+import { Icon } from "../components/Icon";
+
+// ---------------- Kitaplık ----------------
+
+type LibTab = "playlists" | "albums" | "artists" | "shows";
+
+export function LibraryPage({ tab: initial }: { tab?: string }) {
+  const [tab, setTab] = useState<LibTab>((initial as LibTab) || "playlists");
+  const [filter, setFilter] = useState("");
+  const [sort, setSort] = useState<"recent" | "name">("recent");
+  const pls = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded, me: s.me }));
+  const albums = useAsync(async () => {
+    if (tab !== "albums") return [] as AlbumRef[];
+    const out: AlbumRef[] = [];
+    for (let off = 0; off < 1000; off += 50) {
+      const p = await sp.savedAlbums(off);
+      out.push(...p.items);
+      if (!p.next) break;
+    }
+    return out;
+  }, [tab]);
+  const artists = useAsync(() => (tab === "artists" ? sp.followedArtists() : Promise.resolve([] as Artist[])), [tab]);
+  const shows = useAsync(async () => (tab === "shows" ? (await sp.savedShows()).items : ([] as Show[])), [tab]);
+  const n = filter.trim().toLocaleLowerCase("tr-TR");
+  const match = (s: string) => !n || s.toLocaleLowerCase("tr-TR").includes(n);
+  const order = <T extends { name: string }>(list: T[]) => (sort === "name" ? [...list].sort((a, b) => a.name.localeCompare(b.name, "tr")) : list);
+  return (
+    <div class="page">
+      <h1 class="page-title">KİTAPLIK</h1>
+      <div class="tabs">
+        {(
+          [
+            ["playlists", "LİSTELER"],
+            ["albums", "ALBÜMLER"],
+            ["artists", "SANATÇILAR"],
+            ["shows", "PODCAST"],
+          ] as [LibTab, string][]
+        ).map(([id, l]) => (
+          <button key={id} class={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
+            {l}
+          </button>
+        ))}
+        <span class="grow" />
+        <input class="input sm" placeholder="Süz…" value={filter} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />
+        <select class="input sm" value={sort} onChange={(e) => setSort((e.target as HTMLSelectElement).value as any)}>
+          <option value="recent">SON EKLENEN</option>
+          <option value="name">A → Z</option>
+        </select>
+      </div>
+      {tab === "playlists" ? (
+        <>
+          <div class="row gap">
+            <button class="btn" onClick={() => ui.set({ dialog: { kind: "newPlaylist" } })}>
+              <Icon name="plus" /> YENİ LİSTE
+            </button>
+            <button class="btn" onClick={() => loadLibrary(true)}>
+              <Icon name="refresh" /> YENİLE
+            </button>
+          </div>
+          <div class="grid wrap">
+            <Card img={undefined} title="Beğenilen Şarkılar" sub="LİSTE" onOpen={() => go({ page: "liked" })} />
+            {order(pls.playlists.filter((p) => match(p.name))).map((p) => (
+              <Card
+                key={p.id}
+                img={bestImage(p.images)}
+                title={p.name}
+                sub={`${p.owner.id === pls.me?.id ? "SEN" : p.owner.display_name ?? ""}${p.total ? " · " + p.total : ""}`}
+                onOpen={() => go({ page: "playlist", id: p.id })}
+                onPlay={() => playSpotify({ contextUri: p.uri })}
+                onContext={(e) =>
+                  openMenu(e, [
+                    { label: "AÇ", run: () => go({ page: "playlist", id: p.id }) },
+                    { label: "ÇAL", run: () => playSpotify({ contextUri: p.uri }) },
+                    ...(p.owner.id === pls.me?.id ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist" as const, id: p.id } }) }] : []),
+                  ])
+                }
+              />
+            ))}
+          </div>
+          {!pls.loaded ? <SkeletonGrid /> : null}
+        </>
+      ) : null}
+      {tab === "albums" ? (
+        albums.error ? (
+          <ErrorBox error={albums.error} retry={albums.reload} />
+        ) : albums.loading ? (
+          <SkeletonGrid />
+        ) : (albums.data ?? []).length === 0 ? (
+          <Empty title="KAYDEDİLMİŞ ALBÜM YOK" />
+        ) : (
+          <div class="grid wrap">
+            {order((albums.data ?? []).filter((a) => match(a.name + " " + (a.artists?.map((x) => x.name).join(" ") ?? "")))).map((a) => (
+              <Card key={a.id} img={bestImage(a.images)} title={a.name} sub={a.artists?.map((x) => x.name).join(", ")} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+            ))}
+          </div>
+        )
+      ) : null}
+      {tab === "artists" ? (
+        artists.error ? (
+          <ErrorBox error={artists.error} retry={artists.reload} />
+        ) : artists.loading ? (
+          <SkeletonGrid />
+        ) : (artists.data ?? []).length === 0 ? (
+          <Empty title="TAKİP ETTİĞİN SANATÇI YOK" />
+        ) : (
+          <div class="grid wrap">
+            {order((artists.data ?? []).filter((a) => match(a.name))).map((a) => (
+              <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="SANATÇI" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+            ))}
+          </div>
+        )
+      ) : null}
+      {tab === "shows" ? (
+        shows.error ? (
+          <ErrorBox error={shows.error} retry={shows.reload} />
+        ) : shows.loading ? (
+          <SkeletonGrid />
+        ) : (shows.data ?? []).length === 0 ? (
+          <Empty title="TAKİP ETTİĞİN PODCAST YOK" />
+        ) : (
+          <div class="grid wrap">
+            {order((shows.data ?? []).filter((s) => match(s.name))).map((s) => (
+              <Card key={s.id} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "PODCAST"} onOpen={() => go({ page: "show", id: s.id })} />
+            ))}
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+// ---------------- Sıra ----------------
+
+export function QueuePage() {
+  const now = useNow();
+  const s = useStore(soloist, (x) => ({ upcoming: x.upcoming, previous: x.previous, connected: x.connected, ctx: x.contextName }));
+  const k = useStore(kaset, (x) => ({ queue: x.queue, index: x.index, lib: x.library }));
+  useEffect(() => {
+    send("get_queue", { limit: 0 });
+  }, []);
+  if (now.source === "kaset") {
+    const items = k.queue.map((id) => k.lib.tracks.find((t) => t.id === id)).filter(Boolean);
+    return (
+      <div class="page">
+        <h1 class="page-title">SIRA · KASET</h1>
+        <div class="queue-list">
+          {items.map((t, i) => (
+            <div key={t!.id + i} class={`q-row ${i === k.index ? "now" : i < k.index ? "past" : ""}`}>
+              <span class="lcd n">{String(i + 1).padStart(2, "0")}</span>
+              <div class="tt">
+                <span class="t-name">{t!.title}</span>
+                <span class="t-artist">{t!.artist}</span>
+              </div>
+              <span class="lcd">{fmtTime(t!.duration_ms)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  const row = (q: { uid: string; source: string; item: any }, i: number, past = false) => (
+    <div key={q.uid + i} class={`q-row ${past ? "past" : ""}`}>
+      <Cover src={q.item.cover} size={40} label={q.item.name} />
+      <div class="tt">
+        <span class="t-name">{q.item.name}</span>
+        <span class="t-artist">{q.item.artists.map((a: any) => a.name).join(", ")}</span>
+      </div>
+      <span class="badge src">{q.source === "queue" ? "SIRAYA EKLENDİ" : q.source === "autoplay" ? "OTOMATİK" : "LİSTE"}</span>
+      <span class="lcd">{fmtTime(q.item.durationMs)}</span>
+    </div>
+  );
+  return (
+    <div class="page">
+      <h1 class="page-title">SIRA</h1>
+      {!s.connected ? <Empty title="SES MOTORU BAĞLI DEĞİL">Bir şarkı çalınca sıra burada görünür.</Empty> : null}
+      {now.item ? (
+        <>
+          <h2 class="sub-title">ŞİMDİ ÇALIYOR{s.ctx ? ` · ${upper(s.ctx)}` : ""}</h2>
+          <div class="q-row now">
+            <Cover src={now.item.cover} size={48} label={now.item.name} />
+            <div class="tt">
+              <span class="t-name">{now.item.name}</span>
+              <span class="t-artist">{now.item.artists.map((a) => a.name).join(", ")}</span>
+            </div>
+            <span class="lcd">{fmtTime(now.item.durationMs)}</span>
+          </div>
+        </>
+      ) : null}
+      <h2 class="sub-title">SIRADAKİLER</h2>
+      <div class="queue-list">
+        {s.upcoming.length ? s.upcoming.map((q, i) => row(q, i)) : <div class="dim pad">SIRADA ŞARKI YOK</div>}
+      </div>
+      {s.previous.length ? (
+        <>
+          <h2 class="sub-title">ÖNCEKİLER</h2>
+          <div class="queue-list">{s.previous.slice(0, 15).map((q, i) => row(q, i, true))}</div>
+        </>
+      ) : null}
+      <p class="note">Spotify Soloist sıraya yalnızca sona ekleme yapabiliyor; sıra içinde yer değiştirme şimdilik desteklenmiyor.</p>
+    </div>
+  );
+}
+
+// ---------------- Sözler ----------------
+
+export function LyricsPage() {
+  const now = useNow();
+  const [lyr, setLyr] = useState<Lyrics | null | undefined>(undefined);
+  const [idx, setIdx] = useState(-1);
+  const box = useRef<HTMLDivElement>(null);
+  const userScroll = useRef(0);
+  useEffect(() => {
+    setLyr(undefined);
+    setIdx(-1);
+    if (!now.item) return;
+    let alive = true;
+    getLyrics(now.item.name, now.item.artists[0]?.name ?? "", now.item.album?.name ?? "", now.item.durationMs).then((l) => alive && setLyr(l));
+    return () => {
+      alive = false;
+    };
+  }, [now.item?.uri, now.item?.name]);
+  useEffect(() => {
+    if (!lyr?.synced) return;
+    const t = setInterval(() => setIdx(lineIndex(lyr.synced!, positionNow())), 200);
+    return () => clearInterval(t);
+  }, [lyr]);
+  useEffect(() => {
+    if (Date.now() - userScroll.current < 4000) return;
+    const el = box.current?.querySelector(`[data-l="${idx}"]`) as HTMLElement | null;
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [idx]);
+  if (!now.item) return <div class="page"><Empty icon="lyrics" title="ŞU AN BİR ŞEY ÇALMIYOR" /></div>;
+  return (
+    <div class="page lyrics-page">
+      <div class="lyr-head">
+        <Cover src={now.item.cover} size={72} label={now.item.name} />
+        <div>
+          <div class="lyr-title">{now.item.name}</div>
+          <div class="dim">{now.item.artists.map((a) => a.name).join(", ")}</div>
+        </div>
+      </div>
+      <div class="lyr-body" ref={box} onWheel={() => (userScroll.current = Date.now())}>
+        {lyr === undefined ? <div class="dim">SÖZLER ARANIYOR…</div> : null}
+        {lyr === null ? (
+          <Empty icon="lyrics" title="SÖZ BULUNAMADI">
+            Sözler LRCLIB'den geliyor; bu şarkı orada yok.
+          </Empty>
+        ) : null}
+        {lyr?.instrumental ? <div class="lyr-line cur">♪ ENSTRÜMANTAL ♪</div> : null}
+        {lyr?.synced?.length
+          ? lyr.synced.map((l, i) => (
+              <div key={i} data-l={i} class={`lyr-line ${i === idx ? "cur" : i < idx ? "past" : ""}`} onClick={() => seek(l.ms)} title="Bu satıra atla">
+                {l.text || "♪"}
+              </div>
+            ))
+          : lyr?.plain
+            ? lyr.plain.split("\n").map((l, i) => (
+                <div key={i} class="lyr-line plain">
+                  {l || " "}
+                </div>
+              ))
+            : null}
+      </div>
+      <div class="fine">SÖZLER: LRCLIB.NET</div>
+    </div>
+  );
+}
+
+// ---------------- İstatistik ----------------
+
+export function StatsPage() {
+  const [range, setRange] = useState<"short_term" | "medium_term" | "long_term">("short_term");
+  const top = useAsync(() => Promise.all([sp.topTracks(range), sp.topArtists(range)]), [range]);
+  const local = useMemo(() => history(), []);
+  const days = useMemo(() => {
+    const out: { label: string; min: number }[] = [];
+    for (let d = 13; d >= 0; d--) {
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - d);
+      const end = start.getTime() + 86400000;
+      const ms = local.filter((p) => p.at >= start.getTime() && p.at < end).reduce((s, p) => s + p.ms, 0);
+      out.push({ label: start.toLocaleDateString("tr-TR", { day: "numeric", month: "short" }), min: Math.round(ms / 60000) });
+    }
+    return out;
+  }, [local]);
+  const max = Math.max(1, ...days.map((d) => d.min));
+  const totalMin = days.reduce((s, d) => s + d.min, 0);
+  const topLocal = useMemo(() => {
+    const cut = Date.now() - 14 * 86400000;
+    const m = new Map<string, { name: string; artist: string; cover?: string; n: number; ms: number; uri: string }>();
+    for (const p of local.filter((x) => x.at > cut)) {
+      const e = m.get(p.uri) ?? { name: p.name, artist: p.artist, cover: p.cover, n: 0, ms: 0, uri: p.uri };
+      e.n++;
+      e.ms += p.ms;
+      m.set(p.uri, e);
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 10);
+  }, [local]);
+  return (
+    <div class="page">
+      <h1 class="page-title">İSTATİSTİK</h1>
+      <section class="panel-inset stats-chart">
+        <div class="row between">
+          <h2 class="sub-title">SON 14 GÜN · DALGA'DA</h2>
+          <span class="lcd">{totalMin} DAKİKA</span>
+        </div>
+        <div class="bars">
+          {days.map((d) => (
+            <div class="bar-col" key={d.label} title={`${d.label}: ${d.min} dk`}>
+              <div class="bar" style={{ height: `${(d.min / max) * 100}%` }} />
+              <span class="bar-l">{d.label.split(" ")[0]}</span>
+            </div>
+          ))}
+        </div>
+        {topLocal.length ? (
+          <div class="top-local">
+            {topLocal.map((t, i) => (
+              <div class="q-row" key={t.uri}>
+                <span class="lcd n">{String(i + 1).padStart(2, "0")}</span>
+                <Cover src={t.cover} size={36} label={t.name} />
+                <div class="tt">
+                  <span class="t-name">{t.name}</span>
+                  <span class="t-artist">{t.artist}</span>
+                </div>
+                <span class="lcd">{t.n}×</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div class="dim pad">HENÜZ KAYIT YOK. 30 SANİYEDEN UZUN DİNLEDİĞİN ŞARKILAR BURAYA YAZILIR.</div>
+        )}
+      </section>
+      <div class="tabs">
+        {(
+          [
+            ["short_term", "SON 4 HAFTA"],
+            ["medium_term", "SON 6 AY"],
+            ["long_term", "TÜM ZAMANLAR"],
+          ] as const
+        ).map(([id, l]) => (
+          <button key={id} class={`tab ${range === id ? "on" : ""}`} onClick={() => setRange(id)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {top.error ? <ErrorBox error={top.error} retry={top.reload} /> : null}
+      {top.data ? (
+        <>
+          <h2 class="sub-title">SPOTIFY'A GÖRE EN ÇOK DİNLEDİĞİN SANATÇILAR</h2>
+          <div class="grid wrap">
+            {top.data[1].items.slice(0, 12).map((a, i) => (
+              <Card key={a.id} round img={bestImage(a.images)} title={`${i + 1}. ${a.name}`} onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+            ))}
+          </div>
+          <h2 class="sub-title">EN ÇOK DİNLEDİĞİN ŞARKILAR</h2>
+          <TrackList tracks={top.data[0].items as Track[]} onPlay={(t) => playSpotify({ uris: top.data![0].items.map((x) => x.uri), startUri: t.uri })} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+export { idFromUri };

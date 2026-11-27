@@ -1,0 +1,424 @@
+// Tek oynatıcı yüzü: Spotify (Soloist) ve Kaset aynı düğmelerle yönetilir.
+import { createStore, useStore } from "./store";
+import { currentPosition, ensureSoloist, send, soloist, soloistErrorText, waitLoggedIn, type NowItem } from "./soloist";
+import {
+  kaset,
+  nextKaset,
+  pauseKaset,
+  prevKaset,
+  seekKaset,
+  setKasetStartHook,
+  setKasetVolume,
+  toggleKaset,
+  coverSrc,
+} from "./kaset";
+import { settings, setSetting } from "./settings";
+import { sp, SpotifyError } from "./spotify";
+import { invoke, isTauri, listen, logLine } from "./tauri";
+import { toast } from "./ui";
+
+export type Source = "spotify" | "kaset";
+
+interface PlayerState {
+  source: Source;
+  liked: Record<string, boolean>;
+  sleepAt: number | null; // ms epoch
+  sleepEndOfTrack: boolean;
+}
+
+export const player = createStore<PlayerState>({ source: "spotify", liked: {}, sleepAt: null, sleepEndOfTrack: false });
+
+export interface Now {
+  source: Source;
+  playing: boolean;
+  item: NowItem | null;
+  durationMs: number;
+}
+
+export function useNow(): Now {
+  const p = useStore(player, (s) => s.source);
+  const sp = useStore(soloist, (s) => ({ status: s.status, item: s.item }));
+  const k = useStore(kaset, (s) => ({ playing: s.playing, current: s.current, durationMs: s.durationMs }));
+  if (p === "kaset" && k.current) {
+    return {
+      source: "kaset",
+      playing: k.playing,
+      durationMs: k.durationMs || k.current.duration_ms,
+      item: {
+        uri: `kaset:${k.current.id}`,
+        name: k.current.title,
+        artists: [{ name: k.current.artist }],
+        album: k.current.album ? { name: k.current.album } : undefined,
+        cover: coverSrc(k.current),
+        durationMs: k.durationMs || k.current.duration_ms,
+        type: "kaset",
+      },
+    };
+  }
+  return { source: "spotify", playing: sp.status === "playing" || sp.status === "buffering", item: sp.item, durationMs: sp.item?.durationMs ?? 0 };
+}
+
+export function positionNow(): number {
+  return player.get().source === "kaset" ? kaset.get().positionMs : currentPosition();
+}
+
+// Kaset başlayınca Spotify'ı duraklat.
+setKasetStartHook(() => {
+  if (soloist.get().status === "playing") send("pause");
+  player.set({ source: "kaset" });
+});
+
+function useSpotify() {
+  if (player.get().source !== "spotify") {
+    pauseKaset();
+    player.set({ source: "spotify" });
+  }
+}
+
+/** Soloist'i hazırla; ilk kez eşleştirme gerekiyorsa kullanıcıya söyle. */
+async function ready(): Promise<boolean> {
+  try {
+    await ensureSoloist();
+  } catch (e) {
+    toast(soloistErrorText(e), "error");
+    return false;
+  }
+  if (soloist.get().loggedIn) return true;
+  toast("SPOTIFY UYGULAMASINDAN CİHAZ OLARAK '" + (settings.get().deviceName || "Dalga").toLocaleUpperCase("tr-TR") + "' SEÇ", "info");
+  return waitLoggedIn(60000);
+}
+
+let deviceIdCache: { id: string; at: number } | null = null;
+async function deviceId(): Promise<string | null> {
+  if (deviceIdCache && Date.now() - deviceIdCache.at < 60000) return deviceIdCache.id;
+  const name = (soloist.get().deviceName || settings.get().deviceName || "Dalga").toLowerCase();
+  try {
+    const devices: any[] = await sp.devices();
+    const d = devices.find((x) => String(x.name).toLowerCase() === name) ?? devices.find((x) => String(x.name).toLowerCase().includes(name));
+    if (d?.id) {
+      deviceIdCache = { id: d.id, at: Date.now() };
+      return d.id;
+    }
+  } catch (e) {
+    logLine(`devices failed: ${e}`);
+  }
+  return null;
+}
+
+export interface PlayRequest {
+  /** Albüm, liste, sanatçı ya da podcast URI'si. */
+  contextUri?: string;
+  /** Bağlam yoksa çalınacak URI listesi (en çok 100 gönderilir). */
+  uris?: string[];
+  /** Bağlam içinde başlanacak şarkı. */
+  startUri?: string;
+  /** Bağlam içinde başlanacak sıra (startUri yoksa). */
+  startIndex?: number;
+  positionMs?: number;
+}
+
+/**
+ * Spotify'da çal. Önce Web API ile (bağlam + başlangıç şarkısı birlikte),
+ * olmazsa Soloist'in kendi "play" komutuyla dener.
+ */
+export async function playSpotify(req: PlayRequest) {
+  if (!isTauri) {
+    useSpotify();
+    soloist.set({ status: "playing", positionAt: performance.now() });
+    return;
+  }
+  useSpotify();
+  if (!(await ready())) return;
+  const id = await deviceId();
+  if (id) {
+    try {
+      let body: any;
+      if (req.contextUri) {
+        body = { context_uri: req.contextUri };
+        if (req.startUri) body.offset = { uri: req.startUri };
+        else if (typeof req.startIndex === "number") body.offset = { position: req.startIndex };
+      } else if (req.uris?.length) {
+        let uris = req.uris;
+        let start = req.startUri ? Math.max(0, uris.indexOf(req.startUri)) : req.startIndex ?? 0;
+        if (uris.length > 100) {
+          const from = Math.max(0, Math.min(start, uris.length - 100));
+          uris = uris.slice(from, from + 100);
+          start -= from;
+        }
+        body = { uris, offset: { position: start } };
+      }
+      if (req.positionMs) body.position_ms = req.positionMs;
+      await sp.play(id, body);
+      return;
+    } catch (e) {
+      deviceIdCache = null;
+      logLine(`web api play failed: ${e}`);
+      if (e instanceof SpotifyError && e.status === 403) {
+        toast(e.message, "error");
+        return;
+      }
+    }
+  }
+  // Yedek yol: Soloist komutu (bağlamın başından ya da tek şarkı).
+  const uri = req.contextUri && !req.startUri ? req.contextUri : req.startUri ?? req.uris?.[req.startIndex ?? 0] ?? req.contextUri;
+  if (!uri) return;
+  if (!send("play", { uri })) toast("SES MOTORUNA ULAŞILAMADI", "error");
+}
+
+export async function playUri(uri: string) {
+  return playSpotify({ uris: [uri] });
+}
+
+export async function addToSpotifyQueue(uris: string[]) {
+  if (!(await ready())) return;
+  const tracks = uris.filter((u) => u.startsWith("spotify:track:") || u.startsWith("spotify:episode:"));
+  for (const u of tracks) send("add_to_queue", { uri: u });
+  toast(tracks.length === 1 ? "SIRAYA EKLENDİ" : `${tracks.length} ŞARKI SIRAYA EKLENDİ`, "ok");
+}
+
+// ---- Düğmeler ----
+
+export function togglePlay() {
+  if (player.get().source === "kaset") return toggleKaset();
+  const s = soloist.get();
+  if (!s.connected) {
+    ready().then((ok) => ok && send("play"));
+    return;
+  }
+  send(s.status === "playing" || s.status === "buffering" ? "pause" : "play");
+}
+
+export function next() {
+  if (player.get().source === "kaset") return nextKaset();
+  send("skip_next");
+}
+
+export function prev() {
+  if (player.get().source === "kaset") return prevKaset();
+  send("skip_prev");
+}
+
+export function seek(ms: number) {
+  if (player.get().source === "kaset") return seekKaset(ms);
+  ms = Math.max(0, Math.round(ms));
+  send("seek", { position_ms: ms });
+  soloist.set({ positionMs: ms, positionAt: performance.now() });
+}
+
+let volTimer: number | undefined;
+export function setVolume(v: number) {
+  v = Math.max(0, Math.min(100, Math.round(v)));
+  setSetting("volume", v);
+  setKasetVolume(v);
+  soloist.set({ volume: v });
+  clearTimeout(volTimer);
+  volTimer = window.setTimeout(() => send("set_volume", { volume: v }), 80);
+}
+
+export function toggleShuffle() {
+  if (player.get().source === "kaset") {
+    setSetting("kasetShuffle", !settings.get().kasetShuffle);
+    return;
+  }
+  send("set_shuffle", { enabled: !soloist.get().shuffle });
+}
+
+/** off → context → track → off (Soloist belgesindeki sıraya göre). */
+export function cycleRepeat() {
+  if (player.get().source === "kaset") {
+    const r = settings.get().kasetRepeat;
+    setSetting("kasetRepeat", r === "off" ? "all" : r === "all" ? "one" : "off");
+    return;
+  }
+  const r = soloist.get().repeat;
+  if (r === "off") {
+    send("set_repeat_track", { enabled: false });
+    send("set_repeat_context", { enabled: true });
+  } else if (r === "context") {
+    send("set_repeat_context", { enabled: false });
+    send("set_repeat_track", { enabled: true });
+  } else {
+    send("set_repeat_track", { enabled: false });
+    send("set_repeat_context", { enabled: false });
+  }
+}
+
+// ---- Beğeni ----
+
+export async function refreshLiked(uris: string[]) {
+  const unknown = uris.filter((u) => u.startsWith("spotify:") && !(u in player.get().liked));
+  if (unknown.length === 0) return;
+  try {
+    const flags = await sp.libraryContains(unknown);
+    player.set((s) => {
+      const liked = { ...s.liked };
+      unknown.forEach((u, i) => (liked[u] = !!flags[i]));
+      return { liked };
+    });
+  } catch {}
+}
+
+export async function setLiked(uris: string[], value: boolean) {
+  const before = { ...player.get().liked };
+  player.set((s) => {
+    const liked = { ...s.liked };
+    uris.forEach((u) => (liked[u] = value));
+    return { liked };
+  });
+  try {
+    if (value) await sp.librarySave(uris);
+    else await sp.libraryRemove(uris);
+    toast(value ? "KİTAPLIĞA EKLENDİ" : "KİTAPLIKTAN ÇIKARILDI", "ok", value ? undefined : { label: "GERİ AL", run: () => setLiked(uris, true) });
+  } catch (e) {
+    player.set({ liked: before });
+    toast(e instanceof SpotifyError ? e.message : String(e), "error");
+  }
+}
+
+// ---- Uyku zamanlayıcısı ----
+
+let sleepTimer: number | undefined;
+export function setSleep(minutes: number | "end" | null) {
+  clearTimeout(sleepTimer);
+  if (minutes === null) {
+    player.set({ sleepAt: null, sleepEndOfTrack: false });
+    return;
+  }
+  if (minutes === "end") {
+    player.set({ sleepAt: null, sleepEndOfTrack: true });
+    toast("ŞARKI BİTİNCE DURACAK", "ok");
+    return;
+  }
+  const at = Date.now() + minutes * 60000;
+  player.set({ sleepAt: at, sleepEndOfTrack: false });
+  sleepTimer = window.setTimeout(() => {
+    stopAll();
+    player.set({ sleepAt: null });
+    toast("UYKU ZAMANLAYICISI: MÜZİK DURDU", "info");
+  }, minutes * 60000);
+  toast(`${minutes} DAKİKA SONRA DURACAK`, "ok");
+}
+
+export function stopAll() {
+  pauseKaset();
+  if (soloist.get().status === "playing") send("pause");
+}
+
+// Şarkı değişince "şarkı bitince dur" ayarını uygula.
+let lastUri = "";
+soloist.sub(() => {
+  const uri = soloist.get().item?.uri ?? "";
+  if (uri && uri !== lastUri) {
+    if (lastUri && player.get().sleepEndOfTrack && player.get().source === "spotify") {
+      send("pause");
+      player.set({ sleepEndOfTrack: false });
+      toast("UYKU ZAMANLAYICISI: MÜZİK DURDU", "info");
+    }
+    lastUri = uri;
+  }
+});
+let lastKaset = "";
+kaset.sub(() => {
+  const id = kaset.get().current?.id ?? "";
+  if (id && id !== lastKaset) {
+    if (lastKaset && player.get().sleepEndOfTrack && player.get().source === "kaset") {
+      pauseKaset();
+      player.set({ sleepEndOfTrack: false });
+    }
+    lastKaset = id;
+  }
+});
+
+// ---- Discord, Windows medya kontrolleri, başlık ----
+
+let presenceTimer: number | undefined;
+let lastPresenceKey = "";
+function pushPresence() {
+  clearTimeout(presenceTimer);
+  presenceTimer = window.setTimeout(() => {
+    const st = settings.get();
+    const src = player.get().source;
+    const k = kaset.get();
+    const s = soloist.get();
+    const item = src === "kaset" && k.current
+      ? { name: k.current.title, artists: [{ name: k.current.artist }], album: k.current.album ? { name: k.current.album } : undefined, cover: undefined as string | undefined, durationMs: k.durationMs, uri: "" }
+      : s.item;
+    const playing = src === "kaset" ? k.playing : s.status === "playing";
+    const pos = positionNow();
+    const artist = item?.artists.map((a) => a.name).join(", ") ?? "";
+
+    if (item) document.title = `${playing ? "▶" : "❚❚"} ${item.name} · ${artist} — Dalga`;
+    else document.title = "Dalga";
+
+    if (!isTauri) return;
+    invoke("media_update", {
+      info: item ? { title: item.name, artist, album: item.album?.name ?? null, cover_url: item.cover ?? null, duration_ms: item.durationMs || null, position_ms: Math.round(pos), playing } : null,
+    }).catch(() => {});
+
+    if (!st.discordEnabled || !st.discordAppId) {
+      if (lastPresenceKey !== "off") invoke("discord_set", { appId: "", presence: null }).catch(() => {});
+      lastPresenceKey = "off";
+      return;
+    }
+    const key = `${item?.uri}|${item?.name}|${playing}|${Math.round(pos / 5000)}`;
+    if (key === lastPresenceKey) return;
+    lastPresenceKey = key;
+    const now = Date.now();
+    invoke("discord_set", {
+      appId: st.discordAppId,
+      presence:
+        item && playing
+          ? {
+              title: item.name,
+              artist,
+              album: item.album?.name ?? null,
+              cover_url: item.cover?.startsWith("https://") ? item.cover : null,
+              start_ms: now - pos,
+              end_ms: item.durationMs ? now - pos + item.durationMs : null,
+              url: item.uri?.startsWith("spotify:") ? `https://open.spotify.com/${item.uri.split(":")[1]}/${item.uri.split(":")[2]}` : null,
+            }
+          : null,
+    }).catch(() => {});
+  }, 400);
+}
+
+let notifiedUri = "";
+async function notifySong() {
+  const s = soloist.get();
+  if (!settings.get().notifySong || !s.item || s.item.uri === notifiedUri || s.status !== "playing") return;
+  notifiedUri = s.item.uri;
+  if (document.hasFocus()) return;
+  try {
+    if (Notification.permission === "default") await Notification.requestPermission();
+    if (Notification.permission === "granted")
+      new Notification(s.item.name, { body: s.item.artists.map((a) => a.name).join(", "), icon: s.item.cover, silent: true });
+  } catch {}
+}
+
+export function initPlayer() {
+  soloist.sub(pushPresence);
+  soloist.sub(notifySong);
+  kaset.sub(pushPresence);
+  player.sub(pushPresence);
+  settings.sub(pushPresence);
+  // Ses seviyesini Soloist'e ilk bağlantıda bildir.
+  let sentVolume = false;
+  soloist.sub(() => {
+    const s = soloist.get();
+    if (s.loggedIn && !sentVolume) {
+      sentVolume = true;
+      send("set_volume", { volume: settings.get().volume });
+    }
+    if (!s.connected) sentVolume = false;
+  });
+  setKasetVolume(settings.get().volume);
+  if (isTauri) {
+    listen<string>("media-key", (k) => {
+      if (k === "toggle") togglePlay();
+      else if (k === "play") (player.get().source === "kaset" ? !kaset.get().playing : soloist.get().status !== "playing") && togglePlay();
+      else if (k === "pause") stopAll();
+      else if (k === "next") next();
+      else if (k === "prev") prev();
+    });
+  }
+}

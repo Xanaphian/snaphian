@@ -1,0 +1,376 @@
+// Spotify Web API istemcisi (Şubat 2026 geliştirici modu kurallarına göre).
+// - Kitaplık kaydetme/silme: /me/library (URI listesi)
+// - Liste şarkıları: /playlists/{id}/items (yalnız sahibi ya da ortağı olduğun listeler)
+// - Arama: en çok 10 sonuç, sayfalar offset ile
+import { invoke, isTauri } from "./tauri";
+import type { Album, AlbumRef, Artist, ArtistRef, Img, Page, Playlist, Show, Track, User } from "./types";
+import { mockApi } from "./mock";
+
+const BASE = "https://api.spotify.com/v1";
+
+export class SpotifyError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function trMessage(status: number, raw: string): string {
+  if (status === 401) return "SPOTIFY OTURUMU GEÇERSİZ, AYARLARDAN TEKRAR GİRİŞ YAP";
+  if (status === 403) {
+    if (/premium/i.test(raw)) return "BU İŞLEM İÇİN SPOTIFY PREMIUM GEREKİYOR";
+    return "SPOTIFY BUNA İZİN VERMEDİ";
+  }
+  if (status === 404) return "BULUNAMADI";
+  if (status === 429) return "SPOTIFY ÇOK FAZLA İSTEK DEDİ, BİRAZ BEKLE";
+  if (status >= 500) return "SPOTIFY ŞU AN CEVAP VERMİYOR";
+  if (status === 0) return "İNTERNET BAĞLANTISI YOK";
+  return `SPOTIFY HATASI (${status})`;
+}
+
+async function token(force = false): Promise<string> {
+  return invoke<string>("auth_token", { force });
+}
+
+type Query = Record<string, string | number | boolean | undefined | null>;
+interface ReqOpts {
+  method?: string;
+  query?: Query;
+  body?: unknown;
+  /** GET yanıtını kısa süre önbelleğe alma. */
+  cache?: boolean;
+}
+
+const cache = new Map<string, { at: number; data: unknown }>();
+const CACHE_MS = 90_000;
+export function clearApiCache(prefix?: string) {
+  if (!prefix) cache.clear();
+  else for (const k of cache.keys()) if (k.includes(prefix)) cache.delete(k);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
+  if (!isTauri) return mockApi(path, opts) as Promise<T>;
+  const method = opts.method ?? "GET";
+  let url = path.startsWith("http") ? path : BASE + path;
+  if (opts.query) {
+    const u = new URL(url);
+    for (const [k, v] of Object.entries(opts.query)) if (v !== undefined && v !== null) u.searchParams.set(k, String(v));
+    url = u.toString();
+  }
+  const useCache = method === "GET" && opts.cache !== false;
+  if (useCache) {
+    const hit = cache.get(url);
+    if (hit && Date.now() - hit.at < CACHE_MS) return hit.data as T;
+  }
+  let tok = await token();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method,
+        headers: {
+          Authorization: `Bearer ${tok}`,
+          ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        },
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      });
+    } catch {
+      if (attempt < 2) {
+        await sleep(800);
+        continue;
+      }
+      throw new SpotifyError(0, "network", trMessage(0, ""));
+    }
+    if (res.status === 401 && attempt === 0) {
+      tok = await token(true);
+      continue;
+    }
+    if (res.status === 429 && attempt < 2) {
+      const wait = Math.min(10, Number(res.headers.get("Retry-After") ?? "2")) * 1000;
+      await sleep(wait);
+      continue;
+    }
+    if (res.status >= 500 && attempt < 1) {
+      await sleep(1000);
+      continue;
+    }
+    if (!res.ok) {
+      const raw = await res.text().catch(() => "");
+      let msg = raw;
+      try {
+        msg = JSON.parse(raw)?.error?.message ?? raw;
+      } catch {}
+      throw new SpotifyError(res.status, String(msg).slice(0, 200), trMessage(res.status, String(msg)));
+    }
+    if (method !== "GET") clearApiCache();
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : null;
+    if (useCache) cache.set(url, { at: Date.now(), data });
+    return data as T;
+  }
+  throw new SpotifyError(0, "retry", "SPOTIFY'A ULAŞILAMADI");
+}
+
+// ---- Dönüştürücüler ----
+
+export function bestImage(images: Img[] | undefined | null, min = 200): string | undefined {
+  if (!images || images.length === 0) return undefined;
+  const sorted = [...images].sort((a, b) => (a.width ?? 640) - (b.width ?? 640));
+  return (sorted.find((i) => (i.width ?? 640) >= min) ?? sorted[sorted.length - 1]).url;
+}
+
+function artistRef(a: any): ArtistRef {
+  return { id: a?.id ?? "", name: a?.name ?? "", uri: a?.uri ?? "" };
+}
+
+function albumRef(a: any): AlbumRef | undefined {
+  if (!a) return undefined;
+  return {
+    id: a.id,
+    name: a.name,
+    uri: a.uri,
+    images: a.images ?? [],
+    release_date: a.release_date,
+    album_type: a.album_type,
+    artists: (a.artists ?? []).map(artistRef),
+    total_tracks: a.total_tracks,
+  };
+}
+
+export function toTrack(t: any, extra: Partial<Track> = {}): Track | null {
+  if (!t || !t.uri) return null;
+  if (t.type === "episode") {
+    return {
+      id: t.id,
+      uri: t.uri,
+      name: t.name,
+      artists: t.show ? [{ id: t.show.id, name: t.show.name, uri: t.show.uri }] : [],
+      duration_ms: t.duration_ms ?? 0,
+      type: "episode",
+      images: t.images ?? t.show?.images ?? [],
+      show: t.show ? { id: t.show.id, name: t.show.name, uri: t.show.uri } : undefined,
+      resume_ms: t.resume_point?.resume_position_ms,
+      fully_played: t.resume_point?.fully_played,
+      release_date: t.release_date,
+      description: t.description,
+      explicit: t.explicit,
+      ...extra,
+    };
+  }
+  return {
+    id: t.id ?? t.uri,
+    uri: t.uri,
+    name: t.name ?? "",
+    artists: (t.artists ?? []).map(artistRef),
+    album: albumRef(t.album),
+    duration_ms: t.duration_ms ?? 0,
+    explicit: t.explicit,
+    type: "track",
+    playable: t.is_playable,
+    ...extra,
+  };
+}
+
+function toPlaylist(p: any): Playlist {
+  return {
+    id: p.id,
+    uri: p.uri,
+    name: p.name,
+    description: p.description,
+    images: p.images ?? [],
+    owner: { id: p.owner?.id, display_name: p.owner?.display_name },
+    public: p.public,
+    collaborative: p.collaborative,
+    // Şubat 2026: "tracks" alanı "items" oldu.
+    total: p.items?.total ?? p.tracks?.total,
+    snapshot_id: p.snapshot_id,
+  };
+}
+
+function toArtist(a: any): Artist {
+  return { id: a.id, uri: a.uri, name: a.name, images: a.images ?? [], genres: a.genres };
+}
+
+function toShow(s: any): Show {
+  return {
+    id: s.id,
+    uri: s.uri,
+    name: s.name,
+    publisher: s.publisher,
+    description: s.description,
+    images: s.images ?? [],
+    total_episodes: s.total_episodes,
+  };
+}
+
+function page<T>(raw: any, map: (x: any) => T | null): Page<T> {
+  return {
+    items: (raw?.items ?? []).map(map).filter(Boolean) as T[],
+    total: raw?.total ?? 0,
+    next: raw?.next ?? null,
+    offset: raw?.offset ?? 0,
+  };
+}
+
+// ---- Uç noktalar ----
+
+export const sp = {
+  me: () => api<User>("/me"),
+
+  myPlaylists: async (offset = 0) => page(await api<any>("/me/playlists", { query: { limit: 50, offset } }), toPlaylist),
+
+  async allMyPlaylists(max = 500): Promise<Playlist[]> {
+    const out: Playlist[] = [];
+    let offset = 0;
+    while (offset < max) {
+      const p = await sp.myPlaylists(offset);
+      out.push(...p.items);
+      if (!p.next || p.items.length === 0) break;
+      offset += 50;
+    }
+    return out;
+  },
+
+  playlist: async (id: string) => toPlaylist(await api<any>(`/playlists/${id}`, { query: { fields: undefined } })),
+
+  async playlistItems(id: string, offset = 0, limit = 100): Promise<Page<Track>> {
+    const raw = await api<any>(`/playlists/${id}/items`, { query: { limit, offset } });
+    let i = offset;
+    return page(raw, (it: any) => {
+      const pos = i++;
+      return toTrack(it?.item ?? it?.track, { added_at: it?.added_at, pos });
+    });
+  },
+
+  async album(id: string): Promise<Album> {
+    const a = await api<any>(`/albums/${id}`);
+    const ref = albumRef(a)!;
+    const tracks: Track[] = (a.tracks?.items ?? []).map((t: any) => toTrack({ ...t, album: a }));
+    let next: string | null = a.tracks?.next ?? null;
+    while (next && tracks.length < 500) {
+      const more = await api<any>(next);
+      tracks.push(...(more.items ?? []).map((t: any) => toTrack({ ...t, album: a })));
+      next = more.next;
+    }
+    return { ...ref, tracks: tracks.filter(Boolean), label: a.label, copyrights: a.copyrights };
+  },
+
+  artist: async (id: string) => toArtist(await api<any>(`/artists/${id}`)),
+
+  artistAlbums: async (id: string, groups = "album,single,compilation", offset = 0) =>
+    page(await api<any>(`/artists/${id}/albums`, { query: { include_groups: groups, limit: 50, offset } }), albumRef),
+
+  async search(q: string, types: string[], offset = 0, limit = 10) {
+    const raw = await api<any>("/search", { query: { q, type: types.join(","), limit, offset } });
+    return {
+      tracks: raw.tracks ? page(raw.tracks, (t) => toTrack(t)) : null,
+      artists: raw.artists ? page(raw.artists, (a) => (a ? toArtist(a) : null)) : null,
+      albums: raw.albums ? page(raw.albums, (a) => (a ? albumRef(a) ?? null : null)) : null,
+      playlists: raw.playlists ? page(raw.playlists, (p) => (p ? toPlaylist(p) : null)) : null,
+      shows: raw.shows ? page(raw.shows, (s) => (s ? toShow(s) : null)) : null,
+      episodes: raw.episodes ? page(raw.episodes, (e) => toTrack(e)) : null,
+    };
+  },
+
+  savedTracks: async (offset = 0, limit = 50) =>
+    page(await api<any>("/me/tracks", { query: { limit, offset } }), (it: any) => toTrack(it.track, { added_at: it.added_at })),
+
+  savedAlbums: async (offset = 0) =>
+    page(await api<any>("/me/albums", { query: { limit: 50, offset } }), (it: any) => albumRef(it.album) ?? null),
+
+  async followedArtists(): Promise<Artist[]> {
+    const out: Artist[] = [];
+    let after: string | undefined;
+    for (let i = 0; i < 10; i++) {
+      const raw = await api<any>("/me/following", { query: { type: "artist", limit: 50, after } });
+      out.push(...(raw.artists?.items ?? []).map(toArtist));
+      after = raw.artists?.cursors?.after;
+      if (!after || !raw.artists?.next) break;
+    }
+    return out;
+  },
+
+  savedShows: async (offset = 0) =>
+    page(await api<any>("/me/shows", { query: { limit: 50, offset } }), (it: any) => (it.show ? toShow(it.show) : null)),
+
+  show: async (id: string) => toShow(await api<any>(`/shows/${id}`)),
+
+  showEpisodes: async (id: string, offset = 0) =>
+    page(await api<any>(`/shows/${id}/episodes`, { query: { limit: 50, offset } }), (e: any) => toTrack({ ...e, type: "episode" })),
+
+  recentlyPlayed: async () => {
+    const raw = await api<any>("/me/player/recently-played", { query: { limit: 50 }, cache: false });
+    return (raw?.items ?? []).map((it: any) => ({ track: toTrack(it.track)!, played_at: it.played_at, context: it.context })).filter((x: any) => x.track);
+  },
+
+  topTracks: async (range = "short_term") =>
+    page(await api<any>("/me/top/tracks", { query: { limit: 50, time_range: range } }), (t) => toTrack(t)),
+
+  topArtists: async (range = "medium_term") =>
+    page(await api<any>("/me/top/artists", { query: { limit: 30, time_range: range } }), toArtist),
+
+  async libraryContains(uris: string[]): Promise<boolean[]> {
+    if (uris.length === 0) return [];
+    const out: boolean[] = [];
+    for (let i = 0; i < uris.length; i += 40) {
+      const chunk = uris.slice(i, i + 40);
+      const r = await api<boolean[]>("/me/library/contains", { query: { uris: chunk.join(",") }, cache: false });
+      out.push(...(Array.isArray(r) ? r : chunk.map(() => false)));
+    }
+    return out;
+  },
+
+  async librarySave(uris: string[]) {
+    for (let i = 0; i < uris.length; i += 40) await api("/me/library", { method: "PUT", query: { uris: uris.slice(i, i + 40).join(",") } });
+  },
+
+  async libraryRemove(uris: string[]) {
+    for (let i = 0; i < uris.length; i += 40) await api("/me/library", { method: "DELETE", query: { uris: uris.slice(i, i + 40).join(",") } });
+  },
+
+  createPlaylist: async (name: string, description = "", isPublic = false) =>
+    toPlaylist(await api<any>("/me/playlists", { method: "POST", body: { name, description, public: isPublic } })),
+
+  updatePlaylist: (id: string, body: { name?: string; description?: string; public?: boolean }) =>
+    api(`/playlists/${id}`, { method: "PUT", body }),
+
+  async addToPlaylist(id: string, uris: string[], position?: number) {
+    for (let i = 0; i < uris.length; i += 100) {
+      await api(`/playlists/${id}/items`, {
+        method: "POST",
+        body: { uris: uris.slice(i, i + 100), ...(position !== undefined ? { position: position + i } : {}) },
+      });
+    }
+  },
+
+  removeFromPlaylist: (id: string, items: { uri: string; positions?: number[] }[], snapshot_id?: string) =>
+    api(`/playlists/${id}/items`, { method: "DELETE", body: { items, ...(snapshot_id ? { snapshot_id } : {}) } }),
+
+  reorderPlaylist: (id: string, range_start: number, insert_before: number, snapshot_id?: string) =>
+    api<any>(`/playlists/${id}/items`, { method: "PUT", body: { range_start, insert_before, range_length: 1, snapshot_id } }),
+
+  devices: async () => (await api<any>("/me/player/devices", { cache: false }))?.devices ?? [],
+
+  play: (deviceId: string, body: { context_uri?: string; uris?: string[]; offset?: { uri?: string; position?: number }; position_ms?: number }) =>
+    api("/me/player/play", { method: "PUT", query: { device_id: deviceId }, body }),
+
+  queue: async () => {
+    const raw = await api<any>("/me/player/queue", { cache: false });
+    return { current: toTrack(raw?.currently_playing), queue: (raw?.queue ?? []).map((t: any) => toTrack(t)).filter(Boolean) as Track[] };
+  },
+};
+
+export function idFromUri(uri: string): string {
+  return uri.split(":").pop() ?? uri;
+}
+
+export function openLink(uri: string): string {
+  const parts = uri.split(":");
+  if (parts.length >= 3) return `https://open.spotify.com/${parts[1]}/${parts[2]}`;
+  return "https://open.spotify.com/";
+}

@@ -1,0 +1,262 @@
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { bestImage, sp } from "../lib/spotify";
+import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
+import { Card, Empty, ErrorBox, Skeleton } from "../components/common";
+import { TrackList } from "../components/TrackList";
+import { go } from "../lib/ui";
+import { playSpotify } from "../lib/player";
+import { useStore } from "../lib/store";
+import { library } from "../lib/library";
+import { settings, setSetting } from "../lib/settings";
+import { year } from "../lib/format";
+
+type Tab = "all" | "track" | "artist" | "album" | "playlist" | "show";
+const TABS: [Tab, string][] = [
+  ["all", "TÜMÜ"],
+  ["track", "ŞARKILAR"],
+  ["artist", "SANATÇILAR"],
+  ["album", "ALBÜMLER"],
+  ["playlist", "LİSTELER"],
+  ["show", "PODCAST"],
+];
+
+interface Results {
+  tracks: Track[];
+  artists: Artist[];
+  albums: AlbumRef[];
+  playlists: Playlist[];
+  shows: Show[];
+  more: Record<string, boolean>;
+}
+
+const empty = (): Results => ({ tracks: [], artists: [], albums: [], playlists: [], shows: [], more: {} });
+
+export function SearchPage({ q }: { q?: string }) {
+  const query = (q ?? "").trim();
+  const [tab, setTab] = useState<Tab>("all");
+  const [res, setRes] = useState<Results>(empty());
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const recent = useStore(settings, (s) => s.recentSearches);
+  const lib = useStore(library, (s) => s.playlists);
+
+  useEffect(() => {
+    setErr(null);
+    // Yeni sonuçlar gelene kadar eskileri ekranda tut (yazarken titremesin).
+    if (!query) {
+      setRes(empty());
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    let alive = true;
+    const t = window.setTimeout(async () => {
+      try {
+        const types = tab === "all" ? ["track", "artist", "album", "playlist", "show"] : [tab];
+        const r = await sp.search(query, types, 0, 10);
+        if (!alive) return;
+        setRes({
+          tracks: r.tracks?.items ?? [],
+          artists: r.artists?.items ?? [],
+          albums: r.albums?.items ?? [],
+          playlists: r.playlists?.items ?? [],
+          shows: r.shows?.items ?? [],
+          more: {
+            track: !!r.tracks?.next,
+            artist: !!r.artists?.next,
+            album: !!r.albums?.next,
+            playlist: !!r.playlists?.next,
+            show: !!r.shows?.next,
+          },
+        });
+        const list = [query, ...settings.get().recentSearches.filter((x) => x.toLocaleLowerCase("tr-TR") !== query.toLocaleLowerCase("tr-TR"))].slice(0, 10);
+        setSetting("recentSearches", list);
+      } catch (e) {
+        if (alive) setErr(e);
+      } finally {
+        if (alive) setLoading(false);
+      }
+    }, 350);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [query, tab]);
+
+  const loadMore = async (type: Exclude<Tab, "all">) => {
+    const key = (type + "s") as keyof Results;
+    const offset = (res[key] as unknown[]).length;
+    try {
+      const r = await sp.search(query, [type], offset, 10);
+      const page = (r as any)[type + "s"];
+      setRes((cur) => ({ ...cur, [key]: [...(cur[key] as unknown[]), ...(page?.items ?? [])], more: { ...cur.more, [type]: !!page?.next } }));
+    } catch (e) {
+      setErr(e);
+    }
+  };
+
+  // Kitaplığında eşleşen listeler
+  const libMatches = useMemo(() => {
+    if (!query) return [];
+    const n = query.toLocaleLowerCase("tr-TR");
+    return lib.filter((p) => p.name.toLocaleLowerCase("tr-TR").includes(n)).slice(0, 6);
+  }, [query, lib]);
+
+  if (!query) {
+    return (
+      <div class="page">
+        <h1 class="page-title">ARA</h1>
+        {recent.length ? (
+          <>
+            <h2 class="sub-title">SON ARAMALAR</h2>
+            <div class="chips">
+              {recent.map((r) => (
+                <button key={r} class="chip" onClick={() => go({ page: "search", q: r })}>
+                  {r}
+                </button>
+              ))}
+              <button class="chip dim" onClick={() => setSetting("recentSearches", [])}>
+                TEMİZLE
+              </button>
+            </div>
+          </>
+        ) : (
+          <Empty icon="search" title="YUKARIDAKİ KUTUYA YAZ">
+            Şarkı, sanatçı, albüm, liste ya da podcast arayabilirsin. Spotify artık aramada sayfa başına en çok 10 sonuç veriyor, fazlası için "DAHA FAZLA"ya bas.
+          </Empty>
+        )}
+      </div>
+    );
+  }
+
+  const top = res.artists[0] && res.artists[0].name.toLocaleLowerCase("tr-TR") === query.toLocaleLowerCase("tr-TR") ? res.artists[0] : null;
+  const More = ({ type }: { type: Exclude<Tab, "all"> }) =>
+    res.more[type] && tab !== "all" ? (
+      <button class="btn more" onClick={() => loadMore(type)}>
+        DAHA FAZLA
+      </button>
+    ) : null;
+
+  return (
+    <div class="page">
+      <div class="tabs">
+        {TABS.map(([id, label]) => (
+          <button key={id} class={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {err ? <ErrorBox error={err} /> : null}
+      {loading && !res.tracks.length && !res.artists.length ? <Skeleton rows={6} /> : null}
+
+      {tab === "all" && libMatches.length ? (
+        <section class="shelf">
+          <header class="shelf-head">
+            <h2>KİTAPLIĞINDA</h2>
+          </header>
+          <div class="grid">
+            {libMatches.map((p) => (
+              <Card key={p.id} img={bestImage(p.images)} title={p.name} sub="LİSTE" onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {tab === "all" && top ? (
+        <div class="top-result panel-inset" onClick={() => go({ page: "artist", id: top.id })}>
+          <img src={bestImage(top.images)} alt="" />
+          <div>
+            <div class="dim">EN İYİ SONUÇ · SANATÇI</div>
+            <div class="top-name">{top.name}</div>
+          </div>
+          <button
+            class="btn primary"
+            onClick={(e) => {
+              e.stopPropagation();
+              playSpotify({ contextUri: top.uri });
+            }}
+          >
+            ▶ ÇAL
+          </button>
+        </div>
+      ) : null}
+
+      {(tab === "all" || tab === "track") && res.tracks.length ? (
+        <section>
+          <h2 class="sub-title">ŞARKILAR</h2>
+          <TrackList tracks={tab === "all" ? res.tracks.slice(0, 6) : res.tracks} onPlay={(t) => playSpotify({ uris: res.tracks.map((x) => x.uri), startUri: t.uri })} />
+          <More type="track" />
+        </section>
+      ) : null}
+
+      {(tab === "all" || tab === "artist") && res.artists.length ? (
+        <section class="shelf">
+          <header class="shelf-head">
+            <h2>SANATÇILAR</h2>
+          </header>
+          <div class="grid">
+            {res.artists.map((a) => (
+              <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="SANATÇI" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+            ))}
+          </div>
+          <More type="artist" />
+        </section>
+      ) : null}
+
+      {(tab === "all" || tab === "album") && res.albums.length ? (
+        <section class="shelf">
+          <header class="shelf-head">
+            <h2>ALBÜMLER</h2>
+          </header>
+          <div class="grid">
+            {res.albums.map((a) => (
+              <Card
+                key={a.id}
+                img={bestImage(a.images)}
+                title={a.name}
+                sub={`${year(a.release_date)} · ${a.artists?.map((x) => x.name).join(", ") ?? ""}`}
+                onOpen={() => go({ page: "album", id: a.id })}
+                onPlay={() => playSpotify({ contextUri: a.uri })}
+              />
+            ))}
+          </div>
+          <More type="album" />
+        </section>
+      ) : null}
+
+      {(tab === "all" || tab === "playlist") && res.playlists.length ? (
+        <section class="shelf">
+          <header class="shelf-head">
+            <h2>LİSTELER</h2>
+          </header>
+          <div class="grid">
+            {res.playlists.map((p) => (
+              <Card key={p.id} img={bestImage(p.images)} title={p.name} sub={p.owner.display_name ?? ""} onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
+            ))}
+          </div>
+          <More type="playlist" />
+        </section>
+      ) : null}
+
+      {(tab === "all" || tab === "show") && res.shows.length ? (
+        <section class="shelf">
+          <header class="shelf-head">
+            <h2>PODCAST'LER</h2>
+          </header>
+          <div class="grid">
+            {res.shows.map((s) => (
+              <Card key={s.id} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? ""} onOpen={() => go({ page: "show", id: s.id })} />
+            ))}
+          </div>
+          <More type="show" />
+        </section>
+      ) : null}
+
+      {!loading && !err && !res.tracks.length && !res.artists.length && !res.albums.length && !res.playlists.length && !res.shows.length ? (
+        <Empty icon="search" title="SONUÇ YOK">
+          "{query}" için bir şey bulunamadı.
+        </Empty>
+      ) : null}
+    </div>
+  );
+}

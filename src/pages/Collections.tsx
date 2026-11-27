@@ -1,0 +1,490 @@
+// Liste, albüm, sanatçı, beğenilenler ve podcast sayfaları.
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import { bestImage, clearApiCache, openLink, sp, SpotifyError } from "../lib/spotify";
+import type { AlbumRef, Track } from "../lib/types";
+import { Card, Cover, Empty, ErrorBox, Shelf, Skeleton, useAsync } from "../components/common";
+import { TrackList } from "../components/TrackList";
+import { Icon } from "../components/Icon";
+import { go, openMenu, toast, toastError, ui } from "../lib/ui";
+import { player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue } from "../lib/player";
+import { useStore } from "../lib/store";
+import { isOwn, library, loadLibrary } from "../lib/library";
+import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
+
+function Header({
+  img,
+  kind,
+  title,
+  meta,
+  desc,
+  round,
+  children,
+}: {
+  img?: string;
+  kind: string;
+  title: string;
+  meta?: ComponentChildren;
+  desc?: string;
+  round?: boolean;
+  children?: ComponentChildren;
+}) {
+  return (
+    <header class="col-head">
+      <Cover src={img} size={180} round={round} label={title} class="col-cover" />
+      <div class="col-info">
+        <div class="col-kind">{kind}</div>
+        <h1 class={`col-title ${title.length > 28 ? "long" : ""}`}>{title}</h1>
+        {desc ? <div class="col-desc">{desc}</div> : null}
+        {meta ? <div class="col-meta">{meta}</div> : null}
+        <div class="col-actions">{children}</div>
+      </div>
+    </header>
+  );
+}
+
+type SortKey = "custom" | "title" | "artist" | "album" | "added" | "duration";
+const SORTS: [SortKey, string][] = [
+  ["custom", "ÖZEL SIRA"],
+  ["title", "BAŞLIK"],
+  ["artist", "SANATÇI"],
+  ["album", "ALBÜM"],
+  ["added", "EKLENME TARİHİ"],
+  ["duration", "SÜRE"],
+];
+
+function useFilterSort(tracks: Track[], initial: SortKey = "custom") {
+  const [filter, setFilter] = useState("");
+  const [sort, setSort] = useState<SortKey>(initial);
+  const [desc, setDesc] = useState(false);
+  const list = useMemo(() => {
+    const n = filter.trim().toLocaleLowerCase("tr-TR");
+    let out = n
+      ? tracks.filter((t) => `${t.name} ${t.artists.map((a) => a.name).join(" ")} ${t.album?.name ?? ""}`.toLocaleLowerCase("tr-TR").includes(n))
+      : tracks;
+    if (sort !== "custom") {
+      const key = (t: Track): string | number =>
+        sort === "title" ? t.name : sort === "artist" ? t.artists[0]?.name ?? "" : sort === "album" ? t.album?.name ?? "" : sort === "added" ? t.added_at ?? "" : t.duration_ms;
+      out = [...out].sort((a, b) => {
+        const ka = key(a),
+          kb = key(b);
+        const r = typeof ka === "number" ? ka - (kb as number) : String(ka).localeCompare(String(kb), "tr");
+        return desc ? -r : r;
+      });
+    } else if (desc) out = [...out].reverse();
+    return out;
+  }, [tracks, filter, sort, desc]);
+  const controls = (
+    <div class="list-tools">
+      <input class="input sm" placeholder="Listede ara…" value={filter} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />
+      <select class="input sm" value={sort} onChange={(e) => setSort((e.target as HTMLSelectElement).value as SortKey)}>
+        {SORTS.map(([k, l]) => (
+          <option key={k} value={k}>
+            {l}
+          </option>
+        ))}
+      </select>
+      <button class="icon-btn" title={desc ? "Azalan" : "Artan"} onClick={() => setDesc(!desc)}>
+        {desc ? "↓" : "↑"}
+      </button>
+    </div>
+  );
+  return { list, controls, sorted: sort !== "custom" || desc || !!filter.trim() };
+}
+
+function PlayButtons({ onPlay, onShuffle }: { onPlay: () => void; onShuffle?: () => void }) {
+  return (
+    <>
+      <button class="btn primary big" onClick={onPlay}>
+        <Icon name="play" /> ÇAL
+      </button>
+      {onShuffle ? (
+        <button class="btn" onClick={onShuffle} title="Karışık çal">
+          <Icon name="shuffle" /> KARIŞIK
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+function SaveButton({ uri }: { uri: string }) {
+  const liked = useStore(player, (s) => s.liked[uri]);
+  useEffect(() => {
+    refreshLiked([uri]);
+  }, [uri]);
+  return (
+    <button class={`btn ${liked ? "lit" : ""}`} onClick={() => setLiked([uri], !liked)} title={liked ? "Kitaplıktan çıkar" : "Kitaplığa ekle"}>
+      <Icon name={liked ? "heart" : "heartOutline"} /> {liked ? "KİTAPLIKTA" : "KAYDET"}
+    </button>
+  );
+}
+
+function shuffled<T>(a: T[]): T[] {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+}
+
+// ---------------- Çalma listesi ----------------
+
+export function PlaylistPage({ id }: { id: string }) {
+  const me = useStore(library, (s) => s.me);
+  const meta = useAsync(() => sp.playlist(id), [id]);
+  const pl = meta.data;
+  const own = isOwn(pl);
+  const [tracks, setTracks] = useState<Track[] | null>(null);
+  const [itemsErr, setItemsErr] = useState<unknown>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const loadItems = async () => {
+    setTracks(null);
+    setItemsErr(null);
+    try {
+      let all: Track[] = [];
+      let offset = 0;
+      for (let guard = 0; guard < 100; guard++) {
+        const p = await sp.playlistItems(id, offset);
+        all = [...all, ...p.items];
+        setTracks(all);
+        if (!p.next || p.items.length === 0) break;
+        offset += 100;
+        setLoadingMore(true);
+      }
+    } catch (e) {
+      setItemsErr(e);
+      setTracks([]);
+    }
+    setLoadingMore(false);
+  };
+
+  useEffect(() => {
+    if (!pl) return;
+    loadItems();
+  }, [pl?.id, me?.id]);
+
+  const { list, controls, sorted } = useFilterSort(tracks ?? []);
+
+  if (meta.error) return <div class="page"><ErrorBox error={meta.error} retry={meta.reload} /></div>;
+  if (!pl) return <div class="page"><Skeleton /></div>;
+
+  const total = (tracks ?? []).reduce((s, t) => s + t.duration_ms, 0);
+  const restricted = itemsErr instanceof SpotifyError && (itemsErr.status === 403 || itemsErr.status === 404);
+
+  const play = (t?: Track) =>
+    playSpotify(t ? { contextUri: pl.uri, ...(typeof t.pos === "number" && !sorted ? { startIndex: t.pos } : { startUri: t.uri }) } : { contextUri: pl.uri });
+
+  const remove = async (items: Track[]) => {
+    const uris = [...new Set(items.map((t) => t.uri))];
+    const before = tracks ?? [];
+    setTracks(before.filter((t) => !uris.includes(t.uri)));
+    try {
+      await sp.removeFromPlaylist(id, uris.map((uri) => ({ uri })), pl.snapshot_id);
+      clearApiCache(`/playlists/${id}`);
+      toast(`${uris.length} ŞARKI LİSTEDEN KALDIRILDI`, "ok", {
+        label: "GERİ AL",
+        run: async () => {
+          try {
+            // Eski yerlerine, küçük sıradan büyüğe ekle.
+            const back = before.filter((t) => uris.includes(t.uri)).sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
+            for (const t of back) await sp.addToPlaylist(id, [t.uri], t.pos);
+            clearApiCache(`/playlists/${id}`);
+            loadItems();
+          } catch (e) {
+            toastError(e);
+          }
+        },
+      });
+    } catch (e) {
+      setTracks(before);
+      toastError(e);
+    }
+  };
+
+  const move = async (from: number, to: number) => {
+    if (!tracks) return;
+    const before = tracks;
+    const next = [...tracks];
+    const [m] = next.splice(from, 1);
+    next.splice(to, 0, m);
+    setTracks(next.map((t, i) => ({ ...t, pos: i })));
+    try {
+      await sp.reorderPlaylist(id, from, to > from ? to + 1 : to);
+      clearApiCache(`/playlists/${id}`);
+    } catch (e) {
+      setTracks(before);
+      toastError(e);
+    }
+  };
+
+  return (
+    <div class="page">
+      <Header
+        img={bestImage(pl.images, 300)}
+        kind={pl.collaborative ? "ORTAK LİSTE" : pl.public ? "HERKESE AÇIK LİSTE" : "ÇALMA LİSTESİ"}
+        title={pl.name}
+        desc={stripHtml(pl.description)}
+        meta={
+          <>
+            <b>{pl.owner.display_name ?? pl.owner.id}</b>
+            {tracks ? ` · ${plural(tracks.length, "ŞARKI")} · ${fmtTotal(total)}` : pl.total ? ` · ${plural(pl.total, "ŞARKI")}` : ""}
+          </>
+        }
+      >
+        <PlayButtons onPlay={() => play()} onShuffle={tracks?.length ? () => playSpotify({ uris: shuffled(tracks.map((t) => t.uri)).slice(0, 100) }) : undefined} />
+        {!own ? <SaveButton uri={pl.uri} /> : null}
+        <button
+          class="icon-btn"
+          title="Daha fazla"
+          onClick={(e) =>
+            openMenu(e, [
+              ...(own ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id } }) }] : []),
+              ...(tracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", run: () => addToSpotifyQueue(tracks.map((t) => t.uri)) }] : []),
+              ...(tracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: tracks.map((t) => t.uri) } }) }] : []),
+              { label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(pl.uri)).then(() => toast("KOPYALANDI", "ok")) },
+              { label: "YENİLE", run: () => { clearApiCache(id); meta.reload(); loadLibrary(true); } },
+            ])
+          }
+        >
+          <Icon name="more" />
+        </button>
+      </Header>
+      {tracks && tracks.length > 0 ? controls : null}
+      {tracks === null ? <Skeleton /> : null}
+      {restricted ? (
+        <Empty icon="lyrics" title="ŞARKI LİSTESİ GÖRÜNTÜLENEMİYOR">
+          Spotify Şubat 2026'dan beri bir listenin şarkılarını yalnızca sahibine ve ortaklarına gösteriyor. Bu listeyi yine de çalabilirsin: yukarıdaki ÇAL düğmesine bas.
+        </Empty>
+      ) : itemsErr ? (
+        <ErrorBox error={itemsErr} retry={loadItems} />
+      ) : null}
+      {tracks && !restricted ? (
+        <TrackList
+          tracks={list}
+          showAdded
+          onPlay={(t) => play(t)}
+          onRemove={own ? remove : undefined}
+          onMove={own && !sorted && !loadingMore ? move : undefined}
+          emptyText={tracks.length ? "EŞLEŞEN ŞARKI YOK" : "LİSTE BOŞ. ŞARKILARA SAĞ TIKLAYIP 'LİSTEYE EKLE' DİYEBİLİRSİN."}
+        />
+      ) : null}
+      {loadingMore ? <div class="dim pad">DEVAMI YÜKLENİYOR…</div> : null}
+    </div>
+  );
+}
+
+// ---------------- Albüm ----------------
+
+export function AlbumPage({ id }: { id: string }) {
+  const { data: al, error, reload } = useAsync(() => sp.album(id), [id]);
+  if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
+  if (!al) return <div class="page"><Skeleton /></div>;
+  const total = al.tracks.reduce((s, t) => s + t.duration_ms, 0);
+  const kind = al.album_type === "single" ? "TEKLİ" : al.album_type === "compilation" ? "DERLEME" : "ALBÜM";
+  return (
+    <div class="page">
+      <Header
+        img={bestImage(al.images, 300)}
+        kind={kind}
+        title={al.name}
+        meta={
+          <>
+            {al.artists?.map((a, i) => (
+              <span key={a.id}>
+                {i ? ", " : ""}
+                <a onClick={() => go({ page: "artist", id: a.id })}>
+                  <b>{a.name}</b>
+                </a>
+              </span>
+            ))}
+            {` · ${year(al.release_date)} · ${plural(al.tracks.length, "ŞARKI")} · ${fmtTotal(total)}`}
+          </>
+        }
+      >
+        <PlayButtons onPlay={() => playSpotify({ contextUri: al.uri })} onShuffle={() => playSpotify({ uris: shuffled(al.tracks.map((t) => t.uri)) })} />
+        <SaveButton uri={al.uri} />
+        <button class="icon-btn" title="Daha fazla" onClick={(e) => openMenu(e, [
+          { label: "HEPSİNİ SIRAYA EKLE", run: () => addToSpotifyQueue(al.tracks.map((t) => t.uri)) },
+          { label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: al.tracks.map((t) => t.uri) } }) },
+          { label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(al.uri)).then(() => toast("KOPYALANDI", "ok")) },
+        ])}>
+          <Icon name="more" />
+        </button>
+      </Header>
+      <TrackList tracks={al.tracks} showAlbum={false} showCover={false} numbered onPlay={(t) => playSpotify({ contextUri: al.uri, startUri: t.uri })} />
+      <div class="fine">
+        {fmtDate(al.release_date)}
+        {al.copyrights?.[0] ? ` · ${al.copyrights[0].text}` : ""}
+      </div>
+    </div>
+  );
+}
+
+// ---------------- Sanatçı ----------------
+
+export function ArtistPage({ id }: { id: string }) {
+  const { data, error, reload } = useAsync(async () => {
+    const [artist, albums, singles, comps] = await Promise.all([
+      sp.artist(id),
+      sp.artistAlbums(id, "album").catch(() => ({ items: [] as AlbumRef[] })),
+      sp.artistAlbums(id, "single").catch(() => ({ items: [] as AlbumRef[] })),
+      sp.artistAlbums(id, "compilation,appears_on").catch(() => ({ items: [] as AlbumRef[] })),
+    ]);
+    return { artist, albums: albums.items, singles: singles.items, comps: comps.items };
+  }, [id]);
+  if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
+  if (!data) return <div class="page"><Skeleton /></div>;
+  const { artist } = data;
+  const grid = (list: (AlbumRef | undefined)[]) =>
+    list.filter((a): a is AlbumRef => !!a).map((a) => (
+      <Card key={a.id} img={bestImage(a.images)} title={a.name} sub={`${year(a.release_date)} · ${a.album_type === "single" ? "TEKLİ" : "ALBÜM"}`} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+    ));
+  return (
+    <div class="page">
+      <Header img={bestImage(artist.images, 300)} round kind="SANATÇI" title={artist.name} meta={artist.genres?.length ? upper(artist.genres.slice(0, 4).join(" · ")) : undefined}>
+        <PlayButtons onPlay={() => playSpotify({ contextUri: artist.uri })} />
+        <SaveButton uri={artist.uri} />
+      </Header>
+      {data.albums.length ? <Shelf title="ALBÜMLER" count={data.albums.length}>{grid(data.albums)}</Shelf> : null}
+      {data.singles.length ? <Shelf title="TEKLİLER VE EP'LER" count={data.singles.length}>{grid(data.singles)}</Shelf> : null}
+      {data.comps.length ? <Shelf title="YER ALDIĞI ALBÜMLER" count={data.comps.length}>{grid(data.comps)}</Shelf> : null}
+      {!data.albums.length && !data.singles.length ? <Empty title="ALBÜM BULUNAMADI" /> : null}
+    </div>
+  );
+}
+
+// ---------------- Beğenilen şarkılar ----------------
+
+let likedCache: { at: number; tracks: Track[]; total: number } | null = null;
+
+export function LikedPage() {
+  const me = useStore(library, (s) => s.me);
+  const [tracks, setTracks] = useState<Track[] | null>(likedCache?.tracks ?? null);
+  const [total, setTotal] = useState(likedCache?.total ?? 0);
+  const [err, setErr] = useState<unknown>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = async (force = false) => {
+    if (!force && likedCache && Date.now() - likedCache.at < 120000) return;
+    setErr(null);
+    setLoading(true);
+    try {
+      let all: Track[] = [];
+      let offset = 0;
+      for (let guard = 0; guard < 200; guard++) {
+        const p = await sp.savedTracks(offset, 50);
+        all = [...all, ...p.items];
+        setTotal(p.total);
+        setTracks(all);
+        if (!p.next || p.items.length === 0) break;
+        offset += 50;
+      }
+      likedCache = { at: Date.now(), tracks: all, total: all.length };
+      player.set((s) => {
+        const liked = { ...s.liked };
+        all.forEach((t) => (liked[t.uri] = true));
+        return { liked };
+      });
+    } catch (e) {
+      setErr(e);
+    }
+    setLoading(false);
+  };
+  useEffect(() => {
+    load();
+  }, []);
+
+  const { list, controls } = useFilterSort(tracks ?? []);
+  const play = (t?: Track) => {
+    const uris = (tracks ?? []).map((x) => x.uri);
+    if (me) playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t?.uri });
+    else playSpotify({ uris, startUri: t?.uri });
+  };
+  const remove = async (items: Track[]) => {
+    await setLiked(items.map((t) => t.uri), false);
+    setTracks((cur) => (cur ?? []).filter((t) => !items.some((x) => x.uri === t.uri)));
+    likedCache = null;
+  };
+  const dur = (tracks ?? []).reduce((s, t) => s + t.duration_ms, 0);
+  return (
+    <div class="page">
+      <Header kind="LİSTE" title="BEĞENİLEN ŞARKILAR" meta={`${plural(total || tracks?.length || 0, "ŞARKI")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
+        <PlayButtons onPlay={() => play()} onShuffle={tracks?.length ? () => playSpotify({ uris: shuffled(tracks.map((t) => t.uri)).slice(0, 100) }) : undefined} />
+        <button class="icon-btn" title="Yenile" onClick={() => load(true)}>
+          <Icon name="refresh" />
+        </button>
+      </Header>
+      {tracks?.length ? controls : null}
+      {err ? <ErrorBox error={err} retry={() => load(true)} /> : null}
+      {tracks === null ? <Skeleton /> : <TrackList tracks={list} showAdded onPlay={(t) => play(t)} onRemove={remove} emptyText="HENÜZ BEĞENDİĞİN ŞARKI YOK" />}
+    </div>
+  );
+}
+
+// ---------------- Podcast ----------------
+
+export function ShowPage({ id }: { id: string }) {
+  const { data, error, reload } = useAsync(async () => {
+    const [show, eps] = await Promise.all([sp.show(id), sp.showEpisodes(id)]);
+    return { show, eps: eps.items, next: eps.next };
+  }, [id]);
+  const [more, setMore] = useState<Track[]>([]);
+  const [hasMore, setHasMore] = useState(true);
+  useEffect(() => {
+    setMore([]);
+    setHasMore(true);
+  }, [id]);
+  if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
+  if (!data) return <div class="page"><Skeleton /></div>;
+  const eps = [...data.eps, ...more];
+  const loadMore = async () => {
+    try {
+      const p = await sp.showEpisodes(id, eps.length);
+      setMore((m) => [...m, ...p.items]);
+      setHasMore(!!p.next);
+    } catch (e) {
+      toastError(e);
+    }
+  };
+  return (
+    <div class="page">
+      <Header img={bestImage(data.show.images, 300)} kind="PODCAST" title={data.show.name} desc={stripHtml(data.show.description).slice(0, 300)} meta={data.show.publisher}>
+        <PlayButtons onPlay={() => eps[0] && playSpotify({ contextUri: data.show.uri, startUri: eps[0].uri })} />
+        <SaveButton uri={data.show.uri} />
+      </Header>
+      <div class="episodes">
+        {eps.map((e) => {
+          const pct = e.resume_ms && e.duration_ms ? Math.min(100, (e.resume_ms / e.duration_ms) * 100) : 0;
+          return (
+            <div class="episode" key={e.uri}>
+              <Cover src={bestImage(e.images, 100)} size={72} label={e.name} />
+              <div class="ep-body">
+                <div class="ep-title">{e.name}</div>
+                <div class="ep-desc">{stripHtml(e.description).slice(0, 220)}</div>
+                <div class="ep-meta">
+                  {fmtDate(e.release_date)} · {fmtTotal(e.duration_ms)}
+                  {e.fully_played ? " · DİNLENDİ" : pct ? ` · %${Math.round(pct)}` : ""}
+                </div>
+                {pct && !e.fully_played ? (
+                  <div class="ep-progress">
+                    <div style={{ width: `${pct}%` }} />
+                  </div>
+                ) : null}
+              </div>
+              <button class="key" title="Çal" onClick={() => playSpotify({ contextUri: data.show.uri, startUri: e.uri, positionMs: e.fully_played ? 0 : e.resume_ms })}>
+                <Icon name="play" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {(data.next && hasMore) ? (
+        <button class="btn more" onClick={loadMore}>
+          DAHA ESKİ BÖLÜMLER
+        </button>
+      ) : null}
+    </div>
+  );
+}

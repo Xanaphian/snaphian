@@ -1,0 +1,159 @@
+// Tarayıcı önizlemesi için sahte veri. Tauri içinde hiç kullanılmaz.
+// Arayüzü Spotify hesabı olmadan denemek ve ekran görüntüsü almak içindir.
+
+const palette = [
+  ["#ff8a3d", "#5a1e0e"],
+  ["#3dd6ff", "#0d2a4a"],
+  ["#c3ff5c", "#1f3a10"],
+  ["#ff5ca8", "#3a0f2a"],
+  ["#ffd65c", "#4a3208"],
+  ["#9b7bff", "#1d1440"],
+  ["#5cffc8", "#0b3a2e"],
+  ["#ff6a5c", "#3d0d0d"],
+];
+
+export function fakeCover(seed: number, label = ""): string {
+  const [a, b] = palette[seed % palette.length];
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='200' height='200' fill='url(#g)'/><circle cx='${60 + (seed * 37) % 80}' cy='${70 + (seed * 53) % 60}' r='${30 + (seed * 11) % 40}' fill='rgba(255,255,255,.18)'/><text x='14' y='186' font-family='monospace' font-size='22' fill='rgba(255,255,255,.85)'>${label}</text></svg>`;
+  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+
+const img = (seed: number, label = "") => [{ url: fakeCover(seed, label), width: 300, height: 300 }];
+
+const artists = [
+  "Gece Treni", "Kuzey Rüzgârı", "Mavi Kaset", "Neon Ada", "Plak Kulübü", "Yarım Ay", "Sahil Radyosu", "Eski Dostlar",
+].map((name, i) => ({ id: `ar${i}`, uri: `spotify:artist:ar${i}`, name, images: img(i + 3, name.slice(0, 2).toUpperCase()), genres: ["synthwave", "indie"] }));
+
+const songNames = [
+  "Gece Yarısı Otobanı", "Kıyıda Bekleyen", "Kaset Sesleri", "Son Vapur", "Neon Yağmur", "Uzak Şehir", "Analog Kalp",
+  "Mavi Saatler", "Radyo Dalgası", "Eski Fotoğraflar", "Işıklar Sönerken", "Ritim ve Toz", "Akşam Güneşi", "Sessiz Liman",
+  "Bant Kayması", "Hi-Fi Rüya", "Sabaha Karşı", "Uzun Yol", "Yaz Gecesi", "Kayıp Frekans",
+];
+
+const albums = Array.from({ length: 8 }, (_, i) => ({
+  id: `al${i}`,
+  uri: `spotify:album:al${i}`,
+  name: ["Gece Sürüşü", "Kaset Günleri", "Frekans", "Kıyı", "Analog", "Neon Şehir", "Uzak", "Hi-Fi"][i],
+  images: img(i, ["GS", "KG", "FR", "KI", "AN", "NŞ", "UZ", "HF"][i]),
+  release_date: `${2018 + i}-0${(i % 9) + 1}-12`,
+  album_type: i % 3 === 0 ? "single" : "album",
+  artists: [artists[i % artists.length]],
+  total_tracks: 10,
+}));
+
+const tracks = songNames.map((name, i) => ({
+  id: `tr${i}`,
+  uri: `spotify:track:tr${i}`,
+  name,
+  type: "track",
+  artists: [artists[i % artists.length]],
+  album: albums[i % albums.length],
+  duration_ms: 150000 + ((i * 37000) % 140000),
+  explicit: i % 7 === 3,
+}));
+
+const me = { id: "dinleyici", display_name: "Enes", uri: "spotify:user:dinleyici", images: [] };
+
+const playlists = [
+  "Gece Sürüşü", "Kahve ve Kaset", "Odaklan", "Yol Şarkıları", "Eski Defterler", "Pazar Sabahı", "Spor", "Yağmurlu Günler",
+].map((name, i) => ({
+  id: `pl${i}`,
+  uri: `spotify:playlist:pl${i}`,
+  name,
+  description: i === 0 ? "Şehir ışıkları arkada kalırken." : "",
+  images: img(i + 2, name.slice(0, 2).toUpperCase()),
+  owner: i < 6 ? { id: me.id, display_name: me.display_name } : { id: "spotify", display_name: "Spotify" },
+  public: i % 2 === 0,
+  collaborative: false,
+  items: { total: 20 },
+  snapshot_id: "s1",
+}));
+
+const shows = ["Gece Sohbetleri", "Kayıt Dışı", "Bilim Saati"].map((name, i) => ({
+  id: `sh${i}`,
+  uri: `spotify:show:sh${i}`,
+  name,
+  publisher: "Bağımsız",
+  description: "Haftalık bölümler.",
+  images: img(i + 5, name.slice(0, 2).toUpperCase()),
+  total_episodes: 12,
+}));
+
+const pageOf = (items: any[]) => ({ items, total: items.length, next: null, offset: 0 });
+
+export async function mockApi(path: string, opts: any): Promise<unknown> {
+  await new Promise((r) => setTimeout(r, 120));
+  const p = path.replace(/^https:\/\/api\.spotify\.com\/v1/, "");
+  if (opts?.method && opts.method !== "GET") return null;
+  if (p === "/me") return me;
+  if (p === "/me/playlists") return pageOf(playlists);
+  if (p.startsWith("/playlists/") && p.endsWith("/items")) {
+    const id = p.split("/")[2];
+    const pl = playlists.find((x) => x.id === id);
+    if (pl && pl.owner.id !== me.id) throw Object.assign(new Error("BU LİSTENİN ŞARKILARI GÖRÜNTÜLENEMİYOR"), { status: 403 });
+    return pageOf(tracks.map((t, i) => ({ item: t, added_at: `2026-11-${String((i % 27) + 1).padStart(2, "0")}T10:00:00Z` })));
+  }
+  if (p.startsWith("/playlists/")) return playlists.find((x) => x.id === p.split("/")[2]) ?? playlists[0];
+  if (p.startsWith("/albums/")) {
+    const a = albums.find((x) => x.id === p.split("/")[2]) ?? albums[0];
+    return { ...a, label: "Bağımsız", tracks: pageOf(tracks.slice(0, 10).map((t) => ({ ...t, album: undefined }))) };
+  }
+  if (p.match(/^\/artists\/[^/]+\/albums/)) return pageOf(albums);
+  if (p.startsWith("/artists/")) return artists.find((x) => x.id === p.split("/")[2]) ?? artists[0];
+  if (p === "/search") {
+    return {
+      tracks: pageOf(tracks.slice(0, 10)),
+      artists: pageOf(artists.slice(0, 6)),
+      albums: pageOf(albums.slice(0, 6)),
+      playlists: pageOf(playlists.slice(0, 6)),
+      shows: pageOf(shows),
+    };
+  }
+  if (p === "/me/tracks") return { ...pageOf(tracks.map((t) => ({ track: t, added_at: "2026-11-20T10:00:00Z" }))), total: 20 };
+  if (p === "/me/albums") return pageOf(albums.map((a) => ({ album: a })));
+  if (p === "/me/following") return { artists: { items: artists, next: null, cursors: {} } };
+  if (p === "/me/shows") return pageOf(shows.map((s) => ({ show: s })));
+  if (p.match(/^\/shows\/[^/]+\/episodes/))
+    return pageOf(
+      Array.from({ length: 8 }, (_, i) => ({
+        id: `ep${i}`,
+        uri: `spotify:episode:ep${i}`,
+        type: "episode",
+        name: `Bölüm ${40 - i}: ${songNames[i]}`,
+        duration_ms: 1800000 + i * 60000,
+        release_date: `2026-11-${String(25 - i * 3).padStart(2, "0")}`,
+        description: "Bu bölümde eski kasetleri, gece radyolarını ve şehir seslerini konuştuk.",
+        images: shows[0].images,
+        resume_point: { resume_position_ms: i === 1 ? 600000 : 0, fully_played: i > 4 },
+      })),
+    );
+  if (p.startsWith("/shows/")) return shows.find((x) => x.id === p.split("/")[2]) ?? shows[0];
+  if (p === "/me/player/recently-played") return { items: tracks.slice(3, 15).map((t) => ({ track: t, played_at: "2026-11-26T20:00:00Z" })) };
+  if (p === "/me/top/tracks") return pageOf(tracks.slice(5, 17));
+  if (p === "/me/top/artists") return pageOf(artists);
+  if (p === "/me/library/contains") return (opts?.query?.uris ?? "").split(",").map((_: string, i: number) => i % 3 === 0);
+  if (p === "/me/player/devices") return { devices: [] };
+  if (p === "/me/player/queue") return { currently_playing: tracks[2], queue: tracks.slice(3, 9) };
+  return null;
+}
+
+export const mockTracks = tracks;
+
+export const mockKaset = {
+  tracks: [
+    ["Bant 1 - Yaz", "Ev Kaydı", "Demo"],
+    ["Akustik Prova", "Ev Kaydı", "Demo"],
+    ["Gitar Solo", "Arkadaşlar", ""],
+    ["Gece Radyosu Kaydı", "Bilinmeyen sanatçı", ""],
+  ].map(([title, artist, album], i) => ({
+    id: `k${i}`,
+    path: `/muzik/${title}.mp3`,
+    title,
+    artist,
+    album,
+    duration_ms: 180000 + i * 23000,
+    cover: null,
+    added_at: 1764200000 + i,
+  })),
+  tapes: [{ id: "t1", name: "Ev Kayıtları", track_ids: ["k0", "k1"], color: "#ff8a3d" }],
+};

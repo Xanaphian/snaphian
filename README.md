@@ -1,0 +1,103 @@
+# Dalga
+
+Retro hi-fi görünümlü bir masaüstü müzik çalar. Spotify hesabınla çalışır, bilgisayarındaki ses dosyalarını da "kaset" olarak çalar.
+
+Dalga'nın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese açık geliştirici araçlarını kullanır: **Web API** (kitaplık, arama, listeler) ve **Soloist** (sesin çalındığı resmi Spotify Connect motoru). Resmi olmayan hiçbir API, ses yakalayıcı ya da YouTube aracı içermez.
+
+## Neler var
+
+- **Spotify:** ana sayfa, arama (şarkı, sanatçı, albüm, liste, podcast), kitaplık, beğenilenler, çalma listeleri (oluştur, düzenle, şarkı ekle/çıkar, sürükleyerek sırala), albüm, sanatçı ve podcast sayfaları, sıra, karışık ve tekrar, ses, ileri sarma.
+- **Kasetler:** MP3, M4A, AAC, FLAC, WAV, OGG, OPUS ve WMA dosyalarını içe aktar (dosya, klasör ya da sürükle bırak). Etiketler ve kapaklar okunur. Kendi kasetlerini (listelerini) oluştur.
+- **Kaset ses efektleri:** PLAK, KASET, RADYO, SALON, BAS+, LO-FI.
+- **Senkron şarkı sözleri** (LRCLIB), tıklayınca o satıra gider.
+- **Görselleştirici:** VU ibreleri ve spektrum. Kasetlerde gerçek sese göre çalışır. Spotify sesi Dalga'ya ulaşmadığı için orada temsili hareket eder.
+- **8 tema:** Ceviz Hi-Fi, Gece Mavisi, Fosfor, Krom, Gün Batımı, Kâğıt, Dalga (hareketli), Derin Deniz (hareketli). CRT tarama çizgileri ve arayüz boyutu ayarı da var.
+- **Dinleme istatistikleri:** son 14 gün, en çok dinlediklerin ve Spotify'ın senin için hesapladığı listeler.
+- **Diğer:** uyku zamanlayıcısı, Windows medya tuşları ve ses denetimi kutusu, Discord'da "Dinliyor" durumu, şarkı değişince bildirim, komut paleti (Ctrl+K), otomatik güncelleme.
+
+## Kurulum (yaklaşık 5 dakika)
+
+İhtiyacın olanlar: **Spotify Premium** hesabı, Windows 10/11 (64 bit) ve aynı ağda Spotify uygulaması açık bir telefon ya da bilgisayar (yalnızca ilk eşleştirme için).
+
+1. `Dalga_x.y.z_x64-setup.exe` dosyasını çalıştır. Yönetici izni istemez, kullanıcı klasörüne kurulur.
+2. Dalga açılınca kurulum sihirbazı adım adım yönlendirir:
+
+### 1. Spotify geliştirici uygulaması (Client ID)
+
+1. https://developer.spotify.com/dashboard adresine Spotify hesabınla gir ve **Create app** de.
+2. Ad ve açıklama istediğin gibi olabilir. **Redirect URI** alanına tam olarak şunu yaz:
+   `http://127.0.0.1:5589/callback`
+3. "Which API/SDKs are you planning to use?" bölümünde **Web API**'yi işaretle ve kaydet.
+4. Uygulamanın **Settings** sayfasındaki **Client ID**'yi kopyalayıp Dalga'ya yapıştır, sonra **KAYDET VE GİRİŞ YAP** de. Tarayıcıda izin verdiğinde Dalga girişi kendisi tamamlar.
+
+### 2. Ses motoru (Soloist)
+
+1. Dalga'da **İNDİR VE KUR** de. Spotify'ın resmi Soloist dosyası Spotify'ın sunucusundan indirilir. Dalga bu dosyayı kendi içinde dağıtmaz, Spotify'ın kuralı böyle.
+2. https://developer.spotify.com/dashboard/soloist adresinden bir **Soloist anahtarı** oluştur ve Dalga'ya yapıştır.
+   Bu anahtar Client ID'den farklıdır. Dalga yanlış alana yapıştırırsan uyarır.
+
+### 3. Eşleştirme (yalnızca bir kez)
+
+Telefonundaki ya da bilgisayarındaki Spotify uygulamasında bir şarkı çal, **cihaz seç** düğmesine bas ve listeden **Dalga**'yı seç. Bundan sonra Dalga kendi başına bağlanır, bu adımı tekrar yapman gerekmez.
+
+## Bilinmesi gerekenler
+
+- **5 kullanıcı sınırı:** Spotify, geliştirici modundaki her uygulamaya en çok 5 kullanıcı izin veriyor. Başkası kendi Spotify hesabıyla kullanacaksa, Client ID'nin sahibi onu panodaki **User Management** bölümüne eklemeli. Ya da herkes kendi Client ID'sini oluşturur (önerilen).
+- **Premium şart:** hem Web API'nin geliştirici modu hem de Soloist, Premium hesap istiyor.
+- **Soloist sürümleri 90 günde bir eskir.** Süresi dolunca Dalga bunu fark eder ve **Ayarlar > Ses Motoru > GÜNCELLE / YENİDEN İNDİR** ile yenisini indirmeni ister.
+- **Başkasının çalma listesi:** Spotify Şubat 2026'dan beri yalnızca senin oluşturduğun ya da ortak çalıştığın listelerin şarkılarını gösteriyor. Başkasının listesini yine çalabilirsin ama şarkı listesi görünmez.
+- **Sanatçı sayfası:** Spotify "popüler şarkılar" verisini kaldırdı. Sanatçı sayfası albüm, tekli ve yer aldığı albümleri gösterir.
+- **Efektler ve gerçek görselleştirici** yalnızca kasetlerde çalışır, çünkü Spotify sesi doğrudan hoparlöre gider.
+- **Discord durumu** için https://discord.com/developers/applications adresinden bir uygulama oluşturup **Application ID**'sini Ayarlar > Discord bölümüne yapıştırman gerekir.
+
+## Kısayollar
+
+| Tuş | İş |
+| --- | --- |
+| Boşluk | Çal / duraklat |
+| Ctrl + → / ← | Sonraki / önceki |
+| Ctrl + ↑ / ↓ | Sesi aç / kıs |
+| Ctrl + S | Çalan şarkıyı beğen |
+| Ctrl + K | Komut paleti |
+| Ctrl + L | Aramaya git |
+| Alt + ← / → | Geri / ileri |
+
+## Sorun giderme
+
+- **"Port meşgul" hatası:** 5589 numaralı portu başka bir program kullanıyor. Onu kapatıp tekrar dene.
+- **Motor başlamıyor:** Ayarlar > Ses Motoru > **SON GÜNLÜK SATIRLARI** ile kayıtlara bak. Anahtar reddedildiyse yeni anahtar oluştur. Sürüm eskidiyse güncelle.
+- **Dalga Spotify'da cihaz olarak görünmüyor:** bilgisayar ile telefon aynı Wi-Fi ağında olmalı. Windows güvenlik duvarı sorarsa Dalga'ya izin ver.
+- Kayıtlar ve veriler: `%APPDATA%\com.dalga.player` ve `%LOCALAPPDATA%\com.dalga.player`.
+
+## Geliştirme
+
+Gerekenler: Node 20+, Rust (stable) ve Windows'ta WebView2 (Windows 11'de hazır gelir).
+
+```bash
+npm install
+npm run tauri dev      # uygulamayı geliştirme modunda açar
+npm run dev            # yalnız arayüz, tarayıcıda sahte verilerle (http://localhost:1420)
+npm run build          # tür denetimi + arayüz derlemesi
+cargo test --manifest-path src-tauri/Cargo.toml
+npm run tauri build    # kurulum dosyası
+```
+
+Tarayıcı önizlemesinde `?setup` kurulum sihirbazını, `?theme=krom` gibi bir parametre de temayı açar.
+
+### Sürüm yayınlama
+
+1. `package.json` ve `src-tauri/tauri.conf.json` içindeki sürümü artır.
+2. Güncelleme imza anahtarını (`dalga-updater.key` içeriği) depo ayarlarında **Secrets > Actions > TAURI_SIGNING_PRIVATE_KEY** olarak ekle. Bu anahtar gizlidir, depoya konmaz.
+3. `git tag v0.1.1 && git push --tags`. GitHub Actions kurulum dosyasını derler ve sürüme yükler. Kurulu uygulamalar güncellemeyi `latest.json` üzerinden bulur.
+
+Depo adı `Xanaphian/dalga` değilse `src-tauri/tauri.conf.json` içindeki `plugins.updater.endpoints` adresini düzelt.
+
+### Yapı
+
+```
+src/                 Preact arayüzü
+  lib/               Spotify API, Soloist bağlantısı, kaset ses yolu, ayarlar
+  components/        düzen, şarkı listesi, görselleştirici, pencereler
+  pages/             sayfalar
+src-tauri/src/       Rust: giriş (PKCE), Soloist süreci, kaset kitaplığı, Discord, medya tuşları
+```

@@ -1,0 +1,399 @@
+// Bağlam menüsü, bildirimler, diyaloglar ve komut paleti.
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useStore } from "../lib/store";
+import { closeMenu, go, toast, toastError, ui, type Route } from "../lib/ui";
+import { library, loadLibrary, ownPlaylists } from "../lib/library";
+import { clearApiCache, sp } from "../lib/spotify";
+import { Icon } from "./Icon";
+import { Cover } from "./common";
+import { bestImage } from "../lib/spotify";
+import { player, setSleep, togglePlay, next, prev } from "../lib/player";
+import { setSetting } from "../lib/settings";
+import { THEMES } from "../lib/themes";
+
+export function ContextMenu() {
+  const menu = useStore(ui, (s) => s.menu);
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => closeMenu();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && closeMenu();
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("blur", close);
+    window.addEventListener("keydown", key);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("blur", close);
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("resize", close);
+    };
+  }, [menu]);
+  useEffect(() => {
+    if (!menu || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    setPos({ x: Math.min(menu.x, window.innerWidth - r.width - 8), y: Math.min(menu.y, window.innerHeight - r.height - 8) });
+  }, [menu]);
+  if (!menu) return null;
+  return (
+    <div class="ctx-menu panel" ref={ref} style={{ left: pos.x || menu.x, top: pos.y || menu.y }} onPointerDown={(e) => e.stopPropagation()}>
+      {menu.items.map((it, i) =>
+        it.sep ? (
+          <div class="ctx-sep" key={i} />
+        ) : (
+          <button
+            key={i}
+            class={`ctx-item ${it.danger ? "danger" : ""}`}
+            disabled={it.disabled}
+            onClick={() => {
+              closeMenu();
+              it.run?.();
+            }}
+          >
+            {it.label}
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
+export function Toasts() {
+  const toasts = useStore(ui, (s) => s.toasts);
+  return (
+    <div class="toasts" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} class={`toast ${t.kind}`}>
+          <span>{t.text}</span>
+          {t.action ? (
+            <button
+              class="btn sm"
+              onClick={() => {
+                t.action!.run();
+                ui.set((s) => ({ toasts: s.toasts.filter((x) => x.id !== t.id) }));
+              }}
+            >
+              {t.action.label}
+            </button>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Modal({ title, children, onClose }: { title: string; children: any; onClose: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
+  return (
+    <div class="modal-back" onPointerDown={onClose}>
+      <div class="modal panel" onPointerDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+        <header class="modal-head">
+          <span>{title}</span>
+          <button class="icon-btn" onClick={onClose} title="Kapat (Esc)">
+            <Icon name="close" />
+          </button>
+        </header>
+        <div class="modal-body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+const close = () => ui.set({ dialog: null });
+
+function AddToPlaylist({ uris }: { uris: string[] }) {
+  const lib = useStore(library, (s) => s.playlists);
+  const own = useMemo(() => ownPlaylists(), [lib]);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const list = own.filter((p) => p.name.toLocaleLowerCase("tr-TR").includes(q.toLocaleLowerCase("tr-TR")));
+  const add = async (id: string, name: string) => {
+    setBusy(true);
+    try {
+      await sp.addToPlaylist(id, uris);
+      clearApiCache(`/playlists/${id}`);
+      toast(`${uris.length > 1 ? uris.length + " ŞARKI " : ""}"${name.toLocaleUpperCase("tr-TR")}" LİSTESİNE EKLENDİ`, "ok");
+      close();
+    } catch (e) {
+      toastError(e);
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={uris.length > 1 ? `${uris.length} ŞARKIYI LİSTEYE EKLE` : "LİSTEYE EKLE"} onClose={close}>
+      <input class="input" autoFocus placeholder="Liste ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      <button class="pick-row new" onClick={() => ui.set({ dialog: { kind: "newPlaylist", uris } })}>
+        <Icon name="plus" /> YENİ LİSTE OLUŞTUR
+      </button>
+      <div class="pick-list">
+        {list.map((p) => (
+          <button class="pick-row" key={p.id} disabled={busy} onClick={() => add(p.id, p.name)}>
+            <Cover src={bestImage(p.images, 40)} size={32} label={p.name} />
+            <span>{p.name}</span>
+            <span class="dim">{p.total ?? ""}</span>
+          </button>
+        ))}
+        {list.length === 0 ? <div class="dim pad">DÜZENLEYEBİLECEĞİN LİSTE YOK</div> : null}
+      </div>
+    </Modal>
+  );
+}
+
+function PlaylistForm({ id, uris }: { id?: string; uris?: string[] }) {
+  const existing = useStore(library, (s) => (id ? s.playlists.find((p) => p.id === id) : undefined));
+  const [name, setName] = useState(existing?.name ?? "");
+  const [desc, setDesc] = useState(existing?.description ?? "");
+  const [pub, setPub] = useState(existing?.public ?? false);
+  const [busy, setBusy] = useState(false);
+  const save = async (e: Event) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    try {
+      if (id) {
+        await sp.updatePlaylist(id, { name: name.trim(), description: desc.trim(), public: pub });
+        toast("LİSTE GÜNCELLENDİ", "ok");
+        await loadLibrary(true);
+      } else {
+        const p = await sp.createPlaylist(name.trim(), desc.trim(), pub);
+        if (uris?.length) await sp.addToPlaylist(p.id, uris);
+        toast("LİSTE OLUŞTURULDU", "ok");
+        await loadLibrary(true);
+        go({ page: "playlist", id: p.id });
+      }
+      close();
+    } catch (err) {
+      toastError(err);
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={id ? "LİSTEYİ DÜZENLE" : "YENİ LİSTE"} onClose={close}>
+      <form class="form" onSubmit={save}>
+        <label>
+          AD
+          <input class="input" autoFocus maxLength={100} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+        </label>
+        <label>
+          AÇIKLAMA
+          <textarea class="input" rows={3} maxLength={300} value={desc} onInput={(e) => setDesc((e.target as HTMLTextAreaElement).value)} />
+        </label>
+        <label class="row">
+          <input type="checkbox" checked={pub} onChange={(e) => setPub((e.target as HTMLInputElement).checked)} /> PROFİLİMDE HERKESE AÇIK
+        </label>
+        {uris?.length ? <div class="dim">{uris.length} ŞARKI EKLENECEK</div> : null}
+        <div class="form-actions">
+          <button type="button" class="btn" onClick={close}>
+            VAZGEÇ
+          </button>
+          <button type="submit" class="btn primary" disabled={busy || !name.trim()}>
+            {busy ? "KAYDEDİLİYOR…" : id ? "KAYDET" : "OLUŞTUR"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function SleepDialog() {
+  const s = useStore(player, (x) => ({ at: x.sleepAt, end: x.sleepEndOfTrack }));
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = s.at ? Math.max(0, s.at - Date.now()) : 0;
+  return (
+    <Modal title="UYKU ZAMANLAYICISI" onClose={close}>
+      {s.at ? <div class="lcd big center">{`${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`} KALDI</div> : null}
+      {s.end ? <div class="lcd center">ŞARKI BİTİNCE DURACAK</div> : null}
+      <div class="btn-grid">
+        {[15, 30, 45, 60, 90].map((m) => (
+          <button
+            class="btn"
+            key={m}
+            onClick={() => {
+              setSleep(m);
+              close();
+            }}
+          >
+            {m} DK
+          </button>
+        ))}
+        <button
+          class="btn"
+          onClick={() => {
+            setSleep("end");
+            close();
+          }}
+        >
+          ŞARKI BİTİNCE
+        </button>
+        {s.at || s.end ? (
+          <button
+            class="btn danger"
+            onClick={() => {
+              setSleep(null);
+              close();
+            }}
+          >
+            İPTAL ET
+          </button>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}
+
+export function Dialogs() {
+  const d = useStore(ui, (s) => s.dialog);
+  if (!d) return null;
+  if (d.kind === "addToPlaylist") return <AddToPlaylist uris={d.uris} />;
+  if (d.kind === "newPlaylist") return <PlaylistForm uris={d.uris} />;
+  if (d.kind === "editPlaylist") return <PlaylistForm id={d.id} />;
+  if (d.kind === "sleep") return <SleepDialog />;
+  if (d.kind === "confirm") return <ConfirmDialog text={d.text} ok={d.ok} danger={d.danger} done={d.done} />;
+  if (d.kind === "prompt") return <PromptDialog title={d.title} value={d.value} done={d.done} />;
+  return null;
+}
+
+function ConfirmDialog({ text, ok, danger, done }: { text: string; ok: string; danger?: boolean; done: (v: boolean) => void }) {
+  const finish = (v: boolean) => {
+    ui.set({ dialog: null });
+    done(v);
+  };
+  return (
+    <Modal title="ONAY" onClose={() => finish(false)}>
+      <p class="lead" style="margin:0">{text}</p>
+      <div class="form-actions">
+        <button class="btn" onClick={() => finish(false)}>VAZGEÇ</button>
+        <button class={`btn ${danger ? "danger" : "primary"}`} autoFocus onClick={() => finish(true)}>{ok}</button>
+      </div>
+    </Modal>
+  );
+}
+
+function PromptDialog({ title, value, done }: { title: string; value: string; done: (v: string | null) => void }) {
+  const [v, setV] = useState(value);
+  const finish = (r: string | null) => {
+    ui.set({ dialog: null });
+    done(r);
+  };
+  return (
+    <Modal title={title} onClose={() => finish(null)}>
+      <form
+        class="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (v.trim()) finish(v.trim());
+        }}
+      >
+        <input class="input" autoFocus value={v} maxLength={80} onInput={(e) => setV((e.target as HTMLInputElement).value)} />
+        <div class="form-actions">
+          <button type="button" class="btn" onClick={() => finish(null)}>VAZGEÇ</button>
+          <button type="submit" class="btn primary" disabled={!v.trim()}>KAYDET</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+interface Cmd {
+  label: string;
+  hint?: string;
+  run: () => void;
+}
+
+export function CommandPalette() {
+  const open = useStore(ui, (s) => s.palette);
+  const pls = useStore(library, (s) => s.playlists);
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState(0);
+  useEffect(() => {
+    if (open) {
+      setQ("");
+      setSel(0);
+    }
+  }, [open]);
+  const cmds: Cmd[] = useMemo(() => {
+    const pages: [string, Route][] = [
+      ["ANA SAYFA", { page: "home" }],
+      ["ARA", { page: "search" }],
+      ["KİTAPLIK", { page: "library" }],
+      ["BEĞENİLEN ŞARKILAR", { page: "liked" }],
+      ["KASETLER", { page: "kaset" }],
+      ["SIRA", { page: "queue" }],
+      ["SÖZLER", { page: "lyrics" }],
+      ["İSTATİSTİK", { page: "stats" }],
+      ["AYARLAR", { page: "settings" }],
+    ];
+    return [
+      ...pages.map(([l, r]) => ({ label: l, hint: "SAYFA", run: () => go(r) })),
+      ...pls.map((p) => ({ label: p.name, hint: "LİSTE", run: () => go({ page: "playlist", id: p.id }) })),
+      ...THEMES.map((t) => ({ label: `TEMA: ${t.name}`, hint: "GÖRÜNÜM", run: () => setSetting("theme", t.id) })),
+      { label: "ÇAL / DURAKLAT", hint: "KOMUT", run: togglePlay },
+      { label: "SONRAKİ ŞARKI", hint: "KOMUT", run: next },
+      { label: "ÖNCEKİ ŞARKI", hint: "KOMUT", run: prev },
+      { label: "YENİ ÇALMA LİSTESİ", hint: "KOMUT", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
+      { label: "UYKU ZAMANLAYICISI", hint: "KOMUT", run: () => ui.set({ dialog: { kind: "sleep" } }) },
+      { label: "KİTAPLIĞI YENİLE", hint: "KOMUT", run: () => loadLibrary(true) },
+    ];
+  }, [pls]);
+  const norm = (s: string) => s.toLocaleLowerCase("tr-TR");
+  const list = useMemo(() => {
+    const n = norm(q.trim());
+    if (!n) return cmds.slice(0, 40);
+    return cmds
+      .map((c) => ({ c, i: norm(c.label).indexOf(n) }))
+      .filter((x) => x.i >= 0)
+      .sort((a, b) => a.i - b.i)
+      .slice(0, 40)
+      .map((x) => x.c);
+  }, [q, cmds]);
+  if (!open) return null;
+  const run = (c?: Cmd) => {
+    if (!c) return;
+    ui.set({ palette: false });
+    c.run();
+  };
+  return (
+    <div class="modal-back top" onPointerDown={() => ui.set({ palette: false })}>
+      <div class="palette panel" onPointerDown={(e) => e.stopPropagation()}>
+        <input
+          class="input big"
+          autoFocus
+          placeholder="Sayfa, liste, tema ya da komut…"
+          value={q}
+          onInput={(e) => {
+            setQ((e.target as HTMLInputElement).value);
+            setSel(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setSel((s) => Math.min(list.length - 1, s + 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setSel((s) => Math.max(0, s - 1));
+            } else if (e.key === "Enter") run(list[sel]);
+            else if (e.key === "Escape") ui.set({ palette: false });
+          }}
+        />
+        <div class="pal-list">
+          {list.map((c, i) => (
+            <button key={c.label + i} class={`pal-row ${i === sel ? "sel" : ""}`} onMouseEnter={() => setSel(i)} onClick={() => run(c)}>
+              <span>{c.label}</span>
+              <span class="dim">{c.hint}</span>
+            </button>
+          ))}
+          {list.length === 0 ? <div class="dim pad">SONUÇ YOK</div> : null}
+        </div>
+      </div>
+    </div>
+  );
+}

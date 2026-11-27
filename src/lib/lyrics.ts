@@ -1,0 +1,121 @@
+// Şarkı sözleri: LRCLIB (lrclib.net) açık API'si. Anahtar istemez.
+import { isTauri } from "./tauri";
+
+export interface LyricLine {
+  ms: number;
+  text: string;
+}
+
+export interface Lyrics {
+  synced: LyricLine[] | null;
+  plain: string | null;
+  instrumental: boolean;
+}
+
+const cache = new Map<string, Promise<Lyrics | null>>();
+
+export function parseLrc(lrc: string): LyricLine[] {
+  const out: LyricLine[] = [];
+  for (const raw of lrc.split(/\r?\n/)) {
+    const tags = [...raw.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
+    if (tags.length === 0) continue;
+    const text = raw.replace(/\[[^\]]*\]/g, "").trim();
+    for (const t of tags) {
+      const frac = t[3] ? Number(t[3].padEnd(3, "0").slice(0, 3)) : 0;
+      out.push({ ms: Number(t[1]) * 60000 + Number(t[2]) * 1000 + frac, text });
+    }
+  }
+  return out.sort((a, b) => a.ms - b.ms);
+}
+
+/** Şu anki satırın sırası (yoksa -1). */
+export function lineIndex(lines: LyricLine[], ms: number): number {
+  let lo = 0,
+    hi = lines.length - 1,
+    ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (lines[mid].ms <= ms + 150) {
+      ans = mid;
+      lo = mid + 1;
+    } else hi = mid - 1;
+  }
+  return ans;
+}
+
+function cleanTitle(t: string) {
+  return t
+    .replace(/\s*[-–]\s*(remaster(ed)?|live|mono|stereo|radio edit|\d{4} remaster).*$/i, "")
+    .replace(/\s*\((feat|ft|with)\.? [^)]*\)/i, "")
+    .trim();
+}
+
+async function fetchLyrics(title: string, artist: string, album: string, durationMs: number): Promise<Lyrics | null> {
+  if (!isTauri) return demoLyrics();
+  const headers = { "Lrclib-Client": "Dalga (https://github.com/Xanaphian/dalga)" };
+  const to = (r: any): Lyrics | null =>
+    r
+      ? {
+          synced: r.syncedLyrics ? parseLrc(r.syncedLyrics) : null,
+          plain: r.plainLyrics ?? null,
+          instrumental: !!r.instrumental,
+        }
+      : null;
+  const q = new URLSearchParams({ track_name: title, artist_name: artist });
+  if (album) q.set("album_name", album);
+  if (durationMs) q.set("duration", String(Math.round(durationMs / 1000)));
+  try {
+    const r = await fetch(`https://lrclib.net/api/get?${q}`, { headers });
+    if (r.ok) {
+      const got = to(await r.json());
+      if (got && (got.synced?.length || got.plain || got.instrumental)) return got;
+    }
+  } catch {}
+  // Tam eşleşme yoksa arama yap ve süresi en yakın olanı seç.
+  try {
+    const sq = new URLSearchParams({ track_name: cleanTitle(title), artist_name: artist });
+    const r = await fetch(`https://lrclib.net/api/search?${sq}`, { headers });
+    if (!r.ok) return null;
+    const list: any[] = await r.json();
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const target = durationMs / 1000;
+    list.sort((a, b) => {
+      const sa = (a.syncedLyrics ? 0 : 30) + Math.abs((a.duration ?? 0) - target);
+      const sb = (b.syncedLyrics ? 0 : 30) + Math.abs((b.duration ?? 0) - target);
+      return sa - sb;
+    });
+    const best = list[0];
+    if (target && Math.abs((best.duration ?? target) - target) > 12) return null;
+    return to(best);
+  } catch {
+    return null;
+  }
+}
+
+export function getLyrics(title: string, artist: string, album = "", durationMs = 0): Promise<Lyrics | null> {
+  const key = `${title}|${artist}|${Math.round(durationMs / 2000)}`;
+  let p = cache.get(key);
+  if (!p) {
+    p = fetchLyrics(title, artist, album, durationMs);
+    cache.set(key, p);
+    p.then((v) => {
+      if (!v) window.setTimeout(() => cache.delete(key), 60000);
+    });
+  }
+  return p;
+}
+
+function demoLyrics(): Lyrics {
+  const lines = [
+    "Şehrin ışıkları arkada kalır",
+    "Radyoda eski bir şarkı çalar",
+    "Kaset döner, bant hışırdar",
+    "Gece uzun, yol da uzar",
+    "",
+    "Dalga dalga gelir sesler",
+    "Hoparlörde eski hevesler",
+    "Bir frekans bulur kalbim",
+    "Sabaha kadar dinlerim",
+  ];
+  return { synced: lines.map((text, i) => ({ ms: i * 8000, text })), plain: lines.join("\n"), instrumental: false };
+}

@@ -1,0 +1,90 @@
+// Yerel dinleme geçmişi (istatistik sayfası için). 30 saniyeden uzun
+// dinlenen şarkılar kaydedilir; son 60 gün tutulur.
+import { soloist } from "./soloist";
+import { kaset, coverSrc } from "./kaset";
+import { player } from "./player";
+
+export interface Play {
+  uri: string;
+  name: string;
+  artist: string;
+  cover?: string;
+  at: number;
+  ms: number;
+  source: "spotify" | "kaset";
+}
+
+const KEY = "dalga-history-v1";
+const KEEP_MS = 60 * 86400000;
+
+function read(): Play[] {
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function write(list: Play[]) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(list.slice(-5000)));
+  } catch {}
+}
+
+export function history(): Play[] {
+  const cut = Date.now() - KEEP_MS;
+  return read().filter((p) => p.at > cut);
+}
+
+let cur: { key: string; play: Omit<Play, "ms" | "at">; started: number; acc: number; playing: boolean } | null = null;
+
+function flush() {
+  if (!cur) return;
+  const ms = cur.acc + (cur.playing ? Date.now() - cur.started : 0);
+  if (ms >= 30000) {
+    const list = history();
+    list.push({ ...cur.play, at: Date.now(), ms });
+    write(list);
+  }
+  cur = null;
+}
+
+function update() {
+  const src = player.get().source;
+  let key = "",
+    playing = false,
+    info: Omit<Play, "ms" | "at"> | null = null;
+  if (src === "kaset") {
+    const k = kaset.get();
+    if (k.current) {
+      key = "kaset:" + k.current.id;
+      playing = k.playing;
+      info = { uri: key, name: k.current.title, artist: k.current.artist, cover: coverSrc(k.current), source: "kaset" };
+    }
+  } else {
+    const s = soloist.get();
+    if (s.item) {
+      key = s.item.uri;
+      playing = s.status === "playing";
+      info = { uri: s.item.uri, name: s.item.name, artist: s.item.artists.map((a) => a.name).join(", "), cover: s.item.cover, source: "spotify" };
+    }
+  }
+  if (!cur || cur.key !== key) {
+    flush();
+    if (info) cur = { key, play: info, started: Date.now(), acc: 0, playing };
+    return;
+  }
+  if (cur.playing !== playing) {
+    if (cur.playing) cur.acc += Date.now() - cur.started;
+    else cur.started = Date.now();
+    cur.playing = playing;
+  }
+}
+
+export function initHistory() {
+  soloist.sub(update);
+  kaset.sub(update);
+  player.sub(update);
+  window.addEventListener("beforeunload", flush);
+}
