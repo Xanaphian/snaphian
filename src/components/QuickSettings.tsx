@@ -1,0 +1,108 @@
+import { useEffect, useRef } from "preact/hooks";
+import { Icon } from "./Icon";
+import { useStore } from "../lib/store";
+import { go, ui } from "../lib/ui";
+import { settings, setSetting, type FxMode } from "../lib/settings";
+import { THEMES } from "../lib/themes";
+import { setFx } from "../lib/kaset";
+import { soloist } from "../lib/soloist";
+import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint, themeLabel } from "./SettingBits";
+
+/** Sağ üstteki dişliden açılan hızlı ayarlar paneli. */
+export function QuickSettings() {
+  const open = useStore(ui, (s) => s.quick);
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, perf: s.perf, discord: s.discordEnabled, notify: s.notifySong }));
+  const phase = useStore(soloist, (s) => s.phase);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (ref.current?.contains(t) || t.closest(".tb-gear")) return;
+      ui.set({ quick: false });
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && ui.set({ quick: false });
+    window.addEventListener("pointerdown", away, true);
+    window.addEventListener("keydown", esc);
+    ref.current?.querySelector<HTMLElement>(".qs-theme.on")?.focus();
+    return () => {
+      window.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  if (!open) return null;
+  const all = (tab?: string) => {
+    ui.set({ quick: false });
+    go({ page: "settings", tab });
+  };
+  const engine = { off: "Kapalı", starting: "Başlıyor", waiting_pair: "Eşleşme bekliyor", ready: "Hazır", error: "Hata" }[phase];
+  return (
+    <div class="qset" ref={ref} role="dialog" aria-label="Hızlı ayarlar">
+      <div class="qs-head">
+        <span class="qs-title">Hızlı ayarlar</span>
+        <button class="icon-btn" title="Kapat (Esc)" onClick={() => ui.set({ quick: false })}>
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+
+      <div class="qs-sec">
+        <div class="qs-label">Tema</div>
+        <div class="qs-themes">
+          {THEMES.map((t) => (
+            <button key={t.id} class={`qs-theme ${st.theme === t.id ? "on" : ""}`} onClick={() => setSetting("theme", t.id)} title={themeLabel(t.name)}>
+              <span class="sw" data-theme={t.id}>
+                <span class="sw-vfd">88</span>
+              </span>
+              <span class="qs-tname">{themeLabel(t.name)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div class="qs-sec">
+        <div class="qs-label">Performans</div>
+        <Segmented value={st.perf} options={PERF_OPTS} onChange={(v) => setSetting("perf", v)} />
+        <div class="qs-hint">{perfHint(st.perf)}</div>
+      </div>
+
+      <div class="qs-sec">
+        <div class="qs-label">Kaset ses efekti</div>
+        <Segmented small value={st.fx} options={FX_OPTS} onChange={(v) => setFx(v as FxMode)} />
+      </div>
+
+      <div class="qs-sec">
+        <div class="qs-label">Arayüz boyutu</div>
+        <Segmented value={st.scale} options={SCALE_OPTS} onChange={(v) => setSetting("uiScale", v)} />
+      </div>
+
+      <div class="qs-sec qs-switches">
+        <label class="qs-sw">
+          <span>Hareketli süslemeler</span>
+          <Switch label="Hareketli süslemeler" value={st.motion} onChange={(v) => setSetting("motion", v)} />
+        </label>
+        <label class="qs-sw">
+          <span>Tarama çizgileri</span>
+          <Switch label="Tarama çizgileri" value={st.crt} onChange={(v) => setSetting("crtLines", v)} />
+        </label>
+        <label class="qs-sw">
+          <span>Discord'da göster</span>
+          <Switch label="Discord'da göster" value={st.discord} onChange={(v) => setSetting("discordEnabled", v)} />
+        </label>
+        <label class="qs-sw">
+          <span>Şarkı bildirimi</span>
+          <Switch label="Şarkı bildirimi" value={st.notify} onChange={(v) => setSetting("notifySong", v)} />
+        </label>
+      </div>
+
+      <div class="qs-foot">
+        <button class="qs-link" onClick={() => all("motor")}>
+          <span class={`led ${phase}`} />
+          Ses motoru: {engine}
+        </button>
+        <button class="btn primary sm" onClick={() => all()}>
+          Tüm ayarlar
+        </button>
+      </div>
+    </div>
+  );
+}

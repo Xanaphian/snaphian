@@ -72,6 +72,11 @@ function useShortcuts() {
         ui.set({ palette: !ui.get().palette });
         return;
       }
+      if (ctrl && e.key === ",") {
+        e.preventDefault();
+        ui.set({ quick: !ui.get().quick });
+        return;
+      }
       if (ctrl && (e.key === "l" || e.key === "L")) {
         e.preventDefault();
         const el = document.getElementById("global-search") as HTMLInputElement | null;

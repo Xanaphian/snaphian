@@ -14,6 +14,7 @@ Dalga'nın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese a�
 - **8 tema:** Ceviz Hi-Fi, Gece Mavisi, Fosfor, Krom, Gün Batımı, Kâğıt, Dalga (hareketli), Derin Deniz (hareketli). CRT tarama çizgileri ve arayüz boyutu ayarı da var.
 - **Hi-Fi görünümü (Ctrl+D):** tam ekran rack: geniş VFD ekran, büyük VU ibreleri, tepe noktalı spektrum, dönen pikap (Spotify) ya da bandı akan kaset, mekanik sayaç, piyano tuşları ve döner ses düğmesi.
 - **Mini oynatıcı (Ctrl+Shift+M):** küçük, her zaman üstte duran pencere.
+- **Hızlı ayarlar (sağ üstteki dişli, Ctrl+,):** tema, performans, kaset efekti, arayüz boyutu ve anahtarlar tek panelde. Tüm ayarlar sayfası artık bölümlere ayrılmış, her ayarın altında kısa bir açıklama var.
 - **Dinleme istatistikleri:** son 14 gün, en çok dinlediklerin ve Spotify'ın senin için hesapladığı listeler.
 - **Diğer:** uyku zamanlayıcısı, Windows medya tuşları ve ses denetimi kutusu, Discord'da "Dinliyor" durumu, şarkı değişince bildirim, komut paleti (Ctrl+K), otomatik güncelleme.
 
@@ -71,6 +72,7 @@ Telefonundaki ya da bilgisayarındaki Spotify uygulamasında bir şarkı çal, *
 | Alt + ← / → | Geri / ileri |
 | Ctrl + D | Hi-Fi görünümü (Esc ile çık) |
 | Ctrl + Shift + M | Mini oynatıcı |
+| Ctrl + , | Hızlı ayarlar (sağ üstteki dişli) |
 
 ## Sorun giderme
 

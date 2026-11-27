@@ -13,6 +13,7 @@ import { settings, setSetting, type FxMode } from "../lib/settings";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini } from "../lib/window";
+import { QuickSettings } from "./QuickSettings";
 
 function isOn(route: Route, target: Route) {
   if (route.page !== target.page) return false;
@@ -179,6 +180,7 @@ export function TopBar() {
     go({ page: "search", q: q.trim() });
   };
   const status = sol.phase === "ready" ? "Bağlı" : sol.phase === "waiting_pair" ? "Eşleşme bekliyor" : sol.phase === "starting" ? "Başlıyor" : sol.phase === "error" ? "Motor hatası" : "Motor kapalı";
+  const quick = useStore(ui, (x) => x.quick);
   const meMenu = (e: MouseEvent) =>
     openMenu(e, [
       { label: "HESAP", run: () => go({ page: "settings", tab: "hesap" }) },
@@ -231,10 +233,14 @@ export function TopBar() {
         <div class="clock lcd" title="Saat">
           {clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
         </div>
+        <button class={`tb-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Ayarlar (Ctrl+,)" aria-expanded={quick}>
+          <Icon name="settings" size={18} />
+        </button>
         <button class="me" onClick={meMenu} title={me?.display_name ?? "Hesap"}>
           <Cover src={bestImage(me?.images, 40)} size={32} round label={me?.display_name ?? "?"} />
         </button>
       </div>
+      <QuickSettings />
     </header>
   );
 }

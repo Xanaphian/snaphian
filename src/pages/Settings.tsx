@@ -1,4 +1,3 @@
-import { sentence } from "../lib/format";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
@@ -8,93 +7,80 @@ import { ensureSoloist, soloist, soloistErrorText, stopSoloist } from "../lib/so
 import { askConfirm, go, toast, toastError } from "../lib/ui";
 import { library, loadLibrary } from "../lib/library";
 import { clearApiCache } from "../lib/spotify";
-import { Toggle } from "../components/common";
+import { Cover } from "../components/common";
+import { Icon } from "../components/Icon";
+import { bestImage } from "../lib/spotify";
+import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint, themeLabel } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
 
-type Tab = "gorunum" | "motor" | "hesap" | "baglantilar" | "hakkinda";
-const TABS: [Tab, string][] = [
-  ["gorunum", "GÖRÜNÜM"],
-  ["motor", "SES MOTORU"],
-  ["hesap", "HESAP"],
-  ["baglantilar", "DISCORD VE BİLDİRİM"],
-  ["hakkinda", "HAKKINDA"],
+type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
+const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
+  { id: "gorunum", title: "Görünüm", hint: "Tema, boyut, performans", icon: "star" },
+  { id: "ses", title: "Ses", hint: "Kalite ve kaset efektleri", icon: "volume" },
+  { id: "motor", title: "Ses motoru", hint: "Spotify Connect bağlantısı", icon: "power" },
+  { id: "hesap", title: "Hesap", hint: "Spotify girişi ve önbellek", icon: "heart" },
+  { id: "baglantilar", title: "Discord ve bildirimler", hint: "Dinliyor durumu, uyarılar", icon: "mic" },
+  { id: "hakkinda", title: "Hakkında", hint: "Sürüm, güncelleme, kısayollar", icon: "disc" },
 ];
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, amount: s.fxAmount, perf: s.perf }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf }));
   return (
-    <div class="set-section">
-      <h2 class="sub-title">TEMA</h2>
-      <div class="theme-grid">
-        {THEMES.map((t) => (
-          <button key={t.id} class={`theme-swatch ${st.theme === t.id ? "on" : ""}`} data-theme-preview={t.id} onClick={() => setSetting("theme", t.id)}>
-            <span class="sw" data-theme={t.id}>
-              <span class="sw-panel" />
-              <span class="sw-vfd">88:88</span>
-            </span>
-            <span>{t.name}</span>
-          </button>
-        ))}
-      </div>
-      <div class="set-row">
-        <span class="set-label">Süslemelerde hareket (hareketli temalar)</span>
-        <Toggle value={st.motion} onChange={(v) => setSetting("motion", v)} />
-      </div>
-      <div class="set-row">
-        <span class="set-label">Ekranlarda tarama çizgileri</span>
-        <Toggle value={st.crt} onChange={(v) => setSetting("crtLines", v)} />
-      </div>
-      <div class="set-row">
-        <span class="set-label">Arayüz boyutu</span>
-        <div class="row gap">
-          {[0.9, 1, 1.1, 1.2].map((z) => (
-            <button key={z} class={`btn sm ${Math.abs(st.scale - z) < 0.01 ? "lit" : ""}`} onClick={() => setSetting("uiScale", z)}>
-              %{Math.round(z * 100)}
+    <>
+      <SetCard title="Tema" hint="Dalga'nın rengi ve havası. Seçtiğin anda uygulanır.">
+        <div class="theme-grid">
+          {THEMES.map((t) => (
+            <button key={t.id} class={`theme-swatch ${st.theme === t.id ? "on" : ""}`} data-theme-preview={t.id} onClick={() => setSetting("theme", t.id)}>
+              <span class="sw" data-theme={t.id}>
+                <span class="sw-panel" />
+                <span class="sw-vfd">88:88</span>
+              </span>
+              <span class="ts-name">{themeLabel(t.name)}</span>
+              {t.animated ? <span class="ts-tag">Hareketli</span> : t.light ? <span class="ts-tag">Açık</span> : null}
             </button>
           ))}
         </div>
-      </div>
-      <h2 class="sub-title">PERFORMANS</h2>
-      <div class="set-row">
-        <div>
-          <div class="set-label">Görsel yük</div>
-          <div class="note">
-            {st.perf === "eco"
-              ? "Tasarruf: göstergeler saniyede 15 kare, hareketler kapalı. En az işlemci ve pil."
-              : st.perf === "full"
-                ? "Akıcı: göstergeler saniyede 60 kare. Daha fazla işlemci harcar."
-                : "Dengeli: göstergeler saniyede 30 kare. Çoğu bilgisayar için önerilen."}{" "}
-            Ses kalitesi bu ayardan etkilenmez.
-          </div>
-        </div>
-        <div class="row gap">
-          {([
-            ["eco", "TASARRUF"],
-            ["normal", "DENGELİ"],
-            ["full", "AKICI"],
-          ] as const).map(([v, l]) => (
-            <button key={v} class={`btn sm ${st.perf === v ? "lit" : ""}`} onClick={() => setSetting("perf", v)}>
-              {l}
-            </button>
-          ))}
-        </div>
-      </div>
-      <h2 class="sub-title">KASET SES EFEKTİ</h2>
-      <p class="note">Efektler bilgisayardaki dosyalarda (kasetlerde) çalışır. Spotify sesi ayrı bir program (Soloist) tarafından çalındığı için ona efekt uygulanamaz. KAPALI seçiliyken dosya hiçbir işlemden geçmeden, olduğu gibi çalınır.</p>
-      <div class="row gap wrap">
-        {(["off", "plak", "kaset", "radyo", "salon", "bas", "lofi"] as FxMode[]).map((m) => (
-          <button key={m} class={`btn sm ${st.fx === m ? "lit" : ""}`} onClick={() => setFx(m)}>
-            {{ off: "KAPALI", plak: "PLAK", kaset: "KASET", radyo: "RADYO", salon: "SALON", bas: "BAS+", lofi: "LO-FI" }[m]}
-          </button>
-        ))}
-      </div>
-      <div class="set-row">
-        <span class="set-label">Etki</span>
-        <input type="range" min={0} max={100} value={Math.round(st.amount * 100)} onChange={(e) => setFx(st.fx, Number((e.target as HTMLInputElement).value) / 100)} />
-      </div>
-    </div>
+      </SetCard>
+      <SetCard title="Ekran">
+        <SetRow title="Arayüz boyutu" hint="Yazıları ve düğmeleri büyütür ya da küçültür.">
+          <Segmented value={st.scale} options={SCALE_OPTS} onChange={(v) => setSetting("uiScale", v)} />
+        </SetRow>
+        <SetRow title="Hareketli süslemeler" hint="Dalga ve Derin deniz temalarındaki arka plan hareketi.">
+          <Switch label="Hareketli süslemeler" value={st.motion} onChange={(v) => setSetting("motion", v)} />
+        </SetRow>
+        <SetRow title="Tarama çizgileri" hint="Saat ve göstergelerde eski ekran (CRT) çizgileri.">
+          <Switch label="Tarama çizgileri" value={st.crt} onChange={(v) => setSetting("crtLines", v)} />
+        </SetRow>
+      </SetCard>
+      <SetCard title="Performans" hint="Ses kalitesi bu ayardan etkilenmez.">
+        <SetRow title="Görsel yük" hint={perfHint(st.perf)}>
+          <Segmented value={st.perf} options={PERF_OPTS} onChange={(v) => setSetting("perf", v)} />
+        </SetRow>
+      </SetCard>
+    </>
+  );
+}
+
+function Sound() {
+  const st = useStore(settings, (s) => ({ fx: s.fxMode, amount: s.fxAmount }));
+  return (
+    <>
+      <SetCard title="Ses kalitesi" hint="Spotify sesi Soloist ile, Spotify'ın bu cihaza verdiği kalitede ve hiçbir işlemden geçmeden çalınır.">
+        <SetRow title="Spotify akışı" hint="Dalga'da ayrı bir kalite ayarı yok. Kaliteyi Spotify belirler, Dalga sesi değiştirmez.">
+          <span class="pill-note">İşlemsiz</span>
+        </SetRow>
+      </SetCard>
+      <SetCard title="Kaset ses efekti" hint="Yalnızca bilgisayardaki dosyalarda (kasetlerde) çalışır. Kapalıyken dosya olduğu gibi, hiçbir işlemden geçmeden çalınır.">
+        <SetRow title="Efekt" stack>
+          <Segmented value={st.fx} options={FX_OPTS} onChange={(v) => setFx(v as FxMode)} />
+        </SetRow>
+        <SetRow title="Etki miktarı" hint={st.fx === "off" ? "Önce bir efekt seç." : `%${Math.round(st.amount * 100)}`}>
+          <input type="range" min={0} max={100} disabled={st.fx === "off"} value={Math.round(st.amount * 100)} onChange={(e) => setFx(st.fx, Number((e.target as HTMLInputElement).value) / 100)} />
+        </SetRow>
+      </SetCard>
+    </>
   );
 }
 
@@ -117,75 +103,78 @@ function Engine() {
     }
     refresh();
   };
+  const phase = { off: "Kapalı", starting: "Başlıyor", waiting_pair: "Eşleşme bekliyor", ready: "Hazır", error: "Hata" }[s.phase];
   return (
-    <div class="set-section">
-      <div class="status-grid">
-        <span>DURUM</span>
-        <span class={s.phase === "ready" ? "ok" : s.phase === "error" ? "warn" : ""}>
-          {{ off: "KAPALI", starting: "BAŞLIYOR", waiting_pair: "EŞLEŞME BEKLİYOR", ready: "HAZIR", error: "HATA" }[s.phase]}
-        </span>
-        <span>CİHAZ</span>
-        <span>{s.deviceName || name}</span>
-        <span>SPOTIFY CONNECT</span>
-        <span>{s.loggedIn ? (s.isActive ? "BAĞLI · ETKİN CİHAZ" : "BAĞLI") : "OTURUM YOK"}</span>
-        {s.port ? (
-          <>
-            <span>WEBSOCKET</span>
-            <span>127.0.0.1:{s.port}</span>
-          </>
-        ) : null}
-      </div>
-      {s.phase === "error" && s.error ? <div class="err-line">{soloistErrorText(s.error)}</div> : null}
-      {s.phase === "waiting_pair" ? (
-        <div class="pair-box">
-          Spotify uygulamasında (telefon ya da bilgisayar, aynı Wi-Fi) cihazlar listesinden <b>"{name}"</b>'yı seç ve bir şarkı başlat.
+    <>
+      <SetCard title="Durum" hint="Soloist, Spotify sesini çalan resmi Spotify Connect motorudur.">
+        <div class="engine-state">
+          <span class={`led big ${s.phase}`} />
+          <div>
+            <div class="es-title">{phase}</div>
+            <div class="srow-hint">
+              {s.loggedIn ? (s.isActive ? "Spotify'a bağlı, etkin cihaz" : "Spotify'a bağlı") : "Spotify oturumu yok"} · Cihaz adı: {s.deviceName || name}
+              {s.port ? ` · 127.0.0.1:${s.port}` : ""}
+            </div>
+          </div>
         </div>
-      ) : null}
-      <div class="row gap wrap">
-        <button class="btn primary" onClick={restart}>
-          YENİDEN BAŞLAT
-        </button>
-        <button class="btn" onClick={() => stopSoloist().then(refresh)}>
-          DURDUR
-        </button>
-        <button
-          class="btn"
-          onClick={async () => {
-            if (!(await askConfirm("Kayıtlı Spotify Connect oturumu silinecek. Cihazı Spotify'dan yeniden seçmen gerekecek. Devam edilsin mi?", "SIFIRLA", true))) return;
-            await stopSoloist();
-            await invoke("soloist_forget_session").catch(toastError);
-            ensureSoloist().catch(() => {});
-          }}
-        >
-          YENİDEN EŞLEŞTİR
-        </button>
-        <button class="btn" onClick={() => invoke<string>("soloist_log_tail").then(setLog)}>
-          SON GÜNLÜK SATIRLARI
-        </button>
-        {isTauri ? (
-          <button class="btn" onClick={() => invoke("open_folder", { which: "logs" })}>
-            GÜNLÜK KLASÖRÜ
-          </button>
+        {s.phase === "error" && s.error ? <div class="err-line">{soloistErrorText(s.error)}</div> : null}
+        {s.phase === "waiting_pair" ? (
+          <div class="pair-box">
+            Spotify uygulamasında (telefon ya da bilgisayar, aynı Wi-Fi) cihazlar listesinden <b>"{name}"</b>'yı seç ve bir şarkı başlat.
+          </div>
         ) : null}
-      </div>
-      {log ? <pre class="log">{log}</pre> : null}
-      <label class="field">
-        CİHAZ ADI (değiştirince motor yeniden başlar)
-        <div class="row gap">
-          <input class="input" value={name} maxLength={40} onInput={(e) => setSetting("deviceName", (e.target as HTMLInputElement).value)} />
-          <button class="btn" onClick={restart}>
-            UYGULA
+        <div class="row gap wrap">
+          <button class="btn primary" onClick={restart}>
+            Yeniden başlat
+          </button>
+          <button class="btn" onClick={() => stopSoloist().then(refresh)}>
+            Durdur
+          </button>
+          <button
+            class="btn"
+            onClick={async () => {
+              if (!(await askConfirm("Kayıtlı Spotify Connect oturumu silinecek. Cihazı Spotify'dan yeniden seçmen gerekecek. Devam edilsin mi?", "SIFIRLA", true))) return;
+              await stopSoloist();
+              await invoke("soloist_forget_session").catch(toastError);
+              ensureSoloist().catch(() => {});
+            }}
+          >
+            Yeniden eşleştir
           </button>
         </div>
-      </label>
-      <h2 class="sub-title">KURULUM VE ANAHTAR</h2>
-      <SoloistStep status={status} onChange={setStatus} />
-      {status?.installed_at ? (
-        <p class="note">
-          Soloist derlemeleri 90 gün geçerli. Bu derleme {new Date(status.installed_at * 1000).toLocaleDateString("tr-TR")} tarihinde indirildi; süresi dolunca Dalga sana güncellemeyi önerir.
-        </p>
-      ) : null}
-    </div>
+      </SetCard>
+      <SetCard title="Cihaz">
+        <SetRow title="Cihaz adı" hint="Spotify'daki cihaz listesinde bu adla görünür. Değiştirince motor yeniden başlar." stack>
+          <div class="row gap">
+            <input class="input" value={name} maxLength={40} onInput={(e) => setSetting("deviceName", (e.target as HTMLInputElement).value)} />
+            <button class="btn" onClick={restart}>
+              Uygula
+            </button>
+          </div>
+        </SetRow>
+      </SetCard>
+      <SetCard title="Kurulum ve anahtar">
+        <SoloistStep status={status} onChange={setStatus} />
+        {status?.installed_at ? (
+          <p class="note">
+            Soloist derlemeleri 90 gün geçerli. Bu derleme {new Date(status.installed_at * 1000).toLocaleDateString("tr-TR")} tarihinde indirildi; süresi dolunca Dalga sana güncellemeyi önerir.
+          </p>
+        ) : null}
+      </SetCard>
+      <SetCard title="Sorun giderme">
+        <div class="row gap wrap">
+          <button class="btn" onClick={() => invoke<string>("soloist_log_tail").then(setLog)}>
+            Son günlük satırlarını göster
+          </button>
+          {isTauri ? (
+            <button class="btn" onClick={() => invoke("open_folder", { which: "logs" })}>
+              Günlük klasörünü aç
+            </button>
+          ) : null}
+        </div>
+        {log ? <pre class="log">{log}</pre> : null}
+      </SetCard>
+    </>
   );
 }
 
@@ -196,85 +185,110 @@ function Account() {
     invoke<AuthStatus>("auth_status").then(setAuth).catch(() => {});
   }, []);
   return (
-    <div class="set-section">
+    <>
       {me ? (
-        <div class="status-grid">
-          <span>HESAP</span>
-          <span>{me.display_name ?? me.id}</span>
-          <span>KULLANICI</span>
-          <span>{me.id}</span>
-        </div>
+        <SetCard title="Spotify hesabı">
+          <div class="engine-state">
+            <Cover src={bestImage(me.images, 64)} size={56} round label={me.display_name ?? me.id} />
+            <div>
+              <div class="es-title keep">{me.display_name ?? me.id}</div>
+              <div class="srow-hint keep">Kullanıcı: {me.id}</div>
+            </div>
+          </div>
+          {auth && !auth.scope_ok && auth.logged_in ? <div class="err-line">Bazı izinler eksik, tekrar giriş yapman önerilir.</div> : null}
+        </SetCard>
       ) : null}
-      {auth && !auth.scope_ok && auth.logged_in ? <div class="err-line">BAZI İZİNLER EKSİK: TEKRAR GİRİŞ YAPMAN ÖNERİLİR</div> : null}
-      <SpotifyAppStep
-        status={auth}
-        onChange={(s) => {
-          setAuth(s);
-          if (s.logged_in) {
-            clearApiCache();
-            loadLibrary(true);
-          }
-        }}
-      />
-      <div class="row gap wrap">
-        <button
-          class="btn danger"
-          onClick={async () => {
-            if (!(await askConfirm("Spotify hesabından çıkış yapılsın mı?", "ÇIKIŞ YAP", true))) return;
-            setAuth(await invoke<AuthStatus>("auth_logout"));
-            library.set({ me: null, playlists: [] });
+      <SetCard title="Giriş">
+        <SpotifyAppStep
+          status={auth}
+          onChange={(s) => {
+            setAuth(s);
+            if (s.logged_in) {
+              clearApiCache();
+              loadLibrary(true);
+            }
           }}
-        >
-          ÇIKIŞ YAP
-        </button>
-        <button class="btn" onClick={() => go({ page: "setup" })}>
-          KURULUM SİHİRBAZINI AÇ
-        </button>
-        <button
-          class="btn"
-          onClick={() => {
-            clearApiCache();
-            loadLibrary(true);
-            toast("ÖNBELLEK TEMİZLENDİ", "ok");
-          }}
-        >
-          ÖNBELLEĞİ TEMİZLE
-        </button>
-      </div>
-    </div>
+        />
+      </SetCard>
+      <SetCard title="Bakım">
+        <SetRow title="Önbelleği temizle" hint="Listeler ve kapaklar Spotify'dan yeniden yüklenir.">
+          <button
+            class="btn"
+            onClick={() => {
+              clearApiCache();
+              loadLibrary(true);
+              toast("ÖNBELLEK TEMİZLENDİ", "ok");
+            }}
+          >
+            Temizle
+          </button>
+        </SetRow>
+        <SetRow title="Kurulum sihirbazı" hint="İlk açılıştaki adım adım kurulumu yeniden aç.">
+          <button class="btn" onClick={() => go({ page: "setup" })}>
+            Aç
+          </button>
+        </SetRow>
+        <SetRow title="Çıkış yap" hint="Bu bilgisayardaki Spotify oturumunu kapatır.">
+          <button
+            class="btn danger"
+            onClick={async () => {
+              if (!(await askConfirm("Spotify hesabından çıkış yapılsın mı?", "ÇIKIŞ YAP", true))) return;
+              setAuth(await invoke<AuthStatus>("auth_logout"));
+              library.set({ me: null, playlists: [] });
+            }}
+          >
+            Çıkış yap
+          </button>
+        </SetRow>
+      </SetCard>
+    </>
   );
 }
 
 function Connections() {
   const st = useStore(settings, (s) => ({ id: s.discordAppId, on: s.discordEnabled, notify: s.notifySong }));
   return (
-    <div class="set-section">
-      <h2 class="sub-title keep">Discord "Dinliyor" durumu</h2>
-      <div class="set-row">
-        <span class="set-label">Discord'da çalan şarkıyı göster</span>
-        <Toggle value={st.on} onChange={(v) => setSetting("discordEnabled", v)} />
-      </div>
-      <ol class="steps-list">
-        <li>
-          <button class="btn sm" onClick={() => openUrl("https://discord.com/developers/applications")}>
-            DISCORD DEVELOPER PORTAL ↗
-          </button>{" "}
-          sayfasında <b>New Application</b> de, adını <b>Dalga</b> koy.
-        </li>
-        <li>
-          <b>Application ID</b>'yi kopyalayıp buraya yapıştır. Discord'da "Dalga dinliyor" olarak görünür.
-        </li>
-      </ol>
-      <input class="input mono" placeholder="Discord Application ID" value={st.id} onInput={(e) => setSetting("discordAppId", (e.target as HTMLInputElement).value.trim())} />
-      <h2 class="sub-title">BİLDİRİMLER</h2>
-      <div class="set-row">
-        <span class="set-label">Şarkı değişince Windows bildirimi (pencere arkadayken)</span>
-        <Toggle value={st.notify} onChange={(v) => setSetting("notifySong", v)} />
-      </div>
-      <p class="note">Windows ses kutusu, kilit ekranı ve klavyedeki medya tuşları her zaman çalışır.</p>
-    </div>
+    <>
+      <SetCard title='Discord "Dinliyor" durumu' hint="Arkadaşların Discord'da ne dinlediğini görür.">
+        <SetRow title="Discord'da çalan şarkıyı göster">
+          <Switch label="Discord'da göster" value={st.on} onChange={(v) => setSetting("discordEnabled", v)} />
+        </SetRow>
+        <SetRow title="Discord Application ID" hint="Bir kez ayarlaman yeterli. Adımlar aşağıda." stack>
+          <input class="input mono" placeholder="Örnek: 1234567890123456789" value={st.id} onInput={(e) => setSetting("discordAppId", (e.target as HTMLInputElement).value.trim())} />
+        </SetRow>
+        <ol class="steps-list">
+          <li>
+            <button class="btn sm" onClick={() => openUrl("https://discord.com/developers/applications")}>
+              Discord Developer Portal ↗
+            </button>{" "}
+            sayfasında <b>New Application</b> de, adını <b>Dalga</b> koy.
+          </li>
+          <li>
+            <b>Application ID</b>'yi kopyalayıp yukarıya yapıştır. Discord'da "Dalga dinliyor" olarak görünür.
+          </li>
+        </ol>
+      </SetCard>
+      <SetCard title="Bildirimler" hint="Windows ses kutusu, kilit ekranı ve klavyedeki medya tuşları her zaman çalışır.">
+        <SetRow title="Şarkı değişince bildirim" hint="Yalnızca Dalga penceresi arka plandayken gösterilir.">
+          <Switch label="Şarkı bildirimi" value={st.notify} onChange={(v) => setSetting("notifySong", v)} />
+        </SetRow>
+      </SetCard>
+    </>
   );
 }
+
+const KEYS: [string, string][] = [
+  ["Boşluk", "Çal / duraklat"],
+  ["Ctrl + → / ←", "Sonraki / önceki"],
+  ["Ctrl + ↑ / ↓", "Ses aç / kıs"],
+  ["Ctrl + S", "Çalan şarkıyı beğen"],
+  ["Ctrl + K", "Komut paleti"],
+  ["Ctrl + L", "Aramaya git"],
+  ["Ctrl + ,", "Hızlı ayarlar"],
+  ["Alt + ← / →", "Geri / ileri"],
+  ["Ctrl + D", "Hi-Fi görünümü (Esc ile çık)"],
+  ["Ctrl + Shift + M", "Mini oynatıcı"],
+];
 
 function About() {
   const [info, setInfo] = useState<{ version: string; platform: string; logs: string; data: string } | null>(null);
@@ -302,42 +316,39 @@ function About() {
     }
   };
   return (
-    <div class="set-section">
-      <div class="about-brand">
-        <span class="brand-word big">DALGA</span>
-        <span class="lcd">SÜRÜM {info?.version ?? "?"}</span>
-      </div>
-      <p>Retro hi-fi görünümlü Spotify istemcisi. Ses: Spotify Soloist. Veri: Spotify Web API. Sözler: LRCLIB.</p>
-      <div class="row gap wrap">
-        <button class="btn" onClick={check}>
-          GÜNCELLEMELERİ DENETLE
-        </button>
-        {upd ? <span class="lcd">{upd}</span> : null}
-      </div>
-      <h2 class="sub-title">KISAYOLLAR</h2>
-      <div class="status-grid keys">
-        <span>BOŞLUK</span>
-        <span>Çal / duraklat</span>
-        <span>CTRL + → / ←</span>
-        <span>Sonraki / önceki</span>
-        <span>CTRL + ↑ / ↓</span>
-        <span>Ses aç / kıs</span>
-        <span>CTRL + S</span>
-        <span>Çalan şarkıyı beğen</span>
-        <span>CTRL + K</span>
-        <span>Komut paleti</span>
-        <span>CTRL + L</span>
-        <span>Aramaya git</span>
-        <span>ALT + ← / →</span>
-        <span>Geri / ileri</span>
-        <span>CTRL + D</span>
-        <span>Hi-Fi görünümü (Esc ile çık)</span>
-        <span>CTRL + SHIFT + M</span>
-        <span>Mini oynatıcı</span>
-      </div>
+    <>
+      <SetCard title="Dalga">
+        <div class="about-brand">
+          <span class="brand-word big">DALGA</span>
+          <span class="lcd">SÜRÜM {info?.version ?? "?"}</span>
+        </div>
+        <p class="srow-hint">Retro hi-fi görünümlü Spotify istemcisi. Ses: Spotify Soloist. Veri: Spotify Web API. Sözler: LRCLIB.</p>
+        <SetRow title="Güncellemeler" hint={upd ? <span class="lcd">{upd}</span> : "Yeni sürüm varsa indirip kurar."}>
+          <button class="btn" onClick={check}>
+            Denetle
+          </button>
+        </SetRow>
+      </SetCard>
+      <SetCard title="Klavye kısayolları">
+        <div class="keys-list">
+          {KEYS.map(([k, v]) => (
+            <div key={k} class="key-row">
+              <span>{v}</span>
+              <span class="kbd-group">
+                {k.split(" + ").map((p, i) => (
+                  <>
+                    {i ? <span class="plus">+</span> : null}
+                    <kbd>{p}</kbd>
+                  </>
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
+      </SetCard>
       {info ? <p class="note">Veriler: {info.data}</p> : null}
       <p class="note">Dalga'nın Spotify AB ile resmi bir bağlantısı yoktur. Spotify, Spotify'ın tescilli markasıdır.</p>
-    </div>
+    </>
   );
 }
 
@@ -346,21 +357,32 @@ export function SettingsPage({ tab: initial }: { tab?: string }) {
   useEffect(() => {
     if (initial) setTab(initial as Tab);
   }, [initial]);
+  const cur = TABS.find((t) => t.id === tab) ?? TABS[0];
   return (
     <div class="page settings">
-      <h1 class="page-title">AYARLAR</h1>
-      <div class="tabs">
-        {TABS.map(([id, l]) => (
-          <button key={id} class={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
-            {sentence(l)}
-          </button>
-        ))}
+      <h1 class="page-title">Ayarlar</h1>
+      <div class="set-layout">
+        <nav class="set-nav" aria-label="Ayar bölümleri">
+          {TABS.map((t) => (
+            <button key={t.id} class={`set-nav-item ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)}>
+              <Icon name={t.icon} size={18} />
+              <span>
+                <span class="sn-title">{t.title}</span>
+                <span class="sn-hint">{t.hint}</span>
+              </span>
+            </button>
+          ))}
+        </nav>
+        <div class="set-body" key={tab}>
+          <h2 class="set-body-title keep">{cur.title}</h2>
+          {tab === "gorunum" ? <Appearance /> : null}
+          {tab === "ses" ? <Sound /> : null}
+          {tab === "motor" ? <Engine /> : null}
+          {tab === "hesap" ? <Account /> : null}
+          {tab === "baglantilar" ? <Connections /> : null}
+          {tab === "hakkinda" ? <About /> : null}
+        </div>
       </div>
-      {tab === "gorunum" ? <Appearance /> : null}
-      {tab === "motor" ? <Engine /> : null}
-      {tab === "hesap" ? <Account /> : null}
-      {tab === "baglantilar" ? <Connections /> : null}
-      {tab === "hakkinda" ? <About /> : null}
     </div>
   );
 }
