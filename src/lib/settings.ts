@@ -22,6 +22,8 @@ export interface Settings {
   recentSearches: string[];
   kasetRepeat: "off" | "all" | "one";
   kasetShuffle: boolean;
+  /** Görsel yük: eco (en az işlemci), normal, full (60 kare) */
+  perf: "eco" | "normal" | "full";
 }
 
 export const defaults: Settings = {
@@ -42,6 +44,7 @@ export const defaults: Settings = {
   recentSearches: [],
   kasetRepeat: "off",
   kasetShuffle: false,
+  perf: "normal",
 };
 
 export const settings = createStore<Settings>({ ...defaults });

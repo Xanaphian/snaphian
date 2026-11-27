@@ -4,6 +4,7 @@
 use serde::Deserialize;
 
 #[derive(Deserialize, Clone, Debug)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub struct MediaInfo {
     pub title: String,
     pub artist: String,

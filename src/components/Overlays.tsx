@@ -336,6 +336,8 @@ export function CommandPalette() {
       ...pages.map(([l, r]) => ({ label: l, hint: "SAYFA", run: () => go(r) })),
       ...pls.map((p) => ({ label: p.name, hint: "LİSTE", run: () => go({ page: "playlist", id: p.id }) })),
       ...THEMES.map((t) => ({ label: `TEMA: ${t.name}`, hint: "GÖRÜNÜM", run: () => setSetting("theme", t.id) })),
+      { label: "HI-FI GÖRÜNÜMÜ", hint: "CTRL+D", run: () => ui.set({ view: "deck" }) },
+      { label: "MİNİ OYNATICI", hint: "CTRL+SHIFT+M", run: () => import("../lib/window").then((m) => m.enterMini()) },
       { label: "ÇAL / DURAKLAT", hint: "KOMUT", run: togglePlay },
       { label: "SONRAKİ ŞARKI", hint: "KOMUT", run: next },
       { label: "ÖNCEKİ ŞARKI", hint: "KOMUT", run: prev },

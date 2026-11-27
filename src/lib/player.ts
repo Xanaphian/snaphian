@@ -181,6 +181,12 @@ export async function addToSpotifyQueue(uris: string[]) {
 export function togglePlay() {
   if (player.get().source === "kaset") return toggleKaset();
   const s = soloist.get();
+  if (!isTauri) {
+    // Tarayıcı önizlemesi: motor yok, yalnız durumu çevir.
+    const pos = currentPosition();
+    soloist.set({ status: s.status === "playing" ? "paused" : "playing", positionMs: pos, positionAt: performance.now() });
+    return;
+  }
   if (!s.connected) {
     ready().then((ok) => ok && send("play"));
     return;
@@ -333,7 +339,25 @@ kaset.sub(() => {
 
 let presenceTimer: number | undefined;
 let lastPresenceKey = "";
+let lastStateKey = "";
+/** Yalnız anlamlı bir şey değişince (şarkı, çal/dur, kaynak, ayar) güncelle; konum değişimi sayılmaz. */
+function presenceKey(): string {
+  const st = settings.get();
+  const src = player.get().source;
+  const k = kaset.get();
+  const s = soloist.get();
+  const id = src === "kaset" ? k.current?.id : s.item?.uri;
+  const playing = src === "kaset" ? k.playing : s.status === "playing";
+  const dur = src === "kaset" ? Math.round(k.durationMs / 1000) : s.item?.durationMs;
+  // Konum ileri/geri atlarsa (sarma) da güncelle: beklenen konumdan 3 sn'den fazla sapma
+  const drift = Math.round((positionNow() - (playing ? performance.now() : 0)) / 3000);
+  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${st.discordEnabled}|${st.discordAppId}|${drift}`;
+}
+
 function pushPresence() {
+  const key = presenceKey();
+  if (key === lastStateKey) return;
+  lastStateKey = key;
   clearTimeout(presenceTimer);
   presenceTimer = window.setTimeout(() => {
     const st = settings.get();

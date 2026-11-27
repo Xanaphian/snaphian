@@ -22,7 +22,7 @@ const TABS: [Tab, string][] = [
 ];
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, amount: s.fxAmount }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, amount: s.fxAmount, perf: s.perf }));
   return (
     <div class="set-section">
       <h2 class="sub-title">TEMA</h2>
@@ -55,8 +55,33 @@ function Appearance() {
           ))}
         </div>
       </div>
+      <h2 class="sub-title">PERFORMANS</h2>
+      <div class="set-row">
+        <div>
+          <div class="set-label">Görsel yük</div>
+          <div class="note">
+            {st.perf === "eco"
+              ? "Tasarruf: göstergeler saniyede 15 kare, hareketler kapalı. En az işlemci ve pil."
+              : st.perf === "full"
+                ? "Akıcı: göstergeler saniyede 60 kare. Daha fazla işlemci harcar."
+                : "Dengeli: göstergeler saniyede 30 kare. Çoğu bilgisayar için önerilen."}{" "}
+            Ses kalitesi bu ayardan etkilenmez.
+          </div>
+        </div>
+        <div class="row gap">
+          {([
+            ["eco", "TASARRUF"],
+            ["normal", "DENGELİ"],
+            ["full", "AKICI"],
+          ] as const).map(([v, l]) => (
+            <button key={v} class={`btn sm ${st.perf === v ? "lit" : ""}`} onClick={() => setSetting("perf", v)}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
       <h2 class="sub-title">KASET SES EFEKTİ</h2>
-      <p class="note">Efektler bilgisayardaki dosyalarda (kasetlerde) çalışır. Spotify sesi ayrı bir program (Soloist) tarafından çalındığı için ona efekt uygulanamaz.</p>
+      <p class="note">Efektler bilgisayardaki dosyalarda (kasetlerde) çalışır. Spotify sesi ayrı bir program (Soloist) tarafından çalındığı için ona efekt uygulanamaz. KAPALI seçiliyken dosya hiçbir işlemden geçmeden, olduğu gibi çalınır.</p>
       <div class="row gap wrap">
         {(["off", "plak", "kaset", "radyo", "salon", "bas", "lofi"] as FxMode[]).map((m) => (
           <button key={m} class={`btn sm ${st.fx === m ? "lit" : ""}`} onClick={() => setFx(m)}>
@@ -304,6 +329,10 @@ function About() {
         <span>Aramaya git</span>
         <span>ALT + ← / →</span>
         <span>Geri / ileri</span>
+        <span>CTRL + D</span>
+        <span>Hi-Fi görünümü (Esc ile çık)</span>
+        <span>CTRL + SHIFT + M</span>
+        <span>Mini oynatıcı</span>
       </div>
       {info ? <p class="note">Veriler: {info.data}</p> : null}
       <p class="note">Dalga'nın Spotify AB ile resmi bir bağlantısı yoktur. Spotify, Spotify'ın tescilli markasıdır.</p>

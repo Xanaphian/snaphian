@@ -111,8 +111,14 @@ function el(): HTMLAudioElement {
     const d = audio!.duration;
     if (isFinite(d)) kaset.set({ durationMs: d * 1000 });
   });
-  audio.addEventListener("play", () => kaset.set({ playing: true }));
-  audio.addEventListener("pause", () => kaset.set({ playing: false }));
+  audio.addEventListener("play", () => {
+    kaset.set({ playing: true });
+    scheduleSleep(false);
+  });
+  audio.addEventListener("pause", () => {
+    kaset.set({ playing: false });
+    scheduleSleep(true);
+  });
   audio.addEventListener("ended", () => onEnded());
   audio.addEventListener("error", () => {
     const cur = kaset.get().current;
@@ -127,27 +133,81 @@ function el(): HTMLAudioElement {
   return audio;
 }
 
+let srcNode: MediaElementAudioSourceNode | null = null;
+let bus: GainNode | null = null;
+let wiredFx: boolean | null = null;
+let sleepTimer: number | undefined;
+
+/**
+ * Ses yolu. Efekt kapalıyken dosya doğrudan hoparlöre gider (efekt işlemcisi
+ * hiç çalışmaz, ses olduğu gibi kalır). Efekt açıkken araya AudioWorklet girer.
+ * Analyser yalnız ölçüm yapar, sesi değiştirmez.
+ */
 async function ensureGraph() {
   if (graphReady) return graphReady;
   graphReady = (async () => {
     const a = el();
+    // Örnekleme hızı verilmez: Windows'un çıkış aygıtıyla aynı olur, fazladan dönüştürme yapılmaz.
     ctx = new AudioContext({ latencyHint: "playback" });
-    const src = ctx.createMediaElementSource(a);
+    srcNode = ctx.createMediaElementSource(a);
+    bus = ctx.createGain();
     analyser = ctx.createAnalyser();
-    analyser.fftSize = 2048;
+    analyser.fftSize = 1024;
     analyser.smoothingTimeConstant = 0.72;
+    bus.connect(analyser);
+    analyser.connect(ctx.destination);
     try {
       await ctx.audioWorklet.addModule(fxUrl);
       fxNode = new AudioWorkletNode(ctx, "dalga-fx", { outputChannelCount: [2] });
       fxNode.port.postMessage({ mode: settings.get().fxMode, amount: settings.get().fxAmount });
-      src.connect(fxNode).connect(analyser);
     } catch (e) {
       logLine(`fx worklet failed: ${e}`);
-      src.connect(analyser);
     }
-    analyser.connect(ctx.destination);
+    wire(settings.get().fxMode !== "off");
   })();
   return graphReady;
+}
+
+/** Kaynağı efektli ya da efektsiz yola bağla. */
+function wire(fx: boolean) {
+  if (!ctx || !srcNode || !bus) return;
+  const useFx = fx && !!fxNode;
+  if (wiredFx === useFx) return;
+  const apply = () => {
+    srcNode!.disconnect();
+    fxNode?.disconnect();
+    if (useFx) srcNode!.connect(fxNode!).connect(bus!);
+    else srcNode!.connect(bus!);
+    wiredFx = useFx;
+  };
+  if (wiredFx === null || !kaset.get().playing) {
+    apply();
+    return;
+  }
+  // Çalarken tık sesi olmasın: kısa kıs, bağla, aç.
+  const now = ctx.currentTime;
+  bus.gain.cancelScheduledValues(now);
+  bus.gain.setValueAtTime(bus.gain.value, now);
+  bus.gain.linearRampToValueAtTime(0, now + 0.03);
+  window.setTimeout(() => {
+    apply();
+    const t = ctx!.currentTime;
+    bus!.gain.setValueAtTime(0, t);
+    bus!.gain.linearRampToValueAtTime(1, t + 0.04);
+  }, 35);
+}
+
+/** Duraklatılınca ses motorunu bir süre sonra uyut (boşta işlemci harcamasın). */
+function scheduleSleep(paused: boolean) {
+  clearTimeout(sleepTimer);
+  if (!ctx) return;
+  if (!paused) {
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    return;
+  }
+  sleepTimer = window.setTimeout(() => {
+    if (ctx && !kaset.get().playing && ctx.state === "running") ctx.suspend().catch(() => {});
+  }, 4000);
 }
 
 export function getAnalyser(): AnalyserNode | null {
@@ -158,6 +218,7 @@ export function setFx(mode: FxMode, amount = settings.get().fxAmount) {
   setSetting("fxMode", mode);
   setSetting("fxAmount", amount);
   fxNode?.port.postMessage({ mode, amount });
+  wire(mode !== "off");
 }
 
 export function setKasetVolume(v: number) {

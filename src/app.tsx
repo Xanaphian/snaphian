@@ -20,6 +20,8 @@ import { LibraryPage, LyricsPage, QueuePage, StatsPage } from "./pages/Misc";
 import { KasetPage } from "./pages/Kaset";
 import { SettingsPage } from "./pages/Settings";
 import { mockInvoke } from "./lib/mockInvoke";
+import { DeckView, MiniPlayer } from "./pages/Deck";
+import { enterMini } from "./lib/window";
 
 if (!isTauri) setMock(mockInvoke);
 
@@ -87,9 +89,23 @@ function useShortcuts() {
         goForward();
         return;
       }
+      if (ctrl && (e.key === "d" || e.key === "D")) {
+        e.preventDefault();
+        if (ui.get().view !== "mini") ui.set({ view: ui.get().view === "deck" ? "app" : "deck" });
+        return;
+      }
+      if (ctrl && e.shiftKey && (e.key === "m" || e.key === "M")) {
+        e.preventDefault();
+        enterMini();
+        return;
+      }
+      if (ui.get().view === "mini") return;
       if (isTyping(e) || ui.get().dialog || ui.get().palette) return;
       if (e.key === " " && !ctrl) {
         e.preventDefault();
+        // Odaktaki düğme boşlukla bir de kendisi tıklanmasın (çift çal/duraklat olmasın)
+        const t = e.target as HTMLElement | null;
+        if (t && (t.tagName === "BUTTON" || t.getAttribute("role") === "slider")) t.blur();
         togglePlay();
       } else if (ctrl && e.key === "ArrowRight") {
         e.preventDefault();
@@ -139,11 +155,13 @@ function NowUriBridge() {
 export function App() {
   const [booted, setBooted] = useState(false);
   const route = useStore(ui, (s) => s.route);
-  const st = useStore(settings, (s) => ({ theme: s.theme, panel: s.rightPanel, crt: s.crtLines, scale: s.uiScale, motion: s.motion }));
+  const view = useStore(ui, (s) => s.view);
+  const st = useStore(settings, (s) => ({ theme: s.theme, panel: s.rightPanel, crt: s.crtLines, scale: s.uiScale, motion: s.motion, perf: s.perf }));
   useShortcuts();
 
   useEffect(() => {
     (async () => {
+      const t0 = performance.now();
       await loadSettings();
       initSoloistEvents();
       initPlayer();
@@ -173,6 +191,9 @@ export function App() {
           } catch {}
         }
       }
+      // Tüp ısınma animasyonu görünsün diye kısa bir süre bekle (hareket kapalıysa beklemeden aç).
+      const wait = settings.get().motion ? 1150 - (performance.now() - t0) : 0;
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       setBooted(true);
     })();
   }, []);
@@ -190,24 +211,41 @@ export function App() {
     document.documentElement.dataset.theme = theme.id;
     document.documentElement.classList.toggle("light", !!theme.light);
     document.documentElement.classList.toggle("crt", st.crt);
-    document.documentElement.classList.toggle("no-motion", !st.motion);
+    document.documentElement.classList.toggle("no-motion", !st.motion || st.perf === "eco");
+    document.documentElement.classList.toggle("eco", st.perf === "eco");
     document.documentElement.style.setProperty("--ui-scale", String(st.scale));
     (document.body.style as any).zoom = String(st.scale);
-  }, [theme.id, st.crt, st.scale, st.motion]);
+  }, [theme.id, st.crt, st.scale, st.motion, st.perf]);
 
   if (!booted) {
     return (
       <div class="boot">
-        <span class="brand-word big">DALGA</span>
-        <span class="lcd blink">AÇILIYOR…</span>
+        <div class="boot-screen">
+          <span class="brand-word big">DALGA</span>
+          <div class="boot-lines">
+            <span>DX-1 STEREO · ÖZ DENETİM</span>
+            <span>EKRAN ............ TAMAM</span>
+            <span>AMFİ ............. TAMAM</span>
+            <span class="blink">MOTOR ISINIYOR…</span>
+          </div>
+        </div>
       </div>
+    );
+  }
+
+  if (view === "mini") {
+    return (
+      <>
+        <MiniPlayer />
+        <Toasts />
+      </>
     );
   }
 
   if (route.page === "setup") {
     return (
       <>
-        {theme.animated ? <WaveBackground /> : null}
+        {theme.animated && st.perf !== "eco" ? <WaveBackground /> : null}
         <SetupPage />
         <Toasts />
       </>
@@ -216,7 +254,7 @@ export function App() {
 
   return (
     <div class={`app ${st.panel ? "with-right" : ""}`}>
-      {theme.animated ? <WaveBackground /> : null}
+      {theme.animated && st.perf !== "eco" ? <WaveBackground /> : null}
       <NowUriBridge />
       <Sidebar />
       <TopBar />
@@ -229,6 +267,7 @@ export function App() {
       </main>
       {st.panel ? <RightPanel /> : null}
       <PlayerBar />
+      {view === "deck" ? <DeckView /> : null}
       <ContextMenu />
       <Dialogs />
       <CommandPalette />

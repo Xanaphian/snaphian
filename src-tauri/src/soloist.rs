@@ -231,7 +231,7 @@ impl Soloist {
     }
 
     /// Soloist'i başlatır ve WebSocket portunu döndürür. Zaten çalışıyorsa portu verir.
-    pub async fn start(&self, app: &AppHandle, device_name: &str) -> Result<u16, String> {
+    pub async fn start(&self, app: &AppHandle, device_name: &str, volume: Option<u8>) -> Result<u16, String> {
         let _guard = self.start_lock.lock().await;
         if let Some(port) = self.status().port {
             return Ok(port);
@@ -264,7 +264,12 @@ impl Soloist {
             .arg("--cache-size")
             .arg("1024")
             .arg("--ws")
-            .arg("127.0.0.1:0")
+            .arg("127.0.0.1:0");
+        // Son kullanılan ses düzeyiyle başla (yoksa Windows'un varsayılanı kullanılır).
+        if let Some(v) = volume {
+            cmd.arg("--initial-volume").arg(v.min(100).to_string());
+        }
+        cmd
             .stdin(Stdio::null())
             .stdout(Stdio::from(log))
             .stderr(Stdio::from(log_err))

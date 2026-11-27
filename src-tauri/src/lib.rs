@@ -127,8 +127,8 @@ fn soloist_clear_key(s: S) -> Result<soloist::SoloistStatus, String> {
 }
 
 #[tauri::command]
-async fn soloist_start(app: AppHandle, s: S<'_>, device_name: String) -> Result<u16, String> {
-    s.soloist.start(&app, &device_name).await
+async fn soloist_start(app: AppHandle, s: S<'_>, device_name: String, volume: Option<u8>) -> Result<u16, String> {
+    s.soloist.start(&app, &device_name, volume).await
 }
 
 #[tauri::command]

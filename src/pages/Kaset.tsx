@@ -14,6 +14,7 @@ import {
   type Tape,
 } from "../lib/kaset";
 import { Cover, Empty } from "../components/common";
+import { BigCassette } from "../components/Hifi";
 import { Icon } from "../components/Icon";
 import { fmtTime, fmtTotal, plural } from "../lib/format";
 import { invoke, isTauri } from "../lib/tauri";
@@ -104,7 +105,7 @@ function EditDialog({ track, onClose }: { track: KasetTrack; onClose: () => void
 }
 
 export function KasetPage({ tape: tapeId }: { tape?: string }) {
-  const s = useStore(kaset, (x) => ({ lib: x.library, current: x.current, playing: x.playing, error: x.error }));
+  const s = useStore(kaset, (x) => ({ lib: x.library, current: x.current, playing: x.playing, error: x.error, positionMs: Math.floor(x.positionMs / 1000) * 1000, durationMs: x.durationMs }));
   const source = useStore(player, (x) => x.source);
   const [tab, setTab] = useState<string>(tapeId ?? "all");
   const [filter, setFilter] = useState("");
@@ -186,14 +187,13 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
   return (
     <div class={`page kaset-page ${dragging ? "dragging" : ""}`}>
       <div class="kaset-head">
-        <div class="cassette" aria-hidden="true" style={{ "--tape": tape?.color ?? "var(--accent)" } as any}>
-          <div class="cassette-label">{(tape?.name ?? "TÜM KASETLER").toLocaleUpperCase("tr-TR")}</div>
-          <div class="reels">
-            <span class={`reel ${s.playing && source === "kaset" ? "spin" : ""}`} />
-            <span class="tape-window" />
-            <span class={`reel ${s.playing && source === "kaset" ? "spin" : ""}`} />
-          </div>
-        </div>
+        <BigCassette
+          title={(tape?.name ?? "TÜM KASETLER").toLocaleUpperCase("tr-TR")}
+          sub={s.current && source === "kaset" ? `${s.current.title} · ${s.current.artist}` : plural(list.length, "ŞARKI")}
+          progress={source === "kaset" && s.durationMs ? s.positionMs / s.durationMs : 0}
+          playing={s.playing && source === "kaset"}
+          color={tape?.color ?? undefined}
+        />
         <div class="col-info">
           <div class="col-kind">KASETÇALAR</div>
           <h1 class="col-title">{tape?.name ?? "Kasetlerin"}</h1>

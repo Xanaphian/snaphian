@@ -12,6 +12,8 @@ Dalga'nın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese a�
 - **Senkron şarkı sözleri** (LRCLIB), tıklayınca o satıra gider.
 - **Görselleştirici:** VU ibreleri ve spektrum. Kasetlerde gerçek sese göre çalışır. Spotify sesi Dalga'ya ulaşmadığı için orada temsili hareket eder.
 - **8 tema:** Ceviz Hi-Fi, Gece Mavisi, Fosfor, Krom, Gün Batımı, Kâğıt, Dalga (hareketli), Derin Deniz (hareketli). CRT tarama çizgileri ve arayüz boyutu ayarı da var.
+- **Hi-Fi görünümü (Ctrl+D):** tam ekran rack: geniş VFD ekran, büyük VU ibreleri, tepe noktalı spektrum, dönen pikap (Spotify) ya da bandı akan kaset, mekanik sayaç, piyano tuşları ve döner ses düğmesi.
+- **Mini oynatıcı (Ctrl+Shift+M):** küçük, her zaman üstte duran pencere.
 - **Dinleme istatistikleri:** son 14 gün, en çok dinlediklerin ve Spotify'ın senin için hesapladığı listeler.
 - **Diğer:** uyku zamanlayıcısı, Windows medya tuşları ve ses denetimi kutusu, Discord'da "Dinliyor" durumu, şarkı değişince bildirim, komut paleti (Ctrl+K), otomatik güncelleme.
 
@@ -50,6 +52,12 @@ Telefonundaki ya da bilgisayarındaki Spotify uygulamasında bir şarkı çal, *
 - **Efektler ve gerçek görselleştirici** yalnızca kasetlerde çalışır, çünkü Spotify sesi doğrudan hoparlöre gider.
 - **Discord durumu** için https://discord.com/developers/applications adresinden bir uygulama oluşturup **Application ID**'sini Ayarlar > Discord bölümüne yapıştırman gerekir.
 
+## Ses kalitesi ve sistem kullanımı
+
+- **Spotify:** sesi Spotify'ın kendi motoru Soloist çalar ve doğrudan Windows'un ses sistemine (WASAPI) verir. Kaliteyi Spotify belirler; Soloist'in kalite ayarı yoktur ve Dalga sese hiç dokunmaz.
+- **Kasetler:** efekt KAPALI iken dosya hiçbir işlemden geçmeden, çıkış aygıtının örnekleme hızında çalınır. Duraklatınca ses motoru birkaç saniye sonra uyur.
+- **Ayarlar > Görünüm > Performans:** TASARRUF (15 kare, hareket yok), DENGELİ (30 kare, varsayılan) ve AKICI (60 kare). Göstergeler ses yokken çizim yapmaz. Bu ayar sesi etkilemez.
+
 ## Kısayollar
 
 | Tuş | İş |
@@ -61,6 +69,8 @@ Telefonundaki ya da bilgisayarındaki Spotify uygulamasında bir şarkı çal, *
 | Ctrl + K | Komut paleti |
 | Ctrl + L | Aramaya git |
 | Alt + ← / → | Geri / ileri |
+| Ctrl + D | Hi-Fi görünümü (Esc ile çık) |
+| Ctrl + Shift + M | Mini oynatıcı |
 
 ## Sorun giderme
 

@@ -12,6 +12,7 @@ import { kaset, setFx } from "../lib/kaset";
 import { settings, setSetting, type FxMode } from "../lib/settings";
 import { fmtTime, upper } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
+import { enterMini } from "../lib/window";
 
 const NAV: { route: Route; label: string; icon: string }[] = [
   { route: { page: "home" }, label: "ANA SAYFA", icon: "home" },
@@ -45,6 +46,11 @@ export function Sidebar() {
           </button>
         ))}
       </nav>
+      <button class="nav-btn hifi-btn" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
+        <span class="led" />
+        <Icon name="expand" />
+        <span>HI-FI DECK</span>
+      </button>
       <div class="side-head">
         <span>LİSTELERİN</span>
         <button class="icon-btn" title="Yeni liste" onClick={() => ui.set({ dialog: { kind: "newPlaylist" } })}>
@@ -249,7 +255,7 @@ export function PlayerBar() {
   return (
     <footer class="deck panel">
       <div class="deck-now">
-        <button class="deck-cover" onClick={() => go({ page: "lyrics" })} title="Sözler">
+        <button class="deck-cover" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
           <Cover src={now.item?.cover} size={64} label={now.item?.name ?? ""} />
         </button>
         <div class="deck-text">
@@ -312,6 +318,12 @@ export function PlayerBar() {
           </button>
           <button class={`icon-btn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Sağ panel">
             <Icon name="panel" />
+          </button>
+          <button class="icon-btn" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
+            <Icon name="expand" />
+          </button>
+          <button class="icon-btn" onClick={enterMini} title="Mini oynatıcı (Ctrl+Shift+M)">
+            <Icon name="mini" />
           </button>
           <Volume />
         </div>

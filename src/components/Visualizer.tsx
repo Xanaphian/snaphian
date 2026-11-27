@@ -9,6 +9,40 @@ import { settings } from "../lib/settings";
 export const energy = { level: 0, bass: 0, bands: new Float32Array(32), real: false };
 
 let rafStarted = false;
+
+/** Ayara göre saniyedeki en çok kare sayısı. */
+export function fpsCap(): number {
+  const p = settings.get().perf;
+  return p === "eco" ? 15 : p === "full" ? 60 : 30;
+}
+
+/** Ses yoksa ve çubuklar sönmüşse çizim gereksiz. */
+export function idle(): boolean {
+  return energy.level < 0.002;
+}
+
+/**
+ * Tema renklerini her karede getComputedStyle ile okumak pahalı:
+ * renkleri önbelleğe al, tema değişince (html özniteliği/sınıfı) yenile.
+ */
+const colorCache = new Map<string, string>();
+let colorObserver: MutationObserver | null = null;
+let themeGen = 0;
+export function themeColor(name: string, fallback: string): string {
+  if (!colorObserver) {
+    colorObserver = new MutationObserver(() => {
+      colorCache.clear();
+      themeGen++;
+    });
+    colorObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+  }
+  let v = colorCache.get(name);
+  if (v === undefined) {
+    v = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+    colorCache.set(name, v);
+  }
+  return v;
+}
 let fftBuf: Uint8Array<ArrayBuffer> | null = null;
 
 /**
@@ -50,7 +84,11 @@ function tick(t: number) {
   for (let b = 0; b < bands.length; b++) sum += bands[b];
   energy.level = sum / bands.length;
   energy.bass = (bands[0] + bands[1] + bands[2] + bands[3]) / 4;
-  requestAnimationFrame(tick);
+  // Çalmıyorsa ve her şey söndüyse kare kare dönme: yarım saniyede bir bak.
+  if (!playing && energy.level < 0.002) {
+    energy.level = 0;
+    setTimeout(() => requestAnimationFrame(tick), 500);
+  } else requestAnimationFrame(tick);
 }
 
 export function startEnergyLoop() {
@@ -60,15 +98,25 @@ export function startEnergyLoop() {
 }
 
 /** VFD tarzı çubuk spektrum. */
-export function Spectrum({ bars = 24, height = 36 }: { bars?: number; height?: number }) {
+export function Spectrum({ bars = 24, height = 36, segs = 10, peaks = false, class: cls = "" }: { bars?: number; height?: number; segs?: number; peaks?: boolean; class?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     startEnergyLoop();
     let raf = 0;
-    const draw = () => {
+    const peak = new Float32Array(bars);
+    const hold = new Float32Array(bars);
+    let last = 0;
+    let settled = false;
+    const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
       const c = ref.current;
       if (!c || document.hidden) return;
+      if (t - last < 1000 / fpsCap() - 2) return;
+      last = t;
+      // Sessizken bir kez boş çiz, sonra dur (tepe çizgileri de inene kadar devam).
+      const quiet = idle() && !peak.some((p) => p > 0);
+      if (quiet && settled) return;
+      settled = quiet;
       const dpr = window.devicePixelRatio || 1;
       const w = c.clientWidth * dpr,
         h = c.clientHeight * dpr;
@@ -78,9 +126,8 @@ export function Spectrum({ bars = 24, height = 36 }: { bars?: number; height?: n
       }
       const g = c.getContext("2d")!;
       g.clearRect(0, 0, w, h);
-      const color = getComputedStyle(c).getPropertyValue("--vfd").trim() || "#ffb54a";
-      const dim = getComputedStyle(c).getPropertyValue("--vfd-dim").trim() || "#5a3a14";
-      const segs = 10;
+      const color = themeColor("--vfd", "#ffb54a");
+      const dim = themeColor("--vfd-dim", "#5a3a14");
       const bw = w / bars;
       const sh = h / segs;
       for (let i = 0; i < bars; i++) {
@@ -91,26 +138,55 @@ export function Spectrum({ bars = 24, height = 36 }: { bars?: number; height?: n
           g.globalAlpha = s < lit ? 1 : 0.35;
           g.fillRect(i * bw + 1 * dpr, h - (s + 1) * sh + 1 * dpr, bw - 2 * dpr, sh - 2 * dpr);
         }
+        if (peaks) {
+          // Tepe noktası bir süre asılı kalır, sonra yavaşça düşer.
+          if (lit >= peak[i]) {
+            peak[i] = lit;
+            hold[i] = 40;
+          } else if (hold[i] > 0) hold[i]--;
+          else peak[i] = Math.max(0, peak[i] - 0.25);
+          const p = Math.ceil(peak[i]);
+          if (p > 0 && p <= segs) {
+            g.globalAlpha = 1;
+            g.fillStyle = color;
+            g.fillRect(i * bw + 1 * dpr, h - p * sh + 1 * dpr, bw - 2 * dpr, Math.max(1, sh * 0.35));
+          }
+        }
       }
       g.globalAlpha = 1;
     };
-    draw();
-    return () => cancelAnimationFrame(raf);
-  }, [bars]);
-  return <canvas ref={ref} class="spectrum" style={{ height: `${height}px` }} />;
+    const onTheme = new MutationObserver(() => (settled = false));
+    onTheme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      onTheme.disconnect();
+    };
+  }, [bars, segs, peaks]);
+  return <canvas ref={ref} class={`spectrum ${cls}`} style={{ height: `${height}px` }} />;
 }
 
 /** İki analog VU ibresi (sol/sağ). */
-export function VuMeters() {
+export function VuMeters({ big = false, class: cls = "" }: { big?: boolean; class?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     startEnergyLoop();
     let raf = 0;
     const needle = [0, 0];
-    const draw = () => {
+    let gen = -1;
+    let last = 0;
+    let settled = false;
+    const draw = (t: number) => {
       raf = requestAnimationFrame(draw);
       const c = ref.current;
       if (!c || document.hidden) return;
+      if (t - last < 1000 / fpsCap() - 2) return;
+      last = t;
+      // İbreler sıfırda durduysa yeniden çizme
+      const quiet = idle() && needle[0] < 0.002 && needle[1] < 0.002;
+      if (quiet && settled && gen === themeGen && c.width === Math.round(c.clientWidth * (window.devicePixelRatio || 1))) return;
+      settled = quiet;
+      gen = themeGen;
       const dpr = window.devicePixelRatio || 1;
       const w = c.clientWidth * dpr,
         h = c.clientHeight * dpr;
@@ -118,16 +194,21 @@ export function VuMeters() {
         c.width = w;
         c.height = h;
       }
+      if (w < 40 || h < 20) return; // gizli ya da çok küçük
       const g = c.getContext("2d")!;
-      const cs = getComputedStyle(c);
-      const face = cs.getPropertyValue("--vu-face").trim() || "#f3dca2";
-      const ink = cs.getPropertyValue("--vu-ink").trim() || "#2a1a0c";
-      const red = cs.getPropertyValue("--vu-red").trim() || "#c0392b";
+      const face = themeColor("--vu-face", "#f3dca2");
+      const ink = themeColor("--vu-ink", "#2a1a0c");
+      const red = themeColor("--vu-red", "#c0392b");
       g.clearRect(0, 0, w, h);
-      const mw = w / 2 - 4 * dpr;
+      const gap = (big ? 14 : 4) * dpr;
+      const mw = w / 2 - gap;
       for (let m = 0; m < 2; m++) {
-        const x0 = m * (w / 2) + 2 * dpr;
-        g.fillStyle = face;
+        const x0 = m * (w / 2) + gap / 2;
+        // Arkadan aydınlatılmış kadran: ortası parlak, kenarları koyu
+        const grad = g.createRadialGradient(x0 + mw / 2, h * 0.9, 2, x0 + mw / 2, h * 0.6, Math.max(3, mw * 0.8));
+        grad.addColorStop(0, face);
+        grad.addColorStop(1, shade(face, big ? 0.72 : 0.85));
+        g.fillStyle = grad;
         g.fillRect(x0, 0, mw, h);
         const cx = x0 + mw / 2,
           cy = h * 1.05,
@@ -142,14 +223,22 @@ export function VuMeters() {
         g.beginPath();
         g.arc(cx, cy, r, Math.PI * 1.66, Math.PI * 1.78);
         g.stroke();
+        const labels = ["-20", "-10", "-7", "-5", "-3", "0", "+3"];
         for (let k = 0; k <= 6; k++) {
           const a = Math.PI * (1.22 + (0.56 * k) / 6);
           g.strokeStyle = k >= 5 ? red : ink;
           g.lineWidth = 1 * dpr;
           g.beginPath();
           g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-          g.lineTo(cx + Math.cos(a) * (r - 5 * dpr), cy + Math.sin(a) * (r - 5 * dpr));
+          g.lineTo(cx + Math.cos(a) * (r - (big ? 9 : 5) * dpr), cy + Math.sin(a) * (r - (big ? 9 : 5) * dpr));
           g.stroke();
+          if (big) {
+            g.fillStyle = k >= 5 ? red : ink;
+            g.font = `${10 * dpr}px "VT323", monospace`;
+            g.textAlign = "center";
+            g.fillText(labels[k], cx + Math.cos(a) * (r - 20 * dpr), cy + Math.sin(a) * (r - 20 * dpr) + 3 * dpr);
+            g.textAlign = "start";
+          }
         }
         const src = m === 0 ? energy.level * 1.1 + energy.bass * 0.4 : energy.level * 1.05 + energy.bands[6] * 0.4;
         const target = Math.min(1.05, src);
@@ -161,16 +250,41 @@ export function VuMeters() {
         g.moveTo(cx, cy);
         g.lineTo(cx + Math.cos(a) * r * 1.02, cy + Math.sin(a) * r * 1.02);
         g.stroke();
+        // ibre mili
         g.fillStyle = ink;
-        g.font = `${8 * dpr}px monospace`;
+        g.beginPath();
+        g.arc(cx, h, (big ? 10 : 5) * dpr, Math.PI, 0);
+        g.fill();
+        g.font = `${(big ? 13 : 8) * dpr}px ${big ? '"VT323", ' : ""}monospace`;
         g.fillText(m === 0 ? "L" : "R", x0 + 4 * dpr, h - 4 * dpr);
-        g.fillText("VU", x0 + mw - 16 * dpr, h - 4 * dpr);
+        g.fillText("VU", x0 + mw - (big ? 22 : 16) * dpr, h - 4 * dpr);
+        if (big) {
+          // Tepe lambası: ibre kırmızı bölgeye girince yanar
+          const hot = needle[m] > 0.86;
+          g.fillStyle = hot ? red : shade(face, 0.6);
+          g.beginPath();
+          g.arc(x0 + mw - 12 * dpr, 12 * dpr, 4 * dpr, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = ink;
+          g.font = `${9 * dpr}px "VT323", monospace`;
+          g.fillText("PEAK", x0 + mw - 40 * dpr, 15 * dpr);
+          g.fillText("DALGA", x0 + 8 * dpr, 15 * dpr);
+        }
       }
     };
-    draw();
+    raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} class="vu" title={energy.real ? "Gerçek ses seviyesi" : "Spotify sesi ayrı süreçte çaldığı için temsili"} />;
+  return <canvas ref={ref} class={`vu ${big ? "vu-big" : ""} ${cls}`} title={energy.real ? "Gerçek ses seviyesi" : "Spotify sesi ayrı süreçte çaldığı için temsili"} />;
+}
+
+/** #rrggbb rengini koyulaştır (k<1). Başka biçimler olduğu gibi döner. */
+function shade(c: string, k: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(c);
+  if (!m) return c;
+  const n = parseInt(m[1], 16);
+  const ch = (v: number) => Math.round(Math.max(0, Math.min(255, v * k))).toString(16).padStart(2, "0");
+  return `#${ch(n >> 16)}${ch((n >> 8) & 255)}${ch(n & 255)}`;
 }
 
 /** Animasyonlu tema arka planı: "Dalga" — müzikle kabaran ses dalgaları. */
@@ -186,9 +300,9 @@ export function WaveBackground() {
       const c = ref.current;
       if (!c || document.hidden) return;
       // Hareket kapalıysa ya da pencere arkadaysa 4 fps'e düş.
-      const slow = !settings.get().motion || !document.hasFocus();
-      if (slow && t - last < 250) return;
-      const dt = Math.min(64, t - last);
+      const slow = !settings.get().motion || !document.hasFocus() || settings.get().perf === "eco";
+      if (t - last < (slow ? 250 : 1000 / fpsCap() - 2)) return;
+      const dt = Math.min(slow ? 250 : 64, t - last);
       last = t;
       const dpr = Math.min(1.5, window.devicePixelRatio || 1);
       const w = Math.floor(c.clientWidth * dpr),
@@ -199,8 +313,7 @@ export function WaveBackground() {
       }
       const g = c.getContext("2d")!;
       g.clearRect(0, 0, w, h);
-      const cs = getComputedStyle(c);
-      const colors = [cs.getPropertyValue("--wave1").trim(), cs.getPropertyValue("--wave2").trim(), cs.getPropertyValue("--wave3").trim()];
+      const colors = [themeColor("--wave1", ""), themeColor("--wave2", ""), themeColor("--wave3", "")];
       phase += (dt / 1000) * (0.4 + energy.level * 1.8);
       for (let L = 0; L < 3; L++) {
         const amp = h * (0.05 + 0.03 * L) * (0.6 + energy.bass * 1.6);

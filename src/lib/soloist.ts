@@ -297,7 +297,7 @@ export async function ensureSoloist(): Promise<void> {
   starting = (async () => {
     soloist.set({ phase: "starting", error: null });
     try {
-      const port = await invoke<number>("soloist_start", { deviceName: settings.get().deviceName || "Dalga" });
+      const port = await invoke<number>("soloist_start", { deviceName: settings.get().deviceName || "Dalga", volume: Math.round(settings.get().volume) });
       soloist.set({ port });
       connect(port);
     } catch (e) {
