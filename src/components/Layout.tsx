@@ -10,82 +10,153 @@ import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume
 import { soloist } from "../lib/soloist";
 import { kaset, setFx } from "../lib/kaset";
 import { settings, setSetting, type FxMode } from "../lib/settings";
-import { fmtTime, upper } from "../lib/format";
+import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini } from "../lib/window";
 
-const NAV: { route: Route; label: string; icon: string }[] = [
-  { route: { page: "home" }, label: "ANA SAYFA", icon: "home" },
-  { route: { page: "search" }, label: "ARA", icon: "search" },
-  { route: { page: "library" }, label: "KİTAPLIK", icon: "library" },
-  { route: { page: "liked" }, label: "BEĞENİLENLER", icon: "heart" },
-  { route: { page: "kaset" }, label: "KASETLER", icon: "tape" },
-  { route: { page: "queue" }, label: "SIRA", icon: "queue" },
-  { route: { page: "lyrics" }, label: "SÖZLER", icon: "lyrics" },
-  { route: { page: "stats" }, label: "İSTATİSTİK", icon: "stats" },
-];
+function isOn(route: Route, target: Route) {
+  if (route.page !== target.page) return false;
+  return JSON.stringify(route) === JSON.stringify(target) || !("id" in target || "tape" in target);
+}
 
+/** Spotify düzeni: üstte gezinme kutusu, altında "Kitaplığın" kutusu. */
 export function Sidebar() {
   const route = useStore(ui, (s) => s.route);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded, me: s.me }));
+  const tapes = useStore(kaset, (s) => ({ tapes: s.library.tapes, count: s.library.tracks.length }));
   const ctx = useStore(soloist, (s) => s.contextUri);
+  const src = useStore(player, (s) => s.source);
+  const kTape = useStore(kaset, (s) => (s.playing ? s.tapeId ?? "all" : null));
   const [filter, setFilter] = useState("");
-  const list = lib.playlists.filter((p) => !filter || p.name.toLocaleLowerCase("tr-TR").includes(filter.toLocaleLowerCase("tr-TR")));
+  const [searching, setSearching] = useState(false);
+  const [chip, setChip] = useState<"all" | "lists" | "tapes">("all");
+  const f = filter.toLocaleLowerCase("tr-TR");
+  const lists = lib.playlists.filter((p) => !f || p.name.toLocaleLowerCase("tr-TR").includes(f));
+  const tapeRows = tapes.tapes.filter((t) => !f || t.name.toLocaleLowerCase("tr-TR").includes(f));
+  const navItem = (r: Route, label: string, icon: string) => (
+    <button class={`snav ${isOn(route, r) ? "on" : ""}`} onClick={() => go(r)}>
+      <Icon name={icon} size={20} />
+      <span>{label}</span>
+    </button>
+  );
   return (
-    <aside class="sidebar panel">
-      <div class="brand">
-        <span class="brand-word">DALGA</span>
-        <span class="brand-sub">HI-FI</span>
-      </div>
-      <nav class="nav">
-        {NAV.map((n) => (
-          <button key={n.label} class={`nav-btn ${route.page === n.route.page ? "on" : ""}`} onClick={() => go(n.route)}>
-            <span class="led" />
-            <Icon name={n.icon} />
-            <span>{n.label}</span>
-          </button>
-        ))}
+    <aside class="sidebar">
+      <nav class="side-box side-nav">
+        <div class="brand">
+          <span class="brand-word">DALGA</span>
+          <span class="brand-sub">HI-FI</span>
+        </div>
+        {navItem({ page: "home" }, "Ana sayfa", "home")}
+        {navItem({ page: "search" }, "Ara", "search")}
       </nav>
-      <button class="nav-btn hifi-btn" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
-        <span class="led" />
-        <Icon name="expand" />
-        <span>HI-FI DECK</span>
-      </button>
-      <div class="side-head">
-        <span>LİSTELERİN</span>
-        <button class="icon-btn" title="Yeni liste" onClick={() => ui.set({ dialog: { kind: "newPlaylist" } })}>
-          <Icon name="plus" size={14} />
-        </button>
-      </div>
-      {lib.playlists.length > 8 ? (
-        <input class="side-filter" placeholder="Süz…" value={filter} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />
-      ) : null}
-      <div class="side-list">
-        {!lib.loaded ? <div class="side-loading">YÜKLENİYOR…</div> : null}
-        {list.map((p) => (
-          <button
-            key={p.id}
-            class={`side-item ${route.page === "playlist" && (route as any).id === p.id ? "on" : ""} ${ctx === p.uri ? "playing" : ""}`}
-            onClick={() => go({ page: "playlist", id: p.id })}
-            onContextMenu={(e) =>
-              openMenu(e, [
-                { label: "AÇ", run: () => go({ page: "playlist", id: p.id }) },
-                ...(p.owner.id === lib.me?.id ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) }] : []),
-                { label: "YENİLE", run: () => loadLibrary(true) },
-              ])
-            }
-            title={p.name}
-          >
-            <Cover src={bestImage(p.images, 40)} size={28} label={p.name} />
-            <span class="side-name">{p.name}</span>
+      <section class="side-box side-lib">
+        <header class="lib-head">
+          <button class="lib-title" onClick={() => go({ page: "library" })} title="Kitaplığı aç">
+            <Icon name="library" size={20} />
+            <span>Kitaplığın</span>
           </button>
-        ))}
-      </div>
-      <button class={`nav-btn settings ${route.page === "settings" ? "on" : ""}`} onClick={() => go({ page: "settings" })}>
-        <span class="led" />
-        <Icon name="settings" />
-        <span>AYARLAR</span>
-      </button>
+          <button class="icon-btn round" title="Yeni çalma listesi" onClick={() => ui.set({ dialog: { kind: "newPlaylist" } })}>
+            <Icon name="plus" size={14} />
+          </button>
+        </header>
+        <div class="lib-chips">
+          {(
+            [
+              ["lists", "Çalma listeleri"],
+              ["tapes", "Kasetler"],
+            ] as const
+          ).map(([k, l]) => (
+            <button key={k} class={`pill ${chip === k ? "on" : ""}`} onClick={() => setChip(chip === k ? "all" : k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <div class="lib-tools">
+          {searching ? (
+            <input
+              class="lib-filter"
+              autoFocus
+              placeholder="Kitaplığında ara"
+              value={filter}
+              onInput={(e) => setFilter((e.target as HTMLInputElement).value)}
+              onBlur={() => !filter && setSearching(false)}
+            />
+          ) : (
+            <button class="icon-btn" title="Kitaplığında ara" onClick={() => setSearching(true)}>
+              <Icon name="search" size={14} />
+            </button>
+          )}
+          <span class="lib-sort">Son çalınanlar</span>
+        </div>
+        <div class="side-list">
+          {chip !== "tapes" ? (
+            <button class={`lrow ${route.page === "liked" ? "on" : ""}`} onClick={() => go({ page: "liked" })}>
+              <span class="lcover liked">
+                <Icon name="heart" size={18} />
+              </span>
+              <span class="lrow-text">
+                <span class="lrow-name">Beğenilen Şarkılar</span>
+                <span class="lrow-sub">
+                  <Icon name="pin" size={10} class="pinned" /> Çalma listesi
+                </span>
+              </span>
+            </button>
+          ) : null}
+          {chip !== "lists" ? (
+            <button class={`lrow ${route.page === "kaset" && !(route as any).tape ? "on" : ""} ${kTape === "all" && src === "kaset" ? "playing" : ""}`} onClick={() => go({ page: "kaset" })}>
+              <span class="lcover tape">
+                <Icon name="tape" size={18} />
+              </span>
+              <span class="lrow-text">
+                <span class="lrow-name">Tüm kasetler</span>
+                <span class="lrow-sub">Kaset · {tapes.count} şarkı</span>
+              </span>
+            </button>
+          ) : null}
+          {chip !== "lists"
+            ? tapeRows.map((t) => (
+                <button
+                  key={t.id}
+                  class={`lrow ${route.page === "kaset" && (route as any).tape === t.id ? "on" : ""} ${kTape === t.id && src === "kaset" ? "playing" : ""}`}
+                  onClick={() => go({ page: "kaset", tape: t.id })}
+                >
+                  <span class="lcover tape" style={{ background: t.color ?? undefined }}>
+                    <Icon name="tape" size={18} />
+                  </span>
+                  <span class="lrow-text">
+                    <span class="lrow-name">{t.name}</span>
+                    <span class="lrow-sub">Kaset · {t.track_ids.length} şarkı</span>
+                  </span>
+                </button>
+              ))
+            : null}
+          {chip !== "tapes" && !lib.loaded ? <div class="side-loading">Yükleniyor…</div> : null}
+          {chip !== "tapes"
+            ? lists.map((p) => (
+                <button
+                  key={p.id}
+                  class={`lrow ${route.page === "playlist" && (route as any).id === p.id ? "on" : ""} ${ctx === p.uri && src === "spotify" ? "playing" : ""}`}
+                  onClick={() => go({ page: "playlist", id: p.id })}
+                  onContextMenu={(e) =>
+                    openMenu(e, [
+                      { label: "AÇ", run: () => go({ page: "playlist", id: p.id }) },
+                      ...(p.owner.id === lib.me?.id ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) }] : []),
+                      { label: "YENİLE", run: () => loadLibrary(true) },
+                    ])
+                  }
+                  title={p.name}
+                >
+                  <Cover src={bestImage(p.images, 64)} size={48} label={p.name} />
+                  <span class="lrow-text">
+                    <span class="lrow-name">{p.name}</span>
+                    <span class="lrow-sub">Çalma listesi · {p.owner.display_name ?? ""}</span>
+                  </span>
+                  {ctx === p.uri && src === "spotify" ? <Icon name="volume" size={14} class="lrow-playing" /> : null}
+                </button>
+              ))
+            : null}
+        </div>
+      </section>
     </aside>
   );
 }
@@ -93,7 +164,7 @@ export function Sidebar() {
 export function TopBar() {
   const s = useStore(ui, (x) => ({ back: x.back.length, fwd: x.forward.length, route: x.route }));
   const me = useStore(library, (x) => x.me);
-  const sol = useStore(soloist, (x) => ({ phase: x.phase, connected: x.connected, loggedIn: x.loggedIn }));
+  const sol = useStore(soloist, (x) => ({ phase: x.phase }));
   const [q, setQ] = useState("");
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
@@ -107,43 +178,63 @@ export function TopBar() {
     e.preventDefault();
     go({ page: "search", q: q.trim() });
   };
-  const status = sol.phase === "ready" ? "BAĞLI" : sol.phase === "waiting_pair" ? "EŞLEŞME BEKLİYOR" : sol.phase === "starting" ? "BAŞLIYOR" : sol.phase === "error" ? "HATA" : "KAPALI";
+  const status = sol.phase === "ready" ? "Bağlı" : sol.phase === "waiting_pair" ? "Eşleşme bekliyor" : sol.phase === "starting" ? "Başlıyor" : sol.phase === "error" ? "Motor hatası" : "Motor kapalı";
+  const meMenu = (e: MouseEvent) =>
+    openMenu(e, [
+      { label: "HESAP", run: () => go({ page: "settings", tab: "hesap" }) },
+      { label: "İSTATİSTİKLER", run: () => go({ page: "stats" }) },
+      { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
+      { label: "AYARLAR", run: () => go({ page: "settings" }) },
+      { label: "", sep: true },
+      { label: "KOMUT PALETİ  (CTRL+K)", run: () => ui.set({ palette: true }) },
+    ]);
   return (
-    <header class="topbar panel">
-      <button class="icon-btn" disabled={!s.back} onClick={goBack} title="Geri (Alt+←)">
-        <Icon name="back" />
-      </button>
-      <button class="icon-btn" disabled={!s.fwd} onClick={goForward} title="İleri (Alt+→)">
-        <Icon name="forward" />
-      </button>
-      <form class="search-box" onSubmit={submit}>
-        <Icon name="search" />
-        <input
-          id="global-search"
-          placeholder="Şarkı, sanatçı, albüm, liste ara…  (Ctrl+L)"
-          value={q}
-          onInput={(e) => {
-            const v = (e.target as HTMLInputElement).value;
-            setQ(v);
-            if (s.route.page === "search") ui.set({ route: { page: "search", q: v } });
-            else if (v.trim()) go({ page: "search", q: v });
-          }}
-          onFocus={() => s.route.page !== "search" && q && go({ page: "search", q })}
-        />
-        <button class="btn sm" type="submit">
-          ARA
+    <header class="topbar">
+      <div class="tb-left">
+        <button class="icon-btn round dark" disabled={!s.back} onClick={goBack} title="Geri (Alt+←)">
+          <Icon name="back" />
         </button>
-      </form>
-      <button class="chip" onClick={() => ui.set({ palette: true })} title="Komut paleti">
-        CTRL+K
-      </button>
-      <button class={`chip status ${sol.phase}`} onClick={() => go({ page: "settings", tab: "motor" })} title="Ses motoru durumu">
-        <span class="led" /> {status}
-      </button>
-      <div class="clock lcd">{clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</div>
-      <button class="me" onClick={() => go({ page: "settings", tab: "hesap" })} title={me?.display_name ?? ""}>
-        <Cover src={bestImage(me?.images, 40)} size={28} round label={me?.display_name ?? "?"} />
-      </button>
+        <button class="icon-btn round dark" disabled={!s.fwd} onClick={goForward} title="İleri (Alt+→)">
+          <Icon name="forward" />
+        </button>
+      </div>
+      <div class="tb-center">
+        <button class={`home-btn ${s.route.page === "home" ? "on" : ""}`} onClick={() => go({ page: "home" })} title="Ana sayfa">
+          <Icon name="home" size={20} />
+        </button>
+        <form class="search-pill" onSubmit={submit}>
+          <Icon name="search" size={18} />
+          <input
+            id="global-search"
+            placeholder="Ne çalmak istiyorsun?"
+            value={q}
+            onInput={(e) => {
+              const v = (e.target as HTMLInputElement).value;
+              setQ(v);
+              if (s.route.page === "search") ui.set({ route: { page: "search", q: v } });
+              else if (v.trim()) go({ page: "search", q: v });
+            }}
+            onFocus={() => s.route.page !== "search" && q && go({ page: "search", q })}
+          />
+          <span class="kbd">Ctrl L</span>
+          <span class="sp-sep" />
+          <button type="button" class="icon-btn" title="Kitaplığa göz at" onClick={() => go({ page: "library" })}>
+            <Icon name="library" size={18} />
+          </button>
+        </form>
+      </div>
+      <div class="tb-right">
+        <button class={`engine-dot ${sol.phase}`} onClick={() => go({ page: "settings", tab: "motor" })} title={`Ses motoru: ${status}`}>
+          <span class="led" />
+          <span class="engine-text">{status}</span>
+        </button>
+        <div class="clock lcd" title="Saat">
+          {clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
+        </div>
+        <button class="me" onClick={meMenu} title={me?.display_name ?? "Hesap"}>
+          <Cover src={bestImage(me?.images, 40)} size={32} round label={me?.display_name ?? "?"} />
+        </button>
+      </div>
     </header>
   );
 }
@@ -227,8 +318,10 @@ function Volume() {
   );
 }
 
+
 export function PlayerBar() {
   const now = useNow();
+  const route = useStore(ui, (s) => s.route);
   const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, phase: s.phase }));
   const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel }));
   const liked = useStore(player, (s) => (now.item ? s.liked[now.item.uri] : false));
@@ -253,16 +346,20 @@ export function PlayerBar() {
     ]);
 
   return (
-    <footer class="deck panel">
+    <footer class="deck">
       <div class="deck-now">
-        <button class="deck-cover" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
-          <Cover src={now.item?.cover} size={64} label={now.item?.name ?? ""} />
-        </button>
-        <div class="deck-text">
-          {now.item ? (
-            <>
+        {now.item ? (
+          <>
+            <button class="deck-cover" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
+              <Cover src={now.item.cover} size={56} label={now.item.name} />
+              <span class="deck-cover-hint">
+                <Icon name="expand" size={14} />
+              </span>
+            </button>
+            <div class="deck-text">
               <Marquee text={now.item.name} class="deck-title" />
               <div class="deck-artist">
+                {isK ? <span class="badge">KASET</span> : null}
                 {now.item.artists.map((a, i) => (
                   <span key={i}>
                     {i ? ", " : ""}
@@ -270,34 +367,35 @@ export function PlayerBar() {
                   </span>
                 ))}
               </div>
-              <div class="deck-src">{isK ? "KASET" : "SPOTIFY"}</div>
-            </>
-          ) : (
-            <div class="deck-idle lcd">{sol.phase === "ready" ? "ÇALMAYA HAZIR" : "BİR ŞARKI SEÇ"}</div>
-          )}
-        </div>
-        {now.item && !isK ? (
-          <button class={`like ${liked ? "on" : ""}`} title="Beğen (Ctrl+S)" onClick={() => setLiked([now.item!.uri], !liked)}>
-            <Icon name={liked ? "heart" : "heartOutline"} />
-          </button>
-        ) : null}
+            </div>
+            {!isK ? (
+              <button class={`like ${liked ? "on" : ""}`} title={liked ? "Beğenilenlerden çıkar (Ctrl+S)" : "Beğenilenlere ekle (Ctrl+S)"} onClick={() => setLiked([now.item!.uri], !liked)}>
+                <Icon name={liked ? "heart" : "heartOutline"} />
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <div class="deck-idle">
+            <span class="lcd">{sol.phase === "ready" ? "ÇALMAYA HAZIR" : "BİR ŞARKI SEÇ"}</span>
+          </div>
+        )}
       </div>
 
       <div class="deck-center">
         <div class="transport">
-          <button class={`key small ${shuffle ? "lit" : ""}`} onClick={toggleShuffle} title="Karıştır">
+          <button class={`tbtn ${shuffle ? "lit" : ""}`} onClick={toggleShuffle} title={shuffle ? "Karıştırmayı kapat" : "Karıştır"}>
             <Icon name="shuffle" />
           </button>
-          <button class="key" onClick={prev} title="Önceki (Ctrl+←)">
+          <button class="tbtn" onClick={prev} title="Önceki (Ctrl+←)">
             <Icon name="prev" />
           </button>
-          <button class="key big" onClick={togglePlay} title="Çal / Duraklat (Boşluk)">
-            <Icon name={now.playing ? "pause" : "play"} size={20} />
+          <button class="play-btn" onClick={togglePlay} title={now.playing ? "Duraklat (Boşluk)" : "Çal (Boşluk)"}>
+            <Icon name={now.playing ? "pause" : "play"} size={16} />
           </button>
-          <button class="key" onClick={next} title="Sonraki (Ctrl+→)">
+          <button class="tbtn" onClick={next} title="Sonraki (Ctrl+→)">
             <Icon name="next" />
           </button>
-          <button class={`key small ${repeat !== "off" ? "lit" : ""}`} onClick={cycleRepeat} title={repeat === "track" ? "Tekrar: şarkı" : repeat === "context" ? "Tekrar: liste" : "Tekrar kapalı"}>
+          <button class={`tbtn ${repeat !== "off" ? "lit" : ""}`} onClick={cycleRepeat} title={repeat === "track" ? "Tekrar: şarkı" : repeat === "context" ? "Tekrar: liste" : "Tekrarla"}>
             <Icon name={repeat === "track" ? "repeatOne" : "repeat"} />
           </button>
         </div>
@@ -305,28 +403,28 @@ export function PlayerBar() {
       </div>
 
       <div class="deck-right">
-        <VuMeters />
-        <div class="deck-tools">
-          <button class={`chip ${kSet.fx !== "off" ? "lit" : ""}`} onClick={fxMenu} title={isK ? "Ses efekti" : "Ses efektleri yalnız kasetlerde çalışır"}>
-            <Icon name="fx" size={14} /> {FX.find((f) => f.id === kSet.fx)?.label}
-          </button>
-          <button class={`icon-btn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı">
-            <Icon name="moon" />
-          </button>
-          <button class="icon-btn" onClick={() => go({ page: "queue" })} title="Sıra">
-            <Icon name="queue" />
-          </button>
-          <button class={`icon-btn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Sağ panel">
-            <Icon name="panel" />
-          </button>
-          <button class="icon-btn" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
-            <Icon name="expand" />
-          </button>
-          <button class="icon-btn" onClick={enterMini} title="Mini oynatıcı (Ctrl+Shift+M)">
-            <Icon name="mini" />
-          </button>
-          <Volume />
-        </div>
+        <button class={`tbtn ${kSet.fx !== "off" ? "lit" : ""}`} onClick={fxMenu} title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Kaset efekti (yalnız kasetlerde)"}>
+          <Icon name="fx" />
+        </button>
+        <button class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => go({ page: "lyrics" })} title="Sözler">
+          <Icon name="lyrics" />
+        </button>
+        <button class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra">
+          <Icon name="queue" />
+        </button>
+        <button class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı">
+          <Icon name="moon" />
+        </button>
+        <button class={`tbtn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Şimdi çalıyor paneli">
+          <Icon name="panel" />
+        </button>
+        <Volume />
+        <button class="tbtn" onClick={enterMini} title="Mini oynatıcı (Ctrl+Shift+M)">
+          <Icon name="mini" />
+        </button>
+        <button class="tbtn" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
+          <Icon name="expand" />
+        </button>
       </div>
     </footer>
   );
@@ -373,45 +471,81 @@ function MiniLyrics() {
   );
 }
 
+
 export function RightPanel() {
   const now = useNow();
-  const up = useStore(soloist, (s) => s.upcoming.slice(0, 5));
+  const up = useStore(soloist, (s) => s.upcoming.slice(0, 4));
   const k = useStore(kaset, (s) => ({ queue: s.queue, index: s.index, lib: s.library }));
   const ctxName = useStore(soloist, (s) => s.contextName);
-  const nextItems =
-    now.source === "kaset"
-      ? k.queue.slice(k.index + 1, k.index + 6).map((id) => {
-          const t = k.lib.tracks.find((x) => x.id === id);
-          return { key: id, name: t?.title ?? "?", artist: t?.artist ?? "", cover: undefined as string | undefined };
-        })
-      : up.map((q) => ({ key: q.uid, name: q.item.name, artist: q.item.artists.map((a) => a.name).join(", "), cover: q.item.cover }));
+  const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
+  const isK = now.source === "kaset";
+  const nextItems = isK
+    ? k.queue.slice(k.index + 1, k.index + 5).map((id) => {
+        const t = k.lib.tracks.find((x) => x.id === id);
+        return { key: id, name: t?.title ?? "?", artist: t?.artist ?? "", cover: undefined as string | undefined };
+      })
+    : up.map((q) => ({ key: q.uid, name: q.item.name, artist: q.item.artists.map((a) => a.name).join(", "), cover: q.item.cover }));
   return (
-    <aside class="right panel">
-      <div class="rp-cover">
-        <Cover src={now.item?.cover} size="100%" label={now.item?.name ?? ""} />
-      </div>
-      <div class="rp-title">{now.item?.name ?? "—"}</div>
-      <div class="rp-artist">{now.item?.artists.map((a) => a.name).join(", ")}</div>
-      {ctxName && now.source === "spotify" ? <div class="rp-ctx">ÇALIYOR: {upper(ctxName)}</div> : null}
-      <Spectrum bars={20} height={34} />
-      <MiniLyrics />
-      <div class="rp-head">
-        <span>SIRADAKİLER</span>
-        <button class="link" onClick={() => go({ page: "queue" })}>
-          TÜMÜ
+    <aside class="right">
+      <header class="rp-top">
+        <span class="rp-ctxname">{isK ? "Kasetler" : ctxName ?? "Şimdi çalıyor"}</span>
+        <button class="icon-btn" title="Paneli kapat" onClick={() => setSetting("rightPanel", false)}>
+          <Icon name="close" size={14} />
         </button>
-      </div>
-      <div class="rp-next">
-        {nextItems.length === 0 ? <div class="dim">SIRA BOŞ</div> : null}
-        {nextItems.map((n) => (
-          <div class="rp-row" key={n.key}>
-            <Cover src={n.cover} size={32} label={n.name} />
-            <div class="tt">
-              <span class="t-name">{n.name}</span>
-              <span class="t-artist">{n.artist}</span>
-            </div>
+      </header>
+      <div class="rp-scroll">
+        <div class="rp-cover">
+          <Cover src={now.item?.cover} size="100%" label={now.item?.name ?? ""} />
+        </div>
+        <div class="rp-titlerow">
+          <div class="rp-titles">
+            <Marquee text={now.item?.name ?? "—"} class="rp-title" />
+            <div class="rp-artist">{now.item?.artists.map((a) => a.name).join(", ")}</div>
           </div>
-        ))}
+          {now.item && !isK ? (
+            <button class={`like ${liked ? "on" : ""}`} onClick={() => setLiked([now.item!.uri], !liked)} title="Beğen">
+              <Icon name={liked ? "heart" : "heartOutline"} />
+            </button>
+          ) : null}
+        </div>
+
+        <section class="rp-card">
+          <header class="rp-card-head">
+            <span>Sözler</span>
+            <button class="link" onClick={() => go({ page: "lyrics" })}>
+              Tümünü göster
+            </button>
+          </header>
+          <MiniLyrics />
+        </section>
+
+        <section class="rp-card">
+          <header class="rp-card-head">
+            <span>Seviye</span>
+            <span class="dim small">{isK ? "gerçek ses" : "temsili"}</span>
+          </header>
+          <VuMeters class="rp-vu" />
+          <Spectrum bars={24} height={30} />
+        </section>
+
+        <section class="rp-card">
+          <header class="rp-card-head">
+            <span>Sırada</span>
+            <button class="link" onClick={() => go({ page: "queue" })}>
+              Sırayı aç
+            </button>
+          </header>
+          {nextItems.length === 0 ? <div class="dim small">Sıra boş</div> : null}
+          {nextItems.map((n) => (
+            <div class="rp-row" key={n.key}>
+              <Cover src={n.cover} size={40} label={n.name} />
+              <div class="tt">
+                <span class="t-name">{n.name}</span>
+                <span class="t-artist">{n.artist}</span>
+              </div>
+            </div>
+          ))}
+        </section>
       </div>
     </aside>
   );

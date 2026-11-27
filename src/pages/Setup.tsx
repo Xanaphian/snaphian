@@ -244,7 +244,7 @@ export function SetupPage() {
     setSetting("setupDone", true);
     go({ page: "home" });
   };
-  const steps = ["HOŞ GELDİN", "SPOTIFY HESABI", "SES MOTORU", "EŞLEŞTİRME"];
+  const steps = ["HOŞ GELDİN", "Spotify hesabı", "SES MOTORU", "EŞLEŞTİRME"];
   const canNext = step === 0 || (step === 1 && auth?.logged_in) || (step === 2 && sol?.installed && sol?.has_key) || step === 3;
   return (
     <div class="setup">

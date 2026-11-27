@@ -67,10 +67,11 @@ export function Shelf({ title, children, count, more }: { title: string; childre
   return (
     <section class={`shelf ${open ? "open" : ""}`}>
       <header class="shelf-head">
-        <h2>{title}</h2>
+        {/* Büyük harfle yazılmış başlıklar CSS ile cümle düzenine çevrilir; zaten düzgün yazılmışsa dokunulmaz */}
+        <h2 class={title === title.toLocaleUpperCase("tr-TR") ? "" : "keep"}>{title}</h2>
         {more ? (
           <button class="link" onClick={more}>
-            TÜMÜ
+            Tümünü göster
           </button>
         ) : count && count > 6 ? (
           <button class="link" onClick={() => setOpen(!open)}>

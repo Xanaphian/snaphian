@@ -1,3 +1,4 @@
+import { sentence } from "../lib/format";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
@@ -248,7 +249,7 @@ function Connections() {
   const st = useStore(settings, (s) => ({ id: s.discordAppId, on: s.discordEnabled, notify: s.notifySong }));
   return (
     <div class="set-section">
-      <h2 class="sub-title">DISCORD "DİNLİYOR" DURUMU</h2>
+      <h2 class="sub-title keep">Discord "Dinliyor" durumu</h2>
       <div class="set-row">
         <span class="set-label">Discord'da çalan şarkıyı göster</span>
         <Toggle value={st.on} onChange={(v) => setSetting("discordEnabled", v)} />
@@ -351,7 +352,7 @@ export function SettingsPage({ tab: initial }: { tab?: string }) {
       <div class="tabs">
         {TABS.map(([id, l]) => (
           <button key={id} class={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
-            {l}
+            {sentence(l)}
           </button>
         ))}
       </div>

@@ -136,11 +136,11 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
     <div class={`tracklist cols-${cols.replace(/ /g, "-")}`} tabIndex={0} onKeyDown={keydown}>
       <div class="tl-head">
         <span class="c-num">#</span>
-        <span class="c-title">BAŞLIK</span>
-        {showAlbum ? <span class="c-album">ALBÜM</span> : null}
-        {showAdded ? <span class="c-added">EKLENME</span> : null}
+        <span class="c-title">Başlık</span>
+        {showAlbum ? <span class="c-album">Albüm</span> : null}
+        {showAdded ? <span class="c-added">Eklenme tarihi</span> : null}
         <span class="c-like" />
-        <span class="c-dur">SÜRE</span>
+        <span class="c-dur">Süre</span>
       </div>
       {visible.map((t, i) => {
         const isNow = nowUri === t.uri;

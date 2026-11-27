@@ -8,7 +8,7 @@ import { playSpotify } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library } from "../lib/library";
 import { settings, setSetting } from "../lib/settings";
-import { year } from "../lib/format";
+import { sentence, year } from "../lib/format";
 
 type Tab = "all" | "track" | "artist" | "album" | "playlist" | "show";
 const TABS: [Tab, string][] = [
@@ -142,7 +142,7 @@ export function SearchPage({ q }: { q?: string }) {
       <div class="tabs">
         {TABS.map(([id, label]) => (
           <button key={id} class={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
-            {label}
+            {sentence(label)}
           </button>
         ))}
       </div>
@@ -156,7 +156,7 @@ export function SearchPage({ q }: { q?: string }) {
           </header>
           <div class="grid">
             {libMatches.map((p) => (
-              <Card key={p.id} img={bestImage(p.images)} title={p.name} sub="LİSTE" onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
+              <Card key={p.id} img={bestImage(p.images)} title={p.name} sub="Çalma listesi" onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
             ))}
           </div>
         </section>
@@ -196,7 +196,7 @@ export function SearchPage({ q }: { q?: string }) {
           </header>
           <div class="grid">
             {res.artists.map((a) => (
-              <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="SANATÇI" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+              <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
             ))}
           </div>
           <More type="artist" />

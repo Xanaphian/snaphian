@@ -48,3 +48,11 @@ export function greeting(): string {
   if (h < 18) return "TÜNAYDIN";
   return "İYİ AKŞAMLAR";
 }
+
+/** "SON ÇALINANLAR" → "Son çalınanlar" (Türkçe kurallarıyla). */
+export function sentence(s: string): string {
+  const l = s.toLocaleLowerCase("tr-TR");
+  const out = l.charAt(0).toLocaleUpperCase("tr-TR") + l.slice(1);
+  // Yabancı özel adlar Türkçe küçültmede bozulmasın (SPOTIFY → spotıfy olmasın)
+  return out.replace(/spotıfy/gi, "Spotify").replace(/dıscord/gi, "Discord").replace(/soloıst/gi, "Soloist").replace(/hı-fı/gi, "Hi-Fi").replace(/lo-fı/gi, "Lo-fi").replace(/clıent ıd/gi, "Client ID");
+}

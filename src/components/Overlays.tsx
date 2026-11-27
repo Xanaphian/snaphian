@@ -1,6 +1,7 @@
 // Bağlam menüsü, bildirimler, diyaloglar ve komut paleti.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
+import { sentence } from "../lib/format";
 import { closeMenu, go, toast, toastError, ui, type Route } from "../lib/ui";
 import { library, loadLibrary, ownPlaylists } from "../lib/library";
 import { clearApiCache, sp } from "../lib/spotify";
@@ -10,6 +11,12 @@ import { bestImage } from "../lib/spotify";
 import { player, setSleep, togglePlay, next, prev } from "../lib/player";
 import { setSetting } from "../lib/settings";
 import { THEMES } from "../lib/themes";
+
+/** "● LO-FI" → "● Lo-fi": baştaki işaretleri koru, gerisini cümle düzenine çevir. */
+function menuLabel(l: string): string {
+  const m = /^([^\p{L}]*)(.*)$/su.exec(l);
+  return m ? m[1] + sentence(m[2]) : l;
+}
 
 export function ContextMenu() {
   const menu = useStore(ui, (s) => s.menu);
@@ -37,7 +44,7 @@ export function ContextMenu() {
   }, [menu]);
   if (!menu) return null;
   return (
-    <div class="ctx-menu panel" ref={ref} style={{ left: pos.x || menu.x, top: pos.y || menu.y }} onPointerDown={(e) => e.stopPropagation()}>
+    <div class="ctx-menu panel" ref={ref} style={`left:${Math.max(4, pos.x || menu.x)}px;top:${Math.max(4, pos.y || menu.y)}px`} onPointerDown={(e) => e.stopPropagation()}>
       {menu.items.map((it, i) =>
         it.sep ? (
           <div class="ctx-sep" key={i} />
@@ -51,7 +58,7 @@ export function ContextMenu() {
               it.run?.();
             }}
           >
-            {it.label}
+            {menuLabel(it.label)}
           </button>
         ),
       )}

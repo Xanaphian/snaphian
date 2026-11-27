@@ -246,12 +246,12 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
 
       <div class="tabs">
         <button class={`tab ${tab === "all" ? "on" : ""}`} onClick={() => setTab("all")}>
-          TÜMÜ
+          Tümü
         </button>
         {s.lib.tapes.map((tp) => (
           <button key={tp.id} class={`tab ${tab === tp.id ? "on" : ""}`} onClick={() => setTab(tp.id)}>
             <span class="tape-dot" style={{ background: tp.color ?? "var(--accent)" }} />
-            {tp.name.toLocaleUpperCase("tr-TR")}
+            {tp.name}
           </button>
         ))}
         <form
@@ -279,9 +279,9 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
         <div class="tracklist kaset-list" tabIndex={0}>
           <div class="tl-head">
             <span class="c-num">#</span>
-            <span class="c-title">BAŞLIK</span>
-            <span class="c-album">ALBÜM</span>
-            <span class="c-dur">SÜRE</span>
+            <span class="c-title">Başlık</span>
+            <span class="c-album">Albüm</span>
+            <span class="c-dur">Süre</span>
           </div>
           {list.map((t, i) => {
             const isNow = s.current?.id === t.id && source === "kaset";

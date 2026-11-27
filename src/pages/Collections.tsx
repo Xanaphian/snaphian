@@ -19,6 +19,7 @@ function Header({
   meta,
   desc,
   round,
+  liked,
   children,
 }: {
   img?: string;
@@ -27,11 +28,18 @@ function Header({
   meta?: ComponentChildren;
   desc?: string;
   round?: boolean;
+  liked?: boolean;
   children?: ComponentChildren;
 }) {
   return (
-    <header class="col-head">
-      <Cover src={img} size={180} round={round} label={title} class="col-cover" />
+    <header class={`col-head ${liked ? "liked" : ""}`}>
+      {liked ? (
+        <div class="col-cover liked-cover">
+          <Icon name="heart" size={64} />
+        </div>
+      ) : (
+        <Cover src={img} size={180} round={round} label={title} class="col-cover" />
+      )}
       <div class="col-info">
         <div class="col-kind">{kind}</div>
         <h1 class={`col-title ${title.length > 28 ? "long" : ""}`}>{title}</h1>
@@ -339,7 +347,7 @@ export function ArtistPage({ id }: { id: string }) {
   const { artist } = data;
   const grid = (list: (AlbumRef | undefined)[]) =>
     list.filter((a): a is AlbumRef => !!a).map((a) => (
-      <Card key={a.id} img={bestImage(a.images)} title={a.name} sub={`${year(a.release_date)} · ${a.album_type === "single" ? "TEKLİ" : "ALBÜM"}`} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+      <Card key={a.id} img={bestImage(a.images)} title={a.name} sub={`${year(a.release_date)} · ${a.album_type === "single" ? "Tekli" : "Albüm"}`} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
     ));
   return (
     <div class="page">
@@ -348,7 +356,7 @@ export function ArtistPage({ id }: { id: string }) {
         <SaveButton uri={artist.uri} />
       </Header>
       {data.albums.length ? <Shelf title="ALBÜMLER" count={data.albums.length}>{grid(data.albums)}</Shelf> : null}
-      {data.singles.length ? <Shelf title="TEKLİLER VE EP'LER" count={data.singles.length}>{grid(data.singles)}</Shelf> : null}
+      {data.singles.length ? <Shelf title="Tekliler ve EP'ler" count={data.singles.length}>{grid(data.singles)}</Shelf> : null}
       {data.comps.length ? <Shelf title="YER ALDIĞI ALBÜMLER" count={data.comps.length}>{grid(data.comps)}</Shelf> : null}
       {!data.albums.length && !data.singles.length ? <Empty title="ALBÜM BULUNAMADI" /> : null}
     </div>
@@ -410,7 +418,7 @@ export function LikedPage() {
   const dur = (tracks ?? []).reduce((s, t) => s + t.duration_ms, 0);
   return (
     <div class="page">
-      <Header kind="LİSTE" title="BEĞENİLEN ŞARKILAR" meta={`${plural(total || tracks?.length || 0, "ŞARKI")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
+      <Header kind="Çalma listesi" title="Beğenilen Şarkılar" liked meta={`${plural(total || tracks?.length || 0, "ŞARKI")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
         <PlayButtons onPlay={() => play()} onShuffle={tracks?.length ? () => playSpotify({ uris: shuffled(tracks.map((t) => t.uri)).slice(0, 100) }) : undefined} />
         <button class="icon-btn" title="Yenile" onClick={() => load(true)}>
           <Icon name="refresh" />

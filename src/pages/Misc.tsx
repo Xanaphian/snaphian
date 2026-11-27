@@ -11,7 +11,7 @@ import { library, loadLibrary } from "../lib/library";
 import { soloist, send } from "../lib/soloist";
 import { kaset } from "../lib/kaset";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
-import { fmtTime, upper } from "../lib/format";
+import { fmtTime, sentence } from "../lib/format";
 import { history } from "../lib/history";
 import { Icon } from "../components/Icon";
 
@@ -52,7 +52,7 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
           ] as [LibTab, string][]
         ).map(([id, l]) => (
           <button key={id} class={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
-            {l}
+            {sentence(l)}
           </button>
         ))}
         <span class="grow" />
@@ -73,13 +73,13 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
             </button>
           </div>
           <div class="grid wrap">
-            <Card img={undefined} title="Beğenilen Şarkılar" sub="LİSTE" onOpen={() => go({ page: "liked" })} />
+            <Card img={undefined} title="Beğenilen Şarkılar" sub="Çalma listesi" onOpen={() => go({ page: "liked" })} />
             {order(pls.playlists.filter((p) => match(p.name))).map((p) => (
               <Card
                 key={p.id}
                 img={bestImage(p.images)}
                 title={p.name}
-                sub={`${p.owner.id === pls.me?.id ? "SEN" : p.owner.display_name ?? ""}${p.total ? " · " + p.total : ""}`}
+                sub={`${p.owner.id === pls.me?.id ? "Sen" : p.owner.display_name ?? ""}${p.total ? " · " + p.total : ""}`}
                 onOpen={() => go({ page: "playlist", id: p.id })}
                 onPlay={() => playSpotify({ contextUri: p.uri })}
                 onContext={(e) =>
@@ -120,7 +120,7 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
         ) : (
           <div class="grid wrap">
             {order((artists.data ?? []).filter((a) => match(a.name))).map((a) => (
-              <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="SANATÇI" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+              <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
             ))}
           </div>
         )
@@ -190,7 +190,7 @@ export function QueuePage() {
       {!s.connected ? <Empty title="SES MOTORU BAĞLI DEĞİL">Bir şarkı çalınca sıra burada görünür.</Empty> : null}
       {now.item ? (
         <>
-          <h2 class="sub-title">ŞİMDİ ÇALIYOR{s.ctx ? ` · ${upper(s.ctx)}` : ""}</h2>
+          <h2 class="sub-title keep">Şimdi çalıyor{s.ctx ? ` · ${s.ctx}` : ""}</h2>
           <div class="q-row now">
             <Cover src={now.item.cover} size={48} label={now.item.name} />
             <div class="tt">
@@ -355,14 +355,14 @@ export function StatsPage() {
           ] as const
         ).map(([id, l]) => (
           <button key={id} class={`tab ${range === id ? "on" : ""}`} onClick={() => setRange(id)}>
-            {l}
+            {sentence(l)}
           </button>
         ))}
       </div>
       {top.error ? <ErrorBox error={top.error} retry={top.reload} /> : null}
       {top.data ? (
         <>
-          <h2 class="sub-title">SPOTIFY'A GÖRE EN ÇOK DİNLEDİĞİN SANATÇILAR</h2>
+          <h2 class="sub-title keep">Spotify'a göre en çok dinlediğin sanatçılar</h2>
           <div class="grid wrap">
             {top.data[1].items.slice(0, 12).map((a, i) => (
               <Card key={a.id} round img={bestImage(a.images)} title={`${i + 1}. ${a.name}`} onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />

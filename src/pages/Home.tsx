@@ -2,11 +2,12 @@ import { useEffect, useState } from "preact/hooks";
 import { bestImage, sp } from "../lib/spotify";
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
 import { Card, ErrorBox, Shelf, SkeletonGrid } from "../components/common";
+import { Icon } from "../components/Icon";
 import { go } from "../lib/ui";
 import { playSpotify } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library } from "../lib/library";
-import { greeting } from "../lib/format";
+import { greeting, sentence } from "../lib/format";
 import { kaset, playKaset, coverSrc } from "../lib/kaset";
 
 interface HomeData {
@@ -56,6 +57,8 @@ export function HomePage() {
   const [err, setErr] = useState<unknown>(null);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me, error: s.error }));
   const kTracks = useStore(kaset, (s) => s.library.tracks);
+  const [chip, setChip] = useState<"all" | "music" | "podcast" | "kaset">("all");
+  const show = (k: "music" | "podcast" | "kaset") => chip === "all" || chip === k;
   const load = () => {
     setErr(null);
     loadHome().then(setData, setErr);
@@ -69,18 +72,32 @@ export function HomePage() {
 
   return (
     <div class="page home">
-      <h1 class="page-title">
-        {greeting()}
-        {lib.me?.display_name ? `, ${lib.me.display_name.toLocaleUpperCase("tr-TR")}` : ""}
+      <div class="home-chips">
+        {(
+          [
+            ["all", "Tümü"],
+            ["music", "Müzik"],
+            ["podcast", "Podcastler"],
+            ["kaset", "Kasetler"],
+          ] as const
+        ).map(([k, l]) => (
+          <button key={k} class={`pill ${chip === k ? "on" : ""}`} onClick={() => setChip(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <h1 class="page-title greet">
+        {sentence(greeting())}
+        {lib.me?.display_name ? `, ${lib.me.display_name}` : ""}
       </h1>
       {lib.error ? <ErrorBox error={lib.error} /> : null}
       {err ? <ErrorBox error={err} retry={load} /> : null}
 
-      {recentPlaylists.length || lib.playlists.length ? (
+      {show("music") && (recentPlaylists.length || lib.playlists.length) ? (
         <div class="quick-grid">
           {(recentPlaylists.length ? recentPlaylists : lib.playlists).slice(0, 8).map((p) => (
             <button key={p.id} class="quick" onClick={() => go({ page: "playlist", id: p.id })}>
-              <img src={bestImage(p.images, 60)} alt="" />
+              <img src={bestImage(p.images, 64)} alt="" />
               <span>{p.name}</span>
               <span
                 class="quick-play"
@@ -90,7 +107,7 @@ export function HomePage() {
                   playSpotify({ contextUri: p.uri });
                 }}
               >
-                ▶
+                <Icon name="play" size={14} />
               </span>
             </button>
           ))}
@@ -99,7 +116,7 @@ export function HomePage() {
 
       {!data && !err ? <SkeletonGrid n={6} /> : null}
 
-      {data?.recent.length ? (
+      {show("music") && data?.recent.length ? (
         <Shelf title="SON ÇALINANLAR" count={data.recent.length}>
           {data.recent.slice(0, 18).map((t) => (
             <Card
@@ -114,7 +131,7 @@ export function HomePage() {
         </Shelf>
       ) : null}
 
-      {data?.topTracks.length ? (
+      {show("music") && data?.topTracks.length ? (
         <Shelf title="BU ARALAR ÇOK DİNLEDİKLERİN" count={data.topTracks.length}>
           {data.topTracks.slice(0, 18).map((t) => (
             <Card
@@ -129,15 +146,15 @@ export function HomePage() {
         </Shelf>
       ) : null}
 
-      {data?.topArtists.length ? (
+      {show("music") && data?.topArtists.length ? (
         <Shelf title="SANATÇILARIN" count={data.topArtists.length}>
           {data.topArtists.slice(0, 18).map((a) => (
-            <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="SANATÇI" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+            <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
           ))}
         </Shelf>
       ) : null}
 
-      {lib.playlists.length ? (
+      {show("music") && lib.playlists.length ? (
         <Shelf title="ÇALMA LİSTELERİN" count={lib.playlists.length}>
           {lib.playlists.slice(0, 24).map((p) => (
             <Card
@@ -152,7 +169,7 @@ export function HomePage() {
         </Shelf>
       ) : null}
 
-      {data?.albums.length ? (
+      {show("music") && data?.albums.length ? (
         <Shelf title="KAYDETTİĞİN ALBÜMLER" count={data.albums.length}>
           {data.albums.slice(0, 18).map((a) => (
             <Card
@@ -167,15 +184,15 @@ export function HomePage() {
         </Shelf>
       ) : null}
 
-      {data?.shows.length ? (
+      {show("podcast") && data?.shows.length ? (
         <Shelf title="PODCAST'LERİN" count={data.shows.length}>
           {data.shows.slice(0, 18).map((s) => (
-            <Card key={s.id} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "PODCAST"} onOpen={() => go({ page: "show", id: s.id })} />
+            <Card key={s.id} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "Podcast"} onOpen={() => go({ page: "show", id: s.id })} />
           ))}
         </Shelf>
       ) : null}
 
-      {kTracks.length ? (
+      {show("kaset") && kTracks.length ? (
         <Shelf title="KASETLERİN" count={kTracks.length} more={() => go({ page: "kaset" })}>
           {kTracks.slice(0, 6).map((t) => (
             <Card key={t.id} img={coverSrc(t)} title={t.title} sub={t.artist} onOpen={() => go({ page: "kaset" })} onPlay={() => playKaset(kTracks.map((x) => x.id), t.id)} />
