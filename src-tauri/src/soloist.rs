@@ -431,7 +431,7 @@ fn sanitize_device_name(name: &str) -> String {
     let clean: String = name.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_string();
     let clean: String = clean.chars().take(40).collect();
     if clean.is_empty() {
-        "Dalga".to_string()
+        "Naphian".to_string()
     } else {
         clean
     }
@@ -496,7 +496,7 @@ mod tests {
 
     #[test]
     fn device_names() {
-        assert_eq!(sanitize_device_name("  "), "Dalga");
+        assert_eq!(sanitize_device_name("  "), "Naphian");
         assert_eq!(sanitize_device_name("Enes\n PC"), "Enes PC");
     }
 

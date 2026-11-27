@@ -29,7 +29,7 @@ function Appearance() {
   const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf }));
   return (
     <>
-      <SetCard title="Tema" hint="Dalga'nın rengi ve havası. Seçtiğin anda uygulanır.">
+      <SetCard title="Tema" hint="Naphian'ın rengi ve havası. Seçtiğin anda uygulanır.">
         <div class="theme-grid">
           {THEMES.map((t) => (
             <button key={t.id} class={`theme-swatch ${st.theme === t.id ? "on" : ""}`} data-theme-preview={t.id} onClick={() => setSetting("theme", t.id)}>
@@ -68,7 +68,7 @@ function Sound() {
   return (
     <>
       <SetCard title="Ses kalitesi" hint="Spotify sesi Soloist ile, Spotify'ın bu cihaza verdiği kalitede ve hiçbir işlemden geçmeden çalınır.">
-        <SetRow title="Spotify akışı" hint="Dalga'da ayrı bir kalite ayarı yok. Kaliteyi Spotify belirler, Dalga sesi değiştirmez.">
+        <SetRow title="Spotify akışı" hint="Naphian'da ayrı bir kalite ayarı yok. Kaliteyi Spotify belirler, Naphian sesi değiştirmez.">
           <span class="pill-note">İşlemsiz</span>
         </SetRow>
       </SetCard>
@@ -120,7 +120,7 @@ function Engine() {
         {s.phase === "error" && s.error ? <div class="err-line">{soloistErrorText(s.error)}</div> : null}
         {s.phase === "waiting_pair" ? (
           <div class="pair-box">
-            Spotify uygulamasında (telefon ya da bilgisayar, aynı Wi-Fi) cihazlar listesinden <b>"{name}"</b>'yı seç ve bir şarkı başlat.
+            Spotify uygulamasında (telefon ya da bilgisayar, aynı Wi-Fi) cihazlar listesinden <b>"{name}"</b> cihazını seç ve bir şarkı başlat.
           </div>
         ) : null}
         <div class="row gap wrap">
@@ -157,7 +157,7 @@ function Engine() {
         <SoloistStep status={status} onChange={setStatus} />
         {status?.installed_at ? (
           <p class="note">
-            Soloist derlemeleri 90 gün geçerli. Bu derleme {new Date(status.installed_at * 1000).toLocaleDateString("tr-TR")} tarihinde indirildi; süresi dolunca Dalga sana güncellemeyi önerir.
+            Soloist derlemeleri 90 gün geçerli. Bu derleme {new Date(status.installed_at * 1000).toLocaleDateString("tr-TR")} tarihinde indirildi; süresi dolunca Naphian sana güncellemeyi önerir.
           </p>
         ) : null}
       </SetCard>
@@ -261,15 +261,15 @@ function Connections() {
             <button class="btn sm" onClick={() => openUrl("https://discord.com/developers/applications")}>
               Discord Developer Portal ↗
             </button>{" "}
-            sayfasında <b>New Application</b> de, adını <b>Dalga</b> koy.
+            sayfasında <b>New Application</b> de, adını <b>Naphian</b> koy.
           </li>
           <li>
-            <b>Application ID</b>'yi kopyalayıp yukarıya yapıştır. Discord'da "Dalga dinliyor" olarak görünür.
+            <b>Application ID</b>'yi kopyalayıp yukarıya yapıştır. Discord'da "Naphian dinliyor" olarak görünür.
           </li>
         </ol>
       </SetCard>
       <SetCard title="Bildirimler" hint="Windows ses kutusu, kilit ekranı ve klavyedeki medya tuşları her zaman çalışır.">
-        <SetRow title="Şarkı değişince bildirim" hint="Yalnızca Dalga penceresi arka plandayken gösterilir.">
+        <SetRow title="Şarkı değişince bildirim" hint="Yalnızca Naphian penceresi arka plandayken gösterilir.">
           <Switch label="Şarkı bildirimi" value={st.notify} onChange={(v) => setSetting("notifySong", v)} />
         </SetRow>
       </SetCard>
@@ -303,7 +303,7 @@ function About() {
       const { check } = await import("@tauri-apps/plugin-updater");
       const u = await check();
       if (!u) {
-        setUpd("DALGA GÜNCEL");
+        setUpd("NAPHIAN GÜNCEL");
         return;
       }
       setUpd(`YENİ SÜRÜM ${u.version} İNDİRİLİYOR…`);
@@ -317,9 +317,9 @@ function About() {
   };
   return (
     <>
-      <SetCard title="Dalga">
+      <SetCard title="Naphian">
         <div class="about-brand">
-          <span class="brand-word big">DALGA</span>
+          <span class="brand-word big">NAPHIAN</span>
           <span class="lcd">SÜRÜM {info?.version ?? "?"}</span>
         </div>
         <p class="srow-hint">Retro hi-fi görünümlü Spotify istemcisi. Ses: Spotify Soloist. Veri: Spotify Web API. Sözler: LRCLIB.</p>
@@ -347,7 +347,7 @@ function About() {
         </div>
       </SetCard>
       {info ? <p class="note">Veriler: {info.data}</p> : null}
-      <p class="note">Dalga'nın Spotify AB ile resmi bir bağlantısı yoktur. Spotify, Spotify'ın tescilli markasıdır.</p>
+      <p class="note">Naphian'ın Spotify AB ile resmi bir bağlantısı yoktur. Spotify, Spotify'ın tescilli markasıdır.</p>
     </>
   );
 }

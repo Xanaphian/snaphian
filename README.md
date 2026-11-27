@@ -1,8 +1,8 @@
-# Dalga
+# Naphian
 
 Retro hi-fi görünümlü bir masaüstü müzik çalar. Spotify hesabınla çalışır, bilgisayarındaki ses dosyalarını da "kaset" olarak çalar.
 
-Dalga'nın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese açık geliştirici araçlarını kullanır: **Web API** (kitaplık, arama, listeler) ve **Soloist** (sesin çalındığı resmi Spotify Connect motoru). Resmi olmayan hiçbir API, ses yakalayıcı ya da YouTube aracı içermez.
+Naphian'ın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese açık geliştirici araçlarını kullanır: **Web API** (kitaplık, arama, listeler) ve **Soloist** (sesin çalındığı resmi Spotify Connect motoru). Resmi olmayan hiçbir API, ses yakalayıcı ya da YouTube aracı içermez.
 
 ## Neler var
 
@@ -10,7 +10,7 @@ Dalga'nın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese a�
 - **Kasetler:** MP3, M4A, AAC, FLAC, WAV, OGG, OPUS ve WMA dosyalarını içe aktar (dosya, klasör ya da sürükle bırak). Etiketler ve kapaklar okunur. Kendi kasetlerini (listelerini) oluştur.
 - **Kaset ses efektleri:** PLAK, KASET, RADYO, SALON, BAS+, LO-FI.
 - **Senkron şarkı sözleri** (LRCLIB), tıklayınca o satıra gider.
-- **Görselleştirici:** VU ibreleri ve spektrum. Kasetlerde gerçek sese göre çalışır. Spotify sesi Dalga'ya ulaşmadığı için orada temsili hareket eder.
+- **Görselleştirici:** VU ibreleri ve spektrum. Kasetlerde gerçek sese göre çalışır. Spotify sesi Naphian'a ulaşmadığı için orada temsili hareket eder.
 - **8 tema:** Ceviz Hi-Fi, Gece Mavisi, Fosfor, Krom, Gün Batımı, Kâğıt, Dalga (hareketli), Derin Deniz (hareketli). CRT tarama çizgileri ve arayüz boyutu ayarı da var.
 - **Hi-Fi görünümü (Ctrl+D):** tam ekran rack: geniş VFD ekran, büyük VU ibreleri, tepe noktalı spektrum, dönen pikap (Spotify) ya da bandı akan kaset, mekanik sayaç, piyano tuşları ve döner ses düğmesi.
 - **Mini oynatıcı (Ctrl+Shift+M):** küçük, her zaman üstte duran pencere.
@@ -22,12 +22,12 @@ Dalga'nın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese a�
 
 İhtiyacın olanlar: **Spotify Premium** hesabı, Windows 10/11 (64 bit) ve aynı ağda Spotify uygulaması açık bir telefon ya da bilgisayar (yalnızca ilk eşleştirme için).
 
-1. `Dalga_x.y.z_x64-setup.exe` dosyasını çalıştır. Yönetici izni istemez, kullanıcı klasörüne kurulur.
-2. Dalga açılınca kurulum sihirbazı adım adım yönlendirir:
+1. `Naphian_x.y.z_x64-setup.exe` dosyasını çalıştır. Yönetici izni istemez, kullanıcı klasörüne kurulur.
+2. Naphian açılınca kurulum sihirbazı adım adım yönlendirir:
 
 ### Anahtarları derlemeye gömmek (önerilen, kişisel kullanım)
 
-Client ID ve Soloist anahtarı derleme sırasında exe'nin içine gömülebilir. O zaman ilk açılış şuna iner: **Spotify ile giriş yap**, **ses motorunu indir**, telefondan bir kez **Dalga**'yı seç. Hiçbir şey yapıştırılmaz.
+Client ID ve Soloist anahtarı derleme sırasında exe'nin içine gömülebilir. O zaman ilk açılış şuna iner: **Spotify ile giriş yap**, **ses motorunu indir**, telefondan bir kez **Naphian**'ı seç. Hiçbir şey yapıştırılmaz.
 
 - Yerelde: `DALGA_CLIENT_ID=... DALGA_SOLOIST_KEY=... npx tauri build`
 - GitHub Actions: Settings > Secrets > Actions altına `DALGA_CLIENT_ID` ve istersen `DALGA_SOLOIST_KEY` ekle.
@@ -42,23 +42,23 @@ Gömülü değer yoksa sihirbaz aşağıdaki adımları sorar.
 2. Ad ve açıklama istediğin gibi olabilir. **Redirect URI** alanına tam olarak şunu yaz:
    `http://127.0.0.1:5589/callback`
 3. "Which API/SDKs are you planning to use?" bölümünde **Web API**'yi işaretle ve kaydet.
-4. Uygulamanın **Settings** sayfasındaki **Client ID**'yi kopyalayıp Dalga'ya yapıştır, sonra **KAYDET VE GİRİŞ YAP** de. Tarayıcıda izin verdiğinde Dalga girişi kendisi tamamlar.
+4. Uygulamanın **Settings** sayfasındaki **Client ID**'yi kopyalayıp Naphian'a yapıştır, sonra **KAYDET VE GİRİŞ YAP** de. Tarayıcıda izin verdiğinde Naphian girişi kendisi tamamlar.
 
 ### 2. Ses motoru (Soloist)
 
-1. Dalga'da **İNDİR VE KUR** de. Spotify'ın resmi Soloist dosyası Spotify'ın sunucusundan indirilir. Dalga bu dosyayı kendi içinde dağıtmaz, Spotify'ın kuralı böyle.
-2. https://developer.spotify.com/dashboard/soloist adresinden bir **Soloist anahtarı** oluştur ve Dalga'ya yapıştır.
-   Bu anahtar Client ID'den farklıdır. Dalga yanlış alana yapıştırırsan uyarır.
+1. Naphian'da **İNDİR VE KUR** de. Spotify'ın resmi Soloist dosyası Spotify'ın sunucusundan indirilir. Naphian bu dosyayı kendi içinde dağıtmaz, Spotify'ın kuralı böyle.
+2. https://developer.spotify.com/dashboard/soloist adresinden bir **Soloist anahtarı** oluştur ve Naphian'a yapıştır.
+   Bu anahtar Client ID'den farklıdır. Naphian yanlış alana yapıştırırsan uyarır.
 
 ### 3. Eşleştirme (yalnızca bir kez)
 
-Telefonundaki ya da bilgisayarındaki Spotify uygulamasında bir şarkı çal, **cihaz seç** düğmesine bas ve listeden **Dalga**'yı seç. Bundan sonra Dalga kendi başına bağlanır, bu adımı tekrar yapman gerekmez.
+Telefonundaki ya da bilgisayarındaki Spotify uygulamasında bir şarkı çal, **cihaz seç** düğmesine bas ve listeden **Naphian**'ı seç. Bundan sonra Naphian kendi başına bağlanır, bu adımı tekrar yapman gerekmez.
 
 ## Bilinmesi gerekenler
 
 - **5 kullanıcı sınırı:** Spotify, geliştirici modundaki her uygulamaya en çok 5 kullanıcı izin veriyor. Başkası kendi Spotify hesabıyla kullanacaksa, Client ID'nin sahibi onu panodaki **User Management** bölümüne eklemeli. Ya da herkes kendi Client ID'sini oluşturur (önerilen).
 - **Premium şart:** hem Web API'nin geliştirici modu hem de Soloist, Premium hesap istiyor.
-- **Soloist sürümleri 90 günde bir eskir.** Süresi dolunca Dalga bunu fark eder ve **Ayarlar > Ses Motoru > GÜNCELLE / YENİDEN İNDİR** ile yenisini indirmeni ister.
+- **Soloist sürümleri 90 günde bir eskir.** Süresi dolunca Naphian bunu fark eder ve **Ayarlar > Ses Motoru > GÜNCELLE / YENİDEN İNDİR** ile yenisini indirmeni ister.
 - **Başkasının çalma listesi:** Spotify Şubat 2026'dan beri yalnızca senin oluşturduğun ya da ortak çalıştığın listelerin şarkılarını gösteriyor. Başkasının listesini yine çalabilirsin ama şarkı listesi görünmez.
 - **Sanatçı sayfası:** Spotify "popüler şarkılar" verisini kaldırdı. Sanatçı sayfası albüm, tekli ve yer aldığı albümleri gösterir.
 - **Efektler ve gerçek görselleştirici** yalnızca kasetlerde çalışır, çünkü Spotify sesi doğrudan hoparlöre gider.
@@ -66,7 +66,7 @@ Telefonundaki ya da bilgisayarındaki Spotify uygulamasında bir şarkı çal, *
 
 ## Ses kalitesi ve sistem kullanımı
 
-- **Spotify:** sesi Spotify'ın kendi motoru Soloist çalar ve doğrudan Windows'un ses sistemine (WASAPI) verir. Kaliteyi Spotify belirler; Soloist'in kalite ayarı yoktur ve Dalga sese hiç dokunmaz.
+- **Spotify:** sesi Spotify'ın kendi motoru Soloist çalar ve doğrudan Windows'un ses sistemine (WASAPI) verir. Kaliteyi Spotify belirler; Soloist'in kalite ayarı yoktur ve Naphian sese hiç dokunmaz.
 - **Kasetler:** efekt KAPALI iken dosya hiçbir işlemden geçmeden, çıkış aygıtının örnekleme hızında çalınır. Duraklatınca ses motoru birkaç saniye sonra uyur.
 - **Ayarlar > Görünüm > Performans:** TASARRUF (15 kare, hareket yok), DENGELİ (30 kare, varsayılan) ve AKICI (60 kare). Göstergeler ses yokken çizim yapmaz. Bu ayar sesi etkilemez.
 
@@ -89,7 +89,7 @@ Telefonundaki ya da bilgisayarındaki Spotify uygulamasında bir şarkı çal, *
 
 - **"Port meşgul" hatası:** 5589 numaralı portu başka bir program kullanıyor. Onu kapatıp tekrar dene.
 - **Motor başlamıyor:** Ayarlar > Ses Motoru > **SON GÜNLÜK SATIRLARI** ile kayıtlara bak. Anahtar reddedildiyse yeni anahtar oluştur. Sürüm eskidiyse güncelle.
-- **Dalga Spotify'da cihaz olarak görünmüyor:** bilgisayar ile telefon aynı Wi-Fi ağında olmalı. Windows güvenlik duvarı sorarsa Dalga'ya izin ver.
+- **Naphian Spotify'da cihaz olarak görünmüyor:** bilgisayar ile telefon aynı Wi-Fi ağında olmalı. Windows güvenlik duvarı sorarsa Naphian'a izin ver.
 - Kayıtlar ve veriler: `%APPDATA%\com.dalga.player` ve `%LOCALAPPDATA%\com.dalga.player`.
 
 ## Geliştirme

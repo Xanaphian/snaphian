@@ -52,7 +52,7 @@ function cleanTitle(t: string) {
 
 async function fetchLyrics(title: string, artist: string, album: string, durationMs: number): Promise<Lyrics | null> {
   if (!isTauri) return demoLyrics();
-  const headers = { "Lrclib-Client": "Dalga (https://github.com/Xanaphian/dalga)" };
+  const headers = { "Lrclib-Client": "Naphian" };
   const to = (r: any): Lyrics | null =>
     r
       ? {

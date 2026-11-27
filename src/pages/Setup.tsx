@@ -119,7 +119,7 @@ export function SpotifyAppStep({ status, onChange }: { status: AuthStatus | null
           </button>{" "}
           sayfasında Premium hesabınla giriş yap ve <b>Create app</b> de.
         </li>
-        <li>App name: <b>Dalga</b> (ya da istediğin bir ad). Description: istediğin bir şey.</li>
+        <li>App name: <b>Naphian</b> (ya da istediğin bir ad). Description: istediğin bir şey.</li>
         <li>
           Redirect URI kutusuna tam olarak şunu yaz ve <b>Add</b>'e bas: <Copy text={status?.redirect_uri ?? "http://127.0.0.1:5589/callback"} />
         </li>
@@ -143,7 +143,7 @@ export function SpotifyAppStep({ status, onChange }: { status: AuthStatus | null
       </div>
       {status?.logged_in ? <div class="ok-line">✓ SPOTIFY HESABINA BAĞLANDI</div> : null}
       {err ? <div class="err-line">{err}</div> : null}
-      <p class="note">Spotify, geliştirme modundaki uygulamaları en çok 5 kişiyle sınırlıyor ve uygulama sahibinin Premium olmasını istiyor. Bu yüzden herkes kendi Client ID'sini kullanır; Dalga'nın ortak bir anahtarı yoktur.</p>
+      <p class="note">Spotify, geliştirme modundaki uygulamaları en çok 5 kişiyle sınırlıyor ve uygulama sahibinin Premium olmasını istiyor. Bu yüzden herkes kendi Client ID'sini kullanır; Naphian'ın ortak bir anahtarı yoktur.</p>
     </div>
   );
 }
@@ -187,13 +187,13 @@ export function SoloistStep({ status, onChange }: { status: SoloistStatus | null
   return (
     <div class="step-body">
       <p>
-        Müziği Spotify'ın resmi ses motoru <b>Spotify Soloist</b> çalar. Spotify, programın kendisinin dağıtılmasına izin vermediği için Dalga onu senin onayınla doğrudan Spotify'ın sunucusundan indirir.
+        Müziği Spotify'ın resmi ses motoru <b>Spotify Soloist</b> çalar. Spotify, programın kendisinin dağıtılmasına izin vermediği için Naphian onu senin onayınla doğrudan Spotify'ın sunucusundan indirir.
       </p>
       <div class="status-grid">
         <span>MOTOR</span>
         <span class={status?.installed ? "ok" : "warn"}>{status?.installed ? `KURULU ${status.version ? "· " + status.version : ""}` : "KURULU DEĞİL"}</span>
         <span>ANAHTAR</span>
-        <span class={status?.has_key ? "ok" : "warn"}>{status?.builtin_key ? "HAZIR (DALGA'DA GÖMÜLÜ)" : status?.has_key ? "GİRİLDİ" : "GİRİLMEDİ"}</span>
+        <span class={status?.has_key ? "ok" : "warn"}>{status?.builtin_key ? "HAZIR (NAPHIAN'DA GÖMÜLÜ)" : status?.has_key ? "GİRİLDİ" : "GİRİLMEDİ"}</span>
       </div>
       <div class="row gap wrap">
         <button class="btn primary" disabled={!!busy || status?.supported === false} onClick={install}>
@@ -259,7 +259,7 @@ export function PairStep() {
         <div class="pair-box">
           <Icon name="disc" size={32} class="spin" />
           <div>
-            <b>Son adım (yalnız ilk seferde):</b> Telefonunda ya da bilgisayarında Spotify uygulamasını aç, aynı Wi-Fi ağında olduğundan emin ol, alttaki <b>cihazlar</b> düğmesine bas ve listeden <b>"{name || "Dalga"}"</b>'yı seç. Bir şarkı başlat. Dalga bunu görünce otomatik devam eder.
+            <b>Son adım (yalnız ilk seferde):</b> Telefonunda ya da bilgisayarında Spotify uygulamasını aç, aynı Wi-Fi ağında olduğundan emin ol, alttaki <b>cihazlar</b> düğmesine bas ve listeden <b>"{name || "Naphian"}"</b> cihazını seç. Bir şarkı başlat. Naphian bunu görünce otomatik devam eder.
           </div>
         </div>
       ) : null}
@@ -282,13 +282,13 @@ export function SetupPage() {
     setSetting("setupDone", true);
     go({ page: "home" });
   };
-  const steps = ["HOŞ GELDİN", auth?.builtin ? "SPOTIFY GİRİŞİ" : "Spotify hesabı", "SES MOTORU", "EŞLEŞTİRME"];
+  const steps = ["HOŞ GELDİN", auth?.builtin ? "SPOTIFY GİRİŞİ" : "SPOTIFY HESABI", "SES MOTORU", "EŞLEŞTİRME"];
   const canNext = step === 0 || (step === 1 && auth?.logged_in) || (step === 2 && sol?.installed && sol?.has_key) || step === 3;
   return (
     <div class="setup">
       <div class="setup-card panel">
         <div class="setup-brand">
-          <span class="brand-word big">DALGA</span>
+          <span class="brand-word big">NAPHIAN</span>
           <span class="lcd">KURULUM {step + 1}/4</span>
         </div>
         <div class="setup-steps">
@@ -301,7 +301,7 @@ export function SetupPage() {
         </div>
         {step === 0 ? (
           <div class="step-body">
-            <p class="lead">Dalga, Spotify hesabınla çalışan retro hi-fi görünümlü bir müzik çalar. Bilgisayarındaki ses dosyalarını da "kaset" olarak çalabilir.</p>
+            <p class="lead">Naphian, Spotify hesabınla çalışan retro hi-fi görünümlü bir müzik çalar. Bilgisayarındaki ses dosyalarını da "kaset" olarak çalabilir.</p>
             <ul class="check-list">
               <li>Spotify Premium hesabı (Spotify'ın geliştirici kuralı)</li>
               {auth?.builtin && sol?.builtin_key ? (
@@ -309,9 +309,9 @@ export function SetupPage() {
               ) : (
                 <li>5 dakika: bir Spotify geliştirici uygulaması ve bir Soloist anahtarı oluşturacağız</li>
               )}
-              <li>İlk seferde telefonundaki Spotify'dan cihaz olarak "Dalga"yı seçmen gerekecek</li>
+              <li>İlk seferde telefonundaki Spotify'dan cihaz olarak "Naphian"ı seçmen gerekecek</li>
             </ul>
-            <p class="note">Dalga'nın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese açık geliştirici araçlarını (Web API ve Soloist) kullanır.</p>
+            <p class="note">Naphian'ın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese açık geliştirici araçlarını (Web API ve Soloist) kullanır.</p>
           </div>
         ) : null}
         {step === 1 ? <SpotifyAppStep status={auth} onChange={setAuth} /> : null}

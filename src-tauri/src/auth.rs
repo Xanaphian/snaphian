@@ -116,7 +116,7 @@ fn parse_callback(request: &str) -> Option<Vec<(String, String)>> {
 
 fn page(title: &str, body: &str) -> String {
     let html = format!(
-        "<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><title>Dalga</title>\
+        "<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><title>Naphian</title>\
 <style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#1b1410;color:#ffb54a;\
 font:18px/1.5 'Courier New',monospace}}main{{max-width:460px;padding:28px;border:2px solid #6b4a2b;\
 background:#120d0a;text-align:center}}h1{{font-size:22px;letter-spacing:3px;margin:0 0 12px}}</style></head>\
@@ -247,7 +247,7 @@ impl Auth {
                     };
                     let get = |k: &str| params.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone());
                     if let Some(err) = get("error") {
-                        let _ = sock.write_all(page("GİRİŞ YAPILMADI", "Spotify izin vermedi. Dalga'ya dönüp yeniden deneyebilirsin.").as_bytes()).await;
+                        let _ = sock.write_all(page("GİRİŞ YAPILMADI", "Spotify izin vermedi. Naphian'a dönüp yeniden deneyebilirsin.").as_bytes()).await;
                         return Err(format!("login_denied: {err}"));
                     }
                     if get("state").as_deref() != Some(state.as_str()) {
@@ -255,7 +255,7 @@ impl Auth {
                         continue;
                     }
                     let Some(code) = get("code") else { continue };
-                    let _ = sock.write_all(page("GİRİŞ TAMAM", "Bu sekmeyi kapatıp Dalga'ya dönebilirsin.").as_bytes()).await;
+                    let _ = sock.write_all(page("GİRİŞ TAMAM", "Bu sekmeyi kapatıp Naphian'a dönebilirsin.").as_bytes()).await;
                     let _ = sock.shutdown().await;
                     break code;
                 }

@@ -198,17 +198,17 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
           <div class="col-kind">KASETÇALAR</div>
           <h1 class="col-title">{tape?.name ?? "Kasetlerin"}</h1>
           <div class="col-meta">
-            {plural(list.length, "ŞARKI")} · {fmtTotal(total)}
+            {plural(list.length, "şarkı")} · {fmtTotal(total)}
           </div>
           <div class="col-actions">
             <button class="btn primary big" disabled={!list.length} onClick={() => play()}>
-              <Icon name="play" /> ÇAL
+              <Icon name="play" /> Çal
             </button>
             <button class="btn" onClick={() => pickFiles(false)}>
-              <Icon name="plus" /> DOSYA EKLE
+              <Icon name="plus" /> Dosya ekle
             </button>
             <button class="btn" onClick={() => pickFiles(true)}>
-              <Icon name="folder" /> KLASÖR EKLE
+              <Icon name="folder" /> Klasör ekle
             </button>
             <button
               class="icon-btn"
@@ -273,7 +273,7 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
         <Empty icon="tape" title={tape ? "BU KASET BOŞ" : "HENÜZ KASET YOK"}>
           {tape
             ? "Tümü sekmesinde şarkılara sağ tıklayıp bu kasete ekleyebilirsin."
-            : "mp3, m4a, flac, wav, ogg dosyalarını bu pencereye sürükle ya da DOSYA EKLE'ye bas. Ad, sanatçı ve kapak dosyanın içinden okunur; dosyalar kopyalanmaz."}
+            : "mp3, m4a, flac, wav, ogg dosyalarını bu pencereye sürükle ya da Dosya ekle'ye bas. Ad, sanatçı ve kapak dosyanın içinden okunur; dosyalar kopyalanmaz."}
         </Empty>
       ) : (
         <div class="tracklist kaset-list" tabIndex={0}>

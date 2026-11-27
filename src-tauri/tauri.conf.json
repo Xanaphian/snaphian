@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Dalga",
-  "version": "0.3.2",
+  "productName": "Naphian",
+  "version": "0.4.0",
   "identifier": "com.dalga.player",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Dalga",
+        "title": "Naphian",
         "width": 1280,
         "height": 800,
         "minWidth": 940,
@@ -45,7 +45,7 @@
     "active": true,
     "targets": ["nsis"],
     "createUpdaterArtifacts": true,
-    "publisher": "Dalga",
+    "publisher": "Naphian",
     "category": "Music",
     "shortDescription": "Retro hi-fi Spotify istemcisi",
     "longDescription": "Spotify hesabınla çalışan, retro hi-fi görünümlü masaüstü müzik çalar. Ses Spotify'ın resmi Soloist motoruyla çalınır.",

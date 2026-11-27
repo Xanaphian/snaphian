@@ -28,7 +28,7 @@ export interface Settings {
 
 export const defaults: Settings = {
   theme: "ceviz",
-  deviceName: "Dalga",
+  deviceName: "Naphian",
   volume: 70,
   fxMode: "off",
   fxAmount: 0.5,
@@ -60,6 +60,8 @@ export async function loadSettings() {
     settings.set({ ...defaults });
   }
   loaded = true;
+  // Uygulamanın eski adı: Spotify'daki cihaz adı da yeni adla görünsün.
+  if (settings.get().deviceName === "Dalga") setSetting("deviceName", "Naphian");
 }
 
 /** Ayarı hemen uygula, diske 400 ms sonra toplu yaz. */

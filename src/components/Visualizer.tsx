@@ -268,7 +268,7 @@ export function VuMeters({ big = false, class: cls = "" }: { big?: boolean; clas
           g.fillStyle = ink;
           g.font = `${9 * dpr}px "VT323", monospace`;
           g.fillText("PEAK", x0 + mw - 40 * dpr, 15 * dpr);
-          g.fillText("DALGA", x0 + 8 * dpr, 15 * dpr);
+          g.fillText("NAPHIAN", x0 + 8 * dpr, 15 * dpr);
         }
       }
     };

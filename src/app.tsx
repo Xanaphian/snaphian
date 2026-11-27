@@ -226,7 +226,7 @@ export function App() {
     return (
       <div class="boot">
         <div class="boot-screen">
-          <span class="brand-word big">DALGA</span>
+          <span class="brand-word big">NAPHIAN</span>
           <div class="boot-lines">
             <span>DX-1 STEREO · ÖZ DENETİM</span>
             <span>EKRAN ............ TAMAM</span>

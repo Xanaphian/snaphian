@@ -176,7 +176,7 @@ export function SearchPage({ q }: { q?: string }) {
               playSpotify({ contextUri: top.uri });
             }}
           >
-            ▶ ÇAL
+            ▶ Çal
           </button>
         </div>
       ) : null}

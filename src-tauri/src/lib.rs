@@ -282,7 +282,7 @@ pub fn run() {
             media_update,
         ])
         .build(tauri::generate_context!())
-        .expect("Dalga başlatılamadı");
+        .expect("Naphian başlatılamadı");
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {

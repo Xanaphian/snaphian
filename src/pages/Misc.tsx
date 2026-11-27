@@ -317,7 +317,7 @@ export function StatsPage() {
       <h1 class="page-title">İSTATİSTİK</h1>
       <section class="panel-inset stats-chart">
         <div class="row between">
-          <h2 class="sub-title">SON 14 GÜN · DALGA'DA</h2>
+          <h2 class="sub-title keep">Son 14 gün · Naphian'da</h2>
           <span class="lcd">{totalMin} DAKİKA</span>
         </div>
         <div class="bars">

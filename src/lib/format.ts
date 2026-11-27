@@ -9,9 +9,9 @@ export function fmtTime(ms: number): string {
 
 export function fmtTotal(ms: number): string {
   const min = Math.round(ms / 60000);
-  if (min < 60) return `${min} DK`;
+  if (min < 60) return `${min} dk`;
   const h = Math.floor(min / 60);
-  return `${h} SA ${min % 60} DK`;
+  return `${h} sa ${min % 60} dk`;
 }
 
 export function fmtDate(iso?: string): string {

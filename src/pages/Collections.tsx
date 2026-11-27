@@ -104,11 +104,11 @@ function PlayButtons({ onPlay, onShuffle }: { onPlay: () => void; onShuffle?: ()
   return (
     <>
       <button class="btn primary big" onClick={onPlay}>
-        <Icon name="play" /> ÇAL
+        <Icon name="play" /> Çal
       </button>
       {onShuffle ? (
         <button class="btn" onClick={onShuffle} title="Karışık çal">
-          <Icon name="shuffle" /> KARIŞIK
+          <Icon name="shuffle" /> Karışık
         </button>
       ) : null}
     </>
@@ -122,7 +122,7 @@ function SaveButton({ uri }: { uri: string }) {
   }, [uri]);
   return (
     <button class={`btn ${liked ? "lit" : ""}`} onClick={() => setLiked([uri], !liked)} title={liked ? "Kitaplıktan çıkar" : "Kitaplığa ekle"}>
-      <Icon name={liked ? "heart" : "heartOutline"} /> {liked ? "KİTAPLIKTA" : "KAYDET"}
+      <Icon name={liked ? "heart" : "heartOutline"} /> {liked ? "Kitaplıkta" : "Kaydet"}
     </button>
   );
 }
@@ -237,7 +237,7 @@ export function PlaylistPage({ id }: { id: string }) {
         meta={
           <>
             <b>{pl.owner.display_name ?? pl.owner.id}</b>
-            {tracks ? ` · ${plural(tracks.length, "ŞARKI")} · ${fmtTotal(total)}` : pl.total ? ` · ${plural(pl.total, "ŞARKI")}` : ""}
+            {tracks ? ` · ${plural(tracks.length, "şarkı")} · ${fmtTotal(total)}` : pl.total ? ` · ${plural(pl.total, "şarkı")}` : ""}
           </>
         }
       >
@@ -263,7 +263,7 @@ export function PlaylistPage({ id }: { id: string }) {
       {tracks === null ? <Skeleton /> : null}
       {restricted ? (
         <Empty icon="lyrics" title="ŞARKI LİSTESİ GÖRÜNTÜLENEMİYOR">
-          Spotify Şubat 2026'dan beri bir listenin şarkılarını yalnızca sahibine ve ortaklarına gösteriyor. Bu listeyi yine de çalabilirsin: yukarıdaki ÇAL düğmesine bas.
+          Spotify Şubat 2026'dan beri bir listenin şarkılarını yalnızca sahibine ve ortaklarına gösteriyor. Bu listeyi yine de çalabilirsin: yukarıdaki Çal düğmesine bas.
         </Empty>
       ) : itemsErr ? (
         <ErrorBox error={itemsErr} retry={loadItems} />
@@ -307,7 +307,7 @@ export function AlbumPage({ id }: { id: string }) {
                 </a>
               </span>
             ))}
-            {` · ${year(al.release_date)} · ${plural(al.tracks.length, "ŞARKI")} · ${fmtTotal(total)}`}
+            {` · ${year(al.release_date)} · ${plural(al.tracks.length, "şarkı")} · ${fmtTotal(total)}`}
           </>
         }
       >
@@ -418,7 +418,7 @@ export function LikedPage() {
   const dur = (tracks ?? []).reduce((s, t) => s + t.duration_ms, 0);
   return (
     <div class="page">
-      <Header kind="Çalma listesi" title="Beğenilen Şarkılar" liked meta={`${plural(total || tracks?.length || 0, "ŞARKI")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
+      <Header kind="Çalma listesi" title="Beğenilen Şarkılar" liked meta={`${plural(total || tracks?.length || 0, "şarkı")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
         <PlayButtons onPlay={() => play()} onShuffle={tracks?.length ? () => playSpotify({ uris: shuffled(tracks.map((t) => t.uri)).slice(0, 100) }) : undefined} />
         <button class="icon-btn" title="Yenile" onClick={() => load(true)}>
           <Icon name="refresh" />

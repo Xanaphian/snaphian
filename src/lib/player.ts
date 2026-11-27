@@ -84,14 +84,14 @@ async function ready(): Promise<boolean> {
     return false;
   }
   if (soloist.get().loggedIn) return true;
-  toast("SPOTIFY UYGULAMASINDAN CİHAZ OLARAK '" + (settings.get().deviceName || "Dalga").toLocaleUpperCase("tr-TR") + "' SEÇ", "info");
+  toast("SPOTIFY UYGULAMASINDAN CİHAZ OLARAK '" + (settings.get().deviceName || "Naphian").toLocaleUpperCase("tr-TR") + "' SEÇ", "info");
   return waitLoggedIn(60000);
 }
 
 let deviceIdCache: { id: string; at: number } | null = null;
 async function deviceId(): Promise<string | null> {
   if (deviceIdCache && Date.now() - deviceIdCache.at < 60000) return deviceIdCache.id;
-  const name = (soloist.get().deviceName || settings.get().deviceName || "Dalga").toLowerCase();
+  const name = (soloist.get().deviceName || settings.get().deviceName || "Naphian").toLowerCase();
   try {
     const devices: any[] = await sp.devices();
     const d = devices.find((x) => String(x.name).toLowerCase() === name) ?? devices.find((x) => String(x.name).toLowerCase().includes(name));
@@ -371,8 +371,8 @@ function pushPresence() {
     const pos = positionNow();
     const artist = item?.artists.map((a) => a.name).join(", ") ?? "";
 
-    if (item) document.title = `${playing ? "▶" : "❚❚"} ${item.name} · ${artist} — Dalga`;
-    else document.title = "Dalga";
+    if (item) document.title = `${playing ? "▶" : "❚❚"} ${item.name} · ${artist} — Naphian`;
+    else document.title = "Naphian";
 
     if (!isTauri) return;
     invoke("media_update", {

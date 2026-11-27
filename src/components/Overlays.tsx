@@ -11,6 +11,7 @@ import { bestImage } from "../lib/spotify";
 import { player, setSleep, togglePlay, next, prev } from "../lib/player";
 import { setSetting } from "../lib/settings";
 import { THEMES } from "../lib/themes";
+import { themeLabel } from "./SettingBits";
 
 /** "● LO-FI" → "● Lo-fi": baştaki işaretleri koru, gerisini cümle düzenine çevir. */
 function menuLabel(l: string): string {
@@ -321,36 +322,42 @@ export function CommandPalette() {
   const pls = useStore(library, (s) => s.playlists);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
+  const inp = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (open) {
-      setQ("");
-      setSel(0);
-    }
+    if (!open) return;
+    setQ("");
+    setSel(0);
+    // autoFocus her zaman tutmuyor (odak başka bir düğmedeyken); elle odakla.
+    requestAnimationFrame(() => inp.current?.focus());
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && ui.set({ palette: false });
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
   }, [open]);
   const cmds: Cmd[] = useMemo(() => {
     const pages: [string, Route][] = [
-      ["ANA SAYFA", { page: "home" }],
-      ["ARA", { page: "search" }],
-      ["KİTAPLIK", { page: "library" }],
-      ["BEĞENİLEN ŞARKILAR", { page: "liked" }],
-      ["KASETLER", { page: "kaset" }],
-      ["SIRA", { page: "queue" }],
-      ["SÖZLER", { page: "lyrics" }],
-      ["İSTATİSTİK", { page: "stats" }],
-      ["AYARLAR", { page: "settings" }],
+      ["Ana sayfa", { page: "home" }],
+      ["Ara", { page: "search" }],
+      ["Kitaplık", { page: "library" }],
+      ["Beğenilen Şarkılar", { page: "liked" }],
+      ["Kasetler", { page: "kaset" }],
+      ["Sıradakiler", { page: "queue" }],
+      ["Sözler", { page: "lyrics" }],
+      ["İstatistikler", { page: "stats" }],
+      ["Ayarlar", { page: "settings" }],
     ];
     return [
-      ...pages.map(([l, r]) => ({ label: l, hint: "SAYFA", run: () => go(r) })),
-      ...pls.map((p) => ({ label: p.name, hint: "LİSTE", run: () => go({ page: "playlist", id: p.id }) })),
-      ...THEMES.map((t) => ({ label: `TEMA: ${t.name}`, hint: "GÖRÜNÜM", run: () => setSetting("theme", t.id) })),
-      { label: "HI-FI GÖRÜNÜMÜ", hint: "CTRL+D", run: () => ui.set({ view: "deck" }) },
-      { label: "MİNİ OYNATICI", hint: "CTRL+SHIFT+M", run: () => import("../lib/window").then((m) => m.enterMini()) },
-      { label: "ÇAL / DURAKLAT", hint: "KOMUT", run: togglePlay },
-      { label: "SONRAKİ ŞARKI", hint: "KOMUT", run: next },
-      { label: "ÖNCEKİ ŞARKI", hint: "KOMUT", run: prev },
-      { label: "YENİ ÇALMA LİSTESİ", hint: "KOMUT", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
-      { label: "UYKU ZAMANLAYICISI", hint: "KOMUT", run: () => ui.set({ dialog: { kind: "sleep" } }) },
-      { label: "KİTAPLIĞI YENİLE", hint: "KOMUT", run: () => loadLibrary(true) },
+      ...pages.map(([l, r]) => ({ label: l, hint: "Sayfa", run: () => go(r) })),
+      ...pls.map((p) => ({ label: p.name, hint: "Çalma listesi", run: () => go({ page: "playlist", id: p.id }) })),
+      ...THEMES.map((t) => ({ label: `Tema: ${themeLabel(t.name)}`, hint: "Görünüm", run: () => setSetting("theme", t.id) })),
+      { label: "Hi-Fi görünümü", hint: "Ctrl+D", run: () => ui.set({ view: "deck" }) },
+      { label: "Mini oynatıcı", hint: "Ctrl+Shift+M", run: () => import("../lib/window").then((m) => m.enterMini()) },
+      { label: "Hızlı ayarlar", hint: "Ctrl+,", run: () => ui.set({ quick: true }) },
+      { label: "Çal / duraklat", hint: "Boşluk", run: togglePlay },
+      { label: "Sonraki şarkı", hint: "Ctrl+→", run: next },
+      { label: "Önceki şarkı", hint: "Ctrl+←", run: prev },
+      { label: "Yeni çalma listesi", hint: "Komut", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
+      { label: "Uyku zamanlayıcısı", hint: "Komut", run: () => ui.set({ dialog: { kind: "sleep" } }) },
+      { label: "Kitaplığı yenile", hint: "Komut", run: () => loadLibrary(true) },
     ];
   }, [pls]);
   const norm = (s: string) => s.toLocaleLowerCase("tr-TR");
@@ -375,6 +382,7 @@ export function CommandPalette() {
       <div class="palette panel" onPointerDown={(e) => e.stopPropagation()}>
         <input
           class="input big"
+          ref={inp}
           autoFocus
           placeholder="Sayfa, liste, tema ya da komut…"
           value={q}
@@ -390,7 +398,6 @@ export function CommandPalette() {
               e.preventDefault();
               setSel((s) => Math.max(0, s - 1));
             } else if (e.key === "Enter") run(list[sel]);
-            else if (e.key === "Escape") ui.set({ palette: false });
           }}
         />
         <div class="pal-list">
@@ -400,7 +407,7 @@ export function CommandPalette() {
               <span class="dim">{c.hint}</span>
             </button>
           ))}
-          {list.length === 0 ? <div class="dim pad">SONUÇ YOK</div> : null}
+          {list.length === 0 ? <div class="dim pad">Sonuç yok</div> : null}
         </div>
       </div>
     </div>

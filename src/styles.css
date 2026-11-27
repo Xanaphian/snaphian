@@ -5122,3 +5122,54 @@ input[type="range"]::-webkit-slider-thumb {
     display: none;
   }
 }
+
+/* ---- Genel cila (0.4.0) ---- */
+/* İçerik alanındaki düğmeler: Spotify gibi okunaklı, hap biçimli */
+.main .btn {
+  font-family: var(--f-ui);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+  border-radius: 999px;
+  padding: 8px 16px;
+}
+.main .btn.big {
+  font-size: 14px;
+  padding: 10px 22px;
+}
+.main .btn.sm {
+  font-size: 12px;
+  padding: 5px 12px;
+}
+.sub-title.keep {
+  text-transform: none;
+}
+@media (max-width: 1000px) {
+  /* Daraltılmış kenar çubuğunda tam ad sığmaz: yalnız baş harf */
+  .sidebar .brand-word {
+    font-size: 0;
+    letter-spacing: 0;
+  }
+  .sidebar .brand-word::before {
+    content: "N";
+    font-size: 22px;
+  }
+}
+
+/* Hi-Fi rafı büyük ekranda dikeyde ortalansın */
+.hifi {
+  display: flex;
+  flex-direction: column;
+}
+.hifi-rack {
+  width: 100%;
+  margin: auto;
+}
+.lib-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lib-chips .chip {
+  flex: none;
+}

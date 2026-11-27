@@ -34,7 +34,7 @@ mod imp {
             let spawned = std::thread::Builder::new().name("media".into()).spawn(move || {
                 let config = PlatformConfig {
                     dbus_name: "dalga",
-                    display_name: "Dalga",
+                    display_name: "Naphian",
                     hwnd: Some(hwnd as *mut std::ffi::c_void),
                 };
                 let Ok(mut controls) = MediaControls::new(config) else { return };

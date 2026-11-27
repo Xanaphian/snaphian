@@ -44,7 +44,7 @@ export function Sidebar() {
     <aside class="sidebar">
       <nav class="side-box side-nav">
         <div class="brand">
-          <span class="brand-word">DALGA</span>
+          <span class="brand-word">NAPHIAN</span>
           <span class="brand-sub">HI-FI</span>
         </div>
         {navItem({ page: "home" }, "Ana sayfa", "home")}
@@ -173,7 +173,8 @@ export function TopBar() {
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
-    if (s.route.page === "search") setQ((s.route as any).q ?? "");
+    // Aramadan çıkınca kutu boşalsın (Spotify gibi)
+    setQ(s.route.page === "search" ? ((s.route as any).q ?? "") : "");
   }, [s.route]);
   const submit = (e: Event) => {
     e.preventDefault();

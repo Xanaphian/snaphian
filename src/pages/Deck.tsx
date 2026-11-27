@@ -156,7 +156,7 @@ export function DeckView() {
           <span class="screw bl" />
           <span class="screw br" />
           <div class="unit-brand">
-            <span class="brand-word">DALGA</span>
+            <span class="brand-word">NAPHIAN</span>
             <span class="unit-model">DX-1 STEREO</span>
             <span class="unit-power">
               <span class="led on" /> GÜÇ
@@ -325,7 +325,7 @@ export function MiniPlayer() {
       <Cover src={now.item?.cover} size={112} label={now.item?.name ?? ""} />
       <div class="mini-body">
         <div class="mini-vfd">
-          {now.item ? <Marquee text={now.item.name} class="mini-title" /> : <div class="mini-title">DALGA</div>}
+          {now.item ? <Marquee text={now.item.name} class="mini-title" /> : <div class="mini-title">NAPHIAN</div>}
           <div class="mini-sub">{now.item?.artists.map((a) => a.name).join(", ") ?? "BİR ŞARKI SEÇ"}</div>
           <div class="mini-time">
             <span>{fmtTime(pos)}</span>
