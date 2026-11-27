@@ -282,6 +282,12 @@ export function App() {
   return (
     <div class={`app ${st.panel ? "with-right" : ""}`}>
       {theme.animated && st.perf !== "eco" ? <WaveBackground /> : null}
+      {theme.pixel && st.perf !== "eco" && st.motion ? (
+        <>
+          <div class="px-fx" aria-hidden="true" />
+          <div class="px-fx b" aria-hidden="true" />
+        </>
+      ) : null}
       <NowUriBridge />
       <Sidebar />
       <TopBar />
