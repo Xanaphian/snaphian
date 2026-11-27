@@ -10,6 +10,10 @@ export const THEMES: Theme[] = [
   { id: "kagit", name: "KAĞIT", light: true },
   { id: "dalga", name: "DALGA (HAREKETLİ)", animated: true },
   { id: "derin", name: "DERİN DENİZ (HAREKETLİ)", animated: true },
+  { id: "bahce", name: "PİKSEL BAHÇE", pixel: true },
+  { id: "atari", name: "ATARİ SALONU", pixel: true },
+  { id: "kis", name: "PİKSEL KIŞ", pixel: true },
+  { id: "kumsal", name: "PİKSEL KUMSAL", pixel: true },
 ];
 
 export function themeById(id: string): Theme {

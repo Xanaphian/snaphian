@@ -160,7 +160,73 @@ export function Sidebar() {
             : null}
         </div>
       </section>
+      <SideCover />
     </aside>
+  );
+}
+
+/** Sol alttaki büyük kapak + saat paneli. Üst kenarından sürükleyerek boyutlanır. */
+function SideCover() {
+  const st = useStore(settings, (x) => ({ on: x.sideCover, size: x.sideCoverSize }));
+  const now = useNow();
+  const [clock, setClock] = useState(() => new Date());
+  const [drag, setDrag] = useState<number | null>(null);
+  useEffect(() => {
+    if (!st.on) return;
+    const t = setInterval(() => setClock(new Date()), 10000);
+    return () => clearInterval(t);
+  }, [st.on]);
+  if (!st.on) return null;
+  const size = drag ?? st.size;
+  const stack = size >= 250;
+  const startDrag = (e: PointerEvent) => {
+    e.preventDefault();
+    const y0 = e.clientY;
+    const s0 = size;
+    let cur = s0;
+    const move = (ev: PointerEvent) => {
+      cur = Math.max(110, Math.min(360, s0 + (y0 - ev.clientY)));
+      setDrag(cur);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setDrag(null);
+      setSetting("sideCoverSize", Math.round(cur));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  const art = stack ? 260 : Math.max(70, size - (document.documentElement.classList.contains("pixel") ? 48 : 24));
+  const item = now.item;
+  return (
+    <section class={`side-box side-cover ${stack ? "stack" : ""}`} style={stack ? undefined : { height: `${size}px` }}>
+      <div class="sc-grip" onPointerDown={startDrag} title="Sürükleyerek boyutlandır" />
+      <button class="sc-art" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
+        <Cover src={item?.cover} size={art} label={item?.name ?? "N"} />
+      </button>
+      <div class="sc-info">
+        {stack ? (
+          <>
+            <div class="sc-text">
+              <div class="sc-title">{item?.name ?? "Bir şarkı seç"}</div>
+              <div class="sc-artist">{item?.artists?.map((a) => a.name).join(", ") ?? ""}</div>
+            </div>
+            <div class="sc-clock">{clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</div>
+          </>
+        ) : (
+          <>
+            <div class="sc-clock">{clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}</div>
+            <div class="sc-title">{item?.name ?? "Bir şarkı seç"}</div>
+            <div class="sc-artist">{item?.artists?.map((a) => a.name).join(", ") ?? ""}</div>
+            <div class={`sc-state ${now.playing ? "on" : ""}`}>{item ? (now.playing ? "▶ ÇALIYOR" : "❚❚ DURDU") : ""}</div>
+          </>
+        )}
+      </div>
+      <button class="icon-btn sc-close" title="Paneli gizle (Ayarlar > Görünüm'den geri açılır)" onClick={() => setSetting("sideCover", false)}>
+        <Icon name="close" size={14} />
+      </button>
+    </section>
   );
 }
 

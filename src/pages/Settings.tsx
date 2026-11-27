@@ -28,7 +28,7 @@ const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
 ];
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize }));
   return (
     <>
       <SetCard title="Tema" hint="Naphian'ın rengi ve havası. Seçtiğin anda uygulanır.">
@@ -54,6 +54,12 @@ function Appearance() {
         </SetRow>
         <SetRow title="Tarama çizgileri" hint="Saat ve göstergelerde eski ekran (CRT) çizgileri.">
           <Switch label="Tarama çizgileri" value={st.crt} onChange={(v) => setSetting("crtLines", v)} />
+        </SetRow>
+        <SetRow title="Sol alt kapak paneli" hint="Kitaplığın altında büyük kapak ve saat. Panelin üst kenarından sürükleyerek de boyutlandırabilirsin.">
+          <div class="row-ctl">
+            {st.cover ? <Segmented small value={coverSizeOpt(st.coverSize)} options={COVER_OPTS} onChange={(v) => setSetting("sideCoverSize", v)} /> : null}
+            <Switch label="Sol alt kapak paneli" value={st.cover} onChange={(v) => setSetting("sideCover", v)} />
+          </div>
         </SetRow>
         <SetRow title="Kapatınca arkada çalmaya devam et" hint="Açıkken X düğmesi Naphian'ı sağ alttaki simgeye gizler, müzik sürer. Tamamen kapatmak için simgeye sağ tıklayıp Tamamen kapat'ı seç.">
           <Switch label="Kapatınca arkada çalmaya devam et" value={st.tray} onChange={(v) => setSetting("closeToTray", v)} />
@@ -307,6 +313,15 @@ const KEYS: [string, string][] = [
 function errDetail(e: string) {
   const i = e.indexOf(":");
   return i < 0 ? "" : e.slice(i + 1).trim().slice(0, 400);
+}
+
+const COVER_OPTS = [
+  [130, "Küçük"],
+  [170, "Orta"],
+  [280, "Büyük"],
+] as const;
+function coverSizeOpt(n: number): 130 | 170 | 280 {
+  return n >= 250 ? 280 : n >= 150 ? 170 : 130;
 }
 
 function About() {

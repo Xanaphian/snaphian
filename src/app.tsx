@@ -227,6 +227,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme.id;
     document.documentElement.classList.toggle("light", !!theme.light);
+    document.documentElement.classList.toggle("pixel", !!theme.pixel);
     document.documentElement.classList.toggle("crt", st.crt);
     document.documentElement.classList.toggle("no-motion", !st.motion || st.perf === "eco");
     document.documentElement.classList.toggle("eco", st.perf === "eco");

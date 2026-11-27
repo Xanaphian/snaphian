@@ -101,4 +101,6 @@ export type Theme = {
   name: string;
   light?: boolean;
   animated?: boolean;
+  /** piksel kenarlıklı, piksel yazılı tema */
+  pixel?: boolean;
 };

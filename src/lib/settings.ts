@@ -16,6 +16,9 @@ export interface Settings {
   notifySong: boolean;
   /** X düğmesi uygulamayı kapatmak yerine sağ alttaki simgeye gizlesin */
   closeToTray: boolean;
+  /** sol alttaki büyük kapak + saat paneli */
+  sideCover: boolean;
+  sideCoverSize: number;
   motion: boolean;
   lastRoute: string;
   setupDone: boolean;
@@ -39,6 +42,8 @@ export const defaults: Settings = {
   discordEnabled: false,
   notifySong: false,
   closeToTray: true,
+  sideCover: true,
+  sideCoverSize: 170,
   motion: true,
   lastRoute: "home",
   setupDone: false,
