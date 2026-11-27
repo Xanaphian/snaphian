@@ -140,6 +140,16 @@ fn soloist_stop(s: S) {
 }
 
 #[tauri::command]
+fn soloist_save_session(s: S) -> Result<(), String> {
+    s.soloist.save_session()
+}
+
+#[tauri::command]
+fn soloist_restore_session(s: S) -> Result<bool, String> {
+    s.soloist.restore_session()
+}
+
+#[tauri::command]
 fn soloist_forget_session(s: S) -> Result<(), String> {
     s.soloist.forget_session()
 }
@@ -318,6 +328,8 @@ pub fn run() {
             soloist_start,
             soloist_stop,
             soloist_forget_session,
+            soloist_save_session,
+            soloist_restore_session,
             soloist_rollback,
             soloist_log_tail,
             open_folder,

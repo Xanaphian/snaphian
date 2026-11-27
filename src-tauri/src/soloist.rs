@@ -380,6 +380,41 @@ impl Soloist {
         }
     }
 
+    fn backup_dir(&self) -> PathBuf {
+        self.root.join("data-saved")
+    }
+
+    /// Giriş yapılmışken veri klasörünün (kayıtlı oturum) yedeğini alır.
+    pub fn save_session(&self) -> Result<(), String> {
+        let data = self.data_dir();
+        if !data.exists() {
+            return Ok(());
+        }
+        let tmp = self.root.join("data-saved.tmp");
+        let _ = std::fs::remove_dir_all(&tmp);
+        copy_dir(&data, &tmp).map_err(|e| e.to_string())?;
+        let dst = self.backup_dir();
+        let _ = std::fs::remove_dir_all(&dst);
+        std::fs::rename(&tmp, &dst).map_err(|e| e.to_string())?;
+        log_line(&self.dirs, "soloist: session saved");
+        Ok(())
+    }
+
+    /// Yedek varsa motoru durdurup veri klasörüne geri koyar. Yedek yoksa false.
+    pub fn restore_session(&self) -> Result<bool, String> {
+        let src = self.backup_dir();
+        if !src.exists() {
+            return Ok(false);
+        }
+        self.stop();
+        let data = self.data_dir();
+        kill_stale(&data);
+        std::thread::sleep(Duration::from_millis(400));
+        copy_dir(&src, &data).map_err(|e| e.to_string())?;
+        log_line(&self.dirs, "soloist: session restored from backup");
+        Ok(true)
+    }
+
     /// Kayıtlı Spotify Connect oturumunu siler; bir sonraki başlatmada cihaz
     /// yeniden Spotify uygulamasından seçilmelidir.
     pub fn forget_session(&self) -> Result<(), String> {
@@ -388,6 +423,7 @@ impl Soloist {
         if data.exists() {
             std::fs::remove_dir_all(&data).map_err(|e| e.to_string())?;
         }
+        let _ = std::fs::remove_dir_all(self.backup_dir());
         Ok(())
     }
 
@@ -434,6 +470,30 @@ fn kill_by_path(exe: &std::path::Path) {
 }
 
 /// Önceki Naphian oturumundan kalan Soloist sürecini (pid dosyasından) kapatır.
+/// Klasörü kopyalar; çalışma anı dosyalarını (pid, port, kilit) atlar.
+fn copy_dir(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let n = name.to_string_lossy().to_lowercase();
+        if n == "naphian.pid" || n.starts_with("ws.") || n.ends_with(".lock") || n == "lock" {
+            continue;
+        }
+        let from = entry.path();
+        let to = dst.join(&name);
+        if entry.file_type()?.is_dir() {
+            copy_dir(&from, &to)?;
+        } else if let Err(e) = std::fs::copy(&from, &to) {
+            // Motor bir dosyayı kilitli tutuyorsa onu atla, gerisini kopyala.
+            if e.raw_os_error() != Some(32) && e.raw_os_error() != Some(33) {
+                return Err(e);
+            }
+        }
+    }
+    Ok(())
+}
+
 fn kill_stale(data: &std::path::Path) {
     let pid_file = data.join("naphian.pid");
     let Some(pid) = std::fs::read_to_string(&pid_file).ok().and_then(|t| t.trim().parse::<u32>().ok()) else { return };

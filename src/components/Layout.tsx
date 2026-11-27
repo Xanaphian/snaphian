@@ -385,7 +385,7 @@ function UpdateButton() {
 export function TopBar() {
   const s = useStore(ui, (x) => ({ back: x.back.length, fwd: x.forward.length, route: x.route }));
   const me = useStore(library, (x) => x.me);
-  const sol = useStore(soloist, (x) => ({ phase: x.phase }));
+  const sol = useStore(soloist, (x) => ({ phase: x.phase, restoring: x.restoring }));
   const [q, setQ] = useState("");
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
@@ -400,7 +400,7 @@ export function TopBar() {
     e.preventDefault();
     go({ page: "search", q: q.trim() });
   };
-  const status = sol.phase === "ready" ? "Bağlı" : sol.phase === "waiting_pair" ? "Eşleşme bekliyor" : sol.phase === "starting" ? "Başlıyor" : sol.phase === "error" ? "Motor hatası" : "Motor kapalı";
+  const status = sol.phase === "ready" ? "Bağlı" : sol.phase === "waiting_pair" ? (sol.restoring ? "Oturum yükleniyor" : "Eşleşme bekliyor") : sol.phase === "starting" ? "Başlıyor" : sol.phase === "error" ? "Motor hatası" : "Motor kapalı";
   const quick = useStore(ui, (x) => x.quick);
   const meMenu = (e: MouseEvent) =>
     openMenu(e, [

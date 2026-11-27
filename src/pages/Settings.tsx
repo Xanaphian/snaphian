@@ -98,7 +98,7 @@ function Sound() {
 
 function Engine() {
   const [status, setStatus] = useState<SoloistStatus | null>(null);
-  const s = useStore(soloist, (x) => ({ phase: x.phase, error: x.error, deviceName: x.deviceName, loggedIn: x.loggedIn, isActive: x.isActive, port: x.port }));
+  const s = useStore(soloist, (x) => ({ phase: x.phase, error: x.error, deviceName: x.deviceName, loggedIn: x.loggedIn, isActive: x.isActive, port: x.port, restoring: x.restoring }));
   const name = useStore(settings, (x) => x.deviceName);
   const [log, setLog] = useState("");
   const refresh = () => invoke<SoloistStatus>("soloist_status").then(setStatus).catch(() => {});
@@ -115,7 +115,7 @@ function Engine() {
     }
     refresh();
   };
-  const phase = { off: "Kapalı", starting: "Başlıyor", waiting_pair: "Eşleşme bekliyor", ready: "Hazır", error: "Hata" }[s.phase];
+  const phase = s.phase === "waiting_pair" && s.restoring ? "Oturum yükleniyor" : { off: "Kapalı", starting: "Başlıyor", waiting_pair: "Eşleşme bekliyor", ready: "Hazır", error: "Hata" }[s.phase];
   return (
     <>
       <SetCard title="Durum" hint="Soloist, Spotify sesini çalan resmi Spotify Connect motorudur.">
@@ -135,7 +135,14 @@ function Engine() {
             {errDetail(s.error) ? <div class="err-detail keep">Ayrıntı: {errDetail(s.error)}</div> : null}
           </div>
         ) : null}
-        {s.phase === "waiting_pair" ? (
+        {s.phase === "waiting_pair" && s.restoring ? (
+          <div class="pair-box">
+            <Icon name="disc" size={28} class="spin" />
+            <div>
+              <b>Kayıtlı oturum yükleniyor…</b> Daha önce eşleştirdiysen bir şey yapmana gerek yok, birkaç saniye içinde kendiliğinden "Hazır" olur.
+            </div>
+          </div>
+        ) : s.phase === "waiting_pair" ? (
           <div class="pair-box">
             <Icon name="disc" size={28} class="spin" />
             <div>

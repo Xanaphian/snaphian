@@ -29,6 +29,15 @@ export async function installUpdate() {
   }
   updates.set({ phase: "installing" });
   try {
+    // Kurulumdan önce oturumun yedeğini al ve motoru kendimiz kapat: yeni sürüm açılınca
+    // kayıtlı oturumla doğrudan bağlansın, cihazı Spotify'dan yeniden seçmek gerekmesin.
+    try {
+      const { soloist, stopSoloist } = await import("./soloist");
+      if (soloist.get().loggedIn) await invoke("soloist_save_session");
+      await stopSoloist();
+    } catch {
+      /* motor yoksa sorun değil */
+    }
     await u.install();
     const { relaunch } = await import("@tauri-apps/plugin-process");
     await relaunch();

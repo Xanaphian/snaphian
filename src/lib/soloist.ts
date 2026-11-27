@@ -49,6 +49,8 @@ export interface SoloistState {
   port: number | null;
   connected: boolean;
   loggedIn: boolean;
+  /** Motor yeni açıldı, kayıtlı oturum henüz yükleniyor olabilir */
+  restoring: boolean;
   isActive: boolean;
   deviceName: string;
   status: "idle" | "playing" | "paused" | "buffering";
@@ -72,6 +74,7 @@ export const soloist = createStore<SoloistState>({
   port: null,
   connected: false,
   loggedIn: false,
+  restoring: false,
   isActive: false,
   deviceName: "",
   status: "idle",
@@ -148,6 +151,73 @@ let earlyRetried = false;
 let retries: number[] = [];
 const waiters: Array<(ok: boolean) => void> = [];
 
+// Kayıtlı oturum motor açıldıktan birkaç saniye sonra geri yüklenir; ilk auth_state
+// çoğu zaman "giriş yok" der ve giriş tamamlanınca yeni olay gelmeyebilir. Bu yüzden
+// eşleşme beklerken durumu düzenli sorarız (önce sık, sonra seyrek).
+let authPoll: number | undefined;
+let authPollStart = 0;
+function stopAuthPoll() {
+  clearTimeout(authPoll);
+  authPoll = undefined;
+}
+function scheduleAuthPoll() {
+  if (authPoll !== undefined) return;
+  if (!authPollStart) authPollStart = Date.now();
+  const elapsed = Date.now() - authPollStart;
+  if (elapsed >= 30000 && soloist.get().restoring) {
+    soloist.set({ restoring: false });
+    tryRestoreSession();
+  }
+  const delay = elapsed < 30000 ? 1500 : elapsed < 120000 ? 4000 : 10000;
+  authPoll = window.setTimeout(() => {
+    authPoll = undefined;
+    if (soloist.get().loggedIn || !ws || ws.readyState !== WebSocket.OPEN) return;
+    send("get_auth_state");
+    send("get_state");
+    scheduleAuthPoll();
+  }, delay);
+}
+
+// Kayıtlı oturum bir şekilde kaybolduysa (ör. güncelleme sırasında motor sert kapatıldı)
+// son çalışan oturumun yedeğini bir kez geri koyup motoru yeniden başlat.
+let restoreTried = false;
+function tryRestoreSession() {
+  if (restoreTried || !isTauri) return;
+  restoreTried = true;
+  invoke<boolean>("soloist_restore_session")
+    .then((restored) => {
+      if (!restored) return;
+      logLine("soloist: oturum yedeği geri yüklendi, motor yeniden başlıyor");
+      if (ws) {
+        ws.onclose = null;
+        ws.close();
+        ws = null;
+      }
+      soloist.set({ connected: false, port: null });
+      return ensureSoloist();
+    })
+    .catch((e) => logLine(`soloist restore: ${e}`));
+}
+
+let lastSnapshot = 0;
+function snapshotSession() {
+  if (!isTauri || Date.now() - lastSnapshot < 60000) return;
+  lastSnapshot = Date.now();
+  // Motor oturumu diske yazsın diye biraz bekle.
+  window.setTimeout(() => invoke("soloist_save_session").catch(() => {}), 5000);
+}
+
+/** Yalnızca oturum açıkken gelebilen bir olay geldi: motor giriş yapmış demektir. */
+function markLoggedIn() {
+  if (soloist.get().loggedIn) return;
+  stopAuthPoll();
+  soloist.set({ loggedIn: true, restoring: false, phase: "ready", error: null });
+  snapshotSession();
+  send("get_auth_state");
+  send("get_queue", { limit: 30 });
+  waiters.splice(0).forEach((w) => w(true));
+}
+
 type Listener = (ev: any) => void;
 const eventListeners = new Set<Listener>();
 export function onSoloistEvent(fn: Listener) {
@@ -164,16 +234,23 @@ function handle(ev: any) {
         isActive: !!ev.is_active,
         deviceName: ev.device_name ?? soloist.get().deviceName,
         phase: loggedIn ? "ready" : "waiting_pair",
+        ...(loggedIn ? { restoring: false } : {}),
         error: null,
       });
       if (loggedIn) {
+        stopAuthPoll();
+        authPollStart = 0;
+        snapshotSession();
         send("get_state");
         send("get_queue", { limit: 30 });
         waiters.splice(0).forEach((w) => w(true));
+      } else {
+        scheduleAuthPoll();
       }
       break;
     }
     case "playback_state": {
+      markLoggedIn();
       const o = ev.options ?? {};
       soloist.set({
         status: ev.status ?? "idle",
@@ -213,6 +290,7 @@ function handle(ev: any) {
       applyPosition(ev.position);
       break;
     case "queue_changed":
+      markLoggedIn();
       soloist.set({ previous: queueEntries(ev.previous), upcoming: queueEntries(ev.upcoming) });
       break;
     case "error":
@@ -231,7 +309,9 @@ function connect(port: number) {
   const sock = new WebSocket(`ws://127.0.0.1:${port}`);
   ws = sock;
   sock.onopen = () => {
-    soloist.set({ connected: true });
+    soloist.set({ connected: true, loggedIn: false, restoring: true });
+    authPollStart = Date.now();
+    stopAuthPoll();
     send("get_auth_state");
   };
   sock.onmessage = (m) => {
@@ -324,6 +404,7 @@ export async function ensureSoloist(): Promise<void> {
 
 export async function stopSoloist() {
   wanted = false;
+  stopAuthPoll();
   clearTimeout(reconnectTimer);
   if (ws) {
     ws.onclose = null;
