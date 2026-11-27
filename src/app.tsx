@@ -232,7 +232,16 @@ export function App() {
     document.documentElement.classList.toggle("no-motion", !st.motion || st.perf === "eco");
     document.documentElement.classList.toggle("eco", st.perf === "eco");
     document.documentElement.style.setProperty("--ui-scale", String(st.scale));
-    (document.body.style as any).zoom = String(st.scale);
+    // Uygulamada tarayıcının kendi yakınlaştırması kullanılır: düzen, pencere ve açılır
+    // paneller ölçekle birlikte doğru hesaplanır. CSS zoom yalnızca tarayıcı önizlemesinde.
+    if (isTauri) {
+      (document.body.style as any).zoom = "";
+      import("@tauri-apps/api/webview").then(({ getCurrentWebview }) => getCurrentWebview().setZoom(st.scale)).catch(() => {
+        (document.body.style as any).zoom = String(st.scale);
+      });
+    } else {
+      (document.body.style as any).zoom = String(st.scale);
+    }
   }, [theme.id, st.crt, st.scale, st.motion, st.perf]);
 
   if (!booted) {
