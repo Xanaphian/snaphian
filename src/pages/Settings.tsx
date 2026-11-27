@@ -114,12 +114,17 @@ function Engine() {
           <div>
             <div class="es-title">{phase}</div>
             <div class="srow-hint">
-              {s.loggedIn ? (s.isActive ? "Spotify'a bağlı, etkin cihaz" : "Spotify'a bağlı") : "Spotify oturumu yok"} · Cihaz adı: {s.deviceName || name}
+              {s.phase === "error" ? "Motor çalışmıyor" : s.phase === "off" ? "Motor kapalı" : s.loggedIn ? (s.isActive ? "Spotify'a bağlı, etkin cihaz" : "Spotify'a bağlı") : "Spotify uygulamasından cihaz seçilmedi"} · Cihaz adı: {s.deviceName || name}
               {s.port ? ` · 127.0.0.1:${s.port}` : ""}
             </div>
           </div>
         </div>
-        {s.phase === "error" && s.error ? <div class="err-line">{soloistErrorText(s.error)}</div> : null}
+        {s.phase === "error" && s.error ? (
+          <div class="err-line">
+            {soloistErrorText(s.error)}
+            {errDetail(s.error) ? <div class="err-detail keep">Ayrıntı: {errDetail(s.error)}</div> : null}
+          </div>
+        ) : null}
         {s.phase === "waiting_pair" ? (
           <div class="pair-box">
             <Icon name="disc" size={28} class="spin" />
@@ -294,6 +299,12 @@ const KEYS: [string, string][] = [
   ["Ctrl + D", "Hi-Fi görünümü (Esc ile çık)"],
   ["Ctrl + Shift + M", "Mini oynatıcı"],
 ];
+
+/** Hata kodundan sonraki ham ayrıntı (Soloist günlüğünün son satırları). */
+function errDetail(e: string) {
+  const i = e.indexOf(":");
+  return i < 0 ? "" : e.slice(i + 1).trim().slice(0, 400);
+}
 
 function About() {
   const [info, setInfo] = useState<{ version: string; platform: string; logs: string; data: string } | null>(null);

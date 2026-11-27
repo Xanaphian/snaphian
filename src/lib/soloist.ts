@@ -144,6 +144,7 @@ function applyPosition(p: { position_ms?: number; timestamp_ms?: number; speed?:
 let ws: WebSocket | null = null;
 let reconnectTimer: number | undefined;
 let wanted = false;
+let earlyRetried = false;
 let retries: number[] = [];
 const waiters: Array<(ok: boolean) => void> = [];
 
@@ -307,6 +308,17 @@ export async function ensureSoloist(): Promise<void> {
       starting = null;
     }
   })();
+  // Motor açılır açılmaz kapandıysa (örneğin güncellemeden kalan eski süreç yüzünden)
+  // bir kez daha dene; ikinci denemede eski süreç kapatılmış olur.
+  const first = starting;
+  if (!earlyRetried) {
+    starting = first.catch(async (e) => {
+      if (!String(e).startsWith("soloist_exit") && !String(e).startsWith("soloist_timeout")) throw e;
+      earlyRetried = true;
+      await new Promise((r) => setTimeout(r, 2000));
+      return ensureSoloist();
+    });
+  }
   return starting;
 }
 

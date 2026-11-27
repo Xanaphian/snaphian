@@ -5258,3 +5258,4 @@ input[type="range"]::-webkit-slider-thumb {
 @keyframes upd-glow { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 50% { box-shadow: 0 0 14px 3px color-mix(in srgb, var(--accent) 45%, transparent); } }
 @keyframes upd-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .tb-update, .tb-update svg { animation: none !important; } }
+.err-detail { margin-top: 6px; font: 400 11.5px/1.45 var(--font-mono, monospace); opacity: .8; text-transform: none; letter-spacing: 0; word-break: break-word; user-select: text; }

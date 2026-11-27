@@ -261,6 +261,9 @@ impl Soloist {
         let cache = self.cache_dir();
         std::fs::create_dir_all(&data).map_err(|e| e.to_string())?;
         std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
+        // Naphian güncellenirken ya da çökerken arkada kalmış eski Soloist'i kapat;
+        // yoksa yenisi aynı veri klasörünü kullanamayıp hemen kapanıyor.
+        kill_stale(&data);
         // Önceki çalıştırmadan kalan port dosyalarını sil ki yenisini bekleyebilelim.
         let _ = std::fs::remove_file(data.join("ws.port"));
         let _ = std::fs::remove_file(data.join("ws.addr"));
@@ -298,6 +301,7 @@ impl Soloist {
         }
         let mut child = cmd.spawn().map_err(|e| format!("soloist_spawn: {e}"))?;
         log_line(&self.dirs, &format!("soloist: started pid {} as {name:?}", child.id()));
+        let _ = std::fs::write(data.join("naphian.pid"), child.id().to_string());
 
         // Port dosyası yazılana kadar bekle (en çok 20 sn).
         let mut port = None;
@@ -367,6 +371,7 @@ impl Soloist {
         if let Some(mut r) = self.running.lock().unwrap().take() {
             let _ = r.child.kill();
             let _ = r.child.wait();
+            let _ = std::fs::remove_file(self.data_dir().join("naphian.pid"));
             log_line(&self.dirs, "soloist: stopped");
         }
     }
@@ -395,6 +400,36 @@ impl Soloist {
 
     pub fn log_tail(&self) -> String {
         tail_of(&self.log_path())
+    }
+}
+
+/// Önceki Naphian oturumundan kalan Soloist sürecini (pid dosyasından) kapatır.
+fn kill_stale(data: &std::path::Path) {
+    let pid_file = data.join("naphian.pid");
+    let Some(pid) = std::fs::read_to_string(&pid_file).ok().and_then(|t| t.trim().parse::<u32>().ok()) else { return };
+    let _ = std::fs::remove_file(&pid_file);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        // Pid başka bir programa geçmiş olabilir: yalnızca adı soloist olan süreci kapat.
+        let out = Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        let is_soloist = out.map(|o| String::from_utf8_lossy(&o.stdout).to_ascii_lowercase().contains("soloist")).unwrap_or(false);
+        if is_soloist {
+            let _ = Command::new("taskkill").args(["/F", "/T", "/PID", &pid.to_string()]).creation_flags(CREATE_NO_WINDOW).status();
+            std::thread::sleep(Duration::from_millis(600));
+        }
+    }
+    #[cfg(unix)]
+    {
+        let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
+        if comm.to_ascii_lowercase().contains("soloist") {
+            let _ = Command::new("kill").arg(pid.to_string()).status();
+            std::thread::sleep(Duration::from_millis(600));
+        }
     }
 }
 
