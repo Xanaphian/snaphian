@@ -262,8 +262,31 @@ export const sp = {
 
   artist: async (id: string) => toArtist(await api<any>(`/artists/${id}`)),
 
-  artistAlbums: async (id: string, groups = "album,single,compilation", offset = 0) =>
-    page(await api<any>(`/artists/${id}/albums`, { query: { include_groups: groups, limit: 50, offset } }), albumRef),
+  /** Spotify 2026'dan beri geliştirme modundaki uygulamalarda bu uçta en çok 10'luk sayfa veriyor; sayfalayarak topla. */
+  artistAlbums: async (id: string, groups = "album,single,compilation", offset = 0) => {
+    const items: any[] = [];
+    let total = 0;
+    let off = offset;
+    for (let i = 0; i < 6; i++) {
+      const raw = await api<any>(`/artists/${id}/albums`, { query: { include_groups: groups, limit: 10, offset: off } });
+      items.push(...(raw.items ?? []));
+      total = raw.total ?? items.length;
+      if (!raw.next || !raw.items?.length) break;
+      off += raw.items.length;
+    }
+    return page({ items, total, next: null, offset }, albumRef);
+  },
+
+  /** Sanatçının popüler şarkıları: top-tracks ucu kapalıysa aramaya düş. */
+  async artistTop(id: string, name: string): Promise<Track[]> {
+    try {
+      const raw = await api<any>(`/artists/${id}/top-tracks`, { query: { market: "from_token" } });
+      const list = (raw.tracks ?? []).map((t: any) => toTrack(t)).filter(Boolean) as Track[];
+      if (list.length) return list;
+    } catch {}
+    const r = await this.search(`artist:"${name.replace(/"/g, "")}"`, ["track"], 0, 10);
+    return (r.tracks?.items ?? []).filter((t): t is Track => !!t && t.artists.some((a) => a.id === id));
+  },
 
   async search(q: string, types: string[], offset = 0, limit = 10) {
     const raw = await api<any>("/search", { query: { q, type: types.join(","), limit, offset } });

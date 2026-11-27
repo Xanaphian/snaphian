@@ -309,7 +309,6 @@ select {
 
 .ico {
   flex: none;
-  image-rendering: pixelated;
 }
 .dim {
   color: var(--text-dim);
@@ -5172,4 +5171,73 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .lib-chips .chip {
   flex: none;
+}
+
+/* Bağlantıdan ekle */
+.link-import {
+  margin: 4px 0 18px;
+}
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  background: var(--surface-hi);
+  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text-dim);
+}
+.link-row:focus-within {
+  border-color: var(--accent);
+}
+.link-row .input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--f-ui);
+  font-size: 14px;
+  padding: 6px 0;
+}
+.link-err {
+  margin: 8px 14px 0;
+  font-family: var(--f-ui);
+  font-size: 13px;
+  color: var(--warn);
+  line-height: 1.4;
+}
+.chip,
+.lib-chips .chip {
+  white-space: nowrap;
+}
+
+/* Çerçevesiz pencere: küçült / büyüt / kapat */
+.win-ctl {
+  display: flex;
+  align-self: stretch;
+  align-items: flex-start;
+  margin: 0 -8px 0 4px;
+}
+.wc {
+  width: 46px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.wc:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+}
+.wc.close:hover {
+  background: #e81123;
+  color: #fff;
+}
+.tb-right {
+  align-self: stretch;
+  align-items: center;
 }

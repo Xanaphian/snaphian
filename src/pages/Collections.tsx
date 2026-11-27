@@ -334,13 +334,14 @@ export function AlbumPage({ id }: { id: string }) {
 
 export function ArtistPage({ id }: { id: string }) {
   const { data, error, reload } = useAsync(async () => {
-    const [artist, albums, singles, comps] = await Promise.all([
-      sp.artist(id),
+    const artist = await sp.artist(id);
+    const [top, albums, singles, comps] = await Promise.all([
+      sp.artistTop(id, artist.name).catch(() => [] as Track[]),
       sp.artistAlbums(id, "album").catch(() => ({ items: [] as AlbumRef[] })),
       sp.artistAlbums(id, "single").catch(() => ({ items: [] as AlbumRef[] })),
       sp.artistAlbums(id, "compilation,appears_on").catch(() => ({ items: [] as AlbumRef[] })),
     ]);
-    return { artist, albums: albums.items, singles: singles.items, comps: comps.items };
+    return { artist, top, albums: albums.items, singles: singles.items, comps: comps.items };
   }, [id]);
   if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
   if (!data) return <div class="page"><Skeleton /></div>;
@@ -355,10 +356,18 @@ export function ArtistPage({ id }: { id: string }) {
         <PlayButtons onPlay={() => playSpotify({ contextUri: artist.uri })} />
         <SaveButton uri={artist.uri} />
       </Header>
-      {data.albums.length ? <Shelf title="ALBÜMLER" count={data.albums.length}>{grid(data.albums)}</Shelf> : null}
+      {data.top.length ? (
+        <section class="shelf">
+          <div class="shelf-head">
+            <h2>Popüler</h2>
+          </div>
+          <TrackList tracks={data.top.slice(0, 10)} numbered showAlbum onPlay={(t) => playSpotify({ uris: data.top.map((x) => x.uri), startUri: t.uri })} />
+        </section>
+      ) : null}
+      {data.albums.length ? <Shelf title="Albümler" count={data.albums.length}>{grid(data.albums)}</Shelf> : null}
       {data.singles.length ? <Shelf title="Tekliler ve EP'ler" count={data.singles.length}>{grid(data.singles)}</Shelf> : null}
-      {data.comps.length ? <Shelf title="YER ALDIĞI ALBÜMLER" count={data.comps.length}>{grid(data.comps)}</Shelf> : null}
-      {!data.albums.length && !data.singles.length ? <Empty title="ALBÜM BULUNAMADI" /> : null}
+      {data.comps.length ? <Shelf title="Yer aldığı albümler" count={data.comps.length}>{grid(data.comps)}</Shelf> : null}
+      {!data.top.length && !data.albums.length && !data.singles.length ? <Empty title="Bu sanatçı için içerik alınamadı">Spotify bu sanatçının albümlerini şu an vermedi. Sanatçıyı çalmak için yukarıdaki Çal düğmesini kullanabilirsin.</Empty> : null}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   editTrack,
   enqueueKaset,
   importPaths,
+  importUrl,
   kaset,
   playKaset,
   removeTracks,
@@ -17,9 +18,84 @@ import { Cover, Empty } from "../components/common";
 import { BigCassette } from "../components/Hifi";
 import { Icon } from "../components/Icon";
 import { fmtTime, fmtTotal, plural } from "../lib/format";
-import { invoke, isTauri } from "../lib/tauri";
+import { invoke, isTauri, listen } from "../lib/tauri";
 import { askText, openMenu, toast, toastError } from "../lib/ui";
 import { player } from "../lib/player";
+
+const URL_ERRORS: Record<string, string> = {
+  bad_url: "Bu bir bağlantı değil. https:// ile başlayan bir adres yapıştır.",
+  not_audio_page: "Bu bağlantı bir web sayfası, ses dosyası değil. Dosyanın kendisine giden bağlantıyı (…mp3, …flac) yapıştır.",
+  not_audio: "Bu bağlantıda bir ses dosyası bulunamadı.",
+  too_big: "Dosya çok büyük (en çok 600 MB).",
+  http_status: "Sunucu dosyayı vermedi",
+  network: "Bağlantı kurulamadı. İnternetini kontrol et.",
+};
+
+function urlErrorText(e: unknown) {
+  const s = String(e);
+  if (s.startsWith("streaming_site:")) {
+    const name = s.split(":")[1];
+    return `${name} bağlantıları desteklenmiyor: bu servis şarkıları kopya korumalı yayınlıyor ya da indirmeye izin vermiyor. Doğrudan bir ses dosyası bağlantısı (mp3, flac, m4a…) yapıştır.`;
+  }
+  for (const [k, v] of Object.entries(URL_ERRORS)) if (s.startsWith(k)) return k === "http_status" ? `${v} (${s.split(":")[1]}).` : v;
+  return s.slice(0, 200);
+}
+
+/** "Bağlantıdan ekle": doğrudan ses dosyası bağlantısını indirip kasetlere ekler. */
+function LinkImport({ tape }: { tape: Tape | null }) {
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pct, setPct] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let un: (() => void) | undefined;
+    listen<{ received: number; total: number | null }>("kaset-download", (p) => setPct(p.total ? Math.round((p.received / p.total) * 100) : null)).then((u) => (un = u));
+    return () => un?.();
+  }, []);
+  const go = async (e: Event) => {
+    e.preventDefault();
+    const u = url.trim();
+    if (!u || busy) return;
+    if (!isTauri) {
+      toast("TARAYICI ÖNİZLEMESİNDE İNDİRME YOK", "info");
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    setPct(null);
+    try {
+      const r = await importUrl(u);
+      if (r.added.length) {
+        if (tape) await saveTapes(kaset.get().library.tapes.map((t) => (t.id === tape.id ? { ...t, track_ids: [...t.track_ids, ...r.added.map((a) => a.id)] } : t)));
+        toast(`"${r.added[0].title}" KASETLERE EKLENDİ`.toLocaleUpperCase("tr-TR"), "ok");
+        setUrl("");
+      } else setErr("Dosya indi ama okunamadı ya da zaten ekli.");
+    } catch (e) {
+      setErr(urlErrorText(e));
+    }
+    setBusy(false);
+    setPct(null);
+  };
+  return (
+    <form class="link-import" onSubmit={go}>
+      <div class="link-row">
+        <Icon name="external" />
+        <input
+          class="input"
+          placeholder="Bağlantıdan ekle: ses dosyası adresini yapıştır (…/sarki.mp3, Drive, Dropbox)"
+          value={url}
+          disabled={busy}
+          onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
+          spellcheck={false}
+        />
+        <button class="btn primary" disabled={busy || !url.trim()}>
+          {busy ? (pct !== null ? `İndiriliyor %${pct}` : "İndiriliyor…") : "İndir ve ekle"}
+        </button>
+      </div>
+      {err ? <div class="link-err">{err}</div> : null}
+    </form>
+  );
+}
 
 const TAPE_COLORS = ["#ff8a3d", "#3dd6ff", "#c3ff5c", "#ff5ca8", "#ffd65c", "#9b7bff"];
 
@@ -243,6 +319,8 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
           </div>
         </div>
       </div>
+
+      <LinkImport tape={tape} />
 
       <div class="tabs">
         <button class={`tab ${tab === "all" ? "on" : ""}`} onClick={() => setTab("all")}>

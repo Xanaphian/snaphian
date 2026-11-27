@@ -321,7 +321,7 @@ export function MiniPlayer() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div class="mini">
+    <div class="mini" data-tauri-drag-region>
       <Cover src={now.item?.cover} size={112} label={now.item?.name ?? ""} />
       <div class="mini-body">
         <div class="mini-vfd">

@@ -71,6 +71,12 @@ export async function importPaths(paths: string[]) {
   return r;
 }
 
+export async function importUrl(url: string) {
+  const r = await invoke<{ added: KasetTrack[]; skipped: string[]; library: KasetLibrary }>("kaset_import_url", { url });
+  kaset.set({ library: r.library });
+  return r;
+}
+
 export async function removeTracks(ids: string[]) {
   if (kaset.get().current && ids.includes(kaset.get().current!.id)) stopKaset();
   const lib = await invoke<KasetLibrary>("kaset_remove", { ids });

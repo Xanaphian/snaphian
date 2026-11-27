@@ -6,6 +6,7 @@
 
 mod auth;
 mod discord;
+mod fetch;
 mod kaset;
 mod media;
 mod settings;
@@ -177,6 +178,16 @@ async fn kaset_import(s: S<'_>, paths: Vec<String>) -> Result<kaset::ImportResul
     tokio::task::block_in_place(|| kaset.import(paths))
 }
 
+/// Bağlantıdaki ses dosyasını indirip kasetlere ekler.
+#[tauri::command]
+async fn kaset_import_url(app: tauri::AppHandle, s: S<'_>, url: String) -> Result<kaset::ImportResult, String> {
+    let dir = s.dirs.data.join("indirilenler");
+    let path = fetch::download(&app, &url, &dir).await?;
+    store::log_line(&s.dirs, &format!("kaset url indirildi: {}", path.display()));
+    let kaset = &s.kaset;
+    tokio::task::block_in_place(|| kaset.import(vec![path.display().to_string()]))
+}
+
 #[tauri::command]
 fn kaset_remove(s: S, ids: Vec<String>) -> Result<kaset::Library, String> {
     s.kaset.remove(ids)
@@ -274,6 +285,7 @@ pub fn run() {
             open_folder,
             kaset_list,
             kaset_import,
+            kaset_import_url,
             kaset_remove,
             kaset_edit,
             kaset_save_tapes,

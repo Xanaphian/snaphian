@@ -13,6 +13,7 @@ import { settings, setSetting, type FxMode } from "../lib/settings";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini } from "../lib/window";
+import { isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
 
 function isOn(route: Route, target: Route) {
@@ -162,6 +163,44 @@ export function Sidebar() {
   );
 }
 
+/** Çerçevesiz pencere için küçült / büyüt / kapat (Spotify gibi sağ üstte). */
+function WindowControls() {
+  const [max, setMax] = useState(false);
+  useEffect(() => {
+    if (!isTauri) return;
+    let un: (() => void) | undefined;
+    (async () => {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      const w = getCurrentWindow();
+      setMax(await w.isMaximized());
+      un = await w.onResized(async () => setMax(await w.isMaximized()));
+    })().catch(() => {});
+    return () => un?.();
+  }, []);
+  if (!isTauri) return null;
+  const act = (fn: "minimize" | "toggleMaximize" | "close") => async () => {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow()[fn]();
+  };
+  return (
+    <div class="win-ctl">
+      <button class="wc" title="Küçült" onClick={act("minimize")}>
+        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1" /></svg>
+      </button>
+      <button class="wc" title={max ? "Önceki boyut" : "Büyüt"} onClick={act("toggleMaximize")}>
+        {max ? (
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><path d="M2.5 2.5V.5h7v7h-2" /><rect x=".5" y="2.5" width="7" height="7" /></svg>
+        ) : (
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><rect x=".5" y=".5" width="9" height="9" /></svg>
+        )}
+      </button>
+      <button class="wc close" title="Kapat" onClick={act("close")}>
+        <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1"><path d="M0 0l10 10M10 0L0 10" /></svg>
+      </button>
+    </div>
+  );
+}
+
 export function TopBar() {
   const s = useStore(ui, (x) => ({ back: x.back.length, fwd: x.forward.length, route: x.route }));
   const me = useStore(library, (x) => x.me);
@@ -192,8 +231,8 @@ export function TopBar() {
       { label: "KOMUT PALETİ  (CTRL+K)", run: () => ui.set({ palette: true }) },
     ]);
   return (
-    <header class="topbar">
-      <div class="tb-left">
+    <header class="topbar" data-tauri-drag-region>
+      <div class="tb-left" data-tauri-drag-region>
         <button class="icon-btn round dark" disabled={!s.back} onClick={goBack} title="Geri (Alt+←)">
           <Icon name="back" />
         </button>
@@ -201,7 +240,7 @@ export function TopBar() {
           <Icon name="forward" />
         </button>
       </div>
-      <div class="tb-center">
+      <div class="tb-center" data-tauri-drag-region>
         <button class={`home-btn ${s.route.page === "home" ? "on" : ""}`} onClick={() => go({ page: "home" })} title="Ana sayfa">
           <Icon name="home" size={20} />
         </button>
@@ -226,7 +265,7 @@ export function TopBar() {
           </button>
         </form>
       </div>
-      <div class="tb-right">
+      <div class="tb-right" data-tauri-drag-region>
         <button class={`engine-dot ${sol.phase}`} onClick={() => go({ page: "settings", tab: "motor" })} title={`Ses motoru: ${status}`}>
           <span class="led" />
           <span class="engine-text">{status}</span>
@@ -240,6 +279,7 @@ export function TopBar() {
         <button class="me" onClick={meMenu} title={me?.display_name ?? "Hesap"}>
           <Cover src={bestImage(me?.images, 40)} size={32} round label={me?.display_name ?? "?"} />
         </button>
+        <WindowControls />
       </div>
       <QuickSettings />
     </header>

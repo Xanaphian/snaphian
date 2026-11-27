@@ -1,53 +1,60 @@
-// Dalga'nın kendi 16x16 simgeleri (piksel ızgarasına oturan yollar).
+// Naphian simgeleri: 24'lük ızgarada yuvarlak uçlu çizgiler (her ölçekte keskin, Windows %125/%150'de bozulmaz).
+// "f:" ile başlayanlar dolgulu çizilir.
 const paths: Record<string, string> = {
-  play: "M4 2h2v1h2v1h2v1h2v1h1v2h-1v1h-2v1h-2v1H8v1H6v1H4z",
-  pause: "M3 2h4v12H3zM9 2h4v12H9z",
-  next: "M2 2h2v1h2v1h2v1h1v1h1V2h3v12h-3v-4H9v1H8v1H6v1H4v1H2z",
-  prev: "M14 2h-2v1h-2v1H8v1H7v1H6V2H3v12h3v-4h1v1h1v1h2v1h2v1h2z",
-  shuffle: "M1 4h3v1h1v1h1v1h1v1h1V7h1V6h1V5h2V3h1v1h1v1h1v1h-1v1h-1v1h-1V6h-2v1H9v1H8v1h1v1h1v1h2V9h1v1h1v1h1v1h-1v1h-1v1h-1v-2h-2v-1H9v-1H8V9H7v1H6v1H5v1H1v-2h3v-1h1V9h1V8h0V7H5V6H4V6H1z",
-  repeat: "M3 4h8V2h1v1h1v1h1v1h-1v1h-1v1h-1V6H5v3H3zM13 12H5v2H4v-1H3v-1H2v-1h1v-1h1V9h1v1h6V7h2z",
-  repeatOne: "M3 4h8V2h1v1h1v1h1v1h-1v1h-1v1h-1V6H5v3H3zM13 12H5v2H4v-1H3v-1H2v-1h1v-1h1V9h1v1h6V7h2zM7 7h2v4H8V8H7z",
-  heart: "M3 3h3v1h1v1h2V4h1V3h3v1h1v4h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4V9H3V8H2V4h1z",
-  heartOutline: "M3 3h3v1h1v1h2V4h1V3h3v1h1v4h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4V9H3V8H2V4h1zm0 1v4h1v1h1v1h1v1h1v1h2v-1h1v-1h1V9h1V8h1V4h-3v1H9v1H7V5H6V4z",
-  home: "M7 1h2v1h1v1h1v1h1v1h1v1h1v2h-1v7H9v-4H7v4H3V8H2V6h1V5h1V4h1V3h1V2h1z",
-  search: "M5 1h4v1h1v1h1v1h1v4h-1v1h-1v1h1v1h1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v-1H9v1H5V9H4V8H3V4h1V3h1V2zm0 2v1H4v4h1v1h4V8h1V4H9V3z",
-  library: "M2 2h3v12H2zM6 2h3v12H6zM10 3h2v1h1v3h1v3h1v3h-2v1h-1v-3h-1V7h-1V4h-1z",
-  tape: "M1 3h14v10H1zm2 2v4h10V5zm1 1h2v2H4zm6 0h2v2h-2zM5 11h6v1H5z",
-  queue: "M2 3h9v2H2zM2 7h9v2H2zM2 11h6v2H2zM12 10h1v1h1v1h1v1h-1v1h-1v1h-1z",
-  lyrics: "M2 2h12v9H8v1H7v1H6v1H5v-3H2zm2 2v1h8V4zm0 3v1h6V7z",
-  settings: "M7 1h2v2h1v1h2V3h1v2h-1v2h2v2h-2v2h1v2h-1v-1h-2v1H9v2H7v-2H6v-1H4v1H3v-2h1V9H2V7h2V5H3V3h1v1h2V3h1zm0 5v1H6v2h1v1h2V9h1V7H9V6z",
-  stats: "M2 13h12v1H2zM3 8h2v5H3zM7 4h2v9H7zM11 6h2v7h-2z",
-  expand: "M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z",
-  mini: "M1 2h14v12H1zm2 2v8h10V4zm5 4h4v3H8z",
-  power: "M7 1h2v7H7zM4 3h2v2H5v1H4v4h1v1h1v1h4v-1h1v-1h1V6h-1V5h-1V3h2v1h1v1h1v6h-1v1h-1v1h-1v1H5v-1H4v-1H3v-1H2V5h1V4h1z",
-  pin: "M5 1h6v2h-1v4h2v2H9v6H7V9H4V7h2V3H5z",
-  plus: "M7 2h2v5h5v2H9v5H7V9H2V7h5z",
-  minus: "M2 7h12v2H2z",
-  close: "M3 2h2v1h1v1h1v1h2V4h1V3h1V2h2v2h-1v1h-1v1H9v1H8v2h1v1h1v1h1v1h1v2h-2v-1h-1v-1H8v-1H7v1H6v1H5v1H3v-2h1v-1h1v-1h1V9h1V7H6V6H5V5H4V4H3z",
-  back: "M9 2h2v2h-1v1H9v1H8v1H7v2h1v1h1v1h1v1h1v2H9v-1H8v-1H7v-1H6V9H5V7h1V6h1V5h1V4h1z",
-  forward: "M7 2H5v2h1v1h1v1h1v1h1v2H8v1H7v1H6v1H5v2h2v-1h1v-1h1v-1h1V9h1V7h-1V6H9V5H8V4H7z",
-  volume: "M2 6h3V5h1V4h1V3h1v10H7v-1H6v-1H5v-1H2zM10 5h1v1h1v4h-1v1h-1zM12 3h1v1h1v8h-1v1h-1z",
-  mute: "M2 6h3V5h1V4h1V3h1v10H7v-1H6v-1H5v-1H2zM10 6h1v1h1V6h1v1h1v1h-1v1h1v1h-1v-1h-1v1h-1V9h-1V8h1V7h-1z",
-  more: "M3 7h2v2H3zM7 7h2v2H7zM11 7h2v2h-2z",
-  panel: "M1 2h14v12H1zm1 1v10h8V3zm9 0v10h3V3z",
-  moon: "M6 1h3v1H8v1H7v2H6v4h1v2h1v1h1v1h3v1h-1v1H9v1H6v-1H4v-1H3v-1H2v-2H1V5h1V3h1V2h1V1z",
-  external: "M3 3h5v2H5v6h6V8h2v5H3zM9 1h6v6h-2V5h-1v1h-1v1h-1v1H9v1H8V8H7V7h1V6h1V5h1V4h1V3H9z",
-  disc: "M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2zm2 5v1H6v2h1v1h2V9h1V7H9V6z",
-  mic: "M6 1h4v1h1v6h-1v1H6V8H5V2h1zM3 6h1v2h1v1h1v1h4V9h1V8h1V6h1v3h-1v1h-1v1H9v2h2v1H5v-1h2v-2H5v-1H4V9H3z",
-  fx: "M2 9h2V7h2v4h2V5h2v6h2V7h2v2h2v1h-3v2h-2v2H8v-2H6v-2H4v1H2z",
-  folder: "M1 3h5v1h1v1h8v8H1zm1 3v6h12V6z",
-  drag: "M5 3h2v2H5zM9 3h2v2H9zM5 7h2v2H5zM9 7h2v2H9zM5 11h2v2H5zM9 11h2v2H9z",
-  refresh: "M7 1h4v1h1v1h1V1h1v5h-5V5h2V4h-1V3H7v1H5v1H4v2H3v2h1v2h1v1h2v1h2v-1h2v-1h1V9h2v2h-1v1h-1v1h-1v1H9v1H7v-1H5v-1H4v-1H3v-1H2V9H1V7h1V5h1V4h1V3h1V2h2z",
-  check: "M13 3h2v2h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5v-1H4V9H3V8H2V6h2v1h1v1h1v1h1V8h1V7h1V6h1V5h1V4h1z",
-  star: "M7 1h2v3h1v1h4v2h-1v1h-1v1h-1v1h1v3h-2v-1H9v-1H7v1H6v1H4v-3h1v-1H4V9H3V8H2V7H1V5h4V4h1V1z",
-  podcast: "M6 1h4v1h1v1h1v2h1v3h-1v2h-1v-1h-1V5H9V4H7v1H6v3H5v1H4v1H3V8H2V5h1V3h1V2h2zm1 6h2v2h1v5H6V9h1z",
+  play: "f:M7 4.6v14.8a.8.8 0 0 0 1.2.7l12-7.4a.8.8 0 0 0 0-1.4l-12-7.4A.8.8 0 0 0 7 4.6z",
+  pause: "f:M6 4h4v16H6zM14 4h4v16h-4z",
+  next: "f:M5 5.1v13.8a.7.7 0 0 0 1.1.6L16 12.6a.7.7 0 0 0 0-1.2L6.1 4.5a.7.7 0 0 0-1.1.6zM17 4h2.5v16H17z",
+  prev: "f:M19 5.1v13.8a.7.7 0 0 1-1.1.6L8 12.6a.7.7 0 0 1 0-1.2l9.9-6.9a.7.7 0 0 1 1.1.6zM4.5 4H7v16H4.5z",
+  shuffle: "M3 7h3c2 0 3.3.9 4.4 2.7l2.2 4.6C13.7 16.1 15 17 17 17h4M3 17h3c1.3 0 2.3-.4 3.1-1.1M14.9 8.1C15.7 7.4 16.7 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3",
+  repeat: "M4 12V9.5A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 12v2.5a3.5 3.5 0 0 1-3.5 3.5H4M7 21l-3-3 3-3",
+  repeatOne: "M4 12V9.5A3.5 3.5 0 0 1 7.5 6H20M17 3l3 3-3 3M20 12v2.5a3.5 3.5 0 0 1-3.5 3.5H4M7 21l-3-3 3-3M11 10.5l1.5-1v5",
+  heart: "f:M12 20.6S3.9 15.8 2.6 10.6C1.8 7.4 4 4.4 7.2 4.4c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.2 0 5.4 3 4.6 6.2-1.3 5.2-9.4 10-9.4 10z",
+  heartOutline: "M12 20.6S3.9 15.8 2.6 10.6C1.8 7.4 4 4.4 7.2 4.4c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.2 0 5.4 3 4.6 6.2-1.3 5.2-9.4 10-9.4 10z",
+  home: "M3.5 10.2 12 3.5l8.5 6.7V20a1 1 0 0 1-1 1H15v-6.5H9V21H4.5a1 1 0 0 1-1-1z",
+  search: "M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM16 16l4.5 4.5",
+  library: "M4.5 3.5v17M9.5 3.5v17M14 4.5l5.5 15.5",
+  tape: "M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM8 13.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM16 13.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM9.6 12h4.8M6.5 18l1.5-2.5h8l1.5 2.5",
+  queue: "M3.5 6h13M3.5 12h13M3.5 18h8M15 15.2v5.6l4.5-2.8z",
+  lyrics: "M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4v-15a1 1 0 0 1 0-1zM8 9h8M8 12.5h5",
+  settings: "M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4A7.6 7.6 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z",
+  stats: "M3.5 20.5h17M7 17v-5M12 17V6.5M17 17V10",
+  expand: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+  mini: "M3 5h18v14H3zM12.5 12h6v5h-6z",
+  power: "M12 3v8M7.1 6.2a7.5 7.5 0 1 0 9.8 0",
+  pin: "M9 3.5h6M10 3.5l-.6 6L6 13h12l-3.4-3.5-.6-6M12 13v7.5",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  close: "M6 6l12 12M18 6 6 18",
+  back: "M15 5l-7 7 7 7",
+  forward: "M9 5l7 7-7 7",
+  volume: "M4 9.2h3.6L12.5 5v14l-4.9-4.2H4zM16 8.8a4.6 4.6 0 0 1 0 6.4M18.7 6.2a8.4 8.4 0 0 1 0 11.6",
+  mute: "M4 9.2h3.6L12.5 5v14l-4.9-4.2H4zM16.5 9.5l5 5M21.5 9.5l-5 5",
+  more: "f:M5 13.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM12 13.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2zM19 13.6a1.6 1.6 0 1 0 0-3.2 1.6 1.6 0 0 0 0 3.2z",
+  panel: "M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4v16",
+  moon: "M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z",
+  external: "M14 4h6v6M20 4l-8.5 8.5M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
+  disc: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 14.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z",
+  mic: "M9 5.5a3 3 0 0 1 6 0V11a3 3 0 0 1-6 0zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21",
+  fx: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4",
+  folder: "M3 6.5a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z",
+  drag: "f:M9 7.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM15 7.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM9 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM15 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM9 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM15 19.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
+  refresh: "M20 11.5a8 8 0 1 1-2.4-5.7M20 4v5h-5",
+  check: "M5 12.5l4.5 4.5L19 7",
+  star: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z",
+  podcast: "M12 13.2a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 15.5V21M8 15.4a5.6 5.6 0 1 1 8 0M5.3 18.4a9.4 9.4 0 1 1 13.4 0",
 };
 
 export function Icon({ name, size = 16, class: cls = "" }: { name: keyof typeof paths | string; size?: number; class?: string }) {
-  const d = paths[name] ?? paths.more;
+  const raw = paths[name] ?? paths.more;
+  const fill = raw.startsWith("f:");
+  const d = fill ? raw.slice(2) : raw;
   return (
-    <svg class={`ico ${cls}`} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
-      <path d={d} fill="currentColor" fill-rule="evenodd" />
+    <svg class={`ico ${cls}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      {fill ? (
+        <path d={d} fill="currentColor" />
+      ) : (
+        <path d={d} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      )}
     </svg>
   );
 }
