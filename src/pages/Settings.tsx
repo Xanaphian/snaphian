@@ -9,6 +9,7 @@ import { library, loadLibrary } from "../lib/library";
 import { clearApiCache } from "../lib/spotify";
 import { Cover } from "../components/common";
 import { Icon } from "../components/Icon";
+import { checkForUpdate } from "../lib/updater";
 import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint, themeLabel } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
@@ -299,21 +300,8 @@ function About() {
   const check = async () => {
     if (!isTauri) return;
     setUpd("KONTROL EDİLİYOR…");
-    try {
-      const { check } = await import("@tauri-apps/plugin-updater");
-      const u = await check();
-      if (!u) {
-        setUpd("NAPHIAN GÜNCEL");
-        return;
-      }
-      setUpd(`YENİ SÜRÜM ${u.version} İNDİRİLİYOR…`);
-      await u.downloadAndInstall();
-      const { relaunch } = await import("@tauri-apps/plugin-process");
-      await relaunch();
-    } catch (e) {
-      setUpd("GÜNCELLEME SUNUCUSUNA ULAŞILAMADI");
-      console.warn(e);
-    }
+    const r = await checkForUpdate(true);
+    setUpd(r === "ready" ? "YENİ SÜRÜM İNDİRİLDİ, BİLDİRİMDEN YENİDEN BAŞLAT" : r === "none" ? "NAPHIAN GÜNCEL" : "GÜNCELLEME SUNUCUSUNA ULAŞILAMADI");
   };
   return (
     <>
@@ -323,7 +311,7 @@ function About() {
           <span class="lcd">SÜRÜM {info?.version ?? "?"}</span>
         </div>
         <p class="srow-hint">Retro hi-fi görünümlü Spotify istemcisi. Ses: Spotify Soloist. Veri: Spotify Web API. Sözler: LRCLIB.</p>
-        <SetRow title="Güncellemeler" hint={upd ? <span class="lcd">{upd}</span> : "Yeni sürüm varsa indirip kurar."}>
+        <SetRow title="Güncellemeler" hint={upd ? <span class="lcd">{upd}</span> : "Naphian 6 saatte bir kendisi de bakar ve yeni sürümü arka planda indirir."}>
           <button class="btn" onClick={check}>
             Denetle
           </button>

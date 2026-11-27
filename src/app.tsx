@@ -1,3 +1,4 @@
+import { startAutoUpdate } from "./lib/updater";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "./lib/store";
 import { go, goBack, goForward, routeKey, ui, type Route, replaceRoute } from "./lib/ui";
@@ -173,6 +174,7 @@ export function App() {
       initHistory();
       startEnergyLoop();
       loadKaset();
+      startAutoUpdate();
       let loggedIn = false;
       try {
         const auth = await invoke<{ logged_in: boolean }>("auth_status");

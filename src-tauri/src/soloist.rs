@@ -105,7 +105,15 @@ impl Soloist {
     pub fn new(dirs: &Dirs) -> Self {
         let root = dirs.data.join("soloist");
         let secrets_path = dirs.config.join("soloist.json");
-        let secrets: Secrets = read_json(&secrets_path);
+        let mut secrets: Secrets = read_json(&secrets_path);
+        // Gömülü anahtarı bir kez kalıcı ayara yaz: sonraki güncellemeler anahtarsız
+        // derlense bile (ör. herkese açık GitHub sürümleri) motor çalışmaya devam eder.
+        if secrets.api_key.is_none() {
+            if let Some(k) = builtin_key() {
+                secrets.api_key = Some(k.to_string());
+                let _ = write_json(&secrets_path, &secrets);
+            }
+        }
         Soloist {
             dirs: dirs.clone(),
             root,
@@ -145,7 +153,7 @@ impl Soloist {
             version: s.version,
             installed_at: s.installed_at,
             has_key: s.api_key.is_some() || builtin_key().is_some(),
-            builtin_key: s.api_key.is_none() && builtin_key().is_some(),
+            builtin_key: builtin_key().is_some() && s.api_key.as_deref() == builtin_key(),
             running: running.is_some(),
             port: running.as_ref().map(|r| r.port),
             downloads_page: DOWNLOADS_PAGE,

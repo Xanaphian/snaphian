@@ -1,17 +1,48 @@
 name: Release
 
-# "v0.1.1" gibi bir etiket gönderilince Windows kurulum dosyasını derler,
-# imzalı güncelleme dosyalarıyla birlikte bir GitHub sürümüne yükler.
+# Sürekli yayın: main dalına her gönderimde package.json'daki sürüme bakar.
+# O sürümün etiketi (vX.Y.Z) henüz yoksa Windows kurulumunu derler, imzalar ve
+# latest.json ile birlikte bir GitHub sürümü yayınlar. Kurulu uygulamalar bu
+# latest.json'u 6 saatte bir okuyup kendini günceller.
+# Yeni sürüm çıkarmak için: package.json, src-tauri/tauri.conf.json ve
+# src-tauri/Cargo.toml içindeki sürümü artırıp main'e gönder.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      exists: ${{ steps.v.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v$VERSION zaten yayında, derleme atlanıyor."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
   windows:
+    needs: version
+    if: needs.version.outputs.exists == 'false'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,21 +55,22 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - run: npm run build
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Settings > Secrets > Actions altına eklenmeli (dalga-updater.key içeriği)
+          # Güncelleme imzası (Settings > Secrets and variables > Actions)
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
-          # İsteğe bağlı: ilk açılışta kimse Client ID girmesin (gizli değildir, PKCE)
+          # Client ID gizli değildir (PKCE); ilk açılışta kimse bir şey yapıştırmasın diye gömülür.
           DALGA_CLIENT_ID: ${{ secrets.DALGA_CLIENT_ID }}
-          # İsteğe bağlı ve DİKKAT: exe'nin içine girer, exe'yi alan herkes çıkarabilir.
-          # Yalnızca kurulum dosyasını kimseyle paylaşmayacaksan ekle.
+          # DİKKAT: Depo herkese açıksa bunu EKLEME. Exe'nin içine girer ve sürümü
+          # indiren herkes anahtarı çıkarabilir. Daha önce anahtarlı kurulumu kuranlarda
+          # anahtar zaten kalıcı olarak kayıtlıdır, güncellemeler onsuz da çalışır.
           DALGA_SOLOIST_KEY: ${{ secrets.DALGA_SOLOIST_KEY }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "Dalga ${{ github.ref_name }}"
-          releaseBody: "Kurulum: Dalga_x.y.z_x64-setup.exe dosyasını indirip çalıştır."
+          tagName: v__VERSION__
+          releaseName: "Naphian v__VERSION__"
+          releaseBody: "Kurulum: Naphian_x.y.z_x64-setup.exe dosyasını indirip çalıştır. Kurulu Naphian bu sürümü kendisi indirir."
           releaseDraft: false
+          prerelease: false
           includeUpdaterJson: true

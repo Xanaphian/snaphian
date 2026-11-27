@@ -124,3 +124,9 @@ src/                 Preact arayüzü
   pages/             sayfalar
 src-tauri/src/       Rust: giriş (PKCE), Soloist süreci, kaset kitaplığı, Discord, medya tuşları
 ```
+
+## Sürüm çıkarma ve otomatik güncelleme
+
+- Kurulu Naphian açıldıktan 15 saniye sonra ve sonra 6 saatte bir `https://github.com/Xanaphian/snaphian/releases/latest/download/latest.json` adresine bakar. Yeni sürüm varsa arka planda indirir ve "Yeniden başlat" düğmeli bir bildirim gösterir.
+- Yeni sürüm çıkarmak için `package.json`, `src-tauri/tauri.conf.json` ve `src-tauri/Cargo.toml` içindeki sürümü artırıp `main` dalına gönder. GitHub Actions o sürümün etiketi yoksa Windows kurulumunu derler, imzalar ve yayınlar.
+- Gerekli Actions secret'ları: `TAURI_SIGNING_PRIVATE_KEY` (güncelleme imza anahtarı), `DALGA_CLIENT_ID`. Depo herkese açıkken `DALGA_SOLOIST_KEY` eklenmemeli.
