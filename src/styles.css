@@ -5241,3 +5241,20 @@ input[type="range"]::-webkit-slider-thumb {
   align-self: stretch;
   align-items: center;
 }
+
+/* Güncelleme düğmesi (sağ üst) */
+.tb-update {
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 11px;
+  border-radius: 999px; border: 0; cursor: pointer; position: relative; white-space: nowrap;
+  font: 700 12.5px/1 var(--font-ui, inherit); letter-spacing: .02em;
+  background: var(--accent); color: var(--accent-ink, #120c05);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  animation: upd-glow 2.2s ease-in-out infinite;
+}
+.tb-update:hover { filter: brightness(1.08); transform: scale(1.03); }
+.tb-update:disabled { cursor: default; animation: none; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.tb-update.downloading svg { animation: upd-spin 1.4s linear infinite; }
+.tb-update-dot { position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%; background: #ff4d3d; box-shadow: 0 0 6px #ff4d3d; }
+@keyframes upd-glow { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 50% { box-shadow: 0 0 14px 3px color-mix(in srgb, var(--accent) 45%, transparent); } }
+@keyframes upd-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tb-update, .tb-update svg { animation: none !important; } }

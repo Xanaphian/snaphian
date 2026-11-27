@@ -1,41 +1,75 @@
-// Otomatik güncelleme: açılıştan kısa süre sonra ve 6 saatte bir GitHub sürümlerine bakar.
-// Yeni sürüm varsa arka planda indirir, hazır olunca "Yeniden başlat" düğmeli bir bildirim gösterir.
+// Otomatik güncelleme: açılıştan kısa süre sonra ve saatte bir GitHub sürümlerine bakar.
+// Yeni sürüm varsa arka planda indirir. Durum `updates` deposunda tutulur; üst çubuktaki
+// "Güncelle" düğmesi bunu gösterir, tıklanınca kurar ve uygulamayı yeniden başlatır.
 import { isTauri } from "./tauri";
 import { toast } from "./ui";
+import { createStore } from "./store";
 
 const FIRST_CHECK_MS = 15_000;
-const EVERY_MS = 6 * 60 * 60 * 1000;
-let busy = false;
-let ready: string | null = null;
+const EVERY_MS = 60 * 60 * 1000;
 
-async function installNow(u: { install: () => Promise<void> }) {
+export type UpdatePhase = "idle" | "downloading" | "ready" | "installing" | "error";
+export const updates = createStore<{ phase: UpdatePhase; version: string; pct: number | null }>({ phase: "idle", version: "", pct: null });
+
+// Tarayıcı önizlemesinde düğmeyi görmek için: ?update
+if (!isTauri && typeof location !== "undefined" && new URLSearchParams(location.search).has("update")) {
+  updates.set({ phase: "ready", version: "9.9.9" });
+}
+
+let busy = false;
+let pending: { install: () => Promise<void> } | null = null;
+
+/** Hazır güncellemeyi kurar ve Naphian'ı yeniden başlatır. */
+export async function installUpdate() {
+  const u = pending;
+  if (!u) {
+    if (updates.get().phase !== "downloading") void checkForUpdate(true);
+    return;
+  }
+  updates.set({ phase: "installing" });
   try {
     await u.install();
     const { relaunch } = await import("@tauri-apps/plugin-process");
     await relaunch();
   } catch (e) {
     console.warn("güncelleme kurulamadı", e);
-    toast("GÜNCELLEME KURULAMADI, SONRA TEKRAR DENENECEK", "error");
+    updates.set({ phase: "ready" });
+    toast("GÜNCELLEME KURULAMADI, TEKRAR DENE", "error");
   }
 }
 
 export async function checkForUpdate(manual = false): Promise<"none" | "ready" | "error"> {
   if (!isTauri || busy) return "none";
-  if (ready) {
-    if (manual) toast(`NAPHIAN ${ready} HAZIR, YENİDEN BAŞLATINCA KURULUR`, "info");
+  if (pending) {
+    if (manual) toast(`NAPHIAN ${updates.get().version} HAZIR, SAĞ ÜSTTEKİ GÜNCELLE DÜĞMESİNE BAS`, "info");
     return "ready";
   }
   busy = true;
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
     const u = await check();
-    if (!u) return "none";
-    await u.download();
-    ready = u.version;
-    toast(`NAPHIAN ${u.version} İNDİRİLDİ`, "ok", { label: "YENİDEN BAŞLAT", run: () => installNow(u) }, 20_000);
+    if (!u) {
+      if (manual) toast("NAPHIAN GÜNCEL", "ok");
+      return "none";
+    }
+    updates.set({ phase: "downloading", version: u.version, pct: 0 });
+    let total = 0;
+    let got = 0;
+    await u.download((ev) => {
+      if (ev.event === "Started") total = ev.data.contentLength ?? 0;
+      else if (ev.event === "Progress") {
+        got += ev.data.chunkLength;
+        if (total) updates.set({ pct: Math.min(99, Math.round((got / total) * 100)) });
+      }
+    });
+    pending = u;
+    updates.set({ phase: "ready", pct: null });
+    toast(`NAPHIAN ${u.version} HAZIR`, "ok", { label: "ŞİMDİ GÜNCELLE", run: () => void installUpdate() }, 20_000);
     return "ready";
   } catch (e) {
     console.warn("güncelleme denetimi başarısız", e);
+    if (updates.get().phase === "downloading") updates.set({ phase: "idle", pct: null });
+    if (manual) toast("GÜNCELLEME DENETLENEMEDİ, İNTERNETİ KONTROL ET", "error");
     return "error";
   } finally {
     busy = false;

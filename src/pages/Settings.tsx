@@ -9,7 +9,8 @@ import { library, loadLibrary } from "../lib/library";
 import { clearApiCache } from "../lib/spotify";
 import { Cover } from "../components/common";
 import { Icon } from "../components/Icon";
-import { checkForUpdate } from "../lib/updater";
+import { checkForUpdate, installUpdate, updates } from "../lib/updater";
+import { useStore as useUpd } from "../lib/store";
 import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint, themeLabel } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
@@ -297,6 +298,7 @@ const KEYS: [string, string][] = [
 function About() {
   const [info, setInfo] = useState<{ version: string; platform: string; logs: string; data: string } | null>(null);
   const [upd, setUpd] = useState<string | null>(null);
+  const u = useUpd(updates, (x) => x);
   useEffect(() => {
     invoke<any>("app_info").then(setInfo).catch(() => {});
   }, []);
@@ -304,7 +306,7 @@ function About() {
     if (!isTauri) return;
     setUpd("KONTROL EDİLİYOR…");
     const r = await checkForUpdate(true);
-    setUpd(r === "ready" ? "YENİ SÜRÜM İNDİRİLDİ, BİLDİRİMDEN YENİDEN BAŞLAT" : r === "none" ? "NAPHIAN GÜNCEL" : "GÜNCELLEME SUNUCUSUNA ULAŞILAMADI");
+    setUpd(r === "ready" ? "YENİ SÜRÜM HAZIR" : r === "none" ? "NAPHIAN GÜNCEL" : "GÜNCELLEME SUNUCUSUNA ULAŞILAMADI");
   };
   return (
     <>
@@ -314,10 +316,16 @@ function About() {
           <span class="lcd">SÜRÜM {info?.version ?? "?"}</span>
         </div>
         <p class="srow-hint">Retro hi-fi görünümlü Spotify istemcisi. Ses: Spotify Soloist. Veri: Spotify Web API. Sözler: LRCLIB.</p>
-        <SetRow title="Güncellemeler" hint={upd ? <span class="lcd">{upd}</span> : "Naphian 6 saatte bir kendisi de bakar ve yeni sürümü arka planda indirir."}>
-          <button class="btn" onClick={check}>
-            Denetle
-          </button>
+        <SetRow title="Güncellemeler" hint={u.phase === "ready" ? `Naphian ${u.version} indirildi. Güncelle'ye basınca kurulur ve yeniden açılır.` : u.phase === "downloading" ? `Naphian ${u.version} indiriliyor… %${u.pct ?? 0}` : upd ? <span class="lcd">{upd}</span> : "Naphian saatte bir kendisi de bakar. Yeni sürüm çıkınca sağ üstte Güncelle düğmesi belirir."}>
+          {u.phase === "ready" || u.phase === "installing" ? (
+            <button class="btn primary" disabled={u.phase === "installing"} onClick={() => void installUpdate()}>
+              {u.phase === "installing" ? "Kuruluyor…" : "Güncelle"}
+            </button>
+          ) : (
+            <button class="btn" disabled={u.phase === "downloading"} onClick={check}>
+              Denetle
+            </button>
+          )}
         </SetRow>
       </SetCard>
       <SetCard title="Klavye kısayolları">

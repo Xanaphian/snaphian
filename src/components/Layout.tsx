@@ -1,3 +1,4 @@
+import { installUpdate, updates } from "../lib/updater";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./Icon";
 import { Cover, Marquee } from "./common";
@@ -201,6 +202,21 @@ function WindowControls() {
   );
 }
 
+/** Yeni sürüm varken sağ üstte beliren düğme: tek tıkla kurar ve yeniden başlatır. */
+function UpdateButton() {
+  const u = useStore(updates, (x) => x);
+  if (u.phase === "idle" || u.phase === "error") return null;
+  const label = u.phase === "downloading" ? `İndiriliyor %${u.pct ?? 0}` : u.phase === "installing" ? "Kuruluyor…" : "Güncelle";
+  const title = u.phase === "ready" ? `Naphian ${u.version} hazır. Tıkla, kurulsun ve yeniden açılsın.` : `Naphian ${u.version}`;
+  return (
+    <button class={`tb-update ${u.phase}`} disabled={u.phase !== "ready"} onClick={() => void installUpdate()} title={title}>
+      <Icon name="refresh" size={16} />
+      <span>{label}</span>
+      {u.phase === "ready" ? <span class="tb-update-dot" /> : null}
+    </button>
+  );
+}
+
 export function TopBar() {
   const s = useStore(ui, (x) => ({ back: x.back.length, fwd: x.forward.length, route: x.route }));
   const me = useStore(library, (x) => x.me);
@@ -270,6 +286,7 @@ export function TopBar() {
           <span class="led" />
           <span class="engine-text">{status}</span>
         </button>
+        <UpdateButton />
         <div class="clock lcd" title="Saat">
           {clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
         </div>
