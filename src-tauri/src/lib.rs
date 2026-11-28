@@ -236,14 +236,37 @@ fn open_folder(app: AppHandle, s: S, which: String) -> Result<(), String> {
 
 // ---- Jam: Spotify uygulaması ve pano ----
 
-/// Spotify web oynatıcısını tarayıcıda açar. Jam'i yalnızca Spotify başlatabilir.
+/// Spotify masaüstü uygulamasını açar (Jam yalnızca orada başlar).
 #[tauri::command]
-fn open_spotify_app(app: AppHandle) -> Result<String, String> {
-    // Masaüstü uygulaması değil, doğrudan Spotify web oynatıcısı (tarayıcıda).
-    app.opener()
-        .open_url("https://open.spotify.com/", None::<&str>)
-        .map(|_| "web".to_string())
-        .map_err(|e| e.to_string())
+fn open_spotify_app() -> Result<String, String> {
+    // Jam yalnızca masaüstü uygulamasında başlar: web'e düşmeyiz, uygulama yoksa hata döneriz.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        // 1) Klasik kurulum: %APPDATA%\Spotify\Spotify.exe (açıksa pencereyi öne getirir).
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            let exe = std::path::Path::new(&appdata).join("Spotify").join("Spotify.exe");
+            if exe.exists() && std::process::Command::new(&exe).spawn().is_ok() {
+                return Ok("exe".into());
+            }
+        }
+        // 2) Microsoft Store sürümü.
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            let pkgs = std::path::Path::new(&local).join("Packages");
+            let store = std::fs::read_dir(&pkgs)
+                .ok()
+                .and_then(|rd| rd.flatten().find(|e| e.file_name().to_string_lossy().starts_with("SpotifyAB.SpotifyMusic_")))
+                .map(|e| e.file_name().to_string_lossy().to_string());
+            if let Some(pkg) = store {
+                let target = format!("shell:AppsFolder\\{pkg}!Spotify");
+                if std::process::Command::new("explorer.exe").arg(target).creation_flags(CREATE_NO_WINDOW).spawn().is_ok() {
+                    return Ok("store".into());
+                }
+            }
+        }
+    }
+    Err("spotify_not_installed".into())
 }
 
 /// Panodaki metin (Spotify'dan kopyalanan Jam davet bağlantısını almak için).

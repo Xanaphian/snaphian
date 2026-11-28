@@ -352,10 +352,10 @@ export function WheelView() {
   // BAŞLAT'tan sonra davet bağlantısı gelene kadar etikette ince bir ipucu kalır (talimat bildirimi yok).
   const [jamWait, setJamWait] = useState(false);
   const startJam = async () => {
-    const how = isTauri ? await invoke<string>("open_spotify_app").catch((e) => (logLineSafe(`open_spotify_app: ${e}`), "")) : "web";
-    if (!isTauri) window.open("https://open.spotify.com/", "_blank", "noopener");
-    if (!how) return toast("SPOTIFY AÇILAMADI", "info");
-    toast("SPOTIFY WEB AÇILDI", "ok");
+    if (!isTauri) return toast("SPOTIFY UYGULAMASI BULUNAMADI", "info");
+    const how = await invoke<string>("open_spotify_app").catch((e) => (logLineSafe(`open_spotify_app: ${e}`), ""));
+    if (!how) return toast("SPOTIFY UYGULAMASI BULUNAMADI", "info");
+    toast("SPOTIFY AÇILDI", "ok");
     setJamWait(true);
   };
   const copyInvite = async () => {
