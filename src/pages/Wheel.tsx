@@ -8,7 +8,7 @@ import { Spectrum } from "../components/Visualizer";
 import { WindowControls, openFxMenu, fxLabel } from "../components/Layout";
 import { InfoLcd } from "../components/InfoLcd";
 import { enterMini } from "../lib/window";
-import { VolumeKnob } from "../components/VolumeKnob";
+import { WheelVolume } from "./WheelVolume";
 import { isTauri } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
 
@@ -19,6 +19,9 @@ const NP = Number(new URLSearchParams(location.search).get("np") || 3);
 const IDLE_MS = 7000;
 /** Cihaz kaplaması önizlemesi (?dev=1..10). */
 const DEV = Number(new URLSearchParams(location.search).get("dev") || 0);
+/** Yan pencere tasarımı (?wing=1..10) ve ses kontrolü (?vol=1..5) önizlemesi. */
+const WG = Number(new URLSearchParams(location.search).get("wing") || 0);
+const VOL = Number(new URLSearchParams(location.search).get("vol") || 0);
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
@@ -680,7 +683,7 @@ export function WheelView() {
       </header>
 
       <div class="wh-stage">
-        <div class="wh-rig">
+        <div class={`wh-rig ${WG ? `wg${WG}` : ""}`}>
           {/* PL: küçük pencere, tıklayınca sola açılır */}
           <aside class={`wh-wing w-l ${plOpen ? "open" : ""}`}>
             {plOpen ? (
@@ -741,7 +744,7 @@ export function WheelView() {
           </aside>
 
           {/* Cihaz */}
-          <div class={`wh-device ${DEV ? `dv${DEV}` : ""}`}>
+          <div class={`wh-device ${DEV ? `dv${DEV}` : ""} ${VOL ? `vs${VOL}` : ""}`}>
             <span class="wh-led" title={now.playing ? "Çalıyor" : "Duraklatıldı"} data-on={now.playing ? "1" : "0"} />
             <div class={`wh-screen ${special && screen.kind === "now" && NOW_FULL.has(NP) ? "np-full" : ""}`}>
               <form
@@ -841,9 +844,7 @@ export function WheelView() {
               />
             </div>
 
-            <div class="wh-volrow">
-              <VolumeKnob vol={Math.round(vol)} size={78} ring />
-            </div>
+            <WheelVolume v={VOL} vol={Math.round(vol)} />
           </div>
 
           {/* JAM · VS: küçük pencere, tıklayınca sağa açılır */}
