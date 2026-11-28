@@ -35,7 +35,7 @@ function hex([r, g, b]: RGB): string {
   return "#" + [r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
 }
 /** a'dan b'ye t kadar karıştır (0 = a, 1 = b) */
-function mix(a: string, b: string, t: number): string {
+export function mix(a: string, b: string, t: number): string {
   const x = parse(a),
     y = parse(b);
   return hex([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t]);

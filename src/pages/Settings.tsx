@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
 import { THEMES, themeById } from "../lib/themes";
+import { WheelSkinPicker } from "../components/WheelSkinPicker";
 import { RackPalettePicker } from "../components/RackPalette";
 import { invoke, isTauri, openUrl } from "../lib/tauri";
 import { ensureSoloist, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
@@ -50,6 +51,11 @@ function Appearance() {
       {themeById(st.theme).rack && (
         <SetCard title="Raf rengi" hint="Hi-Fi Raf'ın paneli, ekranı ve tuşları. Seçtiğin anda uygulanır.">
           <RackPalettePicker value={st.rackPal} />
+        </SetCard>
+      )}
+      {st.wheel && (
+        <SetCard title="Çark kaplaması" hint="Çark görünümündeki çaların gövdesi: kaplama türü ve renk.">
+          <WheelSkinPicker />
         </SetCard>
       )}
       <SetCard title="Ekran">

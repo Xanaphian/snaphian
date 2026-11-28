@@ -5,6 +5,7 @@ import { go, ui } from "../lib/ui";
 import { settings, setSetting, type FxMode } from "../lib/settings";
 import { THEMES, themeById } from "../lib/themes";
 import { RackPalettePicker } from "./RackPalette";
+import { WheelSkinPicker } from "./WheelSkinPicker";
 import { setFx } from "../lib/kaset";
 import { soloist } from "../lib/soloist";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint, themeLabel } from "./SettingBits";
@@ -64,6 +65,13 @@ export function QuickSettings() {
         <div class="qs-sec">
           <div class="qs-label">Raf rengi</div>
           <RackPalettePicker small value={st.rackPal} />
+        </div>
+      )}
+
+      {st.wheel && (
+        <div class="qs-sec">
+          <div class="qs-label">Çark kaplaması</div>
+          <WheelSkinPicker />
         </div>
       )}
 

@@ -8590,14 +8590,14 @@ html.wheel-mode .ctx-menu {
   animation: none;
 }
 
-/* ===== Çark: kaliteli cihaz kaplamaları (dv1..dv10) ===== */
+/* ===== Çark: cihaz kaplamaları (fırçalanmış metal, parlak cila) ===== */
 :root {
   --dv-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 .22 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   --dv-brush: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><filter id='b'><feTurbulence type='fractalNoise' baseFrequency='.002 .75' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 .28 0'/></filter><rect width='100%' height='100%' filter='url(%23b)'/></svg>");
   --dv-drop: 0 34px 70px rgba(0, 0, 0, 0.5), 0 12px 24px rgba(0, 0, 0, 0.3);
 }
 /* ortak: pah (kenar) parlaması ve cam ekran yansıması */
-:root .wheel-app .wh-device[class*="dv"]::before {
+:root .wheel-app .wh-device.skin::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -8608,7 +8608,7 @@ html.wheel-mode .ctx-menu {
     inset 0 2px 1px -1px rgba(255, 255, 255, 0.55),
     inset 0 -3px 3px -2px rgba(0, 0, 0, 0.45);
 }
-:root .wheel-app .wh-device[class*="dv"] .wh-screen {
+:root .wheel-app .wh-device.skin .wh-screen {
   position: relative;
   border: 5px solid #060607;
   border-radius: 9px;
@@ -8617,7 +8617,7 @@ html.wheel-mode .ctx-menu {
     0 0 0 2px rgba(255, 255, 255, 0.14),
     0 1px 3px rgba(0, 0, 0, 0.6) inset;
 }
-:root .wheel-app .wh-device[class*="dv"] .wh-screen::after {
+:root .wheel-app .wh-device.skin .wh-screen::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -8627,586 +8627,229 @@ html.wheel-mode .ctx-menu {
     linear-gradient(118deg, rgba(255, 255, 255, 0.09) 0 34%, transparent 34.3%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 22%);
 }
-:root .wheel-app .wh-device[class*="dv"] .wh-wheel {
+:root .wheel-app .wh-device.skin .wh-wheel {
   box-shadow:
     inset 0 1px 2px rgba(255, 255, 255, 0.25),
     inset 0 -2px 4px rgba(0, 0, 0, 0.25),
     0 0 0 1px rgba(0, 0, 0, 0.28),
     0 1px 0 rgba(255, 255, 255, 0.18);
 }
-:root .wheel-app .wh-device[class*="dv"] .wh-center {
+:root .wheel-app .wh-device.skin .wh-center {
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.3),
     0 2px 4px rgba(0, 0, 0, 0.35),
     inset 0 1px 1px rgba(255, 255, 255, 0.5);
 }
-:root .wheel-app .wh-device[class*="dv"] .wh-center:active,
-:root .wheel-app .wh-device[class*="dv"] .wh-center.p {
+:root .wheel-app .wh-device.skin .wh-center:active,
+:root .wheel-app .wh-device.skin .wh-center.p {
   filter: brightness(0.9);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3), inset 0 2px 5px rgba(0, 0, 0, 0.4);
 }
-:root .wheel-app .wh-device[class*="dv"] .wh-z {
+:root .wheel-app .wh-device.skin .wh-z {
   font: 700 11px/1 "Helvetica Neue", Arial, sans-serif;
   letter-spacing: 0.12em;
 }
 
-/* 1 · Fırçalanmış alüminyum */
-:root .wheel-app .wh-device.dv1 {
-  --wlabel: #6f747b;
-  color: #2a2d31;
-  background: var(--dv-brush), linear-gradient(180deg, #eceef0, #cfd2d6 40%, #b3b7bd);
-  box-shadow: 0 0 0 1px #8a8e94, var(--dv-drop);
+/* Fırçalanmış metal (renk: --sk*, wheelSkin.ts üretir) */
+:root .wheel-app .wh-device.sk-alu {
+  --wlabel: var(--sk-wlabel);
+  color: var(--sk-ink);
+  background: var(--dv-brush), linear-gradient(180deg, var(--sk-hi), var(--sk) 40%, var(--sk-lo));
+  box-shadow: 0 0 0 1px var(--sk-edge), var(--dv-drop);
 }
-:root .wheel-app .dv1 .wh-wheel {
+:root .wheel-app .sk-alu .wh-wheel {
   background:
     repeating-conic-gradient(rgba(255, 255, 255, 0.08) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg),
-    radial-gradient(circle at 50% 38%, #fbfbfc, #e3e5e8 70%, #d6d9dd);
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--sk-wheel), white 65%), var(--sk-wheel) 70%, color-mix(in srgb, var(--sk-wheel), black 7%));
 }
-:root .wheel-app .dv1 .wh-center {
-  background: conic-gradient(#d4d7db, #f7f8f9 12%, #b8bcc1 25%, #f0f1f3 38%, #c2c6cb 50%, #f5f6f7 62%, #b5b9be 75%, #eceef0 88%, #d4d7db);
+:root .wheel-app .sk-alu .wh-center {
+  background: conic-gradient(var(--sk-c2), var(--sk-c1) 12%, var(--sk-c3) 25%, var(--sk-c1) 38%, var(--sk-c2) 50%, var(--sk-c1) 62%, var(--sk-c3) 75%, var(--sk-c1) 88%, var(--sk-c2));
 }
 
-/* 2 · Piyano siyahı + krom kenar */
-:root .wheel-app .wh-device.dv2 {
-  --wlabel: #c7cad0;
-  color: #e6e8ec;
+/* Parlak cila + krom kenar */
+:root .wheel-app .wh-device.sk-gloss {
+  --wlabel: var(--sk-wlabel);
+  color: var(--sk-ink);
   background:
     linear-gradient(158deg, rgba(255, 255, 255, 0.16) 0 16%, rgba(255, 255, 255, 0.04) 16.4% 34%, transparent 46%),
-    linear-gradient(180deg, #1d1e22, #0a0b0c 60%, #050506);
-  box-shadow: 0 0 0 1.5px #a9adb4, 0 0 0 3px #1b1c1f, var(--dv-drop);
+    linear-gradient(180deg, var(--sk-hi), var(--sk) 60%, var(--sk-lo));
+  box-shadow: 0 0 0 1.5px #a9adb4, 0 0 0 3px var(--sk-edge), var(--dv-drop);
 }
-:root .wheel-app .dv2 .wh-wheel {
-  background: radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.16), transparent 55%), radial-gradient(circle, #1a1b1e, #0c0d0f 75%);
+:root .wheel-app .sk-gloss .wh-wheel {
+  background: radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.16), transparent 55%), radial-gradient(circle, var(--sk-wheel), var(--sk-wheel-lo) 75%);
 }
-:root .wheel-app .dv2 .wh-center {
+:root .wheel-app .sk-gloss .wh-center {
   background: conic-gradient(#8e939a, #f2f3f5 12%, #737880 25%, #e4e6e9 38%, #858a91 50%, #f4f5f6 62%, #6d727a 75%, #dfe1e4 88%, #8e939a);
 }
+:root .wheel-app .wh-device.skin .vk-pct { color: var(--sk-pct); text-shadow: none; }
 
-/* 3 · Seramik beyaz */
-:root .wheel-app .wh-device.dv3 {
-  --wlabel: #7d786f;
-  color: #3a3833;
-  background:
-    radial-gradient(120% 55% at 28% 0%, rgba(255, 255, 255, 0.95), transparent 62%),
-    linear-gradient(180deg, #fbfaf6, #ebe8e1 55%, #dcd8cf);
-  box-shadow: 0 0 0 1px #c9c4b9, var(--dv-drop);
-}
-:root .wheel-app .dv3 .wh-wheel {
-  background: radial-gradient(circle at 50% 30%, #f2efe9, #e2ded6 70%, #d7d2c8);
-}
-:root .wheel-app .dv3 .wh-center {
-  background: radial-gradient(circle at 45% 28%, #ffffff, #f4f2ed 50%, #e5e1d9);
-}
-
-/* 4 · Grafit titanyum, tırtıllı çark */
-:root .wheel-app .wh-device.dv4 {
-  --wlabel: #b9bdc4;
-  color: #dfe2e6;
-  background: var(--dv-noise), linear-gradient(180deg, #5b5f66, #3c3f45 45%, #2b2e32);
-  box-shadow: 0 0 0 1px #1b1c1f, var(--dv-drop);
-}
-:root .wheel-app .dv4 .wh-wheel {
-  background:
-    radial-gradient(circle closest-side, #2a2c31 0 88%, transparent 89.6%),
-    repeating-conic-gradient(#4a4e55 0 1.4deg, #1a1c1f 1.4deg 2.8deg);
-}
-:root .wheel-app .dv4 .wh-center {
-  background: conic-gradient(#4c5057, #9aa0a8 12%, #3e4248 25%, #8d939b 38%, #464a51 50%, #a0a6ae 62%, #3b3f45 75%, #8a9098 88%, #4c5057);
-}
-
-/* 5 · Ceviz ve pirinç */
-:root .wheel-app .wh-device.dv5 {
-  --wlabel: #ead29b;
-  color: #f2e2c0;
-  background:
-    var(--dv-noise),
-    repeating-linear-gradient(93deg, rgba(0, 0, 0, 0.13) 0 2px, transparent 2px 7px, rgba(255, 225, 180, 0.05) 7px 9px, transparent 9px 16px),
-    repeating-linear-gradient(88deg, transparent 0 40px, rgba(0, 0, 0, 0.12) 40px 43px, transparent 43px 90px),
-    linear-gradient(180deg, #84593a, #5b3b24 55%, #432a18);
-  box-shadow: 0 0 0 1.5px #c9a55a, 0 0 0 3px #3a2414, var(--dv-drop);
-}
-:root .wheel-app .dv5 .wh-wheel {
-  background:
-    radial-gradient(circle closest-side, #2c1e14 0 87%, transparent 87.5%),
-    conic-gradient(#a8812f, #f3da92 12%, #9a7426 25%, #e8ca7c 38%, #a7802e 50%, #f6df9a 62%, #94701f 75%, #e3c473 88%, #a8812f);
-}
-:root .wheel-app .dv5 .wh-center {
-  background: conic-gradient(#b38b38, #f6e09f 12%, #a07a2b 25%, #ecd085 38%, #b08834 50%, #f8e4a6 62%, #9b7527 75%, #e7c97c 88%, #b38b38);
-}
-:root .wheel-app .dv5 .wh-led[data-on="1"] {
-  background: #ffcf6a;
-  box-shadow: 0 0 8px #ffcf6a;
-}
-
-/* 6 · Dikişli deri */
-:root .wheel-app .wh-device.dv6 {
-  --wlabel: #e2cba9;
-  color: #efe2cf;
-  background:
-    var(--dv-noise),
-    var(--dv-noise),
-    radial-gradient(130% 80% at 50% 10%, #4a3528, #2b1e17 70%, #1d140f);
-  box-shadow: 0 0 0 1px #120c08, var(--dv-drop);
-}
-:root .wheel-app .wh-device.dv6::after {
-  content: "";
-  position: absolute;
-  inset: 8px;
-  border-radius: 18px;
-  border: 1.5px dashed rgba(226, 196, 156, 0.5);
-  pointer-events: none;
-}
-:root .wheel-app .dv6 .wh-wheel {
-  background: radial-gradient(circle at 50% 30%, #4a4d53, #2c2e32 70%);
-}
-:root .wheel-app .dv6 .wh-center {
-  background: conic-gradient(#5d6168, #b5bac1 12%, #4d5158 25%, #a4a9b0 38%, #585c63 50%, #bcc1c8 62%, #4a4e55 75%, #a0a5ac 88%, #5d6168);
-}
-
-/* 7 · Renkli anodize (paletin vurgu rengi) */
-:root .wheel-app .wh-device.dv7 {
-  --wlabel: #8b8f95;
-  color: #fff;
-  background:
-    var(--dv-noise),
-    linear-gradient(180deg, color-mix(in srgb, var(--accent) 72%, white), var(--accent) 35%, color-mix(in srgb, var(--accent) 70%, black));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 50%, black), var(--dv-drop);
-}
-:root .wheel-app .dv7 .wh-wheel {
-  background: radial-gradient(circle at 50% 30%, #ffffff, #eef0f2 70%, #e1e4e8);
-}
-:root .wheel-app .dv7 .wh-center {
-  background: var(--dv-noise), linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, white), color-mix(in srgb, var(--accent) 85%, black));
-}
-
-/* 8 · Füme akrilik (yarı saydam) */
-:root .wheel-app .wh-device.dv8 {
-  --wlabel: rgba(255, 255, 255, 0.85);
-  color: #fff;
-  background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 38%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0.08)),
-    rgba(18, 20, 26, 0.55);
-  backdrop-filter: blur(16px) saturate(1.4);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), var(--dv-drop);
-}
-:root .wheel-app .dv8 .wh-wheel {
-  background: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07) 70%);
-  backdrop-filter: blur(6px);
-}
-:root .wheel-app .dv8 .wh-center {
-  background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.12) 70%);
-}
-
-/* 9 · Ayna krom gövde, siyah cam çark */
-:root .wheel-app .wh-device.dv9 {
-  --wlabel: #e6e8ec;
-  color: #1b1d20;
-  background: linear-gradient(180deg, #f5f6f8 0%, #c3c7cc 16%, #fafbfc 30%, #868b92 48%, #d9dce0 62%, #9ea3a9 80%, #eceef1 100%);
-  box-shadow: 0 0 0 1px #6f747b, var(--dv-drop);
-}
-:root .wheel-app .dv9 .wh-wheel {
-  background: radial-gradient(circle at 50% 15%, rgba(255, 255, 255, 0.2), transparent 50%), radial-gradient(circle, #1d1f23, #0e0f11 75%);
-}
-:root .wheel-app .dv9 .wh-center {
-  background: conic-gradient(#9da2a9, #f8f9fa 12%, #7d828a 25%, #eceef0 38%, #8f949b 50%, #fafbfc 62%, #777c84 75%, #e6e8eb 88%, #9da2a9);
-}
-
-/* 10 · Yumuşak mat kauçuk, renkli halka */
-:root .wheel-app .wh-device.dv10 {
-  --wlabel: #c9ccd2;
-  color: #e6e8ec;
-  background: var(--dv-noise), linear-gradient(180deg, #2c2e32, #1f2124 50%, #17181b);
-  box-shadow: 0 0 0 1px #0c0d0e, inset 0 0 0 3px #17181b, inset 0 0 0 4px var(--accent), var(--dv-drop);
-}
-:root .wheel-app .dv10 .wh-wheel {
-  background:
-    radial-gradient(circle closest-side, #26282c 0 89%, transparent 90.5%),
-    repeating-conic-gradient(#33363b 0 2deg, #191a1d 2deg 4deg);
-}
-:root .wheel-app .dv10 .wh-center {
-  background: radial-gradient(circle closest-side, #2e3035 0 74%, var(--accent) 75% 84%, #1e2023 85%);
-}
-/* açık gövdelerde ses yüzdesi okunsun */
-:root .wheel-app .dv1 .vk-pct,
-:root .wheel-app .dv3 .vk-pct,
-:root .wheel-app .dv9 .vk-pct {
-  color: color-mix(in srgb, var(--accent) 70%, black);
-  text-shadow: none;
-}
-
-/* ===== Çark: ses kontrolü seçenekleri (vs1..vs5) ===== */
-.wh-volrow.wv1 .vk-ring line { stroke: color-mix(in srgb, var(--ink, var(--text)) 22%, transparent); stroke-width: 2.2; }
-.wh-volrow.wv1 .vk-ring line.on { stroke: var(--ink-2, var(--text-dim)); filter: none; }
-.wh-volrow.wv1 .vk-min,
-.wh-volrow.wv1 .vk-max { display: none; }
-.wh-volrow.wv1 .vk-pct { font-size: 10px; bottom: -10px; color: var(--ink-dim, var(--text-dim)); text-shadow: none; }
-.wh-volrow.wv1 .vk-pct small { font-size: 7px; }
-.wh-volrow.wv2,
-.wh-volrow.wv4,
-.wh-volrow.wv5 { gap: 8px; padding-bottom: 14px; color: var(--ink-dim, var(--text-dim)); }
-.wv-ic {
+/* ===== Çark: ses düğmesi tasarımları (k1..k10) ===== */
+.wk-row { padding-bottom: 14px; }
+.wk-wrap { position: relative; display: flex; flex-direction: column; align-items: center; }
+.wk {
+  --wk-acc: var(--acc-led, var(--accent));
+  --wk-dim: color-mix(in srgb, var(--wlabel, var(--text)) 28%, transparent);
+  position: relative;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
   border-radius: 50%;
-  background: transparent;
-  box-shadow: none;
-  color: inherit;
-  cursor: pointer;
-}
-.wv-ic:hover { color: var(--ink-hi, var(--text)); }
-.wv-track {
-  position: relative;
-  width: 52%;
-  height: 4px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--ink, var(--text)) 18%, transparent);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.25), 0 1px 0 rgba(255, 255, 255, 0.35);
-  cursor: pointer;
+  cursor: grab;
   touch-action: none;
+  user-select: none;
+  outline: none;
 }
-.wv-track::before { content: ""; position: absolute; inset: -8px 0; }
-.wv-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: var(--ink-2, var(--text-dim)); }
-.wv-dot {
+.wk:active { cursor: grabbing; }
+.wk:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.wk > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.wk-body {
   position: absolute;
+  left: 50%;
   top: 50%;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
   translate: -50% -50%;
-  background: radial-gradient(circle at 40% 30%, #fff, #c9ccd1 70%);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.35);
+  rotate: var(--rot);
+  border-radius: 50%;
+  background: conic-gradient(#c9ccd1, #f4f5f7 12%, #9fa3a9 25%, #e6e8eb 38%, #b4b8bd 50%, #f6f7f8 62%, #9a9ea4 75%, #e1e3e6 88%, #c9ccd1);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 3px 6px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.6);
   pointer-events: none;
 }
-.wv3-side {
+.wk-body:last-of-type::after {
+  content: "";
   position: absolute;
-  right: -7px;
-  top: 60%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  user-select: none;
+  left: 50%;
+  top: 9%;
+  width: 3px;
+  height: 26%;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--wk-acc);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--wk-acc) 70%, transparent);
 }
-.wv3-thumb {
-  width: 13px;
-  height: 86px;
-  border-radius: 4px;
-  cursor: ns-resize;
-  touch-action: none;
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent 35% 65%, rgba(0, 0, 0, 0.45)),
-    repeating-linear-gradient(180deg, color-mix(in srgb, var(--alu-1, #ddd) 80%, white) 0 1.5px, var(--alu-3, #888) 1.5px 3.5px);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.35);
+.wk-pct { margin-top: 3px; font: 400 11px "Share Tech Mono", monospace; color: var(--wlabel, var(--text-dim)); opacity: 0.85; }
+.wk-t { stroke: var(--wk-dim); stroke-width: 2.4; stroke-linecap: round; }
+.wk-t.on { stroke: var(--wk-acc); }
+.k1 .wk-t.on { filter: drop-shadow(0 0 1.5px var(--wk-acc)); }
+/* 2 gömme */
+.wk-well { fill: color-mix(in srgb, var(--sk-lo, #333), black 35%); stroke: rgba(255, 255, 255, 0.35); stroke-width: 0.8; filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.4)); }
+.wk-track { fill: none; stroke: var(--wk-dim); stroke-width: 3.5; stroke-linecap: round; }
+.wk-fill { fill: none; stroke: var(--wk-acc); stroke-width: 3.5; stroke-linecap: round; }
+.k2 .wk-track { stroke: rgba(255, 255, 255, 0.12); stroke-width: 3; }
+.k2 .wk-fill { stroke-width: 3; filter: drop-shadow(0 0 2px var(--wk-acc)); }
+/* 3 kalın yay + gövde renginde kapak */
+.k3 .wk-track,
+.k3 .wk-fill { stroke-width: 6; }
+.wk-body.cap { background: radial-gradient(circle at 45% 30%, color-mix(in srgb, var(--sk-wheel, #ddd), white 55%), var(--sk-wheel, #ccc) 70%); }
+.wk-body.cap::after { background: var(--wlabel, #555); box-shadow: none; }
+/* 4 noktalar */
+.wk-dot { fill: var(--wk-dim); }
+.wk-dot.on { fill: var(--wk-acc); filter: drop-shadow(0 0 1.5px var(--wk-acc)); }
+/* 5 tırtıllı */
+.wk-body.knurl {
+  background: repeating-conic-gradient(#d9dbde 0 3deg, #7d8187 3deg 6deg);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 4px 8px rgba(0, 0, 0, 0.4);
 }
-.wv3-pm,
-.wv3-n {
-  translate: -18px 0;
-  font: 700 11px/1 "Helvetica Neue", Arial, sans-serif;
-  color: var(--ink-dim, var(--text-dim));
+.k5 .wk-body:last-of-type { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.7); }
+/* 6 VFD halka */
+.wk-vfdbg { fill: var(--vfd-bg, #071012); stroke: #000; stroke-width: 1.5; }
+.wk-seg { fill: none; stroke: color-mix(in srgb, var(--vfd, #7fe8ff) 14%, transparent); stroke-width: 6; }
+.wk-seg.on { stroke: var(--vfd, #7fe8ff); filter: drop-shadow(0 0 1.5px var(--vfd, #7fe8ff)); }
+.k6 .wk-body::after { background: var(--vfd, #7fe8ff); box-shadow: 0 0 4px var(--vfd, #7fe8ff); }
+/* 7 krom halka + renkli kapak */
+.wk-fill.thin,
+.wk-track.thin { stroke-width: 2.2; }
+.wk-body.chrome { background: conic-gradient(#8e939a, #f2f3f5 12%, #737880 25%, #e4e6e9 38%, #858a91 50%, #f4f5f6 62%, #6d727a 75%, #dfe1e4 88%, #8e939a); }
+.wk-body.tint {
+  background: radial-gradient(circle at 45% 30%, color-mix(in srgb, var(--sk, var(--accent)), white 30%), var(--sk, var(--accent)) 60%, color-mix(in srgb, var(--sk, var(--accent)), black 30%));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 1px 2px rgba(255, 255, 255, 0.45);
 }
-.wv3-n { position: absolute; top: 50%; translate: -26px -50%; font-size: 9px; opacity: 0; transition: opacity 0.2s; }
-.wv3-side:hover .wv3-n { opacity: 1; }
-.wv4-dots { display: flex; gap: 5px; }
-.wv4-dots button {
-  width: 8px;
-  height: 8px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--ink, var(--text)) 16%, transparent);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.25);
-  cursor: pointer;
+.wk-body.tint::after { background: #fff; box-shadow: 0 0 3px rgba(0, 0, 0, 0.4); }
+/* 8 düz */
+.wk-body.flat {
+  background: var(--sk-wheel, var(--wheel, #ccc));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-.wv4-dots button.on { background: var(--ink-2, var(--text-dim)); }
-.wv5-box {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px 6px;
+.wk-body.flat::after { width: 2px; margin-left: -1px; background: var(--wlabel, #555); box-shadow: none; }
+/* 9 rakamlı kadran */
+.wk-num { font: 700 8.5px "Helvetica Neue", Arial, sans-serif; fill: var(--wk-dim); text-anchor: middle; dominant-baseline: central; }
+.wk-num.on { fill: var(--wlabel, var(--text)); }
+.k9 .wk-num:last-child.on,
+.k9 .wk-num.on:last-of-type { fill: var(--wk-acc); }
+/* 10 küçük düğme + ekran */
+.wh-volrow.wv10 { gap: 10px; padding-bottom: 14px; }
+.wk-lcd {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 6px;
+  padding: 5px 10px 6px;
   border-radius: 6px;
-  background: var(--vfd-bg, #111);
-  color: var(--vfd, #7fe8ff);
-  font: 400 15px "Share Tech Mono", monospace;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.35);
-  cursor: ns-resize;
-  touch-action: none;
-  user-select: none;
-}
-.wv5-box i { position: absolute; left: 6px; bottom: 3px; height: 2px; max-width: calc(100% - 12px); background: var(--vfd, #7fe8ff); opacity: 0.7; }
-
-/* ===== Çark: yan pencere tasarımları (wg1..wg10) ===== */
-/* 1 · Metal çerçeve, gömme liste */
-:root .wheel-app .wh-rig.wg1 .wh-wing {
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 0 0 5px color-mix(in srgb, var(--alu-1, #ddd) 70%, white), inset 0 0 0 6px rgba(0, 0, 0, 0.22), 0 16px 34px rgba(0, 0, 0, 0.35);
-}
-:root .wheel-app .wh-rig.wg1 .wh-wing-head {
-  margin: 12px 12px 8px;
-  padding: 7px 10px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--alu-3, #999) 85%, black);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.55);
-}
-:root .wheel-app .wh-rig.wg1 .wh-wing-title { color: color-mix(in srgb, var(--alu-1, #eee) 85%, white); }
-:root .wheel-app .wh-rig.wg1 .wh-wing-scroll,
-:root .wheel-app .wh-rig.wg1 .q-scroll {
-  margin: 0 12px 12px;
-  padding: 6px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--alu-2, #bbb) 75%, white);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 0 rgba(255, 255, 255, 0.6);
-}
-:root .wheel-app .wh-rig.wg1 .wj-now {
-  margin: 0 12px;
-  padding: 8px;
-  border: 0;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--alu-2, #bbb) 75%, white);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 0 rgba(255, 255, 255, 0.6);
-}
-:root .wheel-app .wh-rig.wg1 .wj-info { margin: 0 12px 12px; }
-:root .wheel-app .wh-rig.wg1 .cover,
-:root .wheel-app .wh-rig.wg1 .wh-pl-heart,
-:root .wheel-app .wh-rig.wg1 .wh-pl-tape { box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0, 0, 0, 0.28); border-radius: 3px; }
-
-/* 2 · VFD ekran pencereleri (cihaz ekranıyla aynı) */
-:root .wheel-app .wh-rig.wg2 .wh-wing-scroll,
-:root .wheel-app .wh-rig.wg2 .q-scroll,
-:root .wheel-app .wh-rig.wg2 .wj-now {
-  margin: 0 12px 10px;
-  padding: 6px;
-  border: 4px solid #0b0b0c;
-  border-radius: 9px;
   background: var(--vfd-bg, #071012);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), inset 0 1px 4px rgba(0, 0, 0, 0.6);
+  color: var(--vfd, #7fe8ff);
+  font-family: "Share Tech Mono", monospace;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 1px 3px rgba(0, 0, 0, 0.6);
 }
-:root .wheel-app .wh-rig.wg2 .wj-now { margin-bottom: 0; }
-:root .wheel-app .wh-rig.wg2 .wj-info { margin: 4px 12px 12px; }
-:root .wheel-app .wh-rig.wg2 .wh-wing-scroll .t-name,
-:root .wheel-app .wh-rig.wg2 .q-scroll .t-name,
-:root .wheel-app .wh-rig.wg2 .wj-now .t-name,
-:root .wheel-app .wh-rig.wg2 .wh-pl { color: var(--vfd, #7fe8ff); }
-:root .wheel-app .wh-rig.wg2 .wh-wing-scroll .t-artist,
-:root .wheel-app .wh-rig.wg2 .q-scroll .t-artist,
-:root .wheel-app .wh-rig.wg2 .wj-now .t-artist,
-:root .wheel-app .wh-rig.wg2 .q-scroll .q-link { color: color-mix(in srgb, var(--vfd, #7fe8ff) 60%, transparent); }
-:root .wheel-app .wh-rig.wg2 .wh-pl:hover { background: color-mix(in srgb, var(--vfd, #7fe8ff) 12%, transparent); }
-:root .wheel-app .wh-rig.wg2 .wh-pl.on { background: var(--vfd, #7fe8ff); }
-:root .wheel-app .wh-rig.wg2 .wh-pl.on .t-name,
-:root .wheel-app .wh-rig.wg2 .wh-pl.on .t-artist { color: var(--vfd-bg, #071012); }
-:root .wheel-app .wh-rig.wg2 .cover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--vfd, #7fe8ff) 45%, transparent); }
+.wk-lcd span { font-size: 9px; letter-spacing: 0.15em; opacity: 0.7; }
+.wk-lcd b { font-weight: 400; font-size: 20px; line-height: 1; text-shadow: 0 0 5px color-mix(in srgb, var(--vfd, #7fe8ff) 60%, transparent); }
+.wk-lcd i { grid-column: 1 / -1; height: 3px; margin-top: 3px; background: color-mix(in srgb, var(--vfd, #7fe8ff) 15%, transparent); }
+.wk-lcd u { display: block; height: 100%; background: var(--vfd, #7fe8ff); }
 
-/* 3 · Kartlar */
-:root .wheel-app .wh-rig.wg3 .wh-wing-scroll { padding: 2px 12px 12px; }
-:root .wheel-app .wh-rig.wg3 .wh-pl,
-:root .wheel-app .wh-rig.wg3 .q-scroll .q-row {
-  margin-bottom: 6px;
-  padding: 6px 8px;
-  border-radius: 9px;
-  background: color-mix(in srgb, white 55%, transparent);
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-}
-:root .wheel-app .wh-rig.wg3 .wh-pl.on { background: color-mix(in srgb, var(--accent) 22%, white); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
-:root .wheel-app .wh-rig.wg3 .q-scroll { padding: 0 12px; }
-:root .wheel-app .wh-rig.wg3 .wj-now {
-  margin: 0 12px;
-  padding: 10px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  border-radius: 12px;
-  background: color-mix(in srgb, white 65%, transparent);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14), inset 0 1px 0 #fff;
-}
-:root .wheel-app .wh-rig.wg3 .wj-cover .cover { box-shadow: 0 0 0 3px #fff, 0 2px 6px rgba(0, 0, 0, 0.3); }
-:root .wheel-app .wh-rig.wg3 .wj-info { margin: 8px 12px 12px; border-radius: 12px; }
-
-/* 4 · Vidalı rack modülü, koyu yuva */
-:root .wheel-app .wh-rig.wg4 .wh-wing.w-l {
-  background:
-    radial-gradient(circle at 12px 12px, #6b6f75 0 2px, #d8dbdf 2.5px 4.5px, rgba(0, 0, 0, 0.35) 5px, transparent 6px),
-    radial-gradient(circle at 12px calc(100% - 12px), #6b6f75 0 2px, #d8dbdf 2.5px 4.5px, rgba(0, 0, 0, 0.35) 5px, transparent 6px),
-    repeating-linear-gradient(90deg, color-mix(in srgb, white 3%, transparent) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, var(--alu-1, #ddd), var(--alu-3, #999));
-}
-:root .wheel-app .wh-rig.wg4 .wh-wing.w-r {
-  background:
-    radial-gradient(circle at calc(100% - 12px) 12px, #6b6f75 0 2px, #d8dbdf 2.5px 4.5px, rgba(0, 0, 0, 0.35) 5px, transparent 6px),
-    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #6b6f75 0 2px, #d8dbdf 2.5px 4.5px, rgba(0, 0, 0, 0.35) 5px, transparent 6px),
-    repeating-linear-gradient(90deg, color-mix(in srgb, white 3%, transparent) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, var(--alu-1, #ddd), var(--alu-3, #999));
-}
-:root .wheel-app .wh-rig.wg4 .wh-wing-head {
-  margin: 0 22px;
-  padding: 14px 0 9px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.25);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
-}
-:root .wheel-app .wh-rig.wg4 .wh-wing-title { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); color: var(--ink-2, #444); }
-:root .wheel-app .wh-rig.wg4 .wh-wing-scroll,
-:root .wheel-app .wh-rig.wg4 .q-scroll {
-  margin: 10px 22px 22px;
-  padding: 6px;
-  border-radius: 6px;
-  background: var(--well, #1b1c1f);
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-:root .wheel-app .wh-rig.wg4 .q-scroll { margin: 4px 22px 8px; }
-:root .wheel-app .wh-rig.wg4 .wh-wing-scroll .t-name,
-:root .wheel-app .wh-rig.wg4 .q-scroll .t-name,
-:root .wheel-app .wh-rig.wg4 .wh-pl { color: var(--wink-hi, #eee); }
-:root .wheel-app .wh-rig.wg4 .wh-wing-scroll .t-artist,
-:root .wheel-app .wh-rig.wg4 .q-scroll .t-artist,
-:root .wheel-app .wh-rig.wg4 .q-scroll .q-link { color: var(--wink-dim, #999); }
-:root .wheel-app .wh-rig.wg4 .wh-pl:hover { background: rgba(255, 255, 255, 0.06); }
-:root .wheel-app .wh-rig.wg4 .wj-now { margin: 10px 22px 0; }
-:root .wheel-app .wh-rig.wg4 .wj-next-h { padding: 0 22px; }
-:root .wheel-app .wh-rig.wg4 .wj-info { margin: 0 22px 22px; }
-
-/* 5 · Kaset etiketi */
-:root .wheel-app .wh-rig.wg5 .wh-wing-head {
-  margin: 12px 12px 8px;
-  padding: 8px 10px;
-  border-radius: 3px;
-  background: repeating-linear-gradient(180deg, transparent 0 9px, rgba(40, 60, 120, 0.12) 9px 10px), linear-gradient(180deg, #f6f0dc, #ece3c8);
-  border-left: 6px solid var(--accent);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-}
-:root .wheel-app .wh-rig.wg5 .wh-wing-title { color: #4a4436; font-weight: 700; }
-:root .wheel-app .wh-rig.wg5 .wh-wing-head .wh-tag { color: #2b2720; }
-:root .wheel-app .wh-rig.wg5 .wh-wing {
-  box-shadow: inset 0 0 0 7px color-mix(in srgb, var(--alu-3, #999) 70%, black), inset 0 0 0 8px rgba(255, 255, 255, 0.35), 0 16px 34px rgba(0, 0, 0, 0.35);
-}
-:root .wheel-app .wh-rig.wg5 .wh-pl,
-:root .wheel-app .wh-rig.wg5 .q-scroll .q-row { border-radius: 0; border-bottom: 1px dashed rgba(0, 0, 0, 0.2); }
-:root .wheel-app .wh-rig.wg5 .wh-wing-scroll { padding: 2px 14px 14px; }
-:root .wheel-app .wh-rig.wg5 .q-scroll { padding: 0 14px; }
-:root .wheel-app .wh-rig.wg5 .wj-now { margin: 0 14px; border-bottom: 0; }
-:root .wheel-app .wh-rig.wg5 .wj-cover .cover { box-shadow: 0 0 0 4px #f6f0dc, 0 0 0 5px rgba(0, 0, 0, 0.25); }
-:root .wheel-app .wh-rig.wg5 .cover,
-:root .wheel-app .wh-rig.wg5 .wh-pl-heart,
-:root .wheel-app .wh-rig.wg5 .wh-pl-tape { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); border-radius: 2px; }
-:root .wheel-app .wh-rig.wg5 .wj-info { margin: 6px 14px 14px; }
-
-/* 6 · Buzlu cam */
-:root .wheel-app .wh-rig.wg6 .wh-wing {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.22));
-  backdrop-filter: blur(18px) saturate(1.3);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 16px 34px rgba(0, 0, 0, 0.3);
-}
-:root .wheel-app .wh-rig.wg6 .wh-wing-scroll,
-:root .wheel-app .wh-rig.wg6 .q-scroll,
-:root .wheel-app .wh-rig.wg6 .wj-now {
-  margin: 0 12px 12px;
-  padding: 6px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  background: rgba(255, 255, 255, 0.3);
-}
-:root .wheel-app .wh-rig.wg6 .wj-now { margin-bottom: 0; padding: 8px; }
-:root .wheel-app .wh-rig.wg6 .q-scroll { margin-bottom: 8px; }
-:root .wheel-app .wh-rig.wg6 .wj-info { margin: 0 12px 12px; border-radius: 12px; background: rgba(20, 22, 26, 0.75); }
-:root .wheel-app .wh-rig.wg6 .cover { border-radius: 8px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); }
-
-/* 7 · Sekmeli klasör */
-:root .wheel-app .wh-rig.wg7 .wh-wing-head {
+/* ===== Çark: yan pencereler, sekmeli klasör (Enes seçti) ===== */
+:root .wheel-app .wh-rig .wh-wing-head {
   align-self: flex-start;
   margin: 12px 12px 0;
   padding: 7px 14px 6px;
   border-radius: 8px 8px 0 0;
-  background: color-mix(in srgb, var(--alu-1, #eee) 70%, white);
+  background: color-mix(in srgb, var(--alu-1, #eee) 40%, var(--metal-hi, #fff));
   border: 1px solid rgba(0, 0, 0, 0.16);
   border-bottom: 0;
 }
-:root .wheel-app .wh-rig.wg7 .w-r .wh-wing-head { align-self: stretch; }
-:root .wheel-app .wh-rig.wg7 .wh-fold { margin-left: 10px; }
-:root .wheel-app .wh-rig.wg7 .wh-wing-scroll,
-:root .wheel-app .wh-rig.wg7 .w-r .wh-full > :not(.wh-wing-head) {
-  background: color-mix(in srgb, var(--alu-1, #eee) 70%, white);
+:root .wheel-app .wh-rig .w-r .wh-wing-head { align-self: stretch; }
+:root .wheel-app .wh-rig .wh-fold { margin-left: 10px; }
+:root .wheel-app .wh-rig .wh-wing-scroll,
+:root .wheel-app .wh-rig .w-r .wh-full > :not(.wh-wing-head) {
+  background: color-mix(in srgb, var(--alu-1, #eee) 40%, var(--metal-hi, #fff));
   border-left: 1px solid rgba(0, 0, 0, 0.16);
   border-right: 1px solid rgba(0, 0, 0, 0.16);
   margin: 0 12px;
 }
-:root .wheel-app .wh-rig.wg7 .wh-wing-scroll {
+:root .wheel-app .wh-rig .wh-wing-scroll {
   margin-bottom: 12px;
   padding: 8px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.16);
   border-radius: 0 8px 8px 8px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
-:root .wheel-app .wh-rig.wg7 .w-r .wj-now { padding: 10px; border-bottom: 1px dashed rgba(0, 0, 0, 0.18); }
-:root .wheel-app .wh-rig.wg7 .w-r .wj-next-h { padding: 8px 14px 4px; }
-:root .wheel-app .wh-rig.wg7 .w-r .wj-info { margin: 0 12px 12px; border-radius: 0 0 8px 8px; border: 0; padding: 10px; }
-:root .wheel-app .wh-rig.wg7 .cover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2); }
+:root .wheel-app .wh-rig .w-r .wj-now { padding: 10px; border-bottom: 1px dashed rgba(0, 0, 0, 0.18); }
+:root .wheel-app .wh-rig .w-r .wj-next-h { padding: 8px 14px 4px; }
+:root .wheel-app .wh-rig .w-r .wj-info { margin: 0 12px 12px; border-radius: 0 0 8px 8px; border: 0; padding: 10px; }
+:root .wheel-app .wh-rig .cover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2); }
 
-/* 8 · Çift çizgi, retro hi-fi */
-:root .wheel-app .wh-rig.wg8 .wh-wing.open::after,
-:root .wheel-app .wh-rig.wg8 .wh-wing:not(.open)::after {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  border: 3px double color-mix(in srgb, var(--ink, #333) 45%, transparent);
-  border-radius: 9px;
-  pointer-events: none;
-}
-:root .wheel-app .wh-rig.wg8 .wh-wing.w-l::after { right: 35px; }
-:root .wheel-app .wh-rig.wg8 .wh-wing.w-r::after { left: 35px; }
-:root .wheel-app .wh-rig.wg8 .wh-wing-head { padding: 18px 20px 8px; justify-content: center; }
-:root .wheel-app .wh-rig.wg8 .wh-wing-title { letter-spacing: 0.25em; }
-:root .wheel-app .wh-rig.wg8 .wh-wing-scroll { margin: 0 16px 16px; padding: 8px 2px; border-top: 3px double color-mix(in srgb, var(--ink, #333) 35%, transparent); }
-:root .wheel-app .wh-rig.wg8 .wj-now { margin: 0 18px; border-bottom: 3px double color-mix(in srgb, var(--ink, #333) 35%, transparent); }
-:root .wheel-app .wh-rig.wg8 .wj-next-h { padding: 0 20px; text-align: center; letter-spacing: 0.2em; }
-:root .wheel-app .wh-rig.wg8 .q-scroll { margin: 0 12px; }
-:root .wheel-app .wh-rig.wg8 .wj-info { margin: 6px 18px 18px; }
-:root .wheel-app .wh-rig.wg8 .cover,
-:root .wheel-app .wh-rig.wg8 .wh-pl-heart,
-:root .wheel-app .wh-rig.wg8 .wh-pl-tape { padding: 2px; background: #fff; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink, #333) 50%, transparent); border-radius: 2px; }
-:root .wheel-app .wh-rig.wg8 .cover img { border-radius: 1px; }
 
-/* 9 · Gece paneli (koyu gövde, alüminyum çerçeve) */
-:root .wheel-app .wh-rig.wg9 .wh-wing {
-  background: var(--dv-noise), linear-gradient(180deg, #26282c, #17181b);
-  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--alu-1, #ddd) 80%, white), inset 0 0 0 5px rgba(0, 0, 0, 0.4), 0 16px 34px rgba(0, 0, 0, 0.4);
-  color: #e8e9ec;
+/* Çark kaplaması seçici */
+.wsk { display: flex; flex-direction: column; gap: 10px; }
+.wsk-fin { display: flex; flex-wrap: wrap; gap: 6px; }
+.wsk-f {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: none;
+  height: auto;
+  min-width: 0;
 }
-:root .wheel-app .wh-rig.wg9 .wh-wing .t-name,
-:root .wheel-app .wh-rig.wg9 .wh-pl { color: #eceef1; }
-:root .wheel-app .wh-rig.wg9 .wh-wing .t-artist,
-:root .wheel-app .wh-rig.wg9 .wh-wing-title,
-:root .wheel-app .wh-rig.wg9 .wj-next-h,
-:root .wheel-app .wh-rig.wg9 .wh-mini-head,
-:root .wheel-app .wh-rig.wg9 .wh-mini-sub,
-:root .wheel-app .wh-rig.wg9 .q-link { color: #9aa0a8; }
-:root .wheel-app .wh-rig.wg9 .wh-pl:hover { background: rgba(255, 255, 255, 0.06); }
-:root .wheel-app .wh-rig.wg9 .wh-wing-head { padding: 16px 18px 8px; }
-:root .wheel-app .wh-rig.wg9 .wh-wing-scroll { padding: 2px 12px 14px; }
-:root .wheel-app .wh-rig.wg9 .wj-now { margin: 0 16px; border-bottom-color: rgba(255, 255, 255, 0.12); }
-:root .wheel-app .wh-rig.wg9 .wj-info { margin: 6px 14px 14px; background: rgba(0, 0, 0, 0.35); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6); }
-:root .wheel-app .wh-rig.wg9 .cover { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); }
-
-/* 10 · İnce çizgi, sade */
-:root .wheel-app .wh-rig.wg10 .wh-wing {
-  background: color-mix(in srgb, var(--alu-1, #eee) 85%, white);
-  border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+.wsk-f.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.wsk-cols { display: grid; grid-template-columns: repeat(6, 26px); gap: 8px; }
+.wsk-c {
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-:root .wheel-app .wh-rig.wg10 .wh-wing-head { margin: 0 14px; padding: 13px 0 9px; border-bottom: 1.5px solid var(--accent); }
-:root .wheel-app .wh-rig.wg10 .wh-wing-scroll { padding: 4px 14px 12px; }
-:root .wheel-app .wh-rig.wg10 .wh-pl,
-:root .wheel-app .wh-rig.wg10 .q-scroll .q-row { border-radius: 0; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
-:root .wheel-app .wh-rig.wg10 .wh-pl.on { background: transparent; box-shadow: inset 3px 0 0 var(--accent); }
-:root .wheel-app .wh-rig.wg10 .wj-now { margin: 10px 14px 0; border-bottom: 1px solid rgba(0, 0, 0, 0.1); }
-:root .wheel-app .wh-rig.wg10 .q-scroll { padding: 0 14px; }
-:root .wheel-app .wh-rig.wg10 .wj-info { margin: 6px 14px 14px; border-radius: 4px; }
-:root .wheel-app .wh-rig.wg10 .cover,
-:root .wheel-app .wh-rig.wg10 .wh-pl-heart,
-:root .wheel-app .wh-rig.wg10 .wh-pl-tape { border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18); }
-.wh-volrow.wv1 .vk-mark::after { background: var(--ink-2, #444); box-shadow: none; }
-.wh-volrow.wv2 { align-self: stretch; }
-.wh-volrow.wv2 .wv-track { flex: 0 0 52%; }
+.wsk-c.on { box-shadow: 0 0 0 2px var(--panel, #222), 0 0 0 4px var(--accent); }
+.k5 + .wk-pct { margin-top: 8px; }

@@ -33,6 +33,10 @@ export interface Settings {
   rackCustom: { face: string; vfd: string; acc: string; key: string } | null;
   /** Deneysel "Çark" görünümü: çarkla sürülen taşınabilir çalar */
   wheelMode: boolean;
+  /** Çark cihaz kaplaması: sade (paletten), fırçalanmış metal ya da parlak cila */
+  wheelFinish: "plain" | "alu" | "gloss";
+  /** Kaplama rengi (WHEEL_COLORS id) */
+  wheelColor: string;
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
   motion: boolean;
@@ -77,6 +81,8 @@ export const defaults: Settings = {
   rackPalette: "raf",
   rackCustom: null,
   wheelMode: false,
+  wheelFinish: "alu",
+  wheelColor: "gumus",
 };
 
 export const settings = createStore<Settings>({ ...defaults });
