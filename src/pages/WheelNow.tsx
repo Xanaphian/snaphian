@@ -12,6 +12,29 @@ import { settings } from "../lib/settings";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { ui } from "../lib/ui";
+import { sp } from "../lib/spotify";
+
+/** Bazen çalan şarkı bilgisi sanatçısız gelir: şarkının kendisinden tamamla (şarkı başına bir kez). */
+const artistCache = new Map<string, { name: string; uri?: string }[]>();
+function useArtists(uri: string, given: { name: string; uri?: string }[]) {
+  const [got, setGot] = useState(() => artistCache.get(uri));
+  useEffect(() => {
+    setGot(artistCache.get(uri));
+    if (given.length || !uri.startsWith("spotify:track:") || artistCache.has(uri)) return;
+    let dead = false;
+    sp.track(uri.split(":")[2])
+      .then((t) => {
+        const a = (t?.artists ?? []).map((x) => ({ name: x.name, uri: x.uri }));
+        artistCache.set(uri, a);
+        if (!dead) setGot(a);
+      })
+      .catch(() => {});
+    return () => {
+      dead = true;
+    };
+  }, [uri, given.length]);
+  return given.length ? given : got ?? [];
+}
 
 type Nav = { onArtist: (uri: string, name: string) => void; onAlbum: (uri: string, name: string) => void; onLyrics: () => void };
 
@@ -63,6 +86,7 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
   const shuf = src === "kaset" ? !!ks.shuffle : !!so.shuffle;
   const rep: "off" | "context" | "track" = src === "kaset" ? (ks.repeat === "all" ? "context" : ks.repeat === "one" ? "track" : "off") : so.repeat;
   const lyric = useLyricLine();
+  const artists = useArtists(now.item?.uri ?? "", now.item?.artists ?? []);
   if (!now.item) return <div class="wl-note">Bir şey çalmıyor. MENÜ ile listelere dön.</div>;
   const it = now.item;
   const dur = now.durationMs || 0;
@@ -72,7 +96,7 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
   const name = <Marquee text={it.name} class="wv-name" />;
   const artist = (
     <div class="wv-artist">
-      {it.artists.map((a, k) => (
+      {artists.map((a, k) => (
         <>
           {k ? ", " : ""}
           {a.uri?.startsWith("spotify:artist:") ? (

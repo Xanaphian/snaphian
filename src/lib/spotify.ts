@@ -262,6 +262,8 @@ export const sp = {
 
   artist: async (id: string) => toArtist(await api<any>(`/artists/${id}`)),
 
+  track: async (id: string) => toTrack(await api<any>(`/tracks/${id}`)),
+
   /** Spotify 2026'dan beri geliştirme modundaki uygulamalarda bu uçta en çok 10'luk sayfa veriyor; sayfalayarak topla. */
   artistAlbums: async (id: string, groups = "album,single,compilation", offset = 0) => {
     const items: any[] = [];
