@@ -197,6 +197,53 @@ export function WheelView() {
     };
   }, [quick]);
 
+  // ---- Cihaz boyu: köşelerden tutup orantılı büyüt / küçült (CSS zoom: her şey birlikte ölçeklenir) ----
+  const savedZoom = useStore(settings, (s) => s.wheelScale ?? 1);
+  const [liveZoom, setLiveZoom] = useState<number | null>(null);
+  const zoom = liveZoom ?? savedZoom;
+  const startResize = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const dev = (e.currentTarget as HTMLElement).closest(".wh-device") as HTMLElement;
+    const z0 = zoom;
+    const r = dev.getBoundingClientRect();
+    const cx = r.left + r.width / 2,
+      cy = r.top + r.height / 2;
+    const d0 = Math.max(20, Math.hypot(e.clientX - cx, e.clientY - cy));
+    // pencereye sığacak en büyük boy
+    const natural = r.height / z0;
+    // cihaz ve açık kanatların kapladığı genişlik
+    let L = r.left,
+      R = r.right;
+    dev.parentElement?.querySelectorAll<HTMLElement>(":scope > *").forEach((el) => {
+      const b = el.getBoundingClientRect();
+      if (b.width && b.height) (L = Math.min(L, b.left)), (R = Math.max(R, b.right));
+    });
+    const naturalW = (R - L) / z0;
+    const max = Math.max(0.7, Math.min(1.8, (window.innerHeight - 40) / natural, (window.innerWidth - 20) / naturalW));
+    let z = z0;
+    const move = (ev: PointerEvent) => {
+      const rr = dev.getBoundingClientRect();
+      const mx = rr.left + rr.width / 2,
+        my = rr.top + rr.height / 2;
+      const d = Math.hypot(ev.clientX - mx, ev.clientY - my);
+      z = Math.round(Math.min(max, Math.max(0.55, z0 * (d / d0))) * 100) / 100;
+      setLiveZoom(z);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.classList.remove("wh-resizing");
+      setSetting("wheelScale", z);
+      setLiveZoom(null);
+      setTimeout(() => window.dispatchEvent(new Event("resize")), 30);
+    };
+    document.body.classList.add("wh-resizing");
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   const [stack, setStack] = useState<Screen[]>([{ kind: "menu" }]);
   const [sel, setSel] = useState<number[]>([0]);
   const [fwd, setFwd] = useState<{ s: Screen; sel: number }[]>([]);
@@ -1053,7 +1100,7 @@ export function WheelView() {
         <QuickSettings />
       </header>
 
-      <div class="wh-stage">
+      <div class="wh-stage" style={{ zoom: String(zoom) }}>
         <div class="wh-rig">
           {/* PL: küçük pencere, tıklayınca sola açılır */}
           <aside class={`wh-wing w-l ${plOpen ? "open" : SHAPE ? "ws-on" : ""}`}>
@@ -1101,6 +1148,9 @@ export function WheelView() {
             onPointerDown={(e) => (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("wh-grab")) && dragWindow(e)}
           >
             <span class="wh-grab" title="Tutup sürükle: pencereyi taşı" />
+            {(["tl", "tr", "bl", "br"] as const).map((c) => (
+              <span key={c} class={`wh-rsz ${c}`} title="Köşeden tutup sürükle: büyüt / küçült (çift tık: varsayılan boy)" onPointerDown={startResize} onDblClick={() => setSetting("wheelScale", 1)} />
+            ))}
             <span class="wh-led" title={now.playing ? "Çalıyor" : "Duraklatıldı"} data-on={now.playing ? "1" : "0"} />
             <div class={`wh-screen ${special && screen.kind === "now" && NOW_FULL.has(NP) ? "np-full" : ""}`}>
               <form
