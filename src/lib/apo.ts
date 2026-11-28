@@ -6,7 +6,7 @@ import { createStore } from "./store";
 import { invoke, isTauri, listen, logLine } from "./tauri";
 import { settings, setSetting, type FxMode } from "./settings";
 import { player } from "./player";
-import { soloist } from "./soloist";
+import { ensureSoloist, soloist, stopSoloist } from "./soloist";
 
 export interface ApoStatus {
   supported: boolean;
@@ -16,9 +16,17 @@ export interface ApoStatus {
   download_page: string;
 }
 
+/** "Yalnız şarkı" yolunun gerçek durumu (Windows'tan okunur). */
+export interface CableCheck {
+  cable: boolean;
+  apo_on_cable: boolean;
+  /** Spotify motorunun sesi kablodan mı çıkıyor? null: şu an ses oturumu yok */
+  on_cable: boolean | null;
+}
+
 type InstallPhase = "idle" | "downloading" | "waiting" | "done" | "error";
 type CablePhase = "idle" | "downloading" | "waiting" | "error";
-export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null; phase: InstallPhase; pct: number; installError: string | null; cablePhase: CablePhase; cableError: string | null; wiz: string | null; wizBusy: boolean; wizError: string | null; route: RouteResult | null }>({
+export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null; phase: InstallPhase; pct: number; installError: string | null; cablePhase: CablePhase; cableError: string | null; wiz: string | null; wizBusy: boolean; wizError: string | null; route: RouteResult | null; check: CableCheck | null }>({
   status: null,
   active: false,
   error: null,
@@ -31,6 +39,7 @@ export const apo = createStore<{ status: ApoStatus | null; active: boolean; erro
   wizBusy: false,
   wizError: null,
   route: null,
+  check: null,
 });
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -126,12 +135,20 @@ export async function initApo() {
   soloist.sub(sync);
   sync();
   // Sanal kablo modu açıksa Soloist her başladığında yönlendirmeyi tazele.
+  let checkedPort: number | null = null;
   let lastPort: number | null = null;
   soloist.sub(() => {
     const port = soloist.get().port ?? null;
     if (port && port !== lastPort) {
       lastPort = port;
+      checkedPort = null;
       if (settings.get().apoCable && apo.get().status?.cable) routeCable(true).then((route) => apo.set({ route }));
+    }
+    // Şarkı çalmaya başlayınca yolu bir kez denetle: sorun varsa düğme "Düzelt" olur.
+    const st = soloist.get().status;
+    if (port && checkedPort !== port && st === "playing" && settings.get().apoCable && !apo.get().wizBusy) {
+      checkedPort = port;
+      window.setTimeout(() => checkCable(), 2500);
     }
   });
   // Naphian kurulurken "Equalizer APO da kurulsun" denildiyse şimdi başlat.
@@ -257,10 +274,48 @@ async function waitFor(ok: (st: ApoStatus) => boolean, minutes = 15) {
   return false;
 }
 
+export async function checkCable(): Promise<CableCheck | null> {
+  try {
+    const check = await invoke<CableCheck>("cable_check");
+    apo.set({ check });
+    if (check.on_cable === false || !check.apo_on_cable) logLine(`cable check: ${JSON.stringify(check)}`);
+    return check;
+  } catch (e) {
+    logLine(`cable check: ${e}`);
+    return null;
+  }
+}
+
+/** Denetim bir sorun buldu mu? (Yalnız şarkı modu açıkken.) */
+export function musicOnlyBroken(c: CableCheck | null) {
+  return !!c && (!c.cable || !c.apo_on_cable || c.on_cable === false);
+}
+
+async function waitCheck(ok: (c: CableCheck) => boolean, minutes = 10) {
+  const end = Date.now() + minutes * 60_000;
+  while (Date.now() < end) {
+    const c = await checkCable();
+    if (c && ok(c)) return true;
+    await sleep(3000);
+  }
+  return false;
+}
+
+/** Spotify motorunu yeniden aç: yeni ses yolunu ancak sesi yeniden açınca kullanır. */
+async function restartEngine() {
+  await stopSoloist();
+  await sleep(800);
+  await ensureSoloist().catch(() => {});
+  await sleep(1500);
+  apo.set({ route: await routeCable(true) });
+}
+
 /**
- * Tek tuş: efekt yalnız müzikte. Eksik olanı kurar (sanal kablo, Equalizer APO),
- * APO'yu kabloya bağlatır, Spotify'ı kabloya yönlendirir, kablonun sesini hoparlöre verir.
- * Windows'un zorunlu izin ve yeniden başlatma adımları kullanıcıda kalır.
+ * Tek tuş: efekt yalnız şarkıda. Eksik olanı kurar (sanal kablo, Equalizer APO),
+ * APO'nun kabloya bağlı olduğunu Windows'tan okuyup doğrular, ses hizmetini
+ * yeniden başlatır (bilgisayarı yeniden başlatmaya gerek kalmasın), Spotify'ı kabloya
+ * yönlendirip motoru yeniden açar ve sesin gerçekten kablodan çıktığını denetler.
+ * "Düzelt" de aynı işi yapar: zaten tamam olan adımlar atlanır.
  */
 export async function setupMusicOnly() {
   if (apo.get().wizBusy) return;
@@ -270,32 +325,54 @@ export async function setupMusicOnly() {
     let st = await refreshApo();
     if (!st?.supported) throw new Error("yalnız Windows");
     if (!st.cable) {
-      say("1/3 · Sanal kablo kuruluyor. Windows izin isterse Evet de, sonra \"Install Driver\"a bas.");
+      say("Sanal kablo kuruluyor. Windows izin isterse Evet de, sonra \"Install Driver\"a bas.");
       await installCable();
       if (apo.get().cablePhase === "error") throw new Error(apo.get().cableError ?? "sanal kablo kurulamadı");
       if (!(await waitFor((x) => x.cable))) throw new Error("sanal kablo bulunamadı");
     }
     st = (await refreshApo()) ?? st;
     if (!st.installed) {
-      say("2/3 · Equalizer APO kuruluyor. Listede \"CABLE Input\"u işaretle, Tamam de.");
+      say("Equalizer APO kuruluyor. Son adımdaki listede \"CABLE Input\"u işaretle, Tamam de.");
       await installApo();
       if (apo.get().phase === "error") throw new Error(apo.get().installError ?? "Equalizer APO kurulamadı");
       if (!(await waitFor((x) => x.installed))) throw new Error("Equalizer APO bulunamadı");
-    } else {
-      say("2/3 · Açılan pencerede \"CABLE Input\"u işaretle, Tamam de (Windows izin isterse Evet).");
-      await openConfigurator().catch(() => {});
-      await sleep(4000);
     }
-    say("3/3 · Spotify sanal kabloya yönlendiriliyor…");
+    let c = await checkCable();
+    let audioRestarted = false;
+    const needLink = !!c && !c.apo_on_cable;
+    if (needLink) {
+      // Asıl sorun genelde bu: APO yalnız hoparlöre bağlı, kabloya değil.
+      say("Açılan pencerede \"CABLE Input\"u işaretle (hoparlörün işaretli kalabilir), Tamam de. Yeniden başlat diye sorarsa Hayır de, ben hallederim.");
+      await openConfigurator().catch(() => {});
+      if (!(await waitCheck((x) => x.apo_on_cable))) throw new Error("\"CABLE Input\" işaretlenmedi");
+    }
+    if (needLink) {
+      say("Ses hizmeti yeniden başlatılıyor (bilgisayarı yeniden başlatmana gerek yok). Windows izin isterse Evet de.");
+      await invoke("audio_restart").catch((e) => {
+        throw new Error(`${e}. Bilgisayarı bir kez yeniden başlatman yeter`);
+      });
+      audioRestarted = true;
+      await sleep(2000);
+    }
+    say("Spotify kabloya yönlendiriliyor…");
     setSetting("apoEq", true);
     if (settings.get().fxMode === "off") setSetting("fxMode", "bas");
     await setApoCable(true);
+    c = await checkCable();
+    if (audioRestarted || c?.on_cable === false) {
+      say("Spotify motoru yeniden açılıyor…");
+      await restartEngine();
+      c = await checkCable();
+    }
     const r = apo.get().route;
-    say(
-      r && !r.errors.length
-        ? "Hazır. Bilgisayarı bir kez yeniden başlat; sonra efekt yalnız şarkıda duyulur, diğer tüm sesler temiz kalır."
-        : "Neredeyse hazır: aşağıdaki adımları elle bir kez yap, sonra bilgisayarı yeniden başlat.",
-    );
+    if (r && r.errors.length) {
+      say("Neredeyse hazır: aşağıdaki adımları elle bir kez yap.");
+    } else if (c?.on_cable === false) {
+      say("Spotify hâlâ kabloya gitmiyor. Aşağıdaki \"Elle\" adımını bir kez yap.");
+      apo.set({ route: { app_output: false, listen: r?.listen ?? true, errors: ["Spotify kabloya geçmedi"] } });
+    } else {
+      say(audioRestarted ? "Hazır. Şarkıyı yeniden başlat; efekt yalnız şarkıda duyulur." : "Hazır. Efekt yalnız şarkıda duyulur, diğer tüm sesler temiz kalır.");
+    }
   } catch (e) {
     apo.set({ wizError: String(e instanceof Error ? e.message : e), wiz: null });
   } finally {

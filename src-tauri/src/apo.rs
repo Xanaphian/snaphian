@@ -373,6 +373,7 @@ pub fn open_windows_panel(which: &str) -> Result<(), String> {
 // o zaman arayüz kullanıcıya elle yapma yolunu gösterir.
 
 /// Kayıt defterinden uç nokta GUID'ini bulur ("Render" ya da "Capture").
+/// Aynı adla birden çok kayıt olabilir (eski sürücü kurulumları): etkin olan seçilir.
 #[cfg(windows)]
 fn find_endpoint(flow: &str, name: &str) -> Option<String> {
     use std::os::windows::process::CommandExt;
@@ -385,6 +386,7 @@ fn find_endpoint(flow: &str, name: &str) -> Option<String> {
         .ok()?;
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     let mut key = String::new();
+    let mut found: Vec<String> = Vec::new();
     for line in text.lines() {
         if line.starts_with("HKEY_") {
             key = line.trim().to_string();
@@ -393,14 +395,46 @@ fn find_endpoint(flow: &str, name: &str) -> Option<String> {
             let parts: Vec<&str> = key.split('\\').collect();
             if parts.len() >= 2 {
                 let guid = parts[parts.len() - 2];
-                if guid.starts_with('{') {
-                    // Bu uç nokta etkin mi? DeviceState = 1
-                    return Some(guid.to_string());
+                if guid.starts_with('{') && !found.iter().any(|g| g == guid) {
+                    found.push(guid.to_string());
                 }
             }
         }
     }
-    None
+    found.iter().find(|g| endpoint_active(flow, g)).or(found.first()).cloned()
+}
+
+/// Uç nokta etkin mi (DeviceState = 1)?
+#[cfg(windows)]
+fn endpoint_active(flow: &str, guid: &str) -> bool {
+    reg_text(&format!(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\{flow}\{guid}"), Some("DeviceState"))
+        .map(|t| t.lines().any(|l| l.contains("DeviceState") && l.trim_end().ends_with("0x1")))
+        .unwrap_or(false)
+}
+
+#[cfg(windows)]
+fn reg_text(key: &str, value: Option<&str>) -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let mut cmd = std::process::Command::new("reg");
+    cmd.args(["query", key]);
+    if let Some(v) = value {
+        cmd.args(["/v", v]);
+    }
+    let out = cmd.creation_flags(CREATE_NO_WINDOW).output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Equalizer APO bu çıkış aygıtına kurulu mu? (APO'nun kendi Device Selector'ının
+/// FxProperties'e yazdığı APO kimliklerine bakar.)
+#[cfg(windows)]
+fn apo_on_render(guid: &str) -> bool {
+    reg_text(&format!(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render\{guid}\FxProperties"), None)
+        .map(|t| {
+            let t = t.to_ascii_lowercase();
+            t.contains("eacd2258-fcac-4ff4-b36d-419e924a6d79") || t.contains("ec1cc9ce-faed-4822-828a-82a81a6f018f")
+        })
+        .unwrap_or(false)
 }
 
 #[cfg(windows)]
@@ -555,4 +589,155 @@ pub fn route_cable(pid: Option<u32>, on: bool) -> RouteResult {
         r.errors.push("yalnız Windows".into());
     }
     r
+}
+
+// ---- Denetim: "Yalnız şarkı" yolu gerçekten çalışıyor mu? ----
+
+#[derive(Serialize, Clone, Default)]
+pub struct CableCheck {
+    /// Sanal kablo kurulu ve etkin
+    pub cable: bool,
+    /// Equalizer APO "CABLE Input"a bağlı
+    pub apo_on_cable: bool,
+    /// Spotify motorunun sesi şu an kablodan çıkıyor (None: ses oturumu bulunamadı)
+    pub on_cable: Option<bool>,
+}
+
+pub fn cable_check(pid: Option<u32>) -> CableCheck {
+    let mut c = CableCheck::default();
+    #[cfg(windows)]
+    {
+        if let Some(g) = find_endpoint("Render", "CABLE Input") {
+            c.cable = endpoint_active("Render", &g);
+            c.apo_on_cable = apo_on_render(&g);
+            if let Some(pid) = pid {
+                c.on_cable = session_on_cable(pid, &g);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = pid;
+    }
+    c
+}
+
+/// Sürecin ses oturumu hangi aygıtta? Some(true): kabloda, Some(false): başka aygıtta.
+/// Belgelenmiş Core Audio arayüzleriyle (IAudioSessionManager2) bakar.
+#[cfg(windows)]
+fn session_on_cable(pid: u32, cable_guid: &str) -> Option<bool> {
+    use std::ffi::c_void;
+    use windows_core::{GUID, HRESULT, PCWSTR};
+    windows_link::link!("ole32.dll" "system" fn CoCreateInstance(clsid: *const GUID, outer: *mut c_void, ctx: u32, iid: *const GUID, out: *mut *mut c_void) -> HRESULT);
+    windows_link::link!("ole32.dll" "system" fn CoInitializeEx(reserved: *const c_void, coinit: u32) -> HRESULT);
+    let clsid_enum = GUID::from_u128(0xbcde0395_e52f_467c_8e3d_c4579291692e);
+    let iid_enum = GUID::from_u128(0xa95664d2_9614_4f35_a746_de8db63617e6);
+    let iid_mgr2 = GUID::from_u128(0x77aa99a0_1bd6_484f_8bc7_2c654c9a9b6f);
+    let iid_ctl2 = GUID::from_u128(0xbfb7ff88_7239_4fc9_8fa2_07c950be9c6d);
+    type GetDevice = unsafe extern "system" fn(*mut c_void, PCWSTR, *mut *mut c_void) -> HRESULT;
+    type GetDefault = unsafe extern "system" fn(*mut c_void, i32, i32, *mut *mut c_void) -> HRESULT;
+    type Activate = unsafe extern "system" fn(*mut c_void, *const GUID, u32, *const c_void, *mut *mut c_void) -> HRESULT;
+    type GetEnum = unsafe extern "system" fn(*mut c_void, *mut *mut c_void) -> HRESULT;
+    type GetCount = unsafe extern "system" fn(*mut c_void, *mut i32) -> HRESULT;
+    type GetSession = unsafe extern "system" fn(*mut c_void, i32, *mut *mut c_void) -> HRESULT;
+    type Qi = unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> HRESULT;
+    type GetPid = unsafe extern "system" fn(*mut c_void, *mut u32) -> HRESULT;
+    unsafe {
+        let _ = CoInitializeEx(std::ptr::null(), 0);
+        let mut en: *mut c_void = std::ptr::null_mut();
+        if CoCreateInstance(&clsid_enum, std::ptr::null_mut(), 0x17, &iid_enum, &mut en).is_err() || en.is_null() {
+            return None;
+        }
+        // Aygıtta bu sürecin oturumu var mı?
+        let has = |dev: *mut c_void| -> bool {
+            let mut found = false;
+            let mut mgr: *mut c_void = std::ptr::null_mut();
+            let act: Activate = std::mem::transmute(vfn(dev, 3));
+            if act(dev, &iid_mgr2, 0x17, std::ptr::null(), &mut mgr).is_ok() && !mgr.is_null() {
+                let mut list: *mut c_void = std::ptr::null_mut();
+                let ge: GetEnum = std::mem::transmute(vfn(mgr, 5));
+                if ge(mgr, &mut list).is_ok() && !list.is_null() {
+                    let mut n = 0;
+                    let gc: GetCount = std::mem::transmute(vfn(list, 3));
+                    let _ = gc(list, &mut n);
+                    for i in 0..n {
+                        let mut ctl: *mut c_void = std::ptr::null_mut();
+                        let gs: GetSession = std::mem::transmute(vfn(list, 4));
+                        if gs(list, i, &mut ctl).is_err() || ctl.is_null() {
+                            continue;
+                        }
+                        let mut ctl2: *mut c_void = std::ptr::null_mut();
+                        let qi: Qi = std::mem::transmute(vfn(ctl, 0));
+                        if qi(ctl, &iid_ctl2, &mut ctl2).is_ok() && !ctl2.is_null() {
+                            let mut p = 0u32;
+                            let gp: GetPid = std::mem::transmute(vfn(ctl2, 14));
+                            if gp(ctl2, &mut p).is_ok() && p == pid {
+                                found = true;
+                            }
+                            release(ctl2);
+                        }
+                        release(ctl);
+                        if found {
+                            break;
+                        }
+                    }
+                    release(list);
+                }
+                release(mgr);
+            }
+            found
+        };
+        let mut result = None;
+        let id: Vec<u16> = format!("{{0.0.0.00000000}}.{cable_guid}").encode_utf16().chain([0]).collect();
+        let mut dev: *mut c_void = std::ptr::null_mut();
+        let gd: GetDevice = std::mem::transmute(vfn(en, 5));
+        if gd(en, PCWSTR(id.as_ptr()), &mut dev).is_ok() && !dev.is_null() {
+            if has(dev) {
+                result = Some(true);
+            }
+            release(dev);
+        }
+        if result.is_none() {
+            let mut def: *mut c_void = std::ptr::null_mut();
+            let gdef: GetDefault = std::mem::transmute(vfn(en, 4));
+            // eRender = 0, eMultimedia = 1
+            if gdef(en, 0, 1, &mut def).is_ok() && !def.is_null() {
+                if has(def) {
+                    result = Some(false);
+                }
+                release(def);
+            }
+        }
+        release(en);
+        result
+    }
+}
+
+/// Windows ses hizmetini yeniden başlatır (yönetici onayı ister). APO'nun yeni bağlandığı
+/// aygıtta çalışmaya başlaması için bilgisayarı yeniden başlatmak yerine bu yeter.
+pub fn restart_audio() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let out = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "try { Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-Command','Restart-Service -Force Audiosrv' -ErrorAction Stop; exit 0 } catch { exit 1 }",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| e.to_string())?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err("Windows izni verilmedi".into())
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        Err("yalnız Windows".into())
+    }
 }
