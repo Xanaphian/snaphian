@@ -52,8 +52,23 @@ fn app_info(app: AppHandle, s: S) -> AppInfo {
 }
 
 #[tauri::command]
-fn apo_status() -> apo::ApoStatus {
-    apo::status()
+async fn apo_status() -> apo::ApoStatus {
+    tokio::task::spawn_blocking(apo::status).await.map_err(|e| e.to_string()).unwrap_or_else(|_| apo::status())
+}
+
+#[tauri::command]
+async fn cable_install(app: AppHandle) -> Result<(), String> {
+    apo::install_cable(&app).await
+}
+
+#[tauri::command]
+fn apo_open_configurator(app: AppHandle) -> Result<(), String> {
+    apo::open_configurator(&app)
+}
+
+#[tauri::command]
+fn open_windows_panel(which: String) -> Result<(), String> {
+    apo::open_windows_panel(&which)
 }
 
 #[tauri::command]
@@ -434,6 +449,9 @@ pub fn run() {
             apo_apply,
             apo_install,
             apo_take_pending,
+            cable_install,
+            apo_open_configurator,
+            open_windows_panel,
         ])
         .build(tauri::generate_context!())
         .expect("Naphian başlatılamadı");

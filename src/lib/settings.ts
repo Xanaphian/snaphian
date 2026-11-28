@@ -12,6 +12,8 @@ export interface Settings {
   fxAmount: number; // 0..1
   /** Spotify şarkılarında efektin EQ kısmını Equalizer APO ile uygula (tüm sistem sesi) */
   apoEq: boolean;
+  /** Efekti yalnız sanal kabloya (VB-CABLE) uygula: Spotify kabloya yönlendirilir, Discord temiz kalır */
+  apoCable: boolean;
   rightPanel: boolean;
   discordAppId: string;
   discordEnabled: boolean;
@@ -68,6 +70,7 @@ export const defaults: Settings = {
   fxMode: "off",
   fxAmount: 0.5,
   apoEq: false,
+  apoCable: false,
   rightPanel: true,
   discordAppId: "",
   discordEnabled: false,

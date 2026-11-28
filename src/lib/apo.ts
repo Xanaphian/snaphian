@@ -11,24 +11,28 @@ import { soloist } from "./soloist";
 export interface ApoStatus {
   supported: boolean;
   installed: boolean;
+  cable: boolean;
   config_dir: string | null;
   download_page: string;
 }
 
 type InstallPhase = "idle" | "downloading" | "waiting" | "done" | "error";
-export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null; phase: InstallPhase; pct: number; installError: string | null }>({
+type CablePhase = "idle" | "downloading" | "waiting" | "error";
+export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null; phase: InstallPhase; pct: number; installError: string | null; cablePhase: CablePhase; cableError: string | null }>({
   status: null,
   active: false,
   error: null,
   phase: "idle",
   pct: 0,
   installError: null,
+  cablePhase: "idle",
+  cableError: null,
 });
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Efektin Equalizer APO karşılığı. Çıtırtı, titreme, yankı gibi parçalar EQ ile yapılamaz. */
-export function apoConfig(mode: FxMode, a: number): string | null {
+export function apoConfig(mode: FxMode, a: number, cableOnly = false): string | null {
   const f: string[] = [];
   const hp = (hz: number) => f.push(`Filter: ON HP Fc ${Math.round(hz)} Hz`);
   const hpq = (hz: number, q: number) => f.push(`Filter: ON HPQ Fc ${Math.round(hz)} Hz Q ${q}`);
@@ -67,7 +71,10 @@ export function apoConfig(mode: FxMode, a: number): string | null {
       return null;
   }
   const pre = r1(-boost + Math.min(level, boost));
-  return [`# Naphian tarafından yazıldı: ${mode} %${Math.round(a * 100)}. Naphian kapanınca boşaltılır.`, `Preamp: ${pre} dB`, ...f, ""].join("\r\n");
+  const head = `# Naphian tarafından yazıldı: ${mode} %${Math.round(a * 100)}. Naphian kapanınca boşaltılır.`;
+  // Sanal kablo modunda yalnız VB-CABLE'da çalış; hoparlör (Discord vb.) temiz kalır.
+  const lines = cableOnly ? [head, "Device: CABLE Input", `Preamp: ${pre} dB`, ...f, "Device: all", ""] : [head, `Preamp: ${pre} dB`, ...f, ""];
+  return lines.join("\r\n");
 }
 
 export async function refreshApo(): Promise<ApoStatus | null> {
@@ -91,7 +98,7 @@ function sync() {
     const st = soloist.get().status;
     // Yalnız Spotify bu bilgisayarda çalarken: duraklayınca diğer uygulamaların sesi etkilenmesin.
     const spotifyHere = player.get().source !== "kaset" && (st === "playing" || st === "buffering");
-    const want = s.apoEq && spotifyHere && apo.get().status?.installed ? apoConfig(s.fxMode, s.fxAmount) : null;
+    const want = s.apoEq && spotifyHere && apo.get().status?.installed ? apoConfig(s.fxMode, s.fxAmount, s.apoCable && !!apo.get().status?.cable) : null;
     if (want === last) return;
     try {
       await invoke("apo_apply", { text: want });
@@ -167,4 +174,42 @@ export async function installApo() {
   } finally {
     un();
   }
+}
+
+let cableTimer: number | undefined;
+
+/** VB-CABLE: resmi paket indirilir, kurulum programının imzası doğrulanır ve açılır. */
+export async function installCable() {
+  if (apo.get().cablePhase === "downloading") return;
+  apo.set({ cablePhase: "downloading", cableError: null });
+  try {
+    await invoke("cable_install");
+    apo.set({ cablePhase: "waiting" });
+    clearInterval(cableTimer);
+    const started = Date.now();
+    cableTimer = window.setInterval(async () => {
+      const st = await refreshApo();
+      if (st?.cable) {
+        clearInterval(cableTimer);
+        apo.set({ cablePhase: "idle" });
+        setSetting("apoCable", true);
+        sync();
+      } else if (Date.now() - started > 15 * 60_000) {
+        clearInterval(cableTimer);
+        apo.set({ cablePhase: "idle" });
+      }
+    }, 3000);
+  } catch (e) {
+    logLine(`cable install: ${e}`);
+    apo.set({ cablePhase: "error", cableError: String(e) });
+  }
+}
+
+export const openConfigurator = () => invoke("apo_open_configurator");
+export const openWindowsPanel = (which: "apps-volume" | "recording") => invoke("open_windows_panel", { which });
+
+export function setApoCable(on: boolean) {
+  setSetting("apoCable", on);
+  last = undefined;
+  sync();
 }
