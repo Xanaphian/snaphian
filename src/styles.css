@@ -9736,7 +9736,7 @@ html.wheel-mode .ctx-menu {
 .wlb-x { display: grid; place-items: center; width: 18px; height: 18px; min-width: 0; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--vfd) 20%, transparent); color: var(--vfd); box-shadow: none; cursor: pointer; }
 .wlb-key { flex: none; flex-direction: row; min-width: 44px; padding: 0 8px; height: 28px; font-size: 8.5px; }
 .wlb-key.sq { min-width: 28px; width: 28px; padding: 0; }
-.wlb-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -2px; padding: 0 2px; scrollbar-width: thin; }
+.wlb-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -2px; padding: 0 2px; }
 .wlb-note { padding: 14px; text-align: center; font-size: 12px; color: var(--ink-dim); }
 .wlb-row {
   display: flex;
@@ -9866,3 +9866,27 @@ html.wheel-mode .ctx-menu {
   box-shadow: 0 2px 0 var(--key-sh), 0 3px 6px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 :root.wheel-mode .modal .pick-row.new:active { transform: translateY(2px); box-shadow: 0 0 0 var(--key-sh), 0 1px 2px rgba(0, 0, 0, 0.3); }
+
+/* Çark: kaydırma çubukları çaların dilinde (gömme oluk + metal sürgü; ekranda ekran renginde) */
+:root.wheel-mode ::-webkit-scrollbar { width: 9px; height: 9px; background: transparent; }
+:root.wheel-mode ::-webkit-scrollbar-corner { background: transparent; }
+:root.wheel-mode ::-webkit-scrollbar-track {
+  margin: 6px 0;
+  border-radius: 5px;
+  background: linear-gradient(90deg, transparent 2px, color-mix(in srgb, var(--alu-3) 55%, rgba(0, 0, 0, 0.25)) 2px calc(100% - 2px), transparent calc(100% - 2px));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+:root.wheel-mode ::-webkit-scrollbar-thumb {
+  min-height: 28px;
+  border: 1px solid color-mix(in srgb, var(--alu-3) 50%, #000);
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--metal-hi), var(--alu-1) 45%, var(--alu-3));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 55%, transparent), 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+:root.wheel-mode ::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, var(--metal-hi), var(--alu-2) 45%, var(--alu-3)); }
+:root.wheel-mode ::-webkit-scrollbar-thumb:active { border-color: var(--acc-led, var(--accent)); }
+/* cihaz ekranının ve ekran camı gibi alanların içinde */
+:root.wheel-mode .wh-screen ::-webkit-scrollbar-track,
+:root.wheel-mode .wh-screen::-webkit-scrollbar-track { background: color-mix(in srgb, var(--vfd) 10%, transparent); box-shadow: none; }
+:root.wheel-mode .wh-screen ::-webkit-scrollbar-thumb,
+:root.wheel-mode .wh-screen::-webkit-scrollbar-thumb { border: 0; background: color-mix(in srgb, var(--vfd) 55%, transparent); box-shadow: 0 0 4px var(--vfd-glow, transparent); }
