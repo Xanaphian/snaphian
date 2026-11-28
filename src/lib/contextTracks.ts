@@ -155,6 +155,12 @@ export async function silentLearn(contextUri: string): Promise<Learned | null> {
       if (prev.item) {
         await playSpotify(prev.ctx ? { contextUri: prev.ctx, startUri: prev.item, positionMs: prev.pos } : { uris: [prev.item], positionMs: prev.pos });
         await waitFor(() => soloist.get().item?.uri === prev.item, 4000);
+        // Bazı durumlarda başlangıç konumu yok sayılıyor ve şarkı baştan başlıyor; kaldığı saniyeye açıkça sar.
+        if (prev.pos > 1000) {
+          send("seek", { position_ms: Math.round(prev.pos) });
+          soloist.set({ positionMs: prev.pos, positionAt: performance.now() });
+          await waitFor(() => Math.abs(currentPosition() - prev.pos) < 4000, 1500);
+        }
       }
       if (prev.shuffle) send("set_shuffle", { enabled: true });
       if (!prev.playing) {
