@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon";
 import { Cover } from "../components/common";
 import { loadLibTab } from "../components/Layout";
 import { useStore } from "../lib/store";
+import { settings } from "../lib/settings";
 import { library, loadLibrary } from "../lib/library";
 import { kaset } from "../lib/kaset";
 import { bestImage } from "../lib/spotify";
@@ -73,6 +74,7 @@ interface Row {
 }
 
 export function WheelLibrary(a: LibActions) {
+  const pins = useStore(settings, (s) => s.wheelPins ?? []);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded }));
   const tapes = useStore(kaset, (s) => s.library);
   const [tab, setTabRaw] = useState<WTab>(readTab);
@@ -299,7 +301,14 @@ export function WheelLibrary(a: LibActions) {
               <Cover src={r.cover} size={46} round={r.round} label={r.name} />
             )}
             <span class="wlb-t">
-              <span class="wlb-name">{r.name}</span>
+              <span class="wlb-name">
+                {r.opt.kind === "playlist" && pins.includes(r.opt.p.id) ? (
+                  <span class="wlb-pin" title="Ana ekrana sabitli">
+                    <Icon name="pin" size={11} />
+                  </span>
+                ) : null}
+                {r.name}
+              </span>
               <span class="wlb-sub">{r.sub}</span>
             </span>
           </button>

@@ -10521,3 +10521,6 @@ html.wheel-mode .ctx-menu {
 .wh-rsz.br { right: -4px; bottom: -4px; cursor: nwse-resize; }
 .wh-rsz.br::before { right: 4px; bottom: 4px; border-left: 0; border-top: 0; border-bottom-right-radius: 9px; }
 body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-select: none; }
+
+/* Playlists: ana ekrana sabitli liste işareti */
+.wlb-pin { display: inline-flex; vertical-align: -1px; margin-right: 5px; color: var(--accent); opacity: .9; }
