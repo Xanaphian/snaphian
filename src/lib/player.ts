@@ -287,6 +287,8 @@ export async function addToSpotifyQueue(uris: string[]) {
 export function togglePlay() {
   if (player.get().source === "kaset") return toggleKaset();
   const s = soloist.get();
+  // uygulama yeni açıldı: son şarkı kaldığı saniyeden sürsün
+  if (resumePending && resume && (!s.item || s.item.uri === resume.item.uri) && s.status !== "playing") return void resumeNow();
   if (!isTauri) {
     // Tarayıcı önizlemesi: motor yok, yalnız durumu çevir.
     const pos = currentPosition();
@@ -532,7 +534,75 @@ async function notifySong() {
   } catch {}
 }
 
+// ---- Kaldığı yerden sürdür ----
+// Çalan şarkı ve konumu birkaç saniyede bir saklanır; uygulama yeniden açılınca ilk
+// "çal" o şarkıyı kaldığı saniyeden başlatır (baştan değil).
+const RESUME_KEY = "naphian.resume";
+interface Resume {
+  item: NowItem;
+  contextUri: string | null;
+  pos: number;
+  at: number;
+}
+let resume: Resume | null = null;
+let resumePending = false;
+
+function readResume(): Resume | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(RESUME_KEY) || "null");
+    return r?.item?.uri && typeof r.pos === "number" ? r : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveResume() {
+  if (resumePending) return; // önceki oturumun kaydı henüz kullanılmadı
+  const s = soloist.get();
+  if (!s.item || player.get().source !== "spotify") return;
+  try {
+    localStorage.setItem(RESUME_KEY, JSON.stringify({ item: s.item, contextUri: s.contextUri, pos: Math.round(currentPosition(s)), at: Date.now() }));
+  } catch {}
+}
+
+/** Motor bir şey göstermiyorsa son şarkıyı duraklatılmış olarak ekrana koy. */
+function showResume() {
+  if (!resumePending || !resume) return;
+  const s = soloist.get();
+  if (s.status === "playing" || s.status === "buffering") {
+    resumePending = false; // başka bir şey çalmaya başladı
+    return;
+  }
+  if (!s.item) soloist.set({ item: resume.item, status: "paused", contextUri: resume.contextUri, positionMs: resume.pos, positionAt: performance.now() });
+  else if (s.item.uri === resume.item.uri && Math.abs(s.positionMs - resume.pos) > 1500) soloist.set({ positionMs: resume.pos, positionAt: performance.now() });
+}
+
+function resumeNow() {
+  const r = resume!;
+  resumePending = false;
+  const pos = r.item.durationMs && r.pos > r.item.durationMs - 3000 ? 0 : r.pos;
+  const ctx = r.contextUri && /^spotify:(playlist|album|artist|show):|^spotify:user:[^:]+:collection$/.test(r.contextUri) ? r.contextUri : null;
+  playSpotify(ctx ? { contextUri: ctx, startUri: r.item.uri, positionMs: pos } : { uris: [r.item.uri], startIndex: 0, positionMs: pos }).then(() => {
+    // yedek yol konum taşımaz: şarkı başladıysa kaldığı yere atla
+    window.setTimeout(() => {
+      const s = soloist.get();
+      if (pos > 3000 && s.item?.uri === r.item.uri && currentPosition(s) < pos - 3000) seek(pos);
+    }, 1500);
+  });
+}
+
 export function initPlayer() {
+  resume = readResume();
+  resumePending = !!resume;
+  showResume();
+  soloist.sub(showResume);
+  let lastStatus = soloist.get().status;
+  soloist.sub(() => {
+    const st = soloist.get().status;
+    if (st !== lastStatus) (lastStatus = st), saveResume(); // duraklatınca hemen sakla
+  });
+  window.setInterval(() => soloist.get().status === "playing" && saveResume(), 3000);
+  window.addEventListener("beforeunload", saveResume);
   soloist.sub(pushPresence);
   soloist.sub(notifySong);
   kaset.sub(pushPresence);
