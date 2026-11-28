@@ -9736,7 +9736,7 @@ html.wheel-mode .ctx-menu {
 .wlb-x { display: grid; place-items: center; width: 18px; height: 18px; min-width: 0; padding: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--vfd) 20%, transparent); color: var(--vfd); box-shadow: none; cursor: pointer; }
 .wlb-key { flex: none; flex-direction: row; min-width: 44px; padding: 0 8px; height: 28px; font-size: 8.5px; }
 .wlb-key.sq { min-width: 28px; width: 28px; padding: 0; }
-.wlb-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -2px; padding: 0 2px; scrollbar-width: thin; }
+.wlb-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -2px; padding: 0 2px; }
 .wlb-note { padding: 14px; text-align: center; font-size: 12px; color: var(--ink-dim); }
 .wlb-row {
   display: flex;
@@ -9866,3 +9866,160 @@ html.wheel-mode .ctx-menu {
   box-shadow: 0 2px 0 var(--key-sh), 0 3px 6px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 :root.wheel-mode .modal .pick-row.new:active { transform: translateY(2px); box-shadow: 0 0 0 var(--key-sh), 0 1px 2px rgba(0, 0, 0, 0.3); }
+
+/* Çark: kaydırma çubukları çaların dilinde (gömme oluk + metal sürgü; ekranda ekran renginde) */
+:root.wheel-mode ::-webkit-scrollbar { width: 9px; height: 9px; background: transparent; }
+:root.wheel-mode ::-webkit-scrollbar-corner { background: transparent; }
+:root.wheel-mode ::-webkit-scrollbar-track {
+  margin: 6px 0;
+  border-radius: 5px;
+  background: linear-gradient(90deg, transparent 2px, color-mix(in srgb, var(--alu-3) 55%, rgba(0, 0, 0, 0.25)) 2px calc(100% - 2px), transparent calc(100% - 2px));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+:root.wheel-mode ::-webkit-scrollbar-thumb {
+  min-height: 28px;
+  border: 1px solid color-mix(in srgb, var(--alu-3) 50%, #000);
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--metal-hi), var(--alu-1) 45%, var(--alu-3));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 55%, transparent), 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+:root.wheel-mode ::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, var(--metal-hi), var(--alu-2) 45%, var(--alu-3)); }
+:root.wheel-mode ::-webkit-scrollbar-thumb:active { border-color: var(--acc-led, var(--accent)); }
+/* cihaz ekranının ve ekran camı gibi alanların içinde */
+:root.wheel-mode .wh-screen ::-webkit-scrollbar-track,
+:root.wheel-mode .wh-screen::-webkit-scrollbar-track { background: color-mix(in srgb, var(--vfd) 10%, transparent); box-shadow: none; }
+:root.wheel-mode .wh-screen ::-webkit-scrollbar-thumb,
+:root.wheel-mode .wh-screen::-webkit-scrollbar-thumb { border: 0; background: color-mix(in srgb, var(--vfd) 55%, transparent); box-shadow: 0 0 4px var(--vfd-glow, transparent); }
+
+/* Çark: ayarlar dişlisi ekranın üst çubuğunda; hızlı ayarlar cihazın tam üstünde açılır */
+:root.wheel-mode .wh-nav.wh-gear.on { background: var(--vfd); color: var(--vfd-bg); }
+:root.wheel-mode .qset {
+  position: fixed;
+  left: var(--wd-x, 50%);
+  top: var(--wd-y, 10vh);
+  right: auto;
+  width: var(--wd-w, 380px);
+  height: var(--wd-h, 80vh);
+  max-height: none;
+  padding: 10px 20px 18px;
+  border-radius: var(--wd-r, 24px);
+  animation: wd-in 0.16s ease-out;
+}
+
+/* Çark: yan pencereler ve tutamaklar cihazla aynı malzeme (renk, fırça izi ya da cila) */
+:root .wheel-app.fin-alu .wh-rig .wh-wing.open {
+  background: var(--dv-brush), linear-gradient(180deg, var(--sk-hi), var(--sk) 40%, var(--sk-lo));
+  border: 0;
+  box-shadow: 0 0 0 1px var(--sk-edge), 0 22px 44px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.22), inset 0 1px 0 color-mix(in srgb, white 45%, transparent);
+}
+:root .wheel-app.fin-gloss .wh-rig .wh-wing.open {
+  background:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.16) 0 16%, rgba(255, 255, 255, 0.04) 16.4% 34%, transparent 46%),
+    linear-gradient(180deg, var(--sk-hi), var(--sk) 60%, var(--sk-lo));
+  border: 0;
+  box-shadow: 0 0 0 1.5px #a9adb4, 0 0 0 3px var(--sk-edge), 0 22px 44px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.22);
+}
+:root .wheel-app.skinned .wh-rig .wh-wing.open,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wh-wing-name { color: var(--sk-ink); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wh-closer .wh-wing-title { color: color-mix(in srgb, var(--sk-ink) 60%, transparent); }
+:root .wheel-app.skinned .wh-rig .wh-wing-head.wh-closer:hover { background: color-mix(in srgb, var(--sk-ink) 8%, transparent); }
+:root .wheel-app.fin-alu .ws-l .ws-d {
+  background: var(--dv-brush), linear-gradient(180deg, color-mix(in srgb, white 18%, transparent), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.1)), linear-gradient(90deg, var(--sk-lo), var(--sk-hi) 46%, var(--sk) 62%, var(--sk-lo));
+}
+:root .wheel-app.fin-alu .ws-r .ws-d {
+  background: var(--dv-brush), linear-gradient(180deg, color-mix(in srgb, white 18%, transparent), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.1)), linear-gradient(270deg, var(--sk-lo), var(--sk-hi) 46%, var(--sk) 62%, var(--sk-lo));
+}
+:root .wheel-app.fin-gloss .ws-l .ws-d,
+:root .wheel-app.fin-gloss .ws-r .ws-d {
+  background:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.18) 0 22%, rgba(255, 255, 255, 0.05) 22.4% 40%, transparent 52%),
+    linear-gradient(180deg, var(--sk-hi), var(--sk) 60%, var(--sk-lo));
+  box-shadow: 0 0 0 1.5px #a9adb4, 0 0 0 3px var(--sk-edge), 0 10px 22px rgba(0, 0, 0, 0.32);
+}
+:root .wheel-app.skinned .ws-d-name { color: var(--sk-ink); text-shadow: none; }
+/* iç kağıt yaprağı da cihazın yüzeyine karışsın: düz gri panel yok */
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wh-wing-head,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wh-wing-scroll,
+:root .wheel-app.skinned .wh-rig .wh-wing.open.w-r .wh-full > :not(.wh-wing-head) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wh-wing-head { border-bottom: 1px solid color-mix(in srgb, var(--sk-ink) 12%, transparent); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row + .wlb-row,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .q-row + .q-row { box-shadow: 0 -1px 0 color-mix(in srgb, var(--sk-ink) 9%, transparent); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row:hover,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .q-row:hover { background: color-mix(in srgb, var(--sk-ink) 7%, transparent); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .t-name,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-name,
+:root .wheel-app.skinned .wh-rig .w-r .wj-next-h { color: var(--sk-ink); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .t-artist,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-sub,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-n,
+:root .wheel-app.skinned .wh-rig .w-r .wj-next-h .dim { color: color-mix(in srgb, var(--sk-ink) 58%, transparent); }
+
+/* Çark ayarları: cihazın üstünde yatay uzun şerit */
+:root.wheel-mode .qset.wset {
+  position: fixed;
+  left: calc(var(--wd-x, 50vw) + var(--wd-w, 0px) / 2);
+  top: calc(var(--wd-y, 60px) + 14px);
+  right: auto;
+  width: min(1040px, calc(100vw - 32px));
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  display: flex;
+  align-items: stretch;
+  padding: 14px 16px 14px 20px;
+  border-radius: 16px;
+  transform: translateX(-50%);
+  animation: wset-in 0.16s ease-out;
+}
+@keyframes wset-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+.wset-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 0 18px; }
+.wset-sec:first-child { padding-left: 0; }
+.wset-sec + .wset-sec { box-shadow: -1px 0 0 rgba(0, 0, 0, 0.14), -2px 0 0 color-mix(in srgb, white 30%, transparent); }
+.wset .qs-label { margin: 0; }
+.wset .qs-hint { max-width: 200px; margin: 0; }
+.wset .wsk-cols { grid-template-columns: repeat(12, 24px); gap: 6px; }
+.wset .wsk-c { width: 24px; height: 24px; }
+.wset-end { margin-left: auto; align-items: flex-end; justify-content: space-between; }
+.wset-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  font: 700 11px var(--f-label, inherit);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--key-ink, #222);
+  background: linear-gradient(180deg, var(--key-hi, #f2f2f2), var(--key-lo, #c9c9c9));
+  box-shadow: 0 3px 0 var(--key-sh, #8a8d91), 0 4px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+}
+.wset-key:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--key-sh, #8a8d91), 0 1px 3px rgba(0, 0, 0, 0.3); }
+@media (max-width: 900px) {
+  :root.wheel-mode .qset.wset { flex-wrap: wrap; row-gap: 12px; }
+  .wset .wsk-cols { grid-template-columns: repeat(6, 24px); }
+}
+.wset-sec { flex: none; }
+.wset .seg { display: flex; flex-wrap: nowrap; gap: 5px; padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; width: auto; }
+.wset .seg button { flex: none !important; height: 30px; padding: 0 11px; white-space: nowrap; }
+.wset .wsk { gap: 12px; }
+.wset .qs-label { font-weight: 700; letter-spacing: 0.06em; }
+:root.wheel-mode .qset.wset { width: max-content; max-width: calc(100vw - 32px); }
+.wset-end { flex-direction: row-reverse; align-items: center; justify-content: flex-start; gap: 12px; margin-left: 0; padding-right: 0; }
+/* ayarlar açıkken cihaz biraz küçülüp aşağı iner; şerit üstünde, aralarında boşluk kalır */
+:root .wheel-app.qs-on .wh-stage {
+  --dh: clamp(380px, calc(100vh - 80px - 150px), 700px);
+  padding-top: 150px;
+}
+:root.wheel-mode .qset.wset {
+  top: auto;
+  bottom: calc(100vh - var(--wd-y, 200px) + 16px);
+  border-radius: 16px;
+}

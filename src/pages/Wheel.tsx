@@ -12,7 +12,7 @@ import { WheelVolume } from "./WheelVolume";
 import { JamMiniView, PlMiniView } from "./WheelMini";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { WingShape } from "./WheelWing";
-import { WheelLibrary } from "./WheelLibrary";
+import { WheelLibrary, type WOpt } from "./WheelLibrary";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { isTauri, openUrl } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
@@ -371,6 +371,75 @@ export function WheelView() {
     load()
       .then((rows) => setLists((m) => ({ ...m, [id]: { title, rows, loading: false } })))
       .catch((e) => setLists((m) => ({ ...m, [id]: { title, rows: [], loading: false, error: String((e as Error)?.message ?? e) } })));
+  }
+
+  // Kitaplıkta sağ tık: öğe çaların ekranında, seçenekleriyle açılır
+  const copyLink = (uri: string) => navigator.clipboard.writeText(openLink(uri)).then(() => toast("BAĞLANTI KOPYALANDI", "ok"));
+  const shufflePlay = (uri: string) => {
+    if (!soloist.get().shuffle) toggleShuffle();
+    playSpotify({ contextUri: uri });
+    goNow();
+  };
+  function openOptions(o: WOpt) {
+    const me = library.get().me;
+    let id = "",
+      title = "",
+      rows: Row[] = [];
+    if (o.kind === "liked") {
+      const uri = me ? `spotify:user:${me.id}:collection` : "";
+      id = "liked";
+      title = "Beğenilen Şarkılar";
+      rows = [
+        { key: "open", label: "Şarkıları aç", more: true, run: openLiked },
+        ...(uri ? [{ key: "play", label: "Çal", run: () => (playSpotify({ contextUri: uri }), goNow()) }, { key: "shuf", label: "Karıştırarak çal", run: () => shufflePlay(uri) }] : []),
+      ];
+    } else if (o.kind === "playlist") {
+      const p = o.p;
+      const mine = !!me && p.owner.id === me.id;
+      id = p.id;
+      title = p.name;
+      rows = [
+        { key: "head", label: p.name, sub: `${p.owner.display_name ?? "Çalma listesi"}${p.total != null ? ` · ${p.total} şarkı` : ""}`, cover: bestImage(p.images, 128), more: true, run: () => openPlaylist(p) },
+        { key: "play", label: "Çal", run: () => (playSpotify({ contextUri: p.uri }), goNow()) },
+        { key: "shuf", label: "Karıştırarak çal", run: () => shufflePlay(p.uri) },
+        ...(mine ? [{ key: "edit", label: "Düzenle (ad, açıklama, gizlilik)", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) }] : []),
+        { key: "link", label: "Bağlantıyı kopyala", run: () => copyLink(p.uri) },
+        { key: "web", label: "Spotify'da aç", run: () => openUrl(openLink(p.uri)) },
+        { key: "ref", label: "Kitaplığı yenile", run: () => loadLibrary(true) },
+      ];
+    } else if (o.kind === "tape") {
+      id = o.id ?? "all";
+      title = o.name;
+      const lib = kaset.get().library;
+      const ids = o.id ? lib.tapes.find((t) => t.id === o.id)?.track_ids ?? [] : lib.tracks.map((t) => t.id);
+      rows = [
+        { key: "head", label: o.name, sub: `Kaset · ${o.count} şarkı`, more: true, run: () => openTape(o.id, o.name) },
+        { key: "play", label: "Çal", run: () => (playKaset(ids, undefined, o.id), goNow()) },
+      ];
+    } else {
+      const { uri, name } = o;
+      id = idFromUri(uri);
+      title = name;
+      const what = o.kind === "artist" ? "Sanatçıyı aç" : o.kind === "album" ? "Albümü aç" : "Bölümleri aç";
+      rows = [
+        { key: "head", label: name, sub: o.sub, cover: o.cover, more: true, run: () => (o.kind === "artist" ? openArtist(uri, name) : openAlbum(uri, name)) },
+        { key: "open", label: what, more: true, run: () => (o.kind === "artist" ? openArtist(uri, name) : openAlbum(uri, name)) },
+        { key: "play", label: "Çal", run: () => (playSpotify({ contextUri: uri }), goNow()) },
+        { key: "shuf", label: "Karıştırarak çal", run: () => shufflePlay(uri) },
+        { key: "link", label: "Bağlantıyı kopyala", run: () => copyLink(uri) },
+        { key: "web", label: "Spotify'da aç", run: () => openUrl(openLink(uri)) },
+      ];
+    }
+    // her açılışta güncel seçenekler (önbelleği atla)
+    const key = `opt:${o.kind}:${id}`;
+    setLists((m) => {
+      const n = { ...m };
+      delete n[key];
+      return n;
+    });
+    setQ("");
+    push({ kind: "list", id: key, title });
+    setLists((m) => ({ ...m, [key]: { title, rows, loading: false } }));
   }
 
   const nav: QueueNav = { artist: (u, n) => openArtist(u, n), album: (u, n) => openAlbum(u, n) };
@@ -738,18 +807,10 @@ export function WheelView() {
   }));
 
   return (
-    <div class={`wheel-app ${skin.finish !== "plain" ? "skinned" : ""}`} style={skinRackVars(skin.finish, skin.color)}>
+    <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color), ...skinVars(skin.finish, skin.color) }}>
       <header class="wh-top" data-tauri-drag-region>
-        <span class="wh-brand" data-tauri-drag-region>
-          NAPHIAN <small data-tauri-drag-region>ÇARK · DENEYSEL</small>
-        </span>
+        <span class="wh-top-sp" data-tauri-drag-region />
         <div class="wh-top-r" data-tauri-drag-region>
-          <button class={`wh-exit wh-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Ayarlar (Ctrl+,)">
-            <Icon name="settings" size={14} /> Ayarlar
-          </button>
-          <button class="wh-exit" onClick={() => setSetting("wheelMode", false)} title="Normal görünüme dön (Ctrl+J)">
-            <Icon name="panel" size={14} /> Normal görünüm
-          </button>
           <WindowControls />
         </div>
         <QuickSettings />
@@ -769,7 +830,7 @@ export function WheelView() {
                   </span>
                 </button>
                 <div class="wh-wing-scroll">
-                  <WheelLibrary active={activePl} openLiked={openLiked} openPlaylist={openPlaylist} openArtist={openArtist} openAlbum={openAlbum} openTape={openTape} />
+                  <WheelLibrary active={activePl} openLiked={openLiked} openPlaylist={openPlaylist} openArtist={openArtist} openAlbum={openAlbum} openTape={openTape} onOptions={openOptions} />
                 </div>
               </div>
             ) : SHAPE ? (
@@ -815,6 +876,9 @@ export function WheelView() {
                 <span class="wh-navs">
                   <button type="button" class="wh-nav" onClick={home} disabled={stack.length < 2 && !searching} title="Ana menü">
                     <Icon name="home" size={12} />
+                  </button>
+                  <button type="button" class={`wh-nav wh-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Ayarlar (Ctrl+,)">
+                    <Icon name="settings" size={12} />
                   </button>
                   <button type="button" class="wh-nav" onClick={() => (flash("menu"), back())} disabled={stack.length < 2 && !searching} title="Geri">
                     <Icon name="back" size={12} />

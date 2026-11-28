@@ -37,6 +37,41 @@ export function QuickSettings() {
     ui.set({ quick: false });
     go({ page: "settings", tab });
   };
+  if (st.wheel) {
+    // Çark: cihazın üstünde yatay, sade şerit; yalnızca çarka dair ayarlar
+    return (
+      <div class="qset wset" ref={ref} role="dialog" aria-label="Çark ayarları">
+        <div class="wset-sec wset-skin">
+          <div class="qs-label">Çark kaplaması</div>
+          <WheelSkinPicker />
+        </div>
+        <div class="wset-sec">
+          <div class="qs-label">Performans</div>
+          <Segmented value={st.perf} options={PERF_OPTS} onChange={(v) => setSetting("perf", v)} />
+          <div class="qs-hint">{perfHint(st.perf)}</div>
+        </div>
+        <div class="wset-sec">
+          <div class="qs-label">Arayüz boyutu</div>
+          <Segmented value={st.scale} options={SCALE_OPTS} onChange={(v) => setSetting("uiScale", v)} />
+        </div>
+        <div class="wset-sec wset-end">
+          <button class="icon-btn wset-x" title="Kapat (Esc)" onClick={() => ui.set({ quick: false })}>
+            <Icon name="close" size={14} />
+          </button>
+          <button
+            class="wset-key"
+            onClick={() => {
+              ui.set({ quick: false });
+              setSetting("wheelMode", false);
+            }}
+            title="Normal görünüme dön (Ctrl+J)"
+          >
+            <Icon name="panel" size={14} /> Normal görünüm
+          </button>
+        </div>
+      </div>
+    );
+  }
   const engine = { off: "Kapalı", starting: "Başlıyor", waiting_pair: "Eşleşme bekliyor", ready: "Hazır", error: "Hata" }[phase];
   return (
     <div class="qset" ref={ref} role="dialog" aria-label="Hızlı ayarlar">
