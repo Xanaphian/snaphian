@@ -6052,3 +6052,10 @@ input[type="range"]::-webkit-slider-thumb {
 .col-head.plain .col-actions { background: transparent !important; }
 .main .page:first-child:has(.col-head.plain),
 :root.rack .main .page:first-child { background: none; }
+/* Tüm sayfa başlıkları (liste, albüm, sanatçı, profil, beğenilenler, kasetler): arkada renkli geçiş yok */
+:root .col-head,
+:root .col-head.liked { background: transparent !important; border-bottom: 1px solid var(--edge); }
+:root .col-head + .col-actions,
+:root .col-head ~ .col-actions,
+:root .col-head .col-actions { background: transparent !important; }
+:root .main .page:first-child { background: none !important; }
