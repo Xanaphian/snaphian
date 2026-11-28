@@ -10492,3 +10492,32 @@ html.wheel-mode .ctx-menu {
 }
 .wsk-c.wsk-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .wsk-c.wsk-custom span { font: 800 12px/1 var(--f-ui, sans-serif); color: #fff; text-shadow: 0 0 3px rgba(0, 0, 0, 0.8); pointer-events: none; }
+
+/* Cihaz köşeleri: tutup sürükleyince orantılı büyür/küçülür */
+.wh-rsz {
+  position: absolute;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  touch-action: none;
+}
+.wh-device:hover .wh-rsz, body.wh-resizing .wh-rsz { opacity: 1; }
+.wh-rsz::before {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid color-mix(in srgb, var(--sk-ink, #fff) 55%, transparent);
+  border-radius: 2px;
+}
+.wh-rsz.tl { left: -4px; top: -4px; cursor: nwse-resize; }
+.wh-rsz.tl::before { left: 4px; top: 4px; border-right: 0; border-bottom: 0; border-top-left-radius: 9px; }
+.wh-rsz.tr { right: -4px; top: -4px; cursor: nesw-resize; }
+.wh-rsz.tr::before { right: 4px; top: 4px; border-left: 0; border-bottom: 0; border-top-right-radius: 9px; }
+.wh-rsz.bl { left: -4px; bottom: -4px; cursor: nesw-resize; }
+.wh-rsz.bl::before { left: 4px; bottom: 4px; border-right: 0; border-top: 0; border-bottom-left-radius: 9px; }
+.wh-rsz.br { right: -4px; bottom: -4px; cursor: nwse-resize; }
+.wh-rsz.br::before { right: 4px; bottom: 4px; border-left: 0; border-top: 0; border-bottom-right-radius: 9px; }
+body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-select: none; }
