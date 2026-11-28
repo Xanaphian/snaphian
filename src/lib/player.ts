@@ -203,6 +203,24 @@ export const userPlayMark = () => ({ n: userPlays, at: userPlayAt });
 /** Önerilen sıra şu an kuruluyor mu? */
 export const radioPending = () => radioBuilding > 0;
 
+const hasAutoplay = () => soloist.get().upcoming.some((q) => q.source === "autoplay");
+
+/** Spotify'ın otomatik oynatması sıraya öneri koydu mu? Birkaç saniye sırayı sorar. */
+async function waitSpotifyAutoplay(seq: number): Promise<boolean> {
+  for (const wait of [1500, 2000, 2500, 3000]) {
+    await new Promise((r) => setTimeout(r, wait));
+    if (seq !== radioSeq) return false;
+    if (hasAutoplay()) break;
+    send("get_queue", { limit: 60 });
+  }
+  await new Promise((r) => setTimeout(r, 600));
+  if (hasAutoplay()) {
+    send("get_queue", { limit: 60 });
+    return true;
+  }
+  return false;
+}
+
 /** Şarkıyı hemen çalar, ardından önerilen sırayı kurup şarkının kaldığı yerden sırayla sürdürür. */
 export async function startRadio(seed: Track, opts: { quiet?: boolean } = {}) {
   markUserPlay();
@@ -221,6 +239,13 @@ async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
     return [] as Track[];
   });
   await playSpotify({ uris: [seed.uri], startIndex: 0 }, true);
+  // Önce Spotify'ın kendi önerileri: tek şarkılık bağlam bitince Spotify otomatik oynatmayla
+  // benzer şarkıları kendisi sıraya koyar (sırada "autoplay" kaynağıyla görünür).
+  if (isTauri && (await waitSpotifyAutoplay(seq))) {
+    if (seq === radioSeq && !opts.quiet) toast("SPOTIFY ÖNERİLERİ SIRADA", "ok");
+    return;
+  }
+  if (seq !== radioSeq) return;
   const recs = await built;
   if (seq !== radioSeq) return; // bu arada başka bir şey çalındı
   if (!recs.length) {
