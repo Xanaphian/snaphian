@@ -3,15 +3,16 @@
 // görselleştirici, tıklayınca sağa açılır).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
-import { Cover, Marquee } from "../components/common";
+import { Cover } from "../components/common";
 import { Spectrum } from "../components/Visualizer";
 import { WindowControls, openFxMenu, fxLabel } from "../components/Layout";
 import { InfoLcd } from "../components/InfoLcd";
 import { enterMini } from "../lib/window";
 import { WheelVolume } from "./WheelVolume";
 import { JamMiniView, PlMiniView } from "./WheelMini";
-import { skinRackVars, skinVars } from "../lib/wheelSkin";
+import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { WingShape } from "./WheelWing";
+import { WheelLibrary } from "./WheelLibrary";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { isTauri, openUrl } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
@@ -129,6 +130,8 @@ export function WheelView() {
   const fxOn = useStore(settings, (s) => s.fxMode !== "off");
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus" }));
   const isK = now.source === "kaset";
+  // kaplama: açılır pencereler ve menüler de çalarla aynı renklerde olsun
+  useEffect(() => applySkinToPage(skin.finish, skin.color), [skin.finish, skin.color]);
 
   const [stack, setStack] = useState<Screen[]>([{ kind: "menu" }]);
   const [sel, setSel] = useState<number[]>([0]);
@@ -178,7 +181,25 @@ export function WheelView() {
     shadow(false);
     // Boş (saydam) yere tıklayınca tıklama arkadaki pencereye geçsin
     const stopThrough = startClickThrough();
+    // Açılır pencereler cihazın tam üstüne, aynı boy ve köşelerle otursun diye cihazın yeri
+    const root = document.documentElement;
+    const dev = document.querySelector(".wheel-app .wh-device") as HTMLElement | null;
+    const place = () => {
+      if (!dev) return;
+      const r = dev.getBoundingClientRect();
+      root.style.setProperty("--wd-x", `${r.left}px`);
+      root.style.setProperty("--wd-y", `${r.top}px`);
+      root.style.setProperty("--wd-w", `${r.width}px`);
+      root.style.setProperty("--wd-h", `${r.height}px`);
+      root.style.setProperty("--wd-r", getComputedStyle(dev).borderRadius || "24px");
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    if (dev) ro.observe(dev);
+    window.addEventListener("resize", place);
     return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", place);
       stopThrough();
       document.documentElement.classList.remove("wheel-mode");
       shadow(true);
@@ -748,35 +769,7 @@ export function WheelView() {
                   </span>
                 </button>
                 <div class="wh-wing-scroll">
-                  <button class={`wh-pl ${activePl === "liked" ? "on" : ""}`} onClick={openLiked}>
-                    <span class="wh-pl-heart">
-                      <Icon name="heart" size={14} />
-                    </span>
-                    <span class="tt">
-                      <span class="t-name">Beğenilenler</span>
-                      <span class="t-artist">Kitaplık</span>
-                    </span>
-                  </button>
-                  {lib.playlists.map((p) => (
-                    <button key={p.id} class={`wh-pl ${activePl === `pl:${p.id}` ? "on" : ""}`} onClick={() => openPlaylist(p)} title={p.name}>
-                      <Cover src={bestImage(p.images, 64)} size={34} label={p.name} />
-                      <span class="tt">
-                        <span class="t-name">{p.name}</span>
-                        <span class="t-artist">{p.owner.display_name}</span>
-                      </span>
-                    </button>
-                  ))}
-                  {tapes.tapes.map((t) => (
-                    <button key={t.id} class={`wh-pl ${activePl === `tape:${t.id}` ? "on" : ""}`} onClick={() => openTape(t.id, t.name)}>
-                      <span class="wh-pl-tape">
-                        <Icon name="tape" size={16} />
-                      </span>
-                      <span class="tt">
-                        <span class="t-name">{t.name}</span>
-                        <span class="t-artist">Kaset · {t.track_ids.length}</span>
-                      </span>
-                    </button>
-                  ))}
+                  <WheelLibrary active={activePl} openLiked={openLiked} openPlaylist={openPlaylist} openArtist={openArtist} openAlbum={openAlbum} openTape={openTape} />
                 </div>
               </div>
             ) : SHAPE ? (
@@ -924,33 +917,32 @@ export function WheelView() {
                   <span class="wh-wing-name">On Air</span>
                   <span class="wh-wing-title">Şimdi çalıyor</span>
                 </button>
-                <JamNow onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} />
-                <div class="wj-jam">
-                  <span class="wj-jam-ic">
-                    <Icon name="mic" size={14} />
-                  </span>
-                  <span class="wj-jam-t">
-                    <b>Jam başlat</b>
-                    <small>Arkadaşlarınla aynı anda dinle</small>
-                  </span>
-                  <button class="wj-jam-b" onClick={startJam} title="Spotify'da aç: Jam, Spotify'ın cihaz menüsünden başlar">
-                    Başlat
-                  </button>
-                  <button class="wj-jam-b ghost" onClick={copyInvite} title="Çalan şarkının bağlantısını kopyala">
-                    <Icon name="external" size={13} />
-                  </button>
-                </div>
                 <div class="wj-next-h">
-                  Sırada <span class="dim">· basılı tut, sürükle</span>
+                  SIRADA <span class="dim">{jamItems.length ? `${jamItems.length} şarkı · basılı tut, sürükle` : ""}</span>
                 </div>
                 <div class="q-scroll">
                   {jamItems.length ? (
-                    <QueueList compact items={jamItems} nav={nav} onMove={moveQueue} onPlay={(i) => queueRows[i]?.run()} />
+                    <QueueList numbered items={jamItems} nav={nav} onMove={moveQueue} onPlay={(i) => queueRows[i]?.run()} />
                   ) : (
                     <div class="wl-note">Sıra boş</div>
                   )}
                 </div>
                 <div class="wj-info">
+                  <div class="wj-jam">
+                    <span class="wj-jam-led" />
+                    <span class="wj-jam-t">
+                      <b>JAM</b>
+                      <small>Birlikte dinle</small>
+                    </span>
+                    <button class="wj-key" onClick={startJam} title="Spotify'da aç: Jam, Spotify'ın cihaz menüsünden başlar">
+                      <i />
+                      BAŞLAT
+                    </button>
+                    <button class="wj-key" onClick={copyInvite} title="Çalan şarkının bağlantısını kopyala">
+                      <i />
+                      LİNK
+                    </button>
+                  </div>
                   <InfoLcd item={now.item} source={now.source} />
                   <div class="wj-tools">
                     {jamTools.map((t) => (
@@ -1056,34 +1048,3 @@ function LyricsScreen() {
   );
 }
 
-function JamNow({ onArtist, onAlbum }: { onArtist: (uri: string, name: string) => void; onAlbum: (uri: string, name: string) => void }) {
-  const now = useNow();
-  const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
-  const ctx = useStore(soloist, (s) => s.contextName);
-  const isK = now.source === "kaset";
-  const it = now.item;
-  const ar = it?.artists.find((a) => a.uri?.startsWith("spotify:artist:"));
-  return (
-    <div class="wj-now">
-      <button class="wj-cover" disabled={!it?.album?.uri} onClick={() => it?.album?.uri && onAlbum(it.album.uri, it.album.name)} title="Albüme git">
-        <Cover src={it?.cover} size={64} label={it?.name ?? ""} />
-      </button>
-      <div class="tt">
-        <Marquee text={it?.name ?? "—"} class="t-name" />
-        {ar ? (
-          <button class="q-link t-artist" onClick={() => onArtist(ar.uri!, ar.name)} title="Sanatçıya git">
-            {names(it!.artists)}
-          </button>
-        ) : (
-          <span class="t-artist">{it ? names(it.artists) : ""}</span>
-        )}
-        <span class="wj-ctx">{isK ? "Kasetler" : ctx ?? ""}</span>
-      </div>
-      {it && !isK ? (
-        <button class={`like ${liked ? "on" : ""}`} onClick={() => setLiked([it.uri], !liked)} title="Beğen">
-          <Icon name={liked ? "heart" : "heartOutline"} />
-        </button>
-      ) : null}
-    </div>
-  );
-}

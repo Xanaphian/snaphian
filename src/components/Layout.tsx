@@ -23,10 +23,10 @@ import { themeById } from "../lib/themes";
 
 
 /** Spotify düzeni: üstte gezinme kutusu, altında "Kitaplığın" kutusu. */
-type LibTab = "lists" | "artists" | "albums" | "shows";
+export type LibTab = "lists" | "artists" | "albums" | "shows";
 type SortMode = "custom" | "az" | "za";
 const libCache: Partial<Record<Exclude<LibTab, "lists">, { at: number; items: any[] }>> = {};
-async function loadLibTab(tab: Exclude<LibTab, "lists">, force = false): Promise<any[]> {
+export async function loadLibTab(tab: Exclude<LibTab, "lists">, force = false): Promise<any[]> {
   const c = libCache[tab];
   if (c && !force && Date.now() - c.at < 10 * 60 * 1000) return c.items;
   const items =
