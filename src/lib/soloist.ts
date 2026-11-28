@@ -471,7 +471,10 @@ function mockSoloist() {
       upcoming: mockTracks.slice(5, 11).map((x, i) => ({
         uid: x.uri,
         source: i < 2 ? "queue" : "context",
-        item: { uri: x.uri, name: x.name, artists: x.artists.map((a) => ({ name: a.name })), cover: fakeCover(i + 5), durationMs: x.duration_ms, type: "track" },
+        // ?bare: Spotify'ın bazen yalnız adresle gönderdiği sıra ögelerini dener
+        item: /[?&]bare\b/.test(location.search) && i % 2
+          ? { uri: x.uri, name: "", artists: [], durationMs: 0, type: "track" }
+          : { uri: x.uri, name: x.name, artists: x.artists.map((a) => ({ name: a.name })), cover: fakeCover(i + 5), durationMs: x.duration_ms, type: "track" },
       })),
     });
   });

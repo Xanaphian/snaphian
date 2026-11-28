@@ -1,0 +1,171 @@
+// Şarkıları okunamayan listeler (başkasına ait listeler, Şubat 2026 geliştirici modu kuralı)
+// için yasal yol: liste Soloist'te çalarken resmi `get_queue` komutu sıradaki şarkıları verir.
+// Liste çalınınca sıradaki "context" girişlerinden şarkı listesini çıkarıp saklarız.
+import { currentPosition, entityToItem, onSoloistEvent, send, soloist, type NowItem } from "./soloist";
+import { player, playSpotify } from "./player";
+import { kaset } from "./kaset";
+import { settings } from "./settings";
+import type { Track } from "./types";
+
+const KEY = "naphian.ctxTracks.";
+
+export interface Learned {
+  tracks: Track[];
+  shuffled: boolean;
+  at: number;
+}
+
+function idOf(uri?: string) {
+  return uri?.split(":")[2] ?? "";
+}
+
+function toTrack(it: NowItem): Track {
+  return {
+    id: idOf(it.uri) || it.uri,
+    uri: it.uri,
+    name: it.name,
+    artists: it.artists.map((a) => ({ id: idOf(a.uri), name: a.name, uri: a.uri ?? "" })),
+    album: it.album
+      ? { id: idOf(it.album.uri), name: it.album.name, uri: it.album.uri ?? "", images: it.cover ? [{ url: it.cover }] : [] }
+      : undefined,
+    duration_ms: it.durationMs,
+    type: it.type === "episode" ? "episode" : "track",
+    images: it.cover ? [{ url: it.cover }] : [],
+  };
+}
+
+export function cachedTracks(contextUri: string): Learned | null {
+  try {
+    const raw = localStorage.getItem(KEY + contextUri);
+    return raw ? (JSON.parse(raw) as Learned) : null;
+  } catch {
+    return null;
+  }
+}
+
+function save(contextUri: string, l: Learned) {
+  try {
+    localStorage.setItem(KEY + contextUri, JSON.stringify(l));
+  } catch {
+    /* depolama yoksa yalnız bu oturumda göster */
+  }
+}
+
+/** Bu bağlam şu an Soloist'te mi çalıyor? */
+export function isPlayingContext(contextUri: string) {
+  return soloist.get().contextUri === contextUri;
+}
+
+/** Soloist'ten tüm sırayı iste ve bu listeye ait şarkıları çıkar. */
+export function learnFromQueue(contextUri: string, timeoutMs = 5000): Promise<Learned | null> {
+  return new Promise((resolve) => {
+    let best: any = null;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      off();
+      window.clearTimeout(timer);
+      const st = soloist.get();
+      if (!best || st.contextUri !== contextUri) return resolve(null);
+      const list: NowItem[] = [];
+      const seen = new Set<string>();
+      const push = (uid: string | undefined, e: any) => {
+        const key = uid ?? e?.uri;
+        if (!key || seen.has(key) || (st.item && e?.uri === st.item.uri)) return false;
+        seen.add(key);
+        const it = entityToItem(e);
+        if (it) list.push(it);
+        return true;
+      };
+      // Önceki girişler başka bir listeden kalmış olabilir; çalan şarkıdan itibaren al.
+      if (st.item) {
+        list.push(st.item);
+      }
+      for (const q of (best.upcoming ?? []) as any[]) {
+        if (q.source !== "context") continue;
+        if (!push(q.uid, q.item)) break; // tekrar modunda başa dönünce dur
+      }
+      if (!list.length) return resolve(null);
+      const learned: Learned = { tracks: list.map(toTrack), shuffled: st.shuffle, at: Date.now() };
+      // Karışık sıra listenin gerçek sırası değil; saklama.
+      if (!st.shuffle) save(contextUri, learned);
+      resolve(learned);
+    };
+    const off = onSoloistEvent((ev) => {
+      if (ev.type !== "queue_changed") return;
+      if (!best || (ev.upcoming?.length ?? 0) > (best.upcoming?.length ?? 0)) best = ev;
+      // Tam yanıt geldiyse (10'dan uzun ya da sıra kısa) biraz daha bekleyip bitir.
+      window.setTimeout(finish, 600);
+    });
+    const timer = window.setTimeout(finish, timeoutMs);
+    if (!send("get_queue", { limit: 0 })) finish();
+  });
+}
+
+/** Çal komutundan sonra bağlamın Soloist'e geçmesini bekle. */
+export async function waitForContext(contextUri: string, timeoutMs = 8000): Promise<boolean> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (isPlayingContext(contextUri) && soloist.get().item) return true;
+    await new Promise((r) => window.setTimeout(r, 300));
+  }
+  return false;
+}
+
+async function waitFor(cond: () => boolean, timeoutMs: number) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (cond()) return true;
+    await new Promise((r) => window.setTimeout(r, 150));
+  }
+  return false;
+}
+
+let busy = false;
+
+/**
+ * Düğmeye basmadan oku: sesi kısıp listeyi kısa süre yükler, sırayı okur, sonra
+ * önceki şarkıya kaldığı yerden döner (duruyorsa yine durur), sesi geri açar.
+ * Kaset çalıyorsa ya da başka bir okuma sürüyorsa hiçbir şey yapmaz.
+ */
+export async function silentLearn(contextUri: string): Promise<Learned | null> {
+  const s = soloist.get();
+  if (busy || !s.loggedIn) return null;
+  if (player.get().source === "kaset" && kaset.get().playing) return null;
+  if (s.contextUri === contextUri) return learnFromQueue(contextUri);
+  busy = true;
+  const prev = {
+    ctx: s.contextUri,
+    item: s.item?.uri ?? null,
+    pos: currentPosition(s),
+    playing: s.status === "playing",
+    shuffle: s.shuffle,
+    source: player.get().source,
+  };
+  const vol = Math.round(settings.get().volume);
+  let learned: Learned | null = null;
+  try {
+    send("set_volume", { volume: 0 });
+    if (prev.shuffle) send("set_shuffle", { enabled: false });
+    await playSpotify({ contextUri });
+    if (await waitForContext(contextUri, 6000)) learned = await learnFromQueue(contextUri, 3000);
+  } finally {
+    try {
+      if (prev.item) {
+        await playSpotify(prev.ctx ? { contextUri: prev.ctx, startUri: prev.item, positionMs: prev.pos } : { uris: [prev.item], positionMs: prev.pos });
+        await waitFor(() => soloist.get().item?.uri === prev.item, 4000);
+      }
+      if (prev.shuffle) send("set_shuffle", { enabled: true });
+      if (!prev.playing) {
+        send("pause");
+        await waitFor(() => soloist.get().status !== "playing", 2000);
+      }
+    } finally {
+      send("set_volume", { volume: vol });
+      player.set({ source: prev.source });
+      busy = false;
+    }
+  }
+  return learned;
+}

@@ -1,7 +1,7 @@
 // Liste, albüm, sanatçı, beğenilenler ve podcast sayfaları.
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { bestImage, clearApiCache, openLink, sp, SpotifyError } from "../lib/spotify";
+import { bestImage, clearApiCache, openLink, sp } from "../lib/spotify";
 import type { AlbumRef, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, Shelf, Skeleton, useAsync } from "../components/common";
 import { TrackList } from "../components/TrackList";
@@ -10,6 +10,8 @@ import { go, openMenu, toast, toastError, ui } from "../lib/ui";
 import { player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue } from "../lib/player";
 import { useStore } from "../lib/store";
 import { isOwn, library, loadLibrary } from "../lib/library";
+import { cachedTracks, isPlayingContext, learnFromQueue, silentLearn, waitForContext, type Learned } from "../lib/contextTracks";
+import { soloist } from "../lib/soloist";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
 
 export function Header({
@@ -149,6 +151,9 @@ export function PlaylistPage({ id }: { id: string }) {
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [itemsErr, setItemsErr] = useState<unknown>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [learned, setLearned] = useState<Learned | null>(null);
+  const [learning, setLearning] = useState(false);
+  const ctxUri = useStore(soloist, (s) => s.contextUri);
 
   const loadItems = async () => {
     setTracks(null);
@@ -176,13 +181,58 @@ export function PlaylistPage({ id }: { id: string }) {
     loadItems();
   }, [pl?.id, me?.id]);
 
-  const { list, controls, sorted } = useFilterSort(tracks ?? []);
+  // Başkasının listesi: Spotify şarkıları vermiyor. Liste çalarken Soloist sırasından okuruz.
+  const itemsSt = (itemsErr as { status?: number } | null)?.status;
+  const restricted = itemsSt === 403 || itemsSt === 404;
+  useEffect(() => {
+    if (!restricted || !pl) return setLearned(null);
+    const c = cachedTracks(pl.uri);
+    setLearned(c);
+    if (c) return;
+    // Saklı liste yoksa düğme beklemeden arka planda oku (ses kısık, çalan şarkıya geri döner).
+    let live = true;
+    setLearning(true);
+    silentLearn(pl.uri)
+      .then((l) => live && l && setLearned(l))
+      .finally(() => live && setLearning(false));
+    return () => {
+      live = false;
+    };
+  }, [pl?.uri, restricted]);
+  useEffect(() => {
+    if (!pl || !restricted || ctxUri !== pl.uri) return;
+    let live = true;
+    learnFromQueue(pl.uri).then((l) => live && l && setLearned(l));
+    return () => {
+      live = false;
+    };
+  }, [pl?.uri, restricted, ctxUri]);
+
+  const playAndLearn = async () => {
+    if (!pl || learning) return;
+    setLearning(true);
+    try {
+      let l = await silentLearn(pl.uri);
+      if (!l) {
+        if (!isPlayingContext(pl.uri)) await playSpotify({ contextUri: pl.uri });
+        l = (await waitForContext(pl.uri)) ? await learnFromQueue(pl.uri) : null;
+      }
+      if (l) {
+        setLearned(l);
+        if (l.shuffled) toast("KARIŞIK ÇALMA AÇIK: SIRA LİSTENİN GERÇEK SIRASI DEĞİL", "info");
+      } else toast("ŞARKILAR OKUNAMADI. LİSTE NAPHIAN'DA ÇALIYOR MU?", "error");
+    } finally {
+      setLearning(false);
+    }
+  };
+
+  const viewTracks = restricted ? learned?.tracks ?? null : tracks;
+  const { list, controls, sorted } = useFilterSort(viewTracks ?? []);
 
   if (meta.error) return <div class="page"><ErrorBox error={meta.error} retry={meta.reload} /></div>;
   if (!pl) return <div class="page"><Skeleton /></div>;
 
-  const total = (tracks ?? []).reduce((s, t) => s + t.duration_ms, 0);
-  const restricted = itemsErr instanceof SpotifyError && (itemsErr.status === 403 || itemsErr.status === 404);
+  const total = (viewTracks ?? []).reduce((s, t) => s + t.duration_ms, 0);
 
   const play = (t?: Track) =>
     playSpotify(t ? { contextUri: pl.uri, ...(typeof t.pos === "number" && !sorted ? { startIndex: t.pos } : { startUri: t.uri }) } : { contextUri: pl.uri });
@@ -240,11 +290,11 @@ export function PlaylistPage({ id }: { id: string }) {
         meta={
           <>
             <b>{pl.owner.display_name ?? pl.owner.id}</b>
-            {tracks ? ` · ${plural(tracks.length, "şarkı")} · ${fmtTotal(total)}` : pl.total ? ` · ${plural(pl.total, "şarkı")}` : ""}
+            {viewTracks?.length ? ` · ${plural(viewTracks.length, "şarkı")} · ${fmtTotal(total)}` : pl.total ? ` · ${plural(pl.total, "şarkı")}` : ""}
           </>
         }
       >
-        <PlayButtons onPlay={() => play()} onShuffle={tracks?.length ? () => playSpotify({ uris: shuffled(tracks.map((t) => t.uri)).slice(0, 100) }) : undefined} />
+        <PlayButtons onPlay={() => play()} onShuffle={viewTracks?.length ? () => playSpotify({ uris: shuffled(viewTracks.map((t) => t.uri)).slice(0, 100) }) : undefined} />
         {!own ? <SaveButton uri={pl.uri} /> : null}
         <button
           class="icon-btn"
@@ -252,8 +302,8 @@ export function PlaylistPage({ id }: { id: string }) {
           onClick={(e) =>
             openMenu(e, [
               ...(own ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id } }) }] : []),
-              ...(tracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", run: () => addToSpotifyQueue(tracks.map((t) => t.uri)) }] : []),
-              ...(tracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: tracks.map((t) => t.uri) } }) }] : []),
+              ...(viewTracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", run: () => addToSpotifyQueue(viewTracks.map((t) => t.uri)) }] : []),
+              ...(viewTracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: viewTracks.map((t) => t.uri) } }) }] : []),
               { label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(pl.uri)).then(() => toast("KOPYALANDI", "ok")) },
               { label: "YENİLE", run: () => { clearApiCache(id); meta.reload(); loadLibrary(true); } },
             ])
@@ -262,23 +312,36 @@ export function PlaylistPage({ id }: { id: string }) {
           <Icon name="more" />
         </button>
       </Header>
-      {tracks && tracks.length > 0 ? controls : null}
+      {viewTracks && viewTracks.length > 0 ? controls : null}
       {tracks === null ? <Skeleton /> : null}
-      {restricted ? (
+      {restricted && learned ? (
+        <div class="dim pad">
+          Spotify bu listenin şarkılarını göstermiyor; aşağıdakiler liste çalarken ses motorunun sırasından okundu
+          {learned.shuffled ? " (karışık sırada)" : ""}.{" "}
+          <button class="btn" disabled={learning} onClick={playAndLearn}>
+            {learning ? "OKUNUYOR…" : "TEKRAR OKU"}
+          </button>
+        </div>
+      ) : restricted ? (
         <Empty icon="lyrics" title="ŞARKI LİSTESİ GÖRÜNTÜLENEMİYOR">
-          Spotify Şubat 2026'dan beri bir listenin şarkılarını yalnızca sahibine ve ortaklarına gösteriyor. Bu listeyi yine de çalabilirsin: yukarıdaki Çal düğmesine bas.
+          Spotify Şubat 2026'dan beri bir listenin şarkılarını yalnızca sahibine ve ortaklarına gösteriyor. Listeyi çalınca şarkılarını ses motorunun sırasından okuyup burada gösterebiliriz.
+          <div class="pad">
+            <button class="btn" disabled={learning} onClick={playAndLearn}>
+              {learning ? "OKUNUYOR…" : "ÇAL VE ŞARKILARI GÖSTER"}
+            </button>
+          </div>
         </Empty>
       ) : itemsErr ? (
         <ErrorBox error={itemsErr} retry={loadItems} />
       ) : null}
-      {tracks && !restricted ? (
+      {viewTracks && (!restricted || learned) ? (
         <TrackList
           tracks={list}
           showAdded
           onPlay={(t) => play(t)}
           onRemove={own ? remove : undefined}
           onMove={own && !sorted && !loadingMore ? move : undefined}
-          emptyText={tracks.length ? "EŞLEŞEN ŞARKI YOK" : "LİSTE BOŞ. ŞARKILARA SAĞ TIKLAYIP 'LİSTEYE EKLE' DİYEBİLİRSİN."}
+          emptyText={viewTracks.length ? "EŞLEŞEN ŞARKI YOK" : "LİSTE BOŞ. ŞARKILARA SAĞ TIKLAYIP 'LİSTEYE EKLE' DİYEBİLİRSİN."}
         />
       ) : null}
       {loadingMore ? <div class="dim pad">DEVAMI YÜKLENİYOR…</div> : null}

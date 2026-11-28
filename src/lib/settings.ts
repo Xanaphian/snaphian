@@ -41,6 +41,10 @@ export interface Settings {
   wheelColor: string;
   /** Çarktan açılan mini oynatıcının tasarımı (1..10) */
   wheelMiniStyle: number;
+  /** çark cihazının boyu (köşelerden tutup büyütme/küçültme), 1 = varsayılan */
+  wheelScale: number;
+  /** çark ana menüsüne sabitlenen çalma listeleri (id) */
+  wheelPins: string[];
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
   motion: boolean;
@@ -89,6 +93,8 @@ export const defaults: Settings = {
   wheelFinish: "alu",
   wheelColor: "gumus",
   wheelMiniStyle: 1,
+  wheelScale: 1,
+  wheelPins: [],
 };
 
 export const settings = createStore<Settings>({ ...defaults });
