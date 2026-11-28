@@ -1,3 +1,8 @@
+import "@fontsource/orbitron/500.css";
+import "@fontsource/orbitron/800.css";
+import "@fontsource/share-tech-mono/400.css";
+import "@fontsource/barlow-condensed/500.css";
+import "@fontsource/barlow-condensed/700.css";
 import { render } from "preact";
 import "@fontsource/vt323/400.css";
 import "@fontsource/ibm-plex-mono/400.css";

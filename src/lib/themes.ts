@@ -3,6 +3,7 @@ import type { Theme } from "./types";
 // Her tema styles.css içinde [data-theme="id"] olarak tanımlı.
 export const THEMES: Theme[] = [
   { id: "ceviz", name: "CEVİZ HI-FI" },
+  { id: "hifi", name: "HI-FI RAF", rack: true },
   { id: "gece", name: "GECE MAVİSİ" },
   { id: "fosfor", name: "FOSFOR" },
   { id: "krom", name: "KROM", light: true },

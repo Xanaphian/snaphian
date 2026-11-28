@@ -103,4 +103,6 @@ export type Theme = {
   animated?: boolean;
   /** piksel kenarlıklı, piksel yazılı tema */
   pixel?: boolean;
+  /** Hi-Fi Raf: rack üniteli tam yerleşim */
+  rack?: boolean;
 };

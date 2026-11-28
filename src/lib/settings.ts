@@ -23,6 +23,8 @@ export interface Settings {
   sideWidth: number;
   /** sol alt kapak düzeni: stack = kapak üstte, altında ad + saat; side = kapak solda, bilgi sağda */
   sideCoverLayout: "stack" | "side";
+  /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
+  hifiTried: boolean;
   motion: boolean;
   lastRoute: string;
   setupDone: boolean;
@@ -59,6 +61,7 @@ export const defaults: Settings = {
   kasetRepeat: "off",
   kasetShuffle: false,
   perf: "normal",
+  hifiTried: false,
 };
 
 export const settings = createStore<Settings>({ ...defaults });
@@ -76,6 +79,11 @@ export async function loadSettings() {
   loaded = true;
   // Uygulamanın eski adı: Spotify'daki cihaz adı da yeni adla görünsün.
   if (settings.get().deviceName === "Dalga") setSetting("deviceName", "Naphian");
+  // 0.6.0: yeni Hi-Fi Raf teması güncellemeden sonra bir kez kendiliğinden açılır.
+  if (!settings.get().hifiTried && settings.get().setupDone) {
+    setSetting("hifiTried", true);
+    setSetting("theme", "hifi");
+  }
 }
 
 /** Ayarı hemen uygula, diske 400 ms sonra toplu yaz. */

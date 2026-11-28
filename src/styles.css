@@ -5704,3 +5704,342 @@ input[type="range"]::-webkit-slider-thumb {
 .lib-tabs { gap: 5px; }
 .topbar, :root.pixel .topbar { position: relative; z-index: 30; }
 :root.pixel .side-lib::before { display: none; }
+
+/* =====================================================================
+   HI-FI RAF: 80'ler müzik seti. Fırçalanmış alüminyum üniteler, vidalar,
+   mavi-yeşil VFD ekranlar, VU ibreleri, CD değiştirici kartlar.
+   ===================================================================== */
+:root[data-theme="hifi"] {
+  --f-ui: "Barlow Condensed", "IBM Plex Mono", sans-serif;
+  --f-vfd: "Share Tech Mono", "VT323", monospace;
+  --f-label: "Orbitron", "Silkscreen", sans-serif;
+  --bg: #0d0d0e;
+  --wood-1: #0d0d0e;
+  --wood-2: #0d0d0e;
+  --panel: #2b2d31;
+  --panel-2: #151618;
+  --panel-3: #34373c;
+  --edge: #0a0a0b;
+  --edge-hi: rgba(255, 255, 255, 0.14);
+  --text: #e3e6e9;
+  --text-dim: #8d949b;
+  --vfd: #5ff5d6;
+  --vfd-dim: #164a3f;
+  --vfd-bg: #06120f;
+  --vfd-glow: rgba(47, 224, 184, 0.55);
+  --accent: #ff9a3c;
+  --accent-ink: #2b1300;
+  --key: #c9cdd2;
+  --key-hi: #e9ebee;
+  --key-text: #1d1f22;
+  --ok: #5ff5d6;
+  --warn: #ff7a5c;
+  --sel: rgba(95, 245, 214, 0.12);
+  --hover: rgba(255, 255, 255, 0.05);
+  --vu-face: #f5e7b8;
+  --vu-ink: #2c2a24;
+  --vu-red: #c11d1d;
+  --radius: 6px;
+  --alu: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px), linear-gradient(180deg, #4a4d52, #2d2f33 38%, #232528);
+  --shadow: inset 0 1px 0 #6a6e74, inset 0 -2px 0 #111, 0 4px 12px #000;
+  color-scheme: dark;
+}
+.sw[data-theme="hifi"] { background: linear-gradient(90deg, #8d9196 0 8px, #2b2d31 8px); --s-v: #5ff5d6; --s-b: #06120f; }
+
+/* ---- yerleşim: tuner ünitesi üstte, tam genişlik ---- */
+.app.rack {
+  grid-template-rows: 52px 168px minmax(0, 1fr) 100px;
+  grid-template-areas:
+    "top top"
+    "tuner tuner"
+    "side main"
+    "deck deck";
+  gap: 10px;
+  padding: 10px;
+  background: #0d0d0e;
+}
+.app.rack.with-right {
+  grid-template-areas:
+    "top top top"
+    "tuner tuner tuner"
+    "side main right"
+    "deck deck deck";
+}
+.app.rack .side-cover { display: none; }
+
+/* ---- üniteler: alüminyum yüz, köşe vidaları ---- */
+:root.rack .panel,
+:root.rack .unit,
+:root.rack .deck,
+:root.rack .side-box,
+:root.rack .right {
+  background: var(--alu);
+  border: 0;
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+}
+:root.rack .main.panel { padding-top: 6px; }
+:root.rack .main.panel::before,
+:root.rack .main.panel::after,
+:root.rack .deck::before,
+:root.rack .deck::after,
+:root.rack .hifi-tuner::before,
+:root.rack .hifi-tuner::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #c9c9c9, #3a3a3a 70%);
+  box-shadow: 0 0 0 2px #151515, inset 0 0 0 1px rgba(0, 0, 0, 0.4);
+  z-index: 3;
+  pointer-events: none;
+}
+:root.rack .main.panel::before { top: 8px; left: 8px; }
+:root.rack .main.panel::after { top: 8px; right: 8px; }
+:root.rack .deck::before,
+:root.rack .hifi-tuner::before { left: 16px; top: 50%; margin-top: -6px; }
+:root.rack .deck::after,
+:root.rack .hifi-tuner::after { right: 16px; top: 50%; margin-top: -6px; }
+:root.rack .topbar { background: transparent; }
+
+/* ---- VFD camı ---- */
+:root.rack .vfd-glass,
+:root.rack .lcd,
+:root.rack .side-lib .side-list {
+  background: var(--vfd-bg);
+  border: 2px solid #000;
+  border-radius: 4px;
+  box-shadow: inset 0 0 26px #000;
+}
+:root.rack .vfd-glass,
+:root.rack .lcd { color: var(--vfd); text-shadow: 0 0 6px var(--vfd-glow), 0 0 14px rgba(26, 166, 136, 0.5); font-family: var(--f-vfd); }
+
+/* ---- tuner ---- */
+.hifi-tuner {
+  grid-area: tuner;
+  position: relative;
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) 320px;
+  gap: 22px;
+  align-items: center;
+  padding: 0 46px;
+  z-index: 2;
+  min-width: 0;
+}
+.ht-art { padding: 0; border: 3px solid #111; border-radius: 2px; background: none; cursor: pointer; line-height: 0; box-shadow: 0 2px 8px #000; }
+.ht-vfd { position: relative; height: 128px; padding: 10px 18px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; overflow: hidden; }
+.ht-top { display: flex; gap: 18px; font-size: 15px; letter-spacing: 3px; opacity: 0.85; }
+.ht-title { font-size: 42px; line-height: 1; letter-spacing: 2px; max-width: calc(100% - 300px); white-space: nowrap; }
+.ht-artist { font-size: 18px; letter-spacing: 3px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 300px); }
+.ht-bottom { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+.ht-time { white-space: nowrap; }
+.ht-seg { flex: 1; display: flex; gap: 2px; max-width: 520px; }
+.ht-seg i { flex: 1; height: 8px; background: var(--vfd-dim); }
+.ht-seg i.on { background: var(--vfd); box-shadow: 0 0 5px var(--vfd-glow); }
+.ht-stereo { letter-spacing: 2px; opacity: 0.8; }
+.ht-spec { position: absolute; right: 18px; top: 16px; width: 270px; height: 56px; }
+.ht-amp { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ht-brand { font: 800 14px var(--f-label); letter-spacing: 6px; color: #eef0f2; text-shadow: 0 1px 0 #000; }
+.ht-brand small { display: block; font-weight: 500; font-size: 9px; letter-spacing: 3px; color: #8d949b; margin-top: 3px; }
+.ht-vu { height: 100px !important; width: 100% !important; border: 3px solid #111; border-radius: 4px; }
+
+/* ---- yazı ---- */
+:root.rack body { font-family: var(--f-ui); font-size: 15px; }
+:root.rack h1,
+:root.rack .page-title,
+:root.rack .col-title { font-family: var(--f-ui); font-weight: 700; letter-spacing: 0.5px; text-transform: none; }
+:root.rack .shelf-head h2,
+:root.rack .scard-head,
+:root.rack .rp-card h3,
+:root.rack .lib-title,
+:root.rack .col-kind,
+:root.rack .tl-head {
+  font-family: var(--f-label) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  letter-spacing: 4px !important;
+  text-transform: uppercase !important;
+  color: var(--text-dim) !important;
+}
+:root.rack .shelf-head .link { font-family: var(--f-label); font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: var(--vfd); }
+
+/* ---- sol: PROGRAM MEMORY ---- */
+:root.rack .side-lib { padding: 12px 12px 10px; }
+:root.rack .side-lib .side-list { padding: 6px; counter-reset: prog; }
+:root.rack .lrow {
+  counter-increment: prog;
+  border-radius: 2px;
+  border-bottom: 1px dashed rgba(95, 245, 214, 0.14);
+  gap: 8px;
+}
+:root.rack .lrow::before {
+  content: "P" counter(prog, decimal-leading-zero);
+  font: 14px var(--f-vfd);
+  color: var(--vfd);
+  opacity: 0.6;
+  width: 26px;
+  flex: none;
+  text-shadow: 0 0 6px var(--vfd-glow);
+}
+:root.rack .lrow .cover,
+:root.rack .lrow .lcover { width: 38px !important; height: 38px !important; border-radius: 2px; box-shadow: 0 0 0 1px #000, 0 0 0 3px #2a2c30; flex: none; }
+:root.rack .lrow-name { font: 16px var(--f-vfd); color: var(--vfd); text-shadow: 0 0 6px var(--vfd-glow); letter-spacing: 1px; text-transform: uppercase; }
+:root.rack .lrow-sub { font-family: var(--f-vfd); color: #3fae98; font-size: 12px; }
+:root.rack .lrow:hover { background: rgba(95, 245, 214, 0.06); }
+:root.rack .lrow.on { background: rgba(95, 245, 214, 0.14); }
+:root.rack .lrow.on::before { opacity: 1; }
+:root.rack .lib-search { background: #111214; border: 1px solid #000; box-shadow: inset 0 1px 3px #000; }
+:root.rack .lib-tab,
+:root.rack .lib-tool,
+:root.rack .btn,
+:root.rack .chip,
+:root.rack .home-chips button,
+:root.rack .tabs .tab,
+:root.rack .seg button {
+  background: linear-gradient(#e9ebee, #b9bdc2);
+  color: #1d1f22;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: inset 0 -3px 0 #8a8e93, 0 2px 0 #0a0a0a;
+  font-family: var(--f-label);
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+:root.rack .lib-tab { font-size: 8px; letter-spacing: 1px; padding-left: 2px; padding-right: 2px; }
+:root.rack .lib-tab.on,
+:root.rack .btn.primary,
+:root.rack .home-chips button.on,
+:root.rack .tabs .tab.on,
+:root.rack .chip.on,
+:root.rack .seg button.on {
+  background: linear-gradient(#ffb066, #e0731a);
+  color: #2b1300;
+  box-shadow: inset 0 -3px 0 #9a4300, 0 2px 0 #0a0a0a, 0 0 12px rgba(255, 140, 40, 0.35);
+}
+:root.rack .btn:active,
+:root.rack .lib-tab:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 #8a8e93; }
+
+/* ---- kartlar: CD değiştirici yuvaları ---- */
+:root.rack .grid { counter-reset: disc; gap: 14px; }
+:root.rack .card {
+  counter-increment: disc;
+  background: #151618;
+  border: 2px solid #050505;
+  border-radius: 4px;
+  padding: 8px 8px 10px;
+  box-shadow: inset 0 2px 6px #000;
+}
+:root.rack .card:hover { background: #1b1c1f; box-shadow: inset 0 2px 6px #000, 0 0 0 1px rgba(95, 245, 214, 0.35); }
+:root.rack .card-art .cover { border-radius: 2px !important; box-shadow: 0 0 0 1px #000, 0 0 0 4px #2a2c30, 0 0 0 5px #000; }
+:root.rack .card-art .cover.round { border-radius: 50% !important; }
+:root.rack .card { display: flex; flex-direction: column; }
+:root.rack .card-art { order: 0; }
+:root.rack .card::before {
+  order: 1;
+  content: "DISC " counter(disc, decimal-leading-zero);
+  display: block;
+  margin: 12px 0 2px;
+  font: 12px var(--f-vfd);
+  color: var(--vfd);
+  text-shadow: 0 0 6px var(--vfd-glow);
+  background: radial-gradient(circle at calc(100% - 4px) 50%, #3d5 0 3px, transparent 4px);
+}
+:root.rack .card-title { order: 2; font-weight: 700; font-size: 16px; color: #e9ecef; }
+:root.rack .card-sub { order: 3; }
+:root.rack .card-sub { color: var(--text-dim); font-size: 13px; }
+:root.rack .card-play { background: linear-gradient(#ffb066, #e0731a); color: #2b1300; border-radius: 3px; }
+:root.rack .quick { background: #151618; border: 2px solid #050505; border-radius: 4px; box-shadow: inset 0 2px 6px #000; }
+:root.rack .quick:hover { box-shadow: inset 0 2px 6px #000, 0 0 0 1px rgba(95, 245, 214, 0.35); }
+:root.rack .quick span,
+:root.rack .quick .quick-name { font: 15px var(--f-vfd); color: var(--vfd); text-transform: uppercase; text-shadow: 0 0 6px var(--vfd-glow); }
+
+/* ---- şarkı listeleri: VFD satırları ---- */
+:root.rack .tl-row { border-radius: 2px; }
+:root.rack .tl-row .c-num { font-family: var(--f-vfd); color: var(--vfd); opacity: 0.7; }
+:root.rack .tl-row.now { background: rgba(95, 245, 214, 0.1); }
+:root.rack .tl-row.now .t-name { color: var(--vfd); text-shadow: 0 0 6px var(--vfd-glow); }
+:root.rack .tl-row .c-dur { font-family: var(--f-vfd); color: #3fae98; }
+:root.rack .tl-row:hover { background: rgba(255, 255, 255, 0.05); }
+
+/* ---- ayar kartları, sağ panel, açılır pencereler ---- */
+:root.rack .scard,
+:root.rack .rp-card,
+:root.rack .modal,
+:root.rack .qset,
+:root.rack .ctx-menu,
+:root.rack .palette {
+  background: var(--alu);
+  border: 1px solid #000;
+  box-shadow: var(--shadow);
+}
+:root.rack .rp-card { background: #1b1c1f; box-shadow: inset 0 2px 6px #000; border: 2px solid #050505; }
+:root.rack .input,
+:root.rack input[type="text"],
+:root.rack input[type="search"],
+:root.rack .search-pill { background: #111214; border: 1px solid #000; box-shadow: inset 0 1px 3px #000; color: var(--text); }
+:root.rack .search-pill { border-radius: 4px; }
+
+/* ---- alt: kaset deck ---- */
+:root.rack .deck { padding: 0 46px; }
+:root.rack .transport .tbtn {
+  width: 58px;
+  height: 42px;
+  border-radius: 3px;
+  background: linear-gradient(#e9ebee, #b9bdc2);
+  color: #222;
+  border: 0;
+  box-shadow: inset 0 -4px 0 #888, 0 3px 0 #111;
+}
+:root.rack .transport .tbtn.on { color: #d7650c; }
+:root.rack .transport .tbtn:active { transform: translateY(3px); box-shadow: inset 0 -1px 0 #888; }
+:root.rack .play-btn {
+  width: 84px !important;
+  height: 46px !important;
+  border-radius: 3px !important;
+  background: linear-gradient(#ffb066, #d7650c) !important;
+  color: #2b1300 !important;
+  border: 0 !important;
+  box-shadow: inset 0 -4px 0 #9a4300, 0 3px 0 #111, 0 0 18px rgba(255, 140, 40, 0.45) !important;
+}
+:root.rack .seek-bar::before { background: repeating-linear-gradient(90deg, var(--vfd-dim) 0 6px, transparent 6px 8px); height: 8px; border-radius: 0; }
+:root.rack .seek-fill { background: repeating-linear-gradient(90deg, var(--vfd) 0 6px, transparent 6px 8px); height: 8px; border-radius: 0; box-shadow: 0 0 6px var(--vfd-glow); }
+:root.rack .seek-time,
+:root.rack .deck .lcd { font-family: var(--f-vfd); color: var(--vfd); text-shadow: 0 0 6px var(--vfd-glow); }
+:root.rack .deck-tools .tbtn,
+:root.rack .deck-right .volume .icon-btn,
+:root.rack .deck-now .like {
+  background: linear-gradient(#3a3d42, #25272a);
+  color: #cfd3d6;
+  border: 1px solid #000;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 #555;
+}
+:root.rack .deck-tools .tbtn.on { color: var(--vfd); text-shadow: 0 0 6px var(--vfd-glow); }
+:root.rack .stair-vol i { background: var(--vfd-dim); border-radius: 0; }
+:root.rack .stair-vol i.on { background: var(--vfd); box-shadow: 0 0 5px var(--vfd-glow); }
+:root.rack .dev-tag { font-family: var(--f-label); font-size: 9px; letter-spacing: 2px; color: var(--vfd); border-color: var(--vfd-dim); }
+:root.rack .deck-title { font-weight: 700; font-size: 17px; }
+
+/* ---- kaydırma çubuğu ---- */
+:root.rack ::-webkit-scrollbar { width: 10px; height: 10px; }
+:root.rack ::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #9ba0a6, #5d6167); border-radius: 2px; border: 2px solid #1b1c1f; }
+:root.rack ::-webkit-scrollbar-track { background: #151618; }
+
+/* dar pencerede tuner sadeleşir */
+@media (max-width: 1150px) {
+  .hifi-tuner { grid-template-columns: 110px minmax(0, 1fr); }
+  .hifi-tuner .ht-amp { display: none; }
+  .ht-art .cover { width: 110px !important; height: 110px !important; }
+}
+@media (max-height: 760px) {
+  .app.rack { grid-template-rows: 52px 120px minmax(0, 1fr) 100px; }
+  .hifi-tuner { grid-template-columns: 90px minmax(0, 1fr) 260px; }
+  .ht-art .cover { width: 90px !important; height: 90px !important; }
+  .ht-vfd { height: 96px; }
+  .ht-title { font-size: 30px; }
+  .ht-top { display: none; }
+  .ht-vu { height: 76px !important; }
+}

@@ -1,3 +1,4 @@
+import { HifiTuner } from "./components/HifiTuner";
 import { startAutoUpdate } from "./lib/updater";
 import { ProfilePage } from "./pages/Profile";
 import { useEffect, useState } from "preact/hooks";
@@ -232,6 +233,7 @@ export function App() {
     document.documentElement.dataset.theme = theme.id;
     document.documentElement.classList.toggle("light", !!theme.light);
     document.documentElement.classList.toggle("pixel", !!theme.pixel);
+    document.documentElement.classList.toggle("rack", !!theme.rack);
     document.documentElement.classList.toggle("crt", st.crt);
     document.documentElement.classList.toggle("no-motion", !st.motion || st.perf === "eco");
     document.documentElement.classList.toggle("eco", st.perf === "eco");
@@ -284,7 +286,7 @@ export function App() {
   }
 
   return (
-    <div class={`app ${st.panel ? "with-right" : ""} ${sideW ? "wide-side" : ""}`} style={sideW ? { "--side-w": `${sideW}px` } : undefined}>
+    <div class={`app ${theme.rack ? "rack" : ""} ${st.panel ? "with-right" : ""} ${sideW ? "wide-side" : ""}`} style={sideW ? { "--side-w": `${sideW}px` } : undefined}>
       {theme.animated && st.perf !== "eco" ? <WaveBackground /> : null}
       {theme.pixel && st.perf !== "eco" && st.motion ? (
         <>
@@ -295,6 +297,7 @@ export function App() {
       <NowUriBridge />
       <Sidebar />
       <TopBar />
+      {theme.rack ? <HifiTuner /> : null}
       <main class="main panel">
         <div class="main-scroll" key={route.page === "search" ? "search" : routeKey(route)}>
           <div class="page-anim">
