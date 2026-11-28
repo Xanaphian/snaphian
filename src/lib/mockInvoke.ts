@@ -18,7 +18,10 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
     case "apo_status":
       return { supported: true, installed: false, config_dir: null, download_page: "https://sourceforge.net/projects/equalizerapo/" };
     case "apo_apply":
+    case "apo_install":
       return null;
+    case "apo_take_pending":
+      return false;
     case "soloist_status":
       return {
         supported: true,
