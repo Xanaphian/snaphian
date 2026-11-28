@@ -9,8 +9,11 @@ import { WindowControls, openFxMenu, fxLabel } from "../components/Layout";
 import { InfoLcd } from "../components/InfoLcd";
 import { enterMini } from "../lib/window";
 import { WheelVolume } from "./WheelVolume";
-import { skinVars } from "../lib/wheelSkin";
-import { isTauri } from "../lib/tauri";
+import { JamMiniView, PlMiniView } from "./WheelMini";
+import { skinRackVars, skinVars } from "../lib/wheelSkin";
+import { WingShape } from "./WheelWing";
+import { dragWindow, startClickThrough } from "../lib/clickThrough";
+import { isTauri, openUrl } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
 
 /** Önizleme: ?np=1..10 ile şimdi çalıyor düzeni */
@@ -18,7 +21,10 @@ import { NOW_FULL, NowVariant } from "./WheelNow";
 const NP = Number(new URLSearchParams(location.search).get("np") || 3);
 /** Bu kadar süre hiçbir tuşa basılmazsa şimdi çalıyor ekranı gelir. */
 const IDLE_MS = 7000;
-/** Ses kontrolü önizlemesi (?vol=1..5). */
+/** Kapalı pencere tasarımı önizlemesi (?mini=1..10). */
+const MINI = Number(new URLSearchParams(location.search).get("mini") || 0);
+const SHAPE = Number(new URLSearchParams(location.search).get("shape") || 29);
+/** Ses kontrolü önizlemesi (?vol=1..10). */
 const VOL = Number(new URLSearchParams(location.search).get("vol") || 5);
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
@@ -36,6 +42,7 @@ import {
   playSpotify,
   positionNow,
   prev,
+  seek,
   setLiked,
   setSpotifyUpcoming,
   setVolume,
@@ -146,6 +153,18 @@ export function WheelView() {
     setJamOpen(v);
     saveOpen("wheel.jam", v);
   };
+  // Spotify, Jam için açık bir API vermiyor: Jam'i Spotify'ın kendisi başlatır. Biz çalan
+  // şarkıyı Spotify'da açıp yolu gösteriyoruz; davet için de şarkının bağlantısını kopyalıyoruz.
+  const startJam = () => {
+    const uri = now.source === "spotify" ? now.item?.uri : undefined;
+    openUrl(uri ? openLink(uri) : "https://open.spotify.com/");
+    toast("SPOTIFY'DA: CİHAZ MENÜSÜ → JAM BAŞLAT", "ok");
+  };
+  const copyInvite = () => {
+    const uri = now.source === "spotify" ? now.item?.uri : undefined;
+    if (!uri) return toast("ÖNCE SPOTIFY'DAN BİR ŞARKI ÇAL", "info");
+    navigator.clipboard.writeText(openLink(uri)).then(() => toast("BAĞLANTI KOPYALANDI", "ok"));
+  };
 
   useEffect(() => {
     if (!lib.loaded) loadLibrary();
@@ -157,7 +176,10 @@ export function WheelView() {
         .then(({ getCurrentWindow }) => getCurrentWindow().setShadow(on))
         .catch(() => {});
     shadow(false);
+    // Boş (saydam) yere tıklayınca tıklama arkadaki pencereye geçsin
+    const stopThrough = startClickThrough();
     return () => {
+      stopThrough();
       document.documentElement.classList.remove("wheel-mode");
       shadow(true);
     };
@@ -515,6 +537,13 @@ export function WheelView() {
 
   const wheelRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ last: number; acc: number; moved: boolean; zone: string | null } | null>(null);
+  // ⏮/⏭ basılı tutulunca şarkıda geri/ileri sar (kısa basış yine önceki/sonraki şarkı)
+  const hold = useRef<{ t?: number; iv?: number; n: number }>({ n: 0 });
+  const stopHold = () => {
+    clearTimeout(hold.current.t);
+    clearInterval(hold.current.iv);
+    hold.current = { n: 0 };
+  };
   const angAt = (e: PointerEvent) => {
     const r = wheelRef.current!.getBoundingClientRect();
     return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
@@ -524,6 +553,26 @@ export function WheelView() {
     if (t.closest(".wh-center")) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     drag.current = { last: angAt(e), acc: 0, moved: false, zone: (t.closest(".wh-z") as HTMLElement | null)?.dataset.z ?? null };
+    const z = drag.current.zone;
+    if (z === "prev" || z === "next") {
+      const dir = z === "next" ? 1 : -1;
+      stopHold();
+      hold.current.t = window.setTimeout(() => {
+        const d = drag.current;
+        if (!d || d.zone !== z) return;
+        d.moved = true; // bırakınca şarkı değiştirme
+        setPress(z);
+        const tick = () => {
+          const h = hold.current;
+          h.n++;
+          // basılı kaldıkça hızlanır: 2 sn, sonra 5 sn, sonra 10 sn adım
+          const step = h.n < 6 ? 2000 : h.n < 14 ? 5000 : 10000;
+          seek(positionNow() + dir * step);
+        };
+        tick();
+        hold.current.iv = window.setInterval(tick, 220);
+      }, 380);
+    }
   };
   const onMove = (e: PointerEvent) => {
     const d = drag.current;
@@ -536,6 +585,7 @@ export function WheelView() {
     d.acc += delta;
     setAngle((x) => x + delta);
     while (Math.abs(d.acc) >= STEP_DEG) {
+      if (!hold.current.iv) clearTimeout(hold.current.t);
       d.moved = true;
       const dir = Math.sign(d.acc);
       d.acc -= dir * STEP_DEG;
@@ -545,6 +595,8 @@ export function WheelView() {
   const onUp = (e: PointerEvent) => {
     const d = drag.current;
     drag.current = null;
+    if (hold.current.iv) setPress(null);
+    stopHold();
     const zone = d?.zone;
     if (!d || d.moved || !zone) return;
     e.preventDefault();
@@ -665,7 +717,7 @@ export function WheelView() {
   }));
 
   return (
-    <div class="wheel-app">
+    <div class={`wheel-app ${skin.finish !== "plain" ? "skinned" : ""}`} style={skinRackVars(skin.finish, skin.color)}>
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-brand" data-tauri-drag-region>
           NAPHIAN <small data-tauri-drag-region>ÇARK · DENEYSEL</small>
@@ -685,16 +737,16 @@ export function WheelView() {
       <div class="wh-stage">
         <div class="wh-rig">
           {/* PL: küçük pencere, tıklayınca sola açılır */}
-          <aside class={`wh-wing w-l ${plOpen ? "open" : ""}`}>
+          <aside class={`wh-wing w-l ${plOpen ? "open" : SHAPE ? "ws-on" : ""}`}>
             {plOpen ? (
               <div class="wh-full">
-                <div class="wh-wing-head">
-                  <span class="wh-tag">PL</span>
-                  <span class="wh-wing-title">Çalma listeleri</span>
-                  <button class="wh-fold" onClick={() => togglePl(false)} title="Küçült">
+                <button class="wh-wing-head wh-closer" onClick={() => togglePl(false)} title="Kapat">
+                  <span class="wh-wing-name">Playlists</span>
+                  <span class="wh-wing-title">{lib.playlists.length} liste</span>
+                  <span class="wh-closer-ic">
                     <Icon name="forward" size={14} />
-                  </button>
-                </div>
+                  </span>
+                </button>
                 <div class="wh-wing-scroll">
                   <button class={`wh-pl ${activePl === "liked" ? "on" : ""}`} onClick={openLiked}>
                     <span class="wh-pl-heart">
@@ -727,6 +779,14 @@ export function WheelView() {
                   ))}
                 </div>
               </div>
+            ) : SHAPE ? (
+              <WingShape v={SHAPE} side="l" onOpen={() => togglePl(true)} d={{ cover: bestImage(lib.playlists[0]?.images, 128), sub: `${lib.playlists.length} liste`, count: lib.playlists.length }} />
+            ) : MINI ? (
+              <PlMiniView
+                v={MINI}
+                onOpen={() => togglePl(true)}
+                d={{ covers: lib.playlists.slice(0, 4).map((p) => bestImage(p.images, 128)), names: lib.playlists.slice(0, 4).map((p) => p.name), count: lib.playlists.length, tapes: tapes.tapes.length }}
+              />
             ) : (
               <button class="wh-mini" onClick={() => togglePl(true)} title="Çalma listelerini aç">
                 <span class="wh-mini-head">
@@ -744,7 +804,12 @@ export function WheelView() {
           </aside>
 
           {/* Cihaz */}
-          <div class={`wh-device ${skin.finish !== "plain" ? `skin sk-${skin.finish}` : ""}`} style={skinVars(skin.finish, skin.color)}>
+          <div
+            class={`wh-device ${skin.finish !== "plain" ? `skin sk-${skin.finish}` : ""}`}
+            style={skinVars(skin.finish, skin.color)}
+            onPointerDown={(e) => (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("wh-grab")) && dragWindow(e)}
+          >
+            <span class="wh-grab" title="Tutup sürükle: pencereyi taşı" />
             <span class="wh-led" title={now.playing ? "Çalıyor" : "Duraklatıldı"} data-on={now.playing ? "1" : "0"} />
             <div class={`wh-screen ${special && screen.kind === "now" && NOW_FULL.has(NP) ? "np-full" : ""}`}>
               <form
@@ -848,18 +913,33 @@ export function WheelView() {
           </div>
 
           {/* JAM · VS: küçük pencere, tıklayınca sağa açılır */}
-          <aside class={`wh-wing w-r ${jamOpen ? "open" : ""}`}>
+          <aside class={`wh-wing w-r ${jamOpen ? "open" : SHAPE ? "ws-on" : ""}`}>
             {jamOpen ? (
               <div class="wh-full">
-                <div class="wh-wing-head">
-                  <button class="wh-fold" onClick={() => toggleJam(false)} title="Küçült">
+                <button class="wh-wing-head wh-closer" onClick={() => toggleJam(false)} title="Kapat">
+                  <span class="wh-closer-ic">
                     <Icon name="back" size={14} />
-                  </button>
-                  <span class="wh-tag">JAM</span>
+                  </span>
+                  <span class={`wh-onair ${now.playing ? "on" : ""}`} />
+                  <span class="wh-wing-name">On Air</span>
                   <span class="wh-wing-title">Şimdi çalıyor</span>
-                  <span class="wh-tag vs">VS</span>
-                </div>
+                </button>
                 <JamNow onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} />
+                <div class="wj-jam">
+                  <span class="wj-jam-ic">
+                    <Icon name="mic" size={14} />
+                  </span>
+                  <span class="wj-jam-t">
+                    <b>Jam başlat</b>
+                    <small>Arkadaşlarınla aynı anda dinle</small>
+                  </span>
+                  <button class="wj-jam-b" onClick={startJam} title="Spotify'da aç: Jam, Spotify'ın cihaz menüsünden başlar">
+                    Başlat
+                  </button>
+                  <button class="wj-jam-b ghost" onClick={copyInvite} title="Çalan şarkının bağlantısını kopyala">
+                    <Icon name="external" size={13} />
+                  </button>
+                </div>
                 <div class="wj-next-h">
                   Sırada <span class="dim">· basılı tut, sürükle</span>
                 </div>
@@ -884,6 +964,10 @@ export function WheelView() {
                   </div>
                 </div>
               </div>
+            ) : SHAPE ? (
+              <WingShape v={SHAPE} side="r" onOpen={() => toggleJam(true)} d={{ cover: now.item?.cover, sub: now.item?.name ?? "—" }} />
+            ) : MINI ? (
+              <JamMiniView v={MINI} onOpen={() => toggleJam(true)} d={{ next: jamItems.slice(0, 3).map((q) => q.name) }} />
             ) : (
               <button class="wh-mini" onClick={() => toggleJam(true)} title="Çalan şarkı ve sırayı aç">
                 <span class="wh-mini-head">
@@ -907,6 +991,9 @@ function LyricsScreen() {
   const now = useNow();
   const [lyr, setLyr] = useState<Lyrics | null | undefined>(undefined);
   const [idx, setIdx] = useState(-1);
+  const box = useRef<HTMLDivElement>(null);
+  // kullanıcı kaydırdıysa bir süre otomatik kaydırmayı bırak
+  const userAt = useRef(0);
   useEffect(() => {
     setLyr(undefined);
     if (!now.item) return;
@@ -918,23 +1005,48 @@ function LyricsScreen() {
   }, [now.item?.uri, now.item?.name]);
   useEffect(() => {
     if (!lyr?.synced) return;
-    const t = setInterval(() => setIdx(lineIndex(lyr.synced!, positionNow())), 250);
+    const t = setInterval(() => setIdx(lineIndex(lyr.synced!, positionNow())), 200);
     return () => clearInterval(t);
   }, [lyr]);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || idx < 0 || Date.now() - userAt.current < 3500) return;
+    const line = el.children[idx + 1] as HTMLElement | undefined; // ilk çocuk boşluk
+    if (line) el.scrollTo({ top: line.offsetTop - el.clientHeight / 2 + line.offsetHeight / 2, behavior: "smooth" });
+  }, [idx]);
   if (!now.item) return <div class="wl-note">Bir şey çalmıyor.</div>;
   const lines = lyr?.synced;
-  return (
+  const touched = () => (userAt.current = Date.now());
+  return lines?.length ? (
+    <div
+      class="wly wly-scroll"
+      ref={box}
+      onWheel={touched}
+      onPointerDown={touched}
+    >
+      <span class="wly-pad" />
+      {lines.map((l, i) => (
+        <button
+          key={i}
+          class={`wly-l ${i === idx ? "cur" : i < idx ? "past" : ""}`}
+          onClick={() => {
+            userAt.current = 0;
+            seek(l.ms);
+            setIdx(i);
+          }}
+          title="Buraya atla"
+        >
+          {l.text || "♪"}
+        </button>
+      ))}
+      <span class="wly-pad" />
+    </div>
+  ) : (
     <div class="wly">
       {lyr === undefined ? (
         <span class="dim">Sözler aranıyor…</span>
       ) : lyr?.instrumental ? (
         <span class="dim">♪ Enstrümantal ♪</span>
-      ) : lines?.length ? (
-        [-2, -1, 0, 1, 2].map((d) => (
-          <span key={d} class={`wly-l ${d === 0 ? "cur" : ""}`}>
-            {idx + d >= 0 ? lines[idx + d]?.text || (d === 0 ? "♪" : "") : d === 0 ? "♪" : ""}
-          </span>
-        ))
       ) : lyr?.plain ? (
         <div class="wly-plain">{lyr.plain}</div>
       ) : (

@@ -1,6 +1,6 @@
 // Çark cihaz kaplamaları: fırçalanmış metal ve parlak cila, her biri birçok renkte.
 // Renkten gövde, çark, orta tuş ve yazı tonları türetilir (CSS değişkeni olarak).
-import { luma, mix } from "./rackPalette";
+import { deriveRack, luma, mix } from "./rackPalette";
 
 export type WheelFinish = "plain" | "alu" | "gloss";
 
@@ -10,19 +10,20 @@ export const WHEEL_FINISHES: { id: WheelFinish; name: string }[] = [
   { id: "plain", name: "Sade (paletten)" },
 ];
 
-export const WHEEL_COLORS: { id: string; name: string; hex: string }[] = [
-  { id: "gumus", name: "Gümüş", hex: "#cfd2d6" },
-  { id: "grafit", name: "Uzay grisi", hex: "#5f636a" },
-  { id: "siyah", name: "Siyah", hex: "#141518" },
-  { id: "beyaz", name: "Beyaz", hex: "#eeede9" },
-  { id: "altin", name: "Altın", hex: "#d9c391" },
-  { id: "gul", name: "Gül altın", hex: "#e2b4a5" },
-  { id: "mavi", name: "Mavi", hex: "#3f73ad" },
-  { id: "lacivert", name: "Gece mavisi", hex: "#1f2d4d" },
-  { id: "kirmizi", name: "Kırmızı", hex: "#b4262e" },
-  { id: "yesil", name: "Yeşil", hex: "#3f7d57" },
-  { id: "mor", name: "Mor", hex: "#6b4da0" },
-  { id: "turuncu", name: "Turuncu", hex: "#e2772d" },
+/** hex: gövde, vfd: ekran yazısı, acc: vurgu (ses düğmesi çizgisi, seçili tuşlar) */
+export const WHEEL_COLORS: { id: string; name: string; hex: string; vfd: string; acc: string }[] = [
+  { id: "gumus", name: "Gümüş", hex: "#cfd2d6", vfd: "#d6e6ff", acc: "#ff7a2f" },
+  { id: "grafit", name: "Uzay grisi", hex: "#5f636a", vfd: "#e8ebef", acc: "#ff7a2f" },
+  { id: "siyah", name: "Siyah", hex: "#141518", vfd: "#f0f0f0", acc: "#ff5a4f" },
+  { id: "beyaz", name: "Beyaz", hex: "#eeede9", vfd: "#d4e4ff", acc: "#3d7bff" },
+  { id: "altin", name: "Altın", hex: "#d9c391", vfd: "#ffe2a0", acc: "#d39a35" },
+  { id: "gul", name: "Gül altın", hex: "#e2b4a5", vfd: "#ffd3c6", acc: "#e0705a" },
+  { id: "mavi", name: "Mavi", hex: "#3f73ad", vfd: "#bfe0ff", acc: "#ff8a3d" },
+  { id: "lacivert", name: "Gece mavisi", hex: "#1f2d4d", vfd: "#a9c8ff", acc: "#5d8dff" },
+  { id: "kirmizi", name: "Kırmızı", hex: "#b4262e", vfd: "#ffc9c4", acc: "#ff5a5f" },
+  { id: "yesil", name: "Yeşil", hex: "#3f7d57", vfd: "#c3f2d4", acc: "#5fd38b" },
+  { id: "mor", name: "Mor", hex: "#6b4da0", vfd: "#dccbff", acc: "#b48cff" },
+  { id: "turuncu", name: "Turuncu", hex: "#e2772d", vfd: "#ffdcbc", acc: "#ff8a3d" },
 ];
 
 const W = "#ffffff",
@@ -57,4 +58,18 @@ export function skinVars(finish: WheelFinish, colorId: string): Record<string, s
 export function swatchBg(finish: WheelFinish, hex: string): string {
   if (finish === "gloss") return `linear-gradient(150deg, rgba(255,255,255,.35) 0 30%, transparent 31%), linear-gradient(180deg, ${mix(hex, W, 0.1)}, ${mix(hex, K, 0.45)})`;
   return `linear-gradient(180deg, ${mix(hex, W, 0.45)}, ${hex} 45%, ${mix(hex, K, 0.16)})`;
+}
+
+/** Kaplama açıkken çarkın bütün renkleri (ekran, yan pencereler, vurgu) kaplamadan gelir;
+ *  temada seçilen raf paleti çarkı etkilemez. "Sade" seçiliyse boş döner, palet geçerli olur. */
+export function skinRackVars(finish: WheelFinish, colorId: string): Record<string, string> {
+  if (finish === "plain") return {};
+  const c = WHEEL_COLORS.find((x) => x.id === colorId) ?? WHEEL_COLORS[0];
+  const v = deriveRack({ face: c.hex, vfd: c.vfd, acc: c.acc, key: mix(c.hex, W, 0.55) });
+  // ekranın zemini: gövde renginden bir iz taşıyan koyu cam
+  v["vfd-bg"] = mix(mix(c.hex, c.vfd, 0.25), K, 0.9);
+  v.bg = mix(c.hex, K, 0.8);
+  const o: Record<string, string> = {};
+  for (const [k, val] of Object.entries(v)) o["--" + k] = val;
+  return o;
 }
