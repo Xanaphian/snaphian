@@ -10,7 +10,7 @@ import { go, openMenu, toast, toastError, ui } from "../lib/ui";
 import { player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue } from "../lib/player";
 import { useStore } from "../lib/store";
 import { isOwn, library, loadLibrary } from "../lib/library";
-import { cachedTracks, isPlayingContext, learnFromQueue, waitForContext, type Learned } from "../lib/contextTracks";
+import { cachedTracks, isPlayingContext, learnFromQueue, silentLearn, waitForContext, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
 
@@ -185,7 +185,19 @@ export function PlaylistPage({ id }: { id: string }) {
   const itemsSt = (itemsErr as { status?: number } | null)?.status;
   const restricted = itemsSt === 403 || itemsSt === 404;
   useEffect(() => {
-    setLearned(restricted && pl ? cachedTracks(pl.uri) : null);
+    if (!restricted || !pl) return setLearned(null);
+    const c = cachedTracks(pl.uri);
+    setLearned(c);
+    if (c) return;
+    // Saklı liste yoksa düğme beklemeden arka planda oku (ses kısık, çalan şarkıya geri döner).
+    let live = true;
+    setLearning(true);
+    silentLearn(pl.uri)
+      .then((l) => live && l && setLearned(l))
+      .finally(() => live && setLearning(false));
+    return () => {
+      live = false;
+    };
   }, [pl?.uri, restricted]);
   useEffect(() => {
     if (!pl || !restricted || ctxUri !== pl.uri) return;
@@ -200,9 +212,11 @@ export function PlaylistPage({ id }: { id: string }) {
     if (!pl || learning) return;
     setLearning(true);
     try {
-      if (!isPlayingContext(pl.uri)) await playSpotify({ contextUri: pl.uri });
-      const ok = await waitForContext(pl.uri);
-      const l = ok ? await learnFromQueue(pl.uri) : null;
+      let l = await silentLearn(pl.uri);
+      if (!l) {
+        if (!isPlayingContext(pl.uri)) await playSpotify({ contextUri: pl.uri });
+        l = (await waitForContext(pl.uri)) ? await learnFromQueue(pl.uri) : null;
+      }
       if (l) {
         setLearned(l);
         if (l.shuffled) toast("KARIŞIK ÇALMA AÇIK: SIRA LİSTENİN GERÇEK SIRASI DEĞİL", "info");
