@@ -8661,12 +8661,13 @@ html.wheel-mode .ctx-menu {
   --wlabel: var(--sk-wlabel);
   color: var(--sk-ink);
   background: var(--dv-brush), linear-gradient(180deg, var(--sk-hi), var(--sk) 40%, var(--sk-lo));
+  background-blend-mode: var(--sk-brush-mode, normal);
   box-shadow: 0 0 0 1px var(--sk-edge), var(--dv-drop);
 }
 :root .wheel-app .sk-alu .wh-wheel {
   background:
     repeating-conic-gradient(rgba(255, 255, 255, 0.08) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg),
-    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--sk-wheel), white 65%), var(--sk-wheel) 70%, color-mix(in srgb, var(--sk-wheel), black 7%));
+    radial-gradient(circle at 50% 38%, var(--sk-wheel-hi, color-mix(in srgb, var(--sk-wheel), white 65%)), var(--sk-wheel) 70%, color-mix(in srgb, var(--sk-wheel), black 7%));
 }
 :root .wheel-app .sk-alu .wh-center {
   background: conic-gradient(var(--sk-c2), var(--sk-c1) 12%, var(--sk-c3) 25%, var(--sk-c1) 38%, var(--sk-c2) 50%, var(--sk-c1) 62%, var(--sk-c3) 75%, var(--sk-c1) 88%, var(--sk-c2));
@@ -9915,6 +9916,7 @@ html.wheel-mode .ctx-menu {
 /* Çark: yan pencereler ve tutamaklar cihazla aynı malzeme (renk, fırça izi ya da cila) */
 :root .wheel-app.fin-alu .wh-rig .wh-wing.open {
   background: var(--dv-brush), linear-gradient(180deg, var(--sk-hi), var(--sk) 40%, var(--sk-lo));
+  background-blend-mode: var(--sk-brush-mode, normal);
   border: 0;
   box-shadow: 0 0 0 1px var(--sk-edge), 0 8px 16px rgba(0, 0, 0, 0.32), 0 2px 5px rgba(0, 0, 0, 0.2), inset 0 1px 0 color-mix(in srgb, white 45%, transparent);
 }
@@ -9931,9 +9933,11 @@ html.wheel-mode .ctx-menu {
 :root .wheel-app.skinned .wh-rig .wh-wing-head.wh-closer:hover { background: color-mix(in srgb, var(--sk-ink) 8%, transparent); }
 :root .wheel-app.fin-alu .ws-l .ws-d {
   background: var(--dv-brush), linear-gradient(180deg, color-mix(in srgb, white 18%, transparent), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.1)), linear-gradient(90deg, var(--sk-lo), var(--sk-hi) 46%, var(--sk) 62%, var(--sk-lo));
+  background-blend-mode: var(--sk-brush-mode, normal);
 }
 :root .wheel-app.fin-alu .ws-r .ws-d {
   background: var(--dv-brush), linear-gradient(180deg, color-mix(in srgb, white 18%, transparent), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.1)), linear-gradient(270deg, var(--sk-lo), var(--sk-hi) 46%, var(--sk) 62%, var(--sk-lo));
+  background-blend-mode: var(--sk-brush-mode, normal);
 }
 :root .wheel-app.fin-gloss .ws-l .ws-d,
 :root .wheel-app.fin-gloss .ws-r .ws-d {
@@ -10108,6 +10112,7 @@ html.wheel-mode .ctx-menu {
 }
 .wmp.fin-alu .wmp-dev {
   background: var(--dv-brush), linear-gradient(180deg, var(--sk-hi), var(--sk) 40%, var(--sk-lo));
+  background-blend-mode: var(--sk-brush-mode, normal);
   box-shadow: 0 0 0 1px var(--sk-edge), 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 color-mix(in srgb, white 40%, transparent);
 }
 .wmp.fin-gloss .wmp-dev {
@@ -10163,7 +10168,7 @@ html.wheel-mode .ctx-menu {
   background: radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--sk-wheel, #eee), white 60%), var(--sk-wheel, #ddd) 70%, color-mix(in srgb, var(--sk-wheel, #ddd), black 8%));
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), inset 0 1px 2px rgba(255, 255, 255, 0.5), 0 2px 5px rgba(0, 0, 0, 0.25);
 }
-.wmp.fin-alu .wmp-wheel { background: repeating-conic-gradient(rgba(255, 255, 255, 0.08) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg), radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--sk-wheel), white 65%), var(--sk-wheel) 70%, color-mix(in srgb, var(--sk-wheel), black 7%)); }
+.wmp.fin-alu .wmp-wheel { background: repeating-conic-gradient(rgba(255, 255, 255, 0.08) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg), radial-gradient(circle at 50% 38%, var(--sk-wheel-hi, color-mix(in srgb, var(--sk-wheel), white 65%)), var(--sk-wheel) 70%, color-mix(in srgb, var(--sk-wheel), black 7%)); }
 .wmp.fin-gloss .wmp-wheel { background: radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.16), transparent 55%), radial-gradient(circle, var(--sk-wheel), var(--sk-wheel-lo) 75%); }
 .wmp-z {
   position: absolute;
@@ -10583,68 +10588,32 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 /* çark: fare hangi dilimdeyse o tuş yanar (dilimin tamamı tıklanır) */
 .wh-z.h { opacity: 1; color: var(--accent); }
 
-/* ===== Çark: ek kaplamalar (mat, karbon, buzlu cam, ahşap) =====
-   Her biri gövde, kenar, çark ve orta tuş için değişken tanımlar; cihaz, yan pencereler,
+/* ===== Çark: mat kaplama =====
+   Gövde, kenar, çark ve orta tuş için değişken tanımlar; cihaz, yan pencereler,
    tutamaklar ve mini çalar aynı değişkenleri kullanır. Renkler --sk* (wheelSkin.ts). */
-:root {
-  --dv-wood: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='400'><filter id='w'><feTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='3' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.18  0 0 0 0 0.09  0 0 0 0 0.03  0 0 0 1.6 -0.55'/></filter><rect width='100%' height='100%' filter='url(%23w)'/></svg>");
-  --dv-chrome: conic-gradient(#8e939a, #f2f3f5 12%, #737880 25%, #e4e6e9 38%, #858a91 50%, #f4f5f6 62%, #6d727a 75%, #dfe1e4 88%, #8e939a);
-}
 .fin-mat {
   --fin-bg: var(--dv-noise), linear-gradient(180deg, color-mix(in srgb, var(--sk), white 6%), var(--sk) 55%, color-mix(in srgb, var(--sk), black 10%));
   --fin-ring: 0 0 0 1px var(--sk-edge), inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
   --fin-wheel: var(--dv-noise), radial-gradient(circle, var(--sk-wheel), var(--sk-wheel-lo) 80%);
   --fin-center: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--sk), white 14%), var(--sk) 70%);
 }
-.fin-karbon {
-  --fin-bg:
-    linear-gradient(158deg, rgba(255, 255, 255, 0.12) 0 14%, rgba(255, 255, 255, 0.03) 14.4% 32%, transparent 44%),
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.07) 0 3px, transparent 3px 6px),
-    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.38) 0 3px, transparent 3px 6px),
-    linear-gradient(180deg, var(--sk-hi), var(--sk) 55%, var(--sk-lo));
-  --fin-ring: 0 0 0 1.5px #8d9198, 0 0 0 3px #0c0c0e;
-  --fin-wheel: radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.12), transparent 55%), radial-gradient(circle, var(--sk-wheel), var(--sk-wheel-lo) 75%);
-  --fin-center: var(--dv-chrome);
-}
-.fin-buzlu {
-  --fin-bg:
-    linear-gradient(150deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.12)),
-    color-mix(in srgb, var(--sk) 58%, transparent);
-  --fin-ring: 0 0 0 1px rgba(255, 255, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 0 18px rgba(255, 255, 255, 0.12);
-  --fin-wheel: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.28), transparent 60%), color-mix(in srgb, var(--sk-wheel) 70%, transparent);
-  --fin-center: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.85), color-mix(in srgb, var(--sk), white 55%) 70%);
-}
-.fin-ahsap {
-  --fin-bg: var(--dv-wood), linear-gradient(180deg, var(--sk-hi), var(--sk) 50%, var(--sk-lo));
-  --fin-ring: 0 0 0 1px color-mix(in srgb, var(--sk), black 55%), inset 0 1px 0 color-mix(in srgb, white 14%, transparent);
-  --fin-wheel:
-    repeating-conic-gradient(rgba(255, 255, 255, 0.08) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg),
-    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--sk-wheel), white 65%), var(--sk-wheel) 70%, color-mix(in srgb, var(--sk-wheel), black 7%));
-  --fin-center: var(--dv-chrome);
-}
-:root .wheel-app:is(.fin-mat, .fin-karbon, .fin-buzlu, .fin-ahsap) .wh-device.skin {
+:root .wheel-app.fin-mat .wh-device.skin {
   --wlabel: var(--sk-wlabel);
   color: var(--sk-ink);
-  background: var(--fin-bg);
+  background: var(--fin-bg); background-blend-mode: var(--sk-brush-mode, normal);
   box-shadow: var(--fin-ring), var(--dv-drop);
 }
-:root .wheel-app:is(.fin-mat, .fin-karbon, .fin-buzlu, .fin-ahsap) .wh-device.skin .wh-wheel { background: var(--fin-wheel); }
-:root .wheel-app:is(.fin-mat, .fin-karbon, .fin-buzlu, .fin-ahsap) .wh-device.skin .wh-center { background: var(--fin-center); }
-:root .wheel-app:is(.fin-mat, .fin-karbon, .fin-buzlu, .fin-ahsap) .wh-rig .wh-wing.open {
-  background: var(--fin-bg);
+:root .wheel-app.fin-mat .wh-device.skin .wh-wheel { background: var(--fin-wheel); }
+:root .wheel-app.fin-mat .wh-device.skin .wh-center { background: var(--fin-center); }
+:root .wheel-app.fin-mat .wh-rig .wh-wing.open {
+  background: var(--fin-bg); background-blend-mode: var(--sk-brush-mode, normal);
   border: 0;
   box-shadow: var(--fin-ring), 0 8px 16px rgba(0, 0, 0, 0.32), 0 2px 5px rgba(0, 0, 0, 0.2);
 }
-:root .wheel-app:is(.fin-mat, .fin-karbon, .fin-buzlu, .fin-ahsap) :is(.ws-l, .ws-r) .ws-d {
-  background: var(--fin-bg);
+:root .wheel-app.fin-mat :is(.ws-l, .ws-r) .ws-d {
+  background: var(--fin-bg); background-blend-mode: var(--sk-brush-mode, normal);
   box-shadow: var(--fin-ring), 0 10px 22px rgba(0, 0, 0, 0.32);
 }
-.wmp:is(.fin-mat, .fin-karbon, .fin-buzlu, .fin-ahsap) .wmp-dev { background: var(--fin-bg); box-shadow: var(--fin-ring), 0 6px 14px rgba(0, 0, 0, 0.35); }
-.wmp:is(.fin-mat, .fin-karbon, .fin-buzlu, .fin-ahsap) .wmp-wheel { background: var(--fin-wheel); }
-.wmp:is(.fin-mat, .fin-karbon, .fin-buzlu, .fin-ahsap) .wmp-c { background: var(--fin-center); }
-/* buzlu cam: arkası bulanık görünür */
-:root .wheel-app.fin-buzlu :is(.wh-device.skin, .wh-wing.open, .ws-d),
-.wmp.fin-buzlu .wmp-dev {
-  -webkit-backdrop-filter: blur(18px) saturate(1.35);
-  backdrop-filter: blur(18px) saturate(1.35);
-}
+.wmp.fin-mat .wmp-dev { background: var(--fin-bg); background-blend-mode: var(--sk-brush-mode, normal); box-shadow: var(--fin-ring), 0 6px 14px rgba(0, 0, 0, 0.35); }
+.wmp.fin-mat .wmp-wheel { background: var(--fin-wheel); }
+.wmp.fin-mat .wmp-c { background: var(--fin-center); }
