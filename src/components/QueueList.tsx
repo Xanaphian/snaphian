@@ -119,7 +119,7 @@ export function QueueList({
       begin(i);
       return;
     }
-    if (t.closest("a, .q-link")) return;
+    if (t.closest("a, .q-link, .q-play")) return;
     const timer = window.setTimeout(() => begin(i), HOLD_MS);
     hold.current = { timer, x: e.clientX, y: e.clientY, i, id: e.pointerId };
   };
@@ -183,14 +183,30 @@ export function QueueList({
             onPointerLeave={cancelHold}
             onDblClick={() => onPlay?.(i)}
             onContextMenu={(e) => menu(e, i)}
-            title={onMove ? "Basılı tutup sürükle: yerini değiştir · Çift tıkla: buradan çal" : undefined}
+            title={onMove ? "Basılı tutup sürükle: yerini değiştir · ▶ ya da çift tıkla: bu şarkıya geç" : undefined}
           >
             {onMove ? (
               <span class="q-grip" title="Sürükle">
                 <Icon name="drag" size={14} />
               </span>
             ) : null}
-            {numbered ? <span class="lcd n">{String(pos + 1).padStart(2, "0")}</span> : null}
+            {numbered ? (
+              <span class={`lcd n ${onPlay ? "q-num" : ""}`}>
+                <span class="q-n">{String(pos + 1).padStart(2, "0")}</span>
+                {onPlay ? (
+                  <button
+                    class="q-play"
+                    title="Bu şarkıya geç (öncekileri atla)"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPlay(i);
+                    }}
+                  >
+                    <Icon name="play" size={12} />
+                  </button>
+                ) : null}
+              </span>
+            ) : null}
             {q.cover !== undefined || !numbered ? <Cover src={q.cover} size={compact ? 32 : 40} label={q.name} /> : null}
             <div class="tt">
               {albumLink ? (

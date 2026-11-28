@@ -164,6 +164,43 @@ fn soloist_log_tail(s: S) -> String {
     s.soloist.log_tail()
 }
 
+/// Çark görünümünde saydam alanlara tıklama arkadaki pencereye geçsin.
+/// Tauri'nin setIgnoreCursorEvents'i her değişimde pencereyi yeniden gösterip (ShowWindow)
+/// öne getiriyor; burada yalnız stil bitleri değişir, pencerenin sırası ve odağı değişmez.
+#[tauri::command]
+fn window_click_through(window: tauri::WebviewWindow, ignore: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+            SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, WS_EX_LAYERED, WS_EX_TRANSPARENT,
+        };
+        let hwnd = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let bits = (WS_EX_TRANSPARENT | WS_EX_LAYERED) as isize;
+            let want = if ignore { ex | bits } else { ex & !bits };
+            if want != ex {
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+                SetWindowPos(
+                    hwnd,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        window.set_ignore_cursor_events(ignore).map_err(|e| e.to_string())
+    }
+}
+
 #[tauri::command]
 fn open_folder(app: AppHandle, s: S, which: String) -> Result<(), String> {
     let path = match which.as_str() {
@@ -333,6 +370,7 @@ pub fn run() {
             soloist_rollback,
             soloist_log_tail,
             open_folder,
+            window_click_through,
             kaset_list,
             kaset_import,
             kaset_import_url,

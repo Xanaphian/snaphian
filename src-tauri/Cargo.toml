@@ -1,6 +1,6 @@
 [package]
 name = "dalga"
-version = "0.8.8"
+version = "0.8.9"
 description = "Naphian - retro hi-fi Spotify istemcisi"
 edition = "2021"
 license = "MIT"
@@ -36,6 +36,7 @@ discord-rich-presence = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 souvlaki = { version = "0.8", default-features = false }
+windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 codegen-units = 1

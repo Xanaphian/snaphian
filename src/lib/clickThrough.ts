@@ -26,10 +26,15 @@ export function startClickThrough(): () => void {
     let pos = await win.innerPosition();
     let sf = await win.scaleFactor();
     let ignoring = false;
-    const set = (v: boolean) => {
-      if (v === ignoring) return;
+    // Uygulamanın kendi komutu: pencereyi öne getirmeden yalnız fare geçirgenliğini değiştirir
+    // (setIgnoreCursorEvents her değişimde pencereyi gösterip arka plandayken öne fırlatıyordu).
+    const { invoke } = await import("./tauri");
+    let lastSent = 0;
+    const set = (v: boolean, force = false) => {
+      if (v === ignoring && !force) return;
       ignoring = v;
-      win.setIgnoreCursorEvents(v).catch(() => {});
+      lastSent = Date.now();
+      invoke("window_click_through", { ignore: v }).catch(() => {});
     };
     const unMove = await win.onMoved(async () => {
       pos = await win.innerPosition();
@@ -40,7 +45,7 @@ export function startClickThrough(): () => void {
     cleanup = () => {
       unMove();
       unScale();
-      set(false);
+      set(false, true);
     };
     if (stopped) return cleanup();
 
@@ -53,7 +58,9 @@ export function startClickThrough(): () => void {
         if (x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight) {
           const u = ui.get();
           const busy = !!(u.dialog || u.menu || u.quick || u.palette) || document.body.classList.contains("q-dragging");
-          set(!busy && isEmpty(document.elementFromPoint(x, y)));
+          const want = !busy && isEmpty(document.elementFromPoint(x, y));
+          // pencere stilini başka bir işlem sıfırlamış olabilir: arada bir yeniden yaz
+          set(want, Date.now() - lastSent > 1500);
         }
       } catch {
         /* bir sonraki turda yeniden dener */

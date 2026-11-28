@@ -10344,3 +10344,28 @@ html.wheel-mode .ctx-menu {
 :root.wheel-mode .wheel-app .wh-device:not(.skin) { box-shadow: 0 1px 0 color-mix(in srgb, white 30%, transparent) inset, 0 -2px 0 rgba(0, 0, 0, 0.35) inset, 0 0 0 1px rgba(0, 0, 0, 0.45), 0 8px 16px rgba(0, 0, 0, 0.35); }
 :root.wheel-mode .wheel-app:not(.skinned) .wh-wing:not(.ws-on) { box-shadow: 0 1px 0 color-mix(in srgb, white 6%, transparent) inset, 0 8px 16px rgba(0, 0, 0, 0.3); }
 .wset-key.wset-ic { width: 26px; padding: 0; justify-content: center; }
+
+/* Sıra: numaranın üstüne gelince ▶ çıkar, tıklayınca o şarkıya atlar */
+.q-row .lcd.n.q-num { position: relative; display: inline-grid; place-items: center; }
+.q-row .q-play {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  background: color-mix(in srgb, var(--acc, var(--accent)) 85%, transparent);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.q-row:hover .q-play { opacity: 1; pointer-events: auto; }
+.q-row:hover .q-num .q-n { opacity: 0; }
+.q-row .q-play:hover { filter: brightness(1.12); }
+.q-dnd.dragging .q-play { display: none; }
