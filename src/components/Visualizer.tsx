@@ -34,7 +34,7 @@ export function themeColor(name: string, fallback: string): string {
       colorCache.clear();
       themeGen++;
     });
-    colorObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-rack-pal", "class"] });
+    colorObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-rack-pal", "class", "style"] });
   }
   let v = colorCache.get(name);
   if (v === undefined) {
@@ -156,7 +156,7 @@ export function Spectrum({ bars = 24, height = 36, segs = 10, peaks = false, cla
       g.globalAlpha = 1;
     };
     const onTheme = new MutationObserver(() => (settled = false));
-    onTheme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-rack-pal", "class"] });
+    onTheme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-rack-pal", "class", "style"] });
     raf = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(raf);
