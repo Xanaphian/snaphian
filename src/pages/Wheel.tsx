@@ -981,7 +981,7 @@ export function WheelView() {
                     </button>
                   ))}
                 </div>
-              ) : (
+              ) : special && screen.kind === "now" ? null : (
                 <div class="wh-title">{title}</div>
               )}
               {special && screen.kind === "now" ? (
