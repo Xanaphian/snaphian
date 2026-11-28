@@ -16,7 +16,7 @@ import { WheelLibrary, orderPlaylists, type WOpt } from "./WheelLibrary";
 import { changePlaylistCover } from "../lib/playlistCover";
 import { useFilled } from "../lib/fillMeta";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
-import { isTauri, openUrl } from "../lib/tauri";
+import { invoke, isTauri, openUrl } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
 
 /** Önizleme: ?np=1..10 ile şimdi çalıyor düzeni */
@@ -148,6 +148,21 @@ const JAM_KEY = "naphian.jamLink";
 /** Spotify'ın Jam davet bağlantıları: spotify.link/… kısaltması ya da open.spotify.com/socialsession/… */
 function isJamLink(v: string): boolean {
   return /^https:\/\/(spotify\.link\/[\w-]+|spotify\.app\.link\/[\w-]+|open\.spotify\.com\/socialsession\/[\w-]+)/i.test(v);
+}
+async function readClipboard(): Promise<string> {
+  try {
+    if (isTauri) return (await invoke<string>("clipboard_text")) ?? "";
+    return await navigator.clipboard.readText();
+  } catch {
+    return "";
+  }
+}
+async function writeClipboard(v: string) {
+  try {
+    await navigator.clipboard.writeText(v);
+  } catch {
+    if (isTauri) await invoke("clipboard_set", { text: v }).catch(() => {});
+  }
 }
 function readJamLink(): string {
   try {
@@ -290,34 +305,40 @@ export function WheelView() {
     setJamOpen(v);
     saveOpen("wheel.jam", v);
   };
-  // Spotify, Jam için açık bir API vermiyor: Jam yalnızca Spotify'ın kendi uygulamasından
-  // başlar ve davet bağlantısını da o üretir. BAŞLAT artık Spotify'ı açmaz (eskiden şarkının
-  // sayfasını açıp albüme atıyordu); kısa yolu gösterir ve Spotify'ın verdiği Jam bağlantısını
-  // buraya yapıştırmaya yer açar. LİNK o bağlantıyı kopyalar.
-  const [jamHelp, setJamHelp] = useState(false);
+  // Spotify, Jam için açık bir API vermiyor: Jam'i ve davet bağlantısını yalnızca Spotify'ın kendi
+  // uygulaması üretir. BAŞLAT Spotify uygulamasını açar (şarkı/albüm sayfası değil). Orada
+  // "Davet et → Bağlantıyı kopyala" denince bağlantı panoya gelir; Naphian'a dönülünce panodan
+  // kendiliğinden alınır. LİNK tek tıkla o Jam bağlantısını arkadaşa atmak için kopyalar.
   const [jamLink, setJamLinkState] = useState(() => readJamLink());
-  const [jamDraft, setJamDraft] = useState("");
-  const saveJamLink = (raw: string) => {
-    const v = raw.trim();
-    if (!v) {
-      setJamLinkState("");
-      writeJamLink("");
-      return;
-    }
-    if (!isJamLink(v)) return toast("BU BİR SPOTIFY JAM BAĞLANTISI DEĞİL", "info");
+  const keepJam = (v: string) => {
+    if (v === readJamLink()) return false;
     setJamLinkState(v);
     writeJamLink(v);
-    setJamDraft("");
-    setJamHelp(false);
-    toast("JAM BAĞLANTISI KAYDEDİLDİ", "ok");
+    return true;
   };
-  const startJam = () => setJamHelp((v) => !v);
-  const copyInvite = () => {
-    if (!jamLink) {
-      setJamHelp(true);
-      return toast("ÖNCE JAM BAĞLANTISINI YAPIŞTIR", "info");
-    }
-    navigator.clipboard.writeText(jamLink).then(() => toast("JAM BAĞLANTISI KOPYALANDI", "ok"));
+  const grabJamFromClipboard = async () => {
+    const t = (await readClipboard()).trim();
+    return isJamLink(t) ? t : "";
+  };
+  useEffect(() => {
+    const onFocus = () =>
+      grabJamFromClipboard().then((t) => {
+        if (t && keepJam(t)) toast("JAM BAĞLANTISI ALINDI · LİNK İLE PAYLAŞ", "ok");
+      });
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+  const startJam = async () => {
+    const ok = isTauri ? await invoke("open_spotify_app").then(() => true).catch(() => false) : false;
+    toast(ok ? "SPOTIFY'DA: JAM BAŞLAT → DAVET ET → BAĞLANTIYI KOPYALA" : "SPOTIFY UYGULAMASI AÇILAMADI", ok ? "ok" : "info");
+  };
+  const copyInvite = async () => {
+    const fresh = await grabJamFromClipboard();
+    if (fresh) keepJam(fresh);
+    const link = fresh || jamLink;
+    if (!link) return toast("ÖNCE BAŞLAT: SPOTIFY'DA JAM'İN DAVET BAĞLANTISINI KOPYALA", "info");
+    await writeClipboard(link);
+    toast("JAM BAĞLANTISI KOPYALANDI · ARKADAŞINA YAPIŞTIR", "ok");
   };
 
   useEffect(() => {
@@ -1416,55 +1437,17 @@ export function WheelView() {
                     <span class="wj-jam-led" />
                     <span class="wj-jam-t">
                       <b>JAM</b>
-                      <small>{jamLink ? "Bağlantı hazır" : "Birlikte dinle"}</small>
+                      <small>{jamLink ? "Davet bağlantısı hazır" : "Birlikte dinle"}</small>
                     </span>
-                    <button class={`wj-key ${jamHelp ? "lit" : ""}`} onClick={startJam} title="Jam nasıl başlar">
+                    <button class="wj-key" onClick={startJam} title="Spotify uygulamasını aç: Jam başlat → Davet et → Bağlantıyı kopyala">
                       <i />
                       BAŞLAT
                     </button>
-                    <button class="wj-key" onClick={copyInvite} title={jamLink ? "Jam bağlantısını kopyala" : "Önce Jam bağlantısını yapıştır"}>
+                    <button class="wj-key" onClick={copyInvite} title={jamLink ? "Jam bağlantısını arkadaşına atmak için kopyala" : "Önce BAŞLAT ile Spotify'da Jam davet bağlantısını kopyala"}>
                       <i />
                       LİNK
                     </button>
                   </div>
-                  {jamHelp && (
-                    <div class="wj-jam-help">
-                      <p>
-                        Spotify, Jam'i başka uygulamaların başlatmasına izin vermiyor. Telefonda:{" "}
-                        <b>çalan şarkı → cihaz simgesi → Jam başlat → Davet et → Bağlantıyı kopyala</b>. Buraya yapıştır; LİNK onu kopyalar.
-                      </p>
-                      <form
-                        class="wj-jam-paste"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          saveJamLink(jamDraft);
-                        }}
-                      >
-                        <input
-                          value={jamDraft}
-                          placeholder={jamLink || "spotify.link/… yapıştır"}
-                          onInput={(e) => setJamDraft((e.target as HTMLInputElement).value)}
-                          onPaste={(e) => {
-                            const t = e.clipboardData?.getData("text") ?? "";
-                            if (isJamLink(t.trim())) {
-                              e.preventDefault();
-                              saveJamLink(t);
-                            }
-                          }}
-                        />
-                        <button class="wj-key" type="submit">
-                          <i />
-                          KAYDET
-                        </button>
-                        {jamLink && (
-                          <button class="wj-key" type="button" onClick={() => saveJamLink("")} title="Kayıtlı Jam bağlantısını sil">
-                            <i />
-                            SİL
-                          </button>
-                        )}
-                      </form>
-                    </div>
-                  )}
                   <InfoLcd item={now.item} source={now.source} />
                   <div class="wj-tools">
                     {jamTools.map((t) => (

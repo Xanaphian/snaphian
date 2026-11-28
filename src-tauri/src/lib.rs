@@ -213,6 +213,25 @@ fn open_folder(app: AppHandle, s: S, which: String) -> Result<(), String> {
     app.opener().open_path(path.display().to_string(), None::<&str>).map_err(|e| e.to_string())
 }
 
+// ---- Jam: Spotify uygulaması ve pano ----
+
+/// Spotify masaüstü uygulamasını açar (şarkı/albüm sayfası değil). Jam'i yalnızca Spotify başlatabilir.
+#[tauri::command]
+fn open_spotify_app(app: AppHandle) -> Result<(), String> {
+    app.opener().open_url("spotify:", None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Panodaki metin (Spotify'dan kopyalanan Jam davet bağlantısını almak için).
+#[tauri::command]
+fn clipboard_text() -> Result<String, String> {
+    arboard::Clipboard::new().and_then(|mut c| c.get_text()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn clipboard_set(text: String) -> Result<(), String> {
+    arboard::Clipboard::new().and_then(|mut c| c.set_text(text)).map_err(|e| e.to_string())
+}
+
 // ---- Kaset ----
 
 #[tauri::command]
@@ -348,6 +367,9 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            open_spotify_app,
+            clipboard_text,
+            clipboard_set,
             app_info,
             log_line,
             settings_get,
