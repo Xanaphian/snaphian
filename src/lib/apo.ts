@@ -3,7 +3,7 @@
 // ayar dosyası olarak yazılır. Kasetler çalarken, efekt kapalıyken ya da ayar
 // kapalıyken dosya boşaltılır (kasetlerde efekt zaten Naphian'ın içinde çalışır).
 import { createStore } from "./store";
-import { invoke, isTauri, logLine } from "./tauri";
+import { invoke, isTauri, listen, logLine } from "./tauri";
 import { settings, setSetting, type FxMode } from "./settings";
 import { player } from "./player";
 import { soloist } from "./soloist";
@@ -15,7 +15,15 @@ export interface ApoStatus {
   download_page: string;
 }
 
-export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null }>({ status: null, active: false, error: null });
+type InstallPhase = "idle" | "downloading" | "waiting" | "done" | "error";
+export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null; phase: InstallPhase; pct: number; installError: string | null }>({
+  status: null,
+  active: false,
+  error: null,
+  phase: "idle",
+  pct: 0,
+  installError: null,
+});
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -63,7 +71,6 @@ export function apoConfig(mode: FxMode, a: number): string | null {
 }
 
 export async function refreshApo(): Promise<ApoStatus | null> {
-  if (!isTauri) return null;
   try {
     const status = await invoke<ApoStatus>("apo_status");
     apo.set({ status });
@@ -107,6 +114,12 @@ export async function initApo() {
   player.sub(sync);
   soloist.sub(sync);
   sync();
+  // Naphian kurulurken "Equalizer APO da kurulsun" denildiyse şimdi başlat.
+  if (!st.installed && (await invoke<boolean>("apo_take_pending").catch(() => false))) {
+    const { toast } = await import("./ui");
+    toast("Equalizer APO kuruluyor: Windows izin isterse Evet de, sonra hoparlörünü işaretle.", "info", undefined, 12000);
+    installApo();
+  }
 }
 
 /** Ayarı aç/kapa: açarken APO yoksa false döner. */
@@ -116,4 +129,42 @@ export async function setApoEq(on: boolean) {
   if (on && st?.installed) last = undefined;
   sync();
   return !on || !!st?.installed;
+}
+
+let pollTimer: number | undefined;
+
+/**
+ * Tek tıkla kurulum: resmi kurulum dosyası indirilir, doğrulanır ve açılır.
+ * Windows yönetici onayı ister; kullanıcı son adımda hoparlörünü işaretler.
+ * Kurulum bitince kendiliğinden algılanır ve ayar açılır.
+ */
+export async function installApo() {
+  if (!isTauri || apo.get().phase === "downloading") return;
+  apo.set({ phase: "downloading", pct: 0, installError: null });
+  const un = await listen<{ received: number; total: number | null }>("apo-download", (p) => {
+    if (p.total) apo.set({ pct: Math.round((p.received / p.total) * 100) });
+  });
+  try {
+    await invoke("apo_install");
+    apo.set({ phase: "waiting" });
+    clearInterval(pollTimer);
+    const started = Date.now();
+    pollTimer = window.setInterval(async () => {
+      const st = await refreshApo();
+      if (st?.installed) {
+        clearInterval(pollTimer);
+        apo.set({ phase: "done" });
+        await setApoEq(true);
+        if (settings.get().fxMode === "off") setSetting("fxMode", "bas");
+      } else if (Date.now() - started > 15 * 60_000) {
+        clearInterval(pollTimer);
+        apo.set({ phase: "idle" });
+      }
+    }, 3000);
+  } catch (e) {
+    logLine(`apo install: ${e}`);
+    apo.set({ phase: "error", installError: String(e) });
+  } finally {
+    un();
+  }
 }

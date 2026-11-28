@@ -24,6 +24,42 @@ const winAct = async (fn: "minimize" | "close") => {
   await getCurrentWindow()[fn]();
 };
 import { soloist } from "../lib/soloist";
+import { apo, installApo, refreshApo, setApoEq } from "../lib/apo";
+
+/** Spotify şarkılarında efekt (Equalizer APO): kuruluysa aç/kapa, değilse tek tuşla kur. */
+function ApoQuick({ wheel }: { wheel: boolean }) {
+  const a = useStore(apo, (x) => ({ status: x.status, phase: x.phase, pct: x.pct }));
+  const on = useStore(settings, (s) => s.apoEq);
+  useEffect(() => {
+    refreshApo();
+  }, []);
+  if (!a.status?.supported) return null;
+  const label = <div class="qs-label">Spotify efekti</div>;
+  const hint = "Ses efektleri Spotify şarkılarında da duyulsun (Equalizer APO ile, yalnız EQ)";
+  const body = a.status.installed ? (
+    <Segmented
+      small={!wheel}
+      value={on ? "on" : "off"}
+      options={[["off", "Kapalı"], ["on", "Açık"]] as const}
+      onChange={(v) => setApoEq(v === "on")}
+    />
+  ) : (
+    <button class={wheel ? "wset-key" : "btn sm"} disabled={a.phase === "downloading"} onClick={() => installApo()} title="Equalizer APO indirilir, doğrulanır ve kurulumu açılır">
+      {a.phase === "downloading" ? `İndiriliyor %${a.pct}` : a.phase === "waiting" ? "Kurulum açık" : a.phase === "error" ? "Tekrar dene" : "Kur"}
+    </button>
+  );
+  return wheel ? (
+    <div class="wset-sec" title={hint}>
+      {label}
+      {body}
+    </div>
+  ) : (
+    <div class="qs-sec" title={hint}>
+      {label}
+      {body}
+    </div>
+  );
+}
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint } from "./SettingBits";
 
 /** Sağ üstteki dişliden açılan hızlı ayarlar paneli. */
@@ -93,6 +129,7 @@ export function QuickSettings() {
           <div class="qs-label">Arayüz boyutu</div>
           <Segmented value={st.scale} options={SCALE_OPTS} onChange={(v) => setSetting("uiScale", v)} />
         </div>
+        <ApoQuick wheel />
         <div class="wset-sec wset-end">
           <button
             class="wset-key"
@@ -150,6 +187,7 @@ export function QuickSettings() {
         <div class="qs-label">Kaset ses efekti</div>
         <Segmented small value={st.fx} options={FX_OPTS} onChange={(v) => setFx(v as FxMode)} />
       </div>
+      <ApoQuick wheel={false} />
 
       <div class="qs-sec">
         <div class="qs-label">Arayüz boyutu</div>
