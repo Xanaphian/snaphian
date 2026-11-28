@@ -236,10 +236,14 @@ fn open_folder(app: AppHandle, s: S, which: String) -> Result<(), String> {
 
 // ---- Jam: Spotify uygulaması ve pano ----
 
-/// Spotify masaüstü uygulamasını açar (şarkı/albüm sayfası değil). Jam'i yalnızca Spotify başlatabilir.
+/// Spotify web oynatıcısını tarayıcıda açar. Jam'i yalnızca Spotify başlatabilir.
 #[tauri::command]
-fn open_spotify_app(app: AppHandle) -> Result<(), String> {
-    app.opener().open_url("spotify:", None::<&str>).map_err(|e| e.to_string())
+fn open_spotify_app(app: AppHandle) -> Result<String, String> {
+    // Masaüstü uygulaması değil, doğrudan Spotify web oynatıcısı (tarayıcıda).
+    app.opener()
+        .open_url("https://open.spotify.com/", None::<&str>)
+        .map(|_| "web".to_string())
+        .map_err(|e| e.to_string())
 }
 
 /// Panodaki metin (Spotify'dan kopyalanan Jam davet bağlantısını almak için).
