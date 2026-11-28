@@ -10580,3 +10580,5 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 :root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row.on .wlb-name { color: var(--vfd); }
 :root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row.on .wlb-sub,
 :root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row.on .wlb-n { color: color-mix(in srgb, var(--vfd) 70%, transparent); }
+/* çark: fare hangi dilimdeyse o tuş yanar (dilimin tamamı tıklanır) */
+.wh-z.h { opacity: 1; color: var(--accent); }
