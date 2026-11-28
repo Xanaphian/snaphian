@@ -259,7 +259,7 @@ fn open_folder(app: AppHandle, s: S, which: String) -> Result<(), String> {
 
 /// Spotify masaüstü uygulamasını açar (Jam yalnızca orada başlar).
 #[tauri::command]
-fn open_spotify_app() -> Result<String, String> {
+fn open_spotify_app(app: AppHandle) -> Result<String, String> {
     // Jam yalnızca masaüstü uygulamasında başlar: web'e düşmeyiz, uygulama yoksa hata döneriz.
     #[cfg(windows)]
     {
@@ -287,7 +287,11 @@ fn open_spotify_app() -> Result<String, String> {
             }
         }
     }
-    Err("spotify_not_installed".into())
+    // 3) Son çare: spotify: protokolü (başka bir kurulum türü bunu kaydetmiş olabilir). Web'e düşmeyiz.
+    app.opener()
+        .open_url("spotify:", None::<&str>)
+        .map(|_| "uri".to_string())
+        .map_err(|_| "spotify_not_installed".to_string())
 }
 
 /// Panodaki metin (Spotify'dan kopyalanan Jam davet bağlantısını almak için).
