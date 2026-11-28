@@ -17,6 +17,7 @@ import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
+import { apo, refreshApo, setApoEq } from "../lib/apo";
 import type { FxMode } from "../lib/settings";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
@@ -90,7 +91,7 @@ function Sound() {
           <span class="pill-note">İşlemsiz</span>
         </SetRow>
       </SetCard>
-      <SetCard title="Kaset ses efekti" hint="Yalnızca bilgisayardaki dosyalarda (kasetlerde) çalışır. Spotify şarkılarının sesi doğrudan Spotify'ın kendi çalıcısından (Soloist) hoparlöre gider; Spotify bu sese erişim ya da efekt ayarı vermez. Efekt açıkken ses düzeyi kendiliğinden eşitlenir. Kapalıyken dosya olduğu gibi çalınır.">
+      <SetCard title="Ses efekti" hint="Kasetlerde efektin tamamı çalışır, ses düzeyi kendiliğinden eşitlenir.">
         <SetRow title="Efekt" stack>
           <Segmented value={st.fx} options={FX_OPTS} onChange={(v) => setFx(v as FxMode)} />
         </SetRow>
@@ -98,7 +99,57 @@ function Sound() {
           <input type="range" min={0} max={100} disabled={st.fx === "off"} value={Math.round(st.amount * 100)} onChange={(e) => setFx(st.fx, Number((e.target as HTMLInputElement).value) / 100)} />
         </SetRow>
       </SetCard>
+      <SpotifyEq />
     </>
+  );
+}
+
+function SpotifyEq() {
+  const on = useStore(settings, (s) => s.apoEq);
+  const a = useStore(apo, (x) => x);
+  useEffect(() => {
+    refreshApo();
+    // Kullanıcı kurulumu bitirip geri dönünce yeniden bak.
+    const f = () => refreshApo();
+    window.addEventListener("focus", f);
+    return () => window.removeEventListener("focus", f);
+  }, []);
+  const st = a.status;
+  if (st && !st.supported) return null;
+  const installed = !!st?.installed;
+  return (
+    <SetCard title="Spotify şarkılarında efekt" hint="Equalizer APO ile, yalnız EQ.">
+      <SetRow
+        title="Spotify'da da uygula"
+        hint={
+          !installed
+            ? "Spotify sesi Naphian'dan geçmez. Ücretsiz Equalizer APO'yu kur (kurulumda hoparlörünü/kulaklığını işaretle, bilgisayarı yeniden başlat), sonra bunu aç."
+            : a.error
+              ? `Yazılamadı: ${a.error}`
+              : on
+                ? a.active
+                  ? "Açık: şu an Spotify'da çalışıyor."
+                  : "Açık: Spotify çalarken ve bir efekt seçiliyken devreye girer."
+                : "Seçtiğin efektin EQ kısmı (bas, tiz, bant) Equalizer APO'ya yazılır. Çıtırtı, titreme ve yankı EQ ile yapılamaz. Spotify çalarken bilgisayarın tüm sesini etkiler; duraklayınca, kaset çalarken ve Naphian kapanınca kalkar."
+        }
+      >
+        <Switch
+          value={on && installed}
+          label="Spotify'da da uygula"
+          onChange={async (v) => {
+            const ok = await setApoEq(v);
+            if (!ok) toast("Önce Equalizer APO'yu kur");
+          }}
+        />
+      </SetRow>
+      {!installed ? (
+        <SetRow title="Equalizer APO'yu indir" hint="Ücretsiz, açık kaynak. Windows ses aygıtına EQ ekler.">
+          <button class="btn" onClick={() => openUrl(st?.download_page ?? "https://sourceforge.net/projects/equalizerapo/")}>
+            İndirme sayfası
+          </button>
+        </SetRow>
+      ) : null}
+    </SetCard>
   );
 }
 

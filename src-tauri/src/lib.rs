@@ -4,6 +4,7 @@
 //! yönetmek, Spotify girişi (yerel geri dönüş sunucusu), yerel ses dosyalarının
 //! etiketlerini okumak, Discord ve Windows medya kontrolleri.
 
+mod apo;
 mod auth;
 mod discord;
 mod fetch;
@@ -48,6 +49,16 @@ fn app_info(app: AppHandle, s: S) -> AppInfo {
         logs: s.dirs.logs.display().to_string(),
         data: s.dirs.data.display().to_string(),
     }
+}
+
+#[tauri::command]
+fn apo_status() -> apo::ApoStatus {
+    apo::status()
+}
+
+#[tauri::command]
+fn apo_apply(text: Option<String>) -> Result<(), String> {
+    apo::apply(text.as_deref())
 }
 
 #[tauri::command]
@@ -405,6 +416,8 @@ pub fn run() {
             tray_set_update,
             set_close_to_tray,
             app_quit,
+            apo_status,
+            apo_apply,
         ])
         .build(tauri::generate_context!())
         .expect("Naphian başlatılamadı");
@@ -416,6 +429,8 @@ pub fn run() {
                 state.soloist.stop();
                 state.discord.set(String::new(), None);
             }
+            // Sistem EQ'su uygulama kapanınca açık kalmasın.
+            let _ = apo::apply(None);
         }
     });
 }
