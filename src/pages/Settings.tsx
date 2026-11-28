@@ -2,7 +2,6 @@ import { engineLink } from "../lib/player";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
-import { THEMES, themeById } from "../lib/themes";
 import { WheelSkinPicker } from "../components/WheelSkinPicker";
 import { RackPalettePicker } from "../components/RackPalette";
 import { invoke, isTauri, openUrl } from "../lib/tauri";
@@ -15,14 +14,14 @@ import { Icon } from "../components/Icon";
 import { checkForUpdate, installUpdate, updates } from "../lib/updater";
 import { useStore as useUpd } from "../lib/store";
 import { bestImage } from "../lib/spotify";
-import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint, themeLabel } from "../components/SettingBits";
+import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
 const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
-  { id: "gorunum", title: "Görünüm", hint: "Tema, boyut, performans", icon: "star" },
+  { id: "gorunum", title: "Görünüm", hint: "Çark, raf rengi, boyut", icon: "star" },
   { id: "ses", title: "Ses", hint: "Kalite ve kaset efektleri", icon: "volume" },
   { id: "motor", title: "Ses motoru", hint: "Spotify Connect bağlantısı", icon: "power" },
   { id: "hesap", title: "Hesap", hint: "Spotify girişi ve önbellek", icon: "heart" },
@@ -34,38 +33,24 @@ function Appearance() {
   const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, radio: s.radioOnPlay }));
   return (
     <>
-      <SetCard title="Tema" hint="Naphian'ın rengi ve havası. Seçtiğin anda uygulanır.">
-        <div class="theme-grid">
-          {THEMES.map((t) => (
-            <button key={t.id} class={`theme-swatch ${st.theme === t.id ? "on" : ""}`} data-theme-preview={t.id} onClick={() => setSetting("theme", t.id)}>
-              <span class="sw" data-theme={t.id}>
-                <span class="sw-panel" />
-                <span class="sw-vfd">88:88</span>
-              </span>
-              <span class="ts-name">{themeLabel(t.name)}</span>
-              {t.animated ? <span class="ts-tag">Hareketli</span> : t.light ? <span class="ts-tag">Açık</span> : null}
-            </button>
-          ))}
-        </div>
+      <SetCard title="Çark görünümü" hint="Ortada çarkla sürülen taşınabilir bir çalar; solda listeler, sağda çalan şarkı. Ctrl+J ile aç/kapat.">
+        <SetRow title="Çark görünümü (deneysel)">
+          <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
+        </SetRow>
       </SetCard>
-      {themeById(st.theme).rack && (
-        <SetCard title="Raf rengi" hint="Hi-Fi Raf'ın paneli, ekranı ve tuşları. Seçtiğin anda uygulanır.">
-          <RackPalettePicker value={st.rackPal} />
-        </SetCard>
-      )}
+      <SetCard title="Raf rengi" hint="Hi-Fi Raf'ın paneli, ekranı ve tuşları. Seçtiğin anda uygulanır.">
+        <RackPalettePicker value={st.rackPal} />
+      </SetCard>
       {st.wheel && (
         <SetCard title="Çark kaplaması" hint="Çark görünümündeki çaların gövdesi: kaplama türü ve renk.">
           <WheelSkinPicker />
         </SetCard>
       )}
       <SetCard title="Ekran">
-        <SetRow title="Çark görünümü (deneysel)" hint="Ortada çarkla sürülen taşınabilir bir çalar; solda listeler, sağda çalan şarkı. Ctrl+J ile aç/kapat.">
-          <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
-        </SetRow>
         <SetRow title="Arayüz boyutu" hint="Yazıları ve düğmeleri büyütür ya da küçültür.">
           <Segmented value={st.scale} options={SCALE_OPTS} onChange={(v) => setSetting("uiScale", v)} />
         </SetRow>
-        <SetRow title="Hareketli süslemeler" hint="Dalga ve Derin deniz temalarındaki arka plan hareketi.">
+        <SetRow title="Hareketli süslemeler" hint="Açılış ve geçiş animasyonları.">
           <Switch label="Hareketli süslemeler" value={st.motion} onChange={(v) => setSetting("motion", v)} />
         </SetRow>
         <SetRow title="Tarama çizgileri" hint="Saat ve göstergelerde eski ekran (CRT) çizgileri.">

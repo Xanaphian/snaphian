@@ -9,9 +9,6 @@ import { Icon } from "./Icon";
 import { Cover } from "./common";
 import { bestImage } from "../lib/spotify";
 import { player, setSleep, togglePlay, next, prev } from "../lib/player";
-import { setSetting } from "../lib/settings";
-import { THEMES } from "../lib/themes";
-import { themeLabel } from "./SettingBits";
 
 /** "● LO-FI" → "● Lo-fi": baştaki işaretleri koru, gerisini cümle düzenine çevir. */
 function menuLabel(l: string): string {
@@ -348,7 +345,6 @@ export function CommandPalette() {
     return [
       ...pages.map(([l, r]) => ({ label: l, hint: "Sayfa", run: () => go(r) })),
       ...pls.map((p) => ({ label: p.name, hint: "Çalma listesi", run: () => go({ page: "playlist", id: p.id }) })),
-      ...THEMES.map((t) => ({ label: `Tema: ${themeLabel(t.name)}`, hint: "Görünüm", run: () => setSetting("theme", t.id) })),
       { label: "Hi-Fi görünümü", hint: "Ctrl+D", run: () => ui.set({ view: "deck" }) },
       { label: "Mini oynatıcı", hint: "Ctrl+Shift+M", run: () => import("../lib/window").then((m) => m.enterMini()) },
       { label: "Hızlı ayarlar", hint: "Ctrl+,", run: () => ui.set({ quick: true }) },
