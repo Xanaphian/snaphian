@@ -2,12 +2,15 @@
 // Renkten gövde, çark, orta tuş ve yazı tonları türetilir (CSS değişkeni olarak).
 import { deriveRack, luma, mix } from "./rackPalette";
 
-export type WheelFinish = "plain" | "alu" | "gloss";
+export type WheelFinish = "plain" | "alu" | "gloss" | "mat" | "karbon" | "buzlu" | "ahsap";
 
 export const WHEEL_FINISHES: { id: WheelFinish; name: string }[] = [
   { id: "alu", name: "Fırçalanmış metal" },
   { id: "gloss", name: "Parlak cila" },
-  { id: "plain", name: "Sade (paletten)" },
+  { id: "mat", name: "Mat (yumuşak dokulu)" },
+  { id: "karbon", name: "Karbon fiber" },
+  { id: "buzlu", name: "Buzlu cam" },
+  { id: "ahsap", name: "Ahşap kaplama" },
 ];
 
 /** hex: gövde, vfd: ekran yazısı, acc: vurgu (ses düğmesi çizgisi, seçili tuşlar) */
@@ -59,12 +62,20 @@ export function wheelColorOf(colorId: string): { id: string; name: string; hex: 
 const isLight = (c: string) => luma(c) > 0.3;
 
 /** Kaplamanın CSS değişkenleri (cihaz elemanına satır içi yazılır). */
+/** Kaplamanın gövde rengi: karbon ve ahşap seçilen rengi koyu malzemeye karıştırır. */
+export function bodyOf(finish: WheelFinish, hex: string): string {
+  if (finish === "karbon") return mix(hex, "#16171a", 0.78);
+  if (finish === "ahsap") return mix(hex, "#5b3a20", 0.72);
+  return hex;
+}
+
 export function skinVars(finish: WheelFinish, colorId: string): Record<string, string> {
   if (finish === "plain") return {};
-  const base = wheelColorOf(colorId).hex;
+  const base = bodyOf(finish, wheelColorOf(colorId).hex);
   const light = isLight(base);
   const alu = finish === "alu";
-  const wheel = alu ? mix(base, W, light ? 0.55 : 0.62) : light ? mix(base, K, 0.06) : mix(base, K, 0.25);
+  // ahşap gövdede fırçalanmış metal çark (eski hi-fi cihazları gibi)
+  const wheel = finish === "ahsap" ? "#c9ccd1" : alu ? mix(base, W, light ? 0.55 : 0.62) : finish === "mat" ? (light ? mix(base, K, 0.1) : mix(base, K, 0.35)) : light ? mix(base, K, 0.06) : mix(base, K, 0.25);
   const wl = isLight(wheel);
   return {
     "--sk": base,
@@ -90,6 +101,16 @@ export function skinVars(finish: WheelFinish, colorId: string): Record<string, s
 /** Seçicideki renk noktası için küçük önizleme arka planı */
 export function swatchBg(finish: WheelFinish, hex: string): string {
   if (finish === "gloss") return `linear-gradient(150deg, rgba(255,255,255,.35) 0 30%, transparent 31%), linear-gradient(180deg, ${mix(hex, W, 0.1)}, ${mix(hex, K, 0.45)})`;
+  if (finish === "mat") return `linear-gradient(180deg, ${mix(hex, W, 0.08)}, ${mix(hex, K, 0.12)})`;
+  if (finish === "karbon") {
+    const b = bodyOf("karbon", hex);
+    return `repeating-linear-gradient(45deg, rgba(255,255,255,.12) 0 2px, transparent 2px 4px), repeating-linear-gradient(-45deg, rgba(0,0,0,.4) 0 2px, transparent 2px 4px), linear-gradient(180deg, ${mix(b, W, 0.12)}, ${b})`;
+  }
+  if (finish === "buzlu") return `linear-gradient(150deg, rgba(255,255,255,.45), rgba(255,255,255,.08) 55%), ${mix(hex, W, 0.35)}`;
+  if (finish === "ahsap") {
+    const b = bodyOf("ahsap", hex);
+    return `repeating-linear-gradient(92deg, rgba(0,0,0,.18) 0 1px, transparent 1px 4px, rgba(255,255,255,.06) 4px 5px, transparent 5px 9px), linear-gradient(180deg, ${mix(b, W, 0.15)}, ${mix(b, K, 0.2)})`;
+  }
   return `linear-gradient(180deg, ${mix(hex, W, 0.45)}, ${hex} 45%, ${mix(hex, K, 0.16)})`;
 }
 
@@ -98,7 +119,7 @@ export function swatchBg(finish: WheelFinish, hex: string): string {
 export function skinRackVars(finish: WheelFinish, colorId: string): Record<string, string> {
   if (finish === "plain") return {};
   const c = wheelColorOf(colorId);
-  const v = deriveRack({ face: c.hex, vfd: c.vfd, acc: c.acc, key: mix(c.hex, W, 0.55) });
+  const v = deriveRack({ face: bodyOf(finish, c.hex), vfd: c.vfd, acc: c.acc, key: mix(c.hex, W, 0.55) });
   // ekranın zemini: gövde renginden bir iz taşıyan koyu cam
   v["vfd-bg"] = mix(mix(c.hex, c.vfd, 0.25), K, 0.9);
   v.bg = mix(c.hex, K, 0.8);

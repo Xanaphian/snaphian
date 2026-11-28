@@ -124,6 +124,12 @@ function queueEntries(list: any[] | undefined): QueueEntry[] {
 }
 
 /** Şu anki konumu tahmin et (Soloist zaman damgalı konum gönderir). */
+let localVolumeAt = 0;
+/** Ses bu uygulamadan değiştirildi (motorun yankısı kısa süre yok sayılır). */
+export function noteLocalVolume() {
+  localVolumeAt = performance.now();
+}
+
 export function currentPosition(s: SoloistState = soloist.get()): number {
   if (s.status !== "playing") return s.positionMs;
   const elapsed = (performance.now() - s.positionAt) * s.speed;
@@ -257,7 +263,7 @@ function handle(ev: any) {
         item: entityToItem(ev.item),
         contextUri: ev.context?.uri ?? null,
         contextName: ev.context?.decorations?.identity?.name ?? null,
-        volume: typeof ev.volume === "number" ? ev.volume : soloist.get().volume,
+        volume: typeof ev.volume === "number" && performance.now() - localVolumeAt > 600 ? ev.volume : soloist.get().volume,
         isActive: ev.is_active ?? soloist.get().isActive,
         shuffle: !!o.shuffle,
         repeat: o.repeat ?? "off",
@@ -275,7 +281,8 @@ function handle(ev: any) {
       break;
     }
     case "volume_changed":
-      if (typeof ev.volume === "number") soloist.set({ volume: ev.volume });
+      // düğme çevrilirken motorun geç gelen eski değerleri düğmeyi geri zıplatmasın
+      if (typeof ev.volume === "number" && performance.now() - localVolumeAt > 600) soloist.set({ volume: ev.volume });
       break;
     case "device_changed":
       soloist.set({ isActive: !!ev.is_active, deviceName: ev.device_name ?? soloist.get().deviceName });
