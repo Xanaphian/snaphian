@@ -5,6 +5,7 @@ import { bestImage } from "../lib/spotify";
 import type { Artist, Playlist, Track } from "../lib/types";
 import "./homev.css";
 import { V2s } from "./HomeV2";
+import { V3s } from "./HomeV3";
 
 export type D = { recent: Track[]; topTracks: Track[]; topArtists: Artist[]; playlists: Playlist[]; albums: any[]; name: string; greet: string };
 
@@ -350,5 +351,5 @@ function V5(d: D) {
 
 export function HomeV({ n, d }: { n: number; d: D }) {
   if (!d.recent.length) return <div class="page" />;
-  return <div class="page home">{[V1, V2, V3, V4, V5, ...V2s][n - 1](d)}</div>;
+  return <div class="page home">{[V1, V2, V3, V4, V5, ...V2s, ...V3s][n - 1](d)}</div>;
 }
