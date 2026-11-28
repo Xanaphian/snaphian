@@ -6043,3 +6043,12 @@ input[type="range"]::-webkit-slider-thumb {
   .ht-top { display: none; }
   .ht-vu { height: 76px !important; }
 }
+
+/* Profil ve sanatçı başlığı: arkada renkli geçiş yok, temanın düz zemini */
+.col-head.plain,
+:root .col-head.plain { background: transparent !important; border-bottom: 1px solid var(--edge); }
+.col-head.plain + .col-actions,
+.col-head.plain ~ .col-actions,
+.col-head.plain .col-actions { background: transparent !important; }
+.main .page:first-child:has(.col-head.plain),
+:root.rack .main .page:first-child { background: none; }

@@ -20,6 +20,7 @@ export function Header({
   desc,
   round,
   liked,
+  plain,
   children,
 }: {
   img?: string;
@@ -29,10 +30,12 @@ export function Header({
   desc?: string;
   round?: boolean;
   liked?: boolean;
+  /** Arkadaki renkli geçiş olmadan, temanın düz panel zemini (profil, sanatçı) */
+  plain?: boolean;
   children?: ComponentChildren;
 }) {
   return (
-    <header class={`col-head ${liked ? "liked" : ""}`}>
+    <header class={`col-head ${liked ? "liked" : ""} ${plain ? "plain" : ""}`}>
       {liked ? (
         <div class="col-cover liked-cover">
           <Icon name="heart" size={64} />
@@ -352,7 +355,7 @@ export function ArtistPage({ id }: { id: string }) {
     ));
   return (
     <div class="page">
-      <Header img={bestImage(artist.images, 300)} round kind="SANATÇI" title={artist.name} meta={artist.genres?.length ? upper(artist.genres.slice(0, 4).join(" · ")) : undefined}>
+      <Header plain img={bestImage(artist.images, 300)} round kind="SANATÇI" title={artist.name} meta={artist.genres?.length ? upper(artist.genres.slice(0, 4).join(" · ")) : undefined}>
         <PlayButtons onPlay={() => playSpotify({ contextUri: artist.uri })} />
         <SaveButton uri={artist.uri} />
       </Header>

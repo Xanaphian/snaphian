@@ -47,7 +47,7 @@ export function ProfilePage() {
   const recentTracks = (recent.data ?? []).map((r: any) => r.track).filter((t: any) => t && !seen.has(t.uri) && seen.add(t.uri)).slice(0, 10);
   return (
     <div class="page profile">
-      <Header img={bestImage(me.images, 300)} round kind="PROFİL" title={me.display_name ?? me.id} meta={meta}>
+      <Header plain img={bestImage(me.images, 300)} round kind="PROFİL" title={me.display_name ?? me.id} meta={meta}>
         <button class="btn" onClick={() => go({ page: "stats" })}>
           İstatistikler
         </button>
