@@ -355,7 +355,7 @@ export function WheelView() {
     const how = isTauri ? await invoke<string>("open_spotify_app").catch((e) => (logLineSafe(`open_spotify_app: ${e}`), "")) : "web";
     if (!isTauri) window.open("https://open.spotify.com/", "_blank", "noopener");
     if (!how) return toast("SPOTIFY AÇILAMADI", "info");
-    toast(how === "web" ? "SPOTIFY (WEB) AÇILDI" : "SPOTIFY AÇILDI", "ok");
+    toast("SPOTIFY WEB AÇILDI", "ok");
     setJamWait(true);
   };
   const copyInvite = async () => {
