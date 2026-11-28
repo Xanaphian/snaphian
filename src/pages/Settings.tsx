@@ -90,7 +90,7 @@ function Sound() {
           <span class="pill-note">İşlemsiz</span>
         </SetRow>
       </SetCard>
-      <SetCard title="Kaset ses efekti" hint="Yalnızca bilgisayardaki dosyalarda (kasetlerde) çalışır. Kapalıyken dosya olduğu gibi, hiçbir işlemden geçmeden çalınır.">
+      <SetCard title="Kaset ses efekti" hint="Yalnızca bilgisayardaki dosyalarda (kasetlerde) çalışır. Spotify şarkılarının sesi doğrudan Spotify'ın kendi çalıcısından (Soloist) hoparlöre gider; Spotify bu sese erişim ya da efekt ayarı vermez. Efekt açıkken ses düzeyi kendiliğinden eşitlenir. Kapalıyken dosya olduğu gibi çalınır.">
         <SetRow title="Efekt" stack>
           <Segmented value={st.fx} options={FX_OPTS} onChange={(v) => setFx(v as FxMode)} />
         </SetRow>
