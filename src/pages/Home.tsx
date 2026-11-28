@@ -141,7 +141,7 @@ function HomeClassic() {
               title={t.name}
               sub={t.artists.map((a) => a.name).join(", ")}
               onOpen={() => t.album && go({ page: "album", id: t.album.id })}
-              onPlay={() => playSpotify({ uris: data.recent.map((x) => x.uri), startUri: t.uri })}
+              onPlay={() => playSpotify({ uris: data.recent.map((x) => x.uri), startUri: t.uri, radio: t })}
             />
           ))}
         </Shelf>
@@ -156,7 +156,7 @@ function HomeClassic() {
               title={t.name}
               sub={t.artists.map((a) => a.name).join(", ")}
               onOpen={() => t.album && go({ page: "album", id: t.album.id })}
-              onPlay={() => playSpotify({ uris: data.topTracks.map((x) => x.uri), startUri: t.uri })}
+              onPlay={() => playSpotify({ uris: data.topTracks.map((x) => x.uri), startUri: t.uri, radio: t })}
             />
           ))}
         </Shelf>

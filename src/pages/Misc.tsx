@@ -388,7 +388,7 @@ export function StatsPage() {
             ))}
           </div>
           <h2 class="sub-title">EN ÇOK DİNLEDİĞİN ŞARKILAR</h2>
-          <TrackList tracks={top.data[0].items as Track[]} onPlay={(t) => playSpotify({ uris: top.data![0].items.map((x) => x.uri), startUri: t.uri })} />
+          <TrackList tracks={top.data[0].items as Track[]} onPlay={(t) => playSpotify({ uris: top.data![0].items.map((x) => x.uri), startUri: t.uri, radio: t as Track })} />
         </>
       ) : null}
     </div>
