@@ -1,6 +1,6 @@
 [package]
 name = "dalga"
-version = "0.8.25"
+version = "0.8.27"
 description = "Naphian - retro hi-fi Spotify istemcisi"
 edition = "2021"
 license = "MIT"
@@ -15,6 +15,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset", "tray-icon", "image-png"] }
 tauri-plugin-opener = "2"
+arboard = { version = "3", default-features = false }
 tauri-plugin-dialog = "2"
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
