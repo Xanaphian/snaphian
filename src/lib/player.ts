@@ -1,6 +1,6 @@
 // Tek oynatıcı yüzü: Spotify (Soloist) ve Kaset aynı düğmelerle yönetilir.
 import { createStore, useStore } from "./store";
-import { currentPosition, ensureSoloist, send, soloist, soloistErrorText, waitLoggedIn, type NowItem, type QueueEntry } from "./soloist";
+import { currentPosition, ensureSoloist, noteLocalVolume, send, soloist, soloistErrorText, waitLoggedIn, type NowItem, type QueueEntry } from "./soloist";
 import {
   kaset,
   nextKaset,
@@ -383,8 +383,21 @@ export function setVolume(v: number) {
   setSetting("volume", v);
   setKasetVolume(v);
   soloist.set({ volume: v });
-  clearTimeout(volTimer);
-  volTimer = window.setTimeout(() => send("set_volume", { volume: v }), 80);
+  noteLocalVolume();
+  // anında duyulsun: ilk değişiklik hemen gider, çevirirken en çok 40 ms'de bir, son değer de mutlaka
+  pendingVol = v;
+  const now = performance.now();
+  if (now - volSentAt >= 40) flushVolume();
+  else if (!volTimer) volTimer = window.setTimeout(flushVolume, 40 - (now - volSentAt));
+}
+let pendingVol: number | null = null;
+let volSentAt = 0;
+function flushVolume() {
+  volTimer = undefined;
+  if (pendingVol === null) return;
+  send("set_volume", { volume: pendingVol });
+  pendingVol = null;
+  volSentAt = performance.now();
 }
 
 export function toggleShuffle() {
