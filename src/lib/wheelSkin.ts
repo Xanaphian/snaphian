@@ -28,12 +28,28 @@ export const WHEEL_COLORS: { id: string; name: string; hex: string; vfd: string;
 
 const W = "#ffffff",
   K = "#000000";
+
+/** Kırmızı/turuncu ağırlıklı mı (vurgu rengi karşıtı seçilsin diye) */
+const warm = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return r > b + 30 && r >= g;
+};
+
+/** Renk kimliği ya da kullanıcının seçtiği "#rrggbb" ton: gövde, ekran yazısı ve vurgu. */
+export function wheelColorOf(colorId: string): { id: string; name: string; hex: string; vfd: string; acc: string } {
+  if (/^#[0-9a-f]{6}$/i.test(colorId)) {
+    const hex = colorId.toLowerCase();
+    return { id: hex, name: "Özel renk", hex, vfd: mix(mix(hex, W, 0.72), "#d6e6ff", 0.35), acc: warm(hex) ? "#3d7bff" : "#ff7a2f" };
+  }
+  return WHEEL_COLORS.find((c) => c.id === colorId) ?? WHEEL_COLORS[0];
+}
 const isLight = (c: string) => luma(c) > 0.3;
 
 /** Kaplamanın CSS değişkenleri (cihaz elemanına satır içi yazılır). */
 export function skinVars(finish: WheelFinish, colorId: string): Record<string, string> {
   if (finish === "plain") return {};
-  const base = (WHEEL_COLORS.find((c) => c.id === colorId) ?? WHEEL_COLORS[0]).hex;
+  const base = wheelColorOf(colorId).hex;
   const light = isLight(base);
   const alu = finish === "alu";
   const wheel = alu ? mix(base, W, light ? 0.55 : 0.62) : light ? mix(base, K, 0.06) : mix(base, K, 0.25);
@@ -69,7 +85,7 @@ export function swatchBg(finish: WheelFinish, hex: string): string {
  *  temada seçilen raf paleti çarkı etkilemez. "Sade" seçiliyse boş döner, palet geçerli olur. */
 export function skinRackVars(finish: WheelFinish, colorId: string): Record<string, string> {
   if (finish === "plain") return {};
-  const c = WHEEL_COLORS.find((x) => x.id === colorId) ?? WHEEL_COLORS[0];
+  const c = wheelColorOf(colorId);
   const v = deriveRack({ face: c.hex, vfd: c.vfd, acc: c.acc, key: mix(c.hex, W, 0.55) });
   // ekranın zemini: gövde renginden bir iz taşıyan koyu cam
   v["vfd-bg"] = mix(mix(c.hex, c.vfd, 0.25), K, 0.9);
