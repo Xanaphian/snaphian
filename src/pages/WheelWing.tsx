@@ -273,7 +273,13 @@ export function WingShape({ v, side, d, onOpen }: { v: number; side: "l" | "r"; 
     case 29: // D tutamak: düz yüzü cihaza yapışık
       body = (
         <span class="ws-d">
-          {vt(t)}
+          <span class="ws-d-top">{side === "l" ? <small>{d.count ?? ""}</small> : <span class={`ws-d-lamp ${play ? "on" : ""}`} />}</span>
+          <span class="ws-d-name">{side === "l" ? "Playlists" : "On Air"}</span>
+          <span class="ws-d-grip">
+            <i />
+            <i />
+            <i />
+          </span>
         </span>
       );
       break;

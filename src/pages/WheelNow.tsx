@@ -6,7 +6,7 @@ import { Marquee } from "../components/common";
 import { Spectrum } from "../components/Visualizer";
 import { useTicker } from "../components/Hifi";
 import { useStore } from "../lib/store";
-import { player, positionNow, setLiked, useNow } from "../lib/player";
+import { player, positionNow, seek, setLiked, useNow } from "../lib/player";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { ui } from "../lib/ui";
@@ -50,7 +50,10 @@ function useLyricLine(): string {
 
 export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & Nav) {
   const now = useNow();
-  const pos = useTicker(positionNow, 250);
+  const live = useTicker(positionNow, 250);
+  // basılı tutup sürüklerken gösterilen konum (bırakınca oraya sarılır)
+  const [scrub, setScrub] = useState<number | null>(null);
+  const pos = scrub ?? live;
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
   const lyric = useLyricLine();
   if (!now.item) return <div class="wl-note">Bir şey çalmıyor. MENÜ ile listelere dön.</div>;
@@ -105,9 +108,32 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
       ) : null}
     </div>
   );
+  const at = (e: PointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur;
+  };
   const bar = (
-    <div class="wn-bar">
-      <span style={{ width: `${pct}%` }} />
+    <div
+      class={`wn-seek ${scrub !== null ? "on" : ""}`}
+      title="Basılı tut ve sürükle: şarkıda istediğin yere git"
+      onPointerDown={(e) => {
+        if (!dur) return;
+        e.stopPropagation();
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        setScrub(at(e));
+      }}
+      onPointerMove={(e) => scrub !== null && setScrub(at(e))}
+      onPointerUp={(e) => {
+        if (scrub === null) return;
+        seek(at(e));
+        setScrub(null);
+      }}
+      onPointerCancel={() => setScrub(null)}
+    >
+      <div class="wn-bar">
+        <span style={{ width: `${pct}%` }} />
+      </div>
+      <i class="wn-thumb" style={{ left: `${pct}%` }} />
     </div>
   );
   const times = (
