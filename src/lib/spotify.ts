@@ -371,6 +371,23 @@ export const sp = {
     }
   },
 
+  /** Çalma listesi kapağını değiştirir. jpegB64: başında "data:" olmayan, en fazla 256 KB base64 JPEG. */
+  async uploadPlaylistCover(id: string, jpegB64: string) {
+    if (!isTauri) return;
+    let tok = await token();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(`${BASE}/playlists/${id}/images`, { method: "PUT", headers: { Authorization: `Bearer ${tok}`, "Content-Type": "image/jpeg" }, body: jpegB64 });
+      if (res.status === 401 && attempt === 0) {
+        tok = await token(true);
+        continue;
+      }
+      if (!res.ok) throw new SpotifyError(res.status, "cover", trMessage(res.status, ""));
+      clearApiCache(`/playlists/${id}`);
+      clearApiCache("/me/playlists");
+      return;
+    }
+  },
+
   removeFromPlaylist: (id: string, items: { uri: string; positions?: number[] }[], snapshot_id?: string) =>
     api(`/playlists/${id}/items`, { method: "DELETE", body: { items, ...(snapshot_id ? { snapshot_id } : {}) } }),
 

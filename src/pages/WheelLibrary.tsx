@@ -1,6 +1,6 @@
 // Çark: sol pencere (Playlists). Normal görünümdeki kitaplık sekmeleri + Kaset sekmesi,
 // cihazın diliyle: metal sekme tuşları, gömme arama yuvası, numaralı satırlar.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
 import { Cover } from "../components/common";
 import { loadLibTab } from "../components/Layout";
@@ -29,6 +29,17 @@ function readTab(): WTab {
   } catch {}
   return "lists";
 }
+
+const ORDER_KEY = (t: WTab) => `wheel.order.${t}`;
+function readOrder(t: WTab): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(ORDER_KEY(t)) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+const HOLD_MS = 280;
 
 export interface LibActions {
   active: string;
@@ -74,6 +85,86 @@ export function WheelLibrary(a: LibActions) {
       localStorage.setItem("wheel.libTab", t);
     } catch {}
   };
+  const [order, setOrder] = useState<string[]>(() => readOrder(readTab()));
+  useEffect(() => setOrder(readOrder(tab)), [tab]);
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const dragRef = useRef(drag);
+  dragRef.current = drag;
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const dragged = useRef(0);
+  const listEl = useRef<HTMLDivElement>(null);
+  const restRef = useRef<Row[]>([]);
+  const pinCount = useRef(0);
+  const targetAt = (y: number) => {
+    const els = [...(listEl.current?.querySelectorAll<HTMLElement>(".wlb-row.dr") ?? [])];
+    let t = els.length - 1;
+    for (let k = 0; k < els.length; k++) {
+      const r = els[k].getBoundingClientRect();
+      if (y < r.top + r.height / 2) {
+        t = k;
+        break;
+      }
+    }
+    return Math.max(0, t);
+  };
+  useEffect(() => {
+    if (!drag) return;
+    const move = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const to = targetAt(e.clientY);
+      if (to !== d.to) setDrag({ from: d.from, to });
+      const sc = listEl.current;
+      if (sc) {
+        const r = sc.getBoundingClientRect();
+        if (e.clientY < r.top + 36) sc.scrollTop -= 10;
+        else if (e.clientY > r.bottom - 36) sc.scrollTop += 10;
+      }
+    };
+    const up = () => {
+      const d = dragRef.current;
+      setDrag(null);
+      document.body.classList.remove("q-dragging");
+      dragged.current = Date.now();
+      if (d && d.from !== d.to) {
+        // restRef zaten yeni düzende (sürüklerken öyle çizildi)
+        const next = restRef.current.map((r) => r.key);
+        setOrder(next);
+        try {
+          localStorage.setItem(ORDER_KEY(tab), JSON.stringify(next));
+        } catch {}
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up, { once: true });
+    window.addEventListener("pointercancel", up, { once: true });
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [!!drag]);
+  const down = (e: PointerEvent, i: number) => {
+    if (e.button !== 0) return;
+    const timer = window.setTimeout(() => {
+      hold.current = null;
+      setDrag({ from: i, to: i });
+      document.body.classList.add("q-dragging");
+    }, HOLD_MS);
+    hold.current = { timer, x: e.clientX, y: e.clientY };
+  };
+  const moveEarly = (e: PointerEvent) => {
+    const h = hold.current;
+    if (h && (Math.abs(e.clientX - h.x) > 6 || Math.abs(e.clientY - h.y) > 6)) {
+      clearTimeout(h.timer);
+      hold.current = null;
+    }
+  };
+  const cancelHold = () => {
+    if (hold.current) clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
+
   useEffect(() => {
     if (tab === "lists" || tab === "tapes") return;
     let alive = true;
@@ -117,7 +208,21 @@ export function WheelLibrary(a: LibActions) {
   const pinned = rows.filter((r) => r.pin && (!f || r.name.toLocaleLowerCase("tr-TR").includes(f)));
   let rest = rows.filter((r) => !r.pin && (!f || r.name.toLocaleLowerCase("tr-TR").includes(f)));
   if (sort !== "custom") rest = [...rest].sort((x, y) => x.name.localeCompare(y.name, "tr") * (sort === "az" ? 1 : -1));
+  else {
+    // özel sıra: basılı tutup sürükleyerek kaydedilen düzen (bu bilgisayarda saklanır)
+    const pos = new Map(order.map((k, i) => [k, i]));
+    const base = new Map(rest.map((r, i) => [r.key, i]));
+    const rank = (r: Row) => (pos.has(r.key) ? pos.get(r.key)! : order.length + base.get(r.key)!);
+    rest = [...rest].sort((x, y) => rank(x) - rank(y));
+  }
+  const canDrag = sort === "custom" && !f;
+  if (drag) {
+    const [x] = rest.splice(drag.from, 1);
+    rest.splice(drag.to, 0, x);
+  }
   const shown = [...pinned, ...rest];
+  restRef.current = rest;
+  pinCount.current = pinned.length;
   const loading = (tab === "lists" && !lib.loaded) || (tab !== "lists" && tab !== "tapes" && extra.loading);
   const nextSort: Record<Sort, Sort> = { custom: "az", az: "za", za: "custom" };
   const sortLabel = sort === "custom" ? "ÖZEL" : sort === "az" ? "A→Z" : "Z→A";
@@ -160,36 +265,46 @@ export function WheelLibrary(a: LibActions) {
           <Icon name="plus" size={12} />
         </button>
       </div>
-      <div class="wlb-list">
+      <div class={`wlb-list ${drag ? "dragging" : ""}`} ref={listEl}>
         {loading && !shown.length ? <div class="wlb-note">Yükleniyor…</div> : null}
         {extra.error && extra.tab === tab ? <div class="wlb-note">Spotify bu listeyi şu an vermedi.</div> : null}
         {!loading && !shown.length && !(extra.error && extra.tab === tab) ? <div class="wlb-note">{f ? "Eşleşen yok" : "Burada henüz bir şey yok"}</div> : null}
-        {shown.map((r, i) => (
+        {shown.map((r, i) => {
+          const ri = i - pinned.length;
+          const dr = canDrag && !r.pin;
+          return (
           <button
             key={r.key}
-            class={`wlb-row ${a.active === r.active ? "on" : ""}`}
-            onClick={r.run}
+            class={`wlb-row ${a.active === r.active ? "on" : ""} ${dr ? "dr" : ""} ${drag && ri === drag.to ? "lift" : ""}`}
+            onClick={() => {
+              if (Date.now() - dragged.current < 250) return;
+              r.run();
+            }}
+            onPointerDown={dr ? (e) => down(e, ri) : undefined}
+            onPointerMove={dr ? moveEarly : undefined}
+            onPointerUp={dr ? cancelHold : undefined}
+            onPointerLeave={dr ? cancelHold : undefined}
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
               a.onOptions(r.opt);
             }}
-            title={`${r.name} · sağ tık: seçenekler`}
+            title={dr ? `${r.name} · basılı tutup sürükle: yerini değiştir · sağ tık: seçenekler` : `${r.name} · sağ tık: seçenekler`}
           >
-            <span class="wlb-n">{r.pin ? "★" : String(i + 1 - pinned.length).padStart(2, "0")}</span>
             {r.icon ? (
               <span class={`wlb-ic ${r.icon}`} style={r.color ? { background: r.color } : undefined}>
                 <Icon name={r.icon} size={15} />
               </span>
             ) : (
-              <Cover src={r.cover} size={34} round={r.round} label={r.name} />
+              <Cover src={r.cover} size={46} round={r.round} label={r.name} />
             )}
             <span class="wlb-t">
               <span class="wlb-name">{r.name}</span>
               <span class="wlb-sub">{r.sub}</span>
             </span>
           </button>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

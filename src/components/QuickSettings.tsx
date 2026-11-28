@@ -6,6 +6,13 @@ import { settings, setSetting, type FxMode } from "../lib/settings";
 import { THEMES, themeById } from "../lib/themes";
 import { RackPalettePicker } from "./RackPalette";
 import { WheelSkinPicker } from "./WheelSkinPicker";
+import { WHEEL_COLORS, swatchBg, type WheelFinish } from "../lib/wheelSkin";
+
+const FIN_OPTS = [
+  ["alu", "Metal"],
+  ["gloss", "Cila"],
+  ["plain", "Sade"],
+] as const satisfies readonly (readonly [WheelFinish, string])[];
 import { setFx } from "../lib/kaset";
 import { soloist } from "../lib/soloist";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint, themeLabel } from "./SettingBits";
@@ -14,6 +21,7 @@ import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint, themeLabel
 export function QuickSettings() {
   const open = useStore(ui, (s) => s.quick);
   const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, perf: s.perf, discord: s.discordEnabled, notify: s.notifySong, wheel: s.wheelMode, rackPal: s.rackPalette }));
+  const sk = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus" }));
   const phase = useStore(soloist, (s) => s.phase);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -38,26 +46,31 @@ export function QuickSettings() {
     go({ page: "settings", tab });
   };
   if (st.wheel) {
-    // Çark: cihazın üstünde yatay, sade şerit; yalnızca çarka dair ayarlar
+    // Çark: cihazın üstünde ince, yatay şerit; yalnızca çarka dair ayarlar
     return (
       <div class="qset wset" ref={ref} role="dialog" aria-label="Çark ayarları">
-        <div class="wset-sec wset-skin">
-          <div class="qs-label">Çark kaplaması</div>
-          <WheelSkinPicker />
-        </div>
         <div class="wset-sec">
+          <div class="qs-label">Kaplama</div>
+          <div class="wset-row">
+            <Segmented value={sk.finish} options={FIN_OPTS} onChange={(v) => setSetting("wheelFinish", v)} />
+            {sk.finish !== "plain" && (
+              <div class="wset-cols">
+                {WHEEL_COLORS.map((c) => (
+                  <button key={c.id} class={`wsk-c ${sk.color === c.id ? "on" : ""}`} style={{ background: swatchBg(sk.finish, c.hex) }} title={c.name} aria-label={c.name} onClick={() => setSetting("wheelColor", c.id)} />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        <div class="wset-sec" title={perfHint(st.perf)}>
           <div class="qs-label">Performans</div>
           <Segmented value={st.perf} options={PERF_OPTS} onChange={(v) => setSetting("perf", v)} />
-          <div class="qs-hint">{perfHint(st.perf)}</div>
         </div>
         <div class="wset-sec">
           <div class="qs-label">Arayüz boyutu</div>
           <Segmented value={st.scale} options={SCALE_OPTS} onChange={(v) => setSetting("uiScale", v)} />
         </div>
         <div class="wset-sec wset-end">
-          <button class="icon-btn wset-x" title="Kapat (Esc)" onClick={() => ui.set({ quick: false })}>
-            <Icon name="close" size={14} />
-          </button>
           <button
             class="wset-key"
             onClick={() => {
@@ -66,7 +79,10 @@ export function QuickSettings() {
             }}
             title="Normal görünüme dön (Ctrl+J)"
           >
-            <Icon name="panel" size={14} /> Normal görünüm
+            <Icon name="panel" size={13} /> Normal görünüm
+          </button>
+          <button class="icon-btn wset-x" title="Kapat (Esc)" onClick={() => ui.set({ quick: false })}>
+            <Icon name="close" size={14} />
           </button>
         </div>
       </div>

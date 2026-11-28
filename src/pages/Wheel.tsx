@@ -13,6 +13,7 @@ import { JamMiniView, PlMiniView } from "./WheelMini";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { WingShape } from "./WheelWing";
 import { WheelLibrary, type WOpt } from "./WheelLibrary";
+import { changePlaylistCover } from "../lib/playlistCover";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { isTauri, openUrl } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
@@ -132,6 +133,30 @@ export function WheelView() {
   const isK = now.source === "kaset";
   // kaplama: açılır pencereler ve menüler de çalarla aynı renklerde olsun
   useEffect(() => applySkinToPage(skin.finish, skin.color), [skin.finish, skin.color]);
+  // Ayarlar şeridi açıkken cihaz küçülmez; şeride değmeyecek kadar aşağı kayar
+  useEffect(() => {
+    const app = document.querySelector(".wheel-app") as HTMLElement | null;
+    if (!app) return;
+    if (!quick) {
+      app.style.removeProperty("--qs-shift");
+      return;
+    }
+    const fit = () => {
+      const strip = document.querySelector(".qset.wset") as HTMLElement | null;
+      let el = document.querySelector(".wheel-app .wh-device") as HTMLElement | null;
+      if (!strip || !el) return;
+      let y = 0;
+      for (; el; el = el.offsetParent as HTMLElement | null) y += el.offsetTop;
+      const need = 8 + strip.offsetHeight + 14;
+      app.style.setProperty("--qs-shift", `${Math.max(0, Math.ceil(need - y))}px`);
+    };
+    const t = setTimeout(fit, 20);
+    window.addEventListener("resize", fit);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("resize", fit);
+    };
+  }, [quick]);
 
   const [stack, setStack] = useState<Screen[]>([{ kind: "menu" }]);
   const [sel, setSel] = useState<number[]>([0]);
@@ -402,7 +427,21 @@ export function WheelView() {
         { key: "head", label: p.name, sub: `${p.owner.display_name ?? "Çalma listesi"}${p.total != null ? ` · ${p.total} şarkı` : ""}`, cover: bestImage(p.images, 128), more: true, run: () => openPlaylist(p) },
         { key: "play", label: "Çal", run: () => (playSpotify({ contextUri: p.uri }), goNow()) },
         { key: "shuf", label: "Karıştırarak çal", run: () => shufflePlay(p.uri) },
-        ...(mine ? [{ key: "edit", label: "Düzenle (ad, açıklama, gizlilik)", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) }] : []),
+        ...(mine
+          ? [
+              { key: "cover", label: "Kapağı değiştir", run: () => changePlaylistCover(p.id) },
+              { key: "edit", label: "Adını ve açıklamasını düzenle", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) },
+              {
+                key: "vis",
+                label: p.public ? "Gizli yap" : "Herkese açık yap",
+                run: () =>
+                  sp
+                    .updatePlaylist(p.id, { public: !p.public })
+                    .then(() => (toast(p.public ? "Liste artık gizli." : "Liste artık herkese açık."), loadLibrary(true), back()))
+                    .catch(() => toast("Değiştirilemedi.", "info")),
+              },
+            ]
+          : []),
         { key: "link", label: "Bağlantıyı kopyala", run: () => copyLink(p.uri) },
         { key: "web", label: "Spotify'da aç", run: () => openUrl(openLink(p.uri)) },
         { key: "ref", label: "Kitaplığı yenile", run: () => loadLibrary(true) },
