@@ -1,3 +1,4 @@
+import { engineLink } from "../lib/player";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
@@ -98,6 +99,7 @@ function Sound() {
 
 function Engine() {
   const [status, setStatus] = useState<SoloistStatus | null>(null);
+  const link = useStore(engineLink, (x) => x);
   const s = useStore(soloist, (x) => ({ phase: x.phase, error: x.error, deviceName: x.deviceName, loggedIn: x.loggedIn, isActive: x.isActive, port: x.port, restoring: x.restoring }));
   const name = useStore(settings, (x) => x.deviceName);
   const [log, setLog] = useState("");
@@ -135,6 +137,7 @@ function Engine() {
             {errDetail(s.error) ? <div class="err-detail keep">Ayrıntı: {errDetail(s.error)}</div> : null}
           </div>
         ) : null}
+        {s.phase === "waiting_pair" && link.note ? <div class="fine keep">Spotify bağlantısı: {link.note}</div> : null}
         {s.phase === "waiting_pair" && s.restoring ? (
           <div class="pair-box">
             <Icon name="disc" size={28} class="spin" />

@@ -379,6 +379,12 @@ export const sp = {
 
   devices: async () => (await api<any>("/me/player/devices", { cache: false }))?.devices ?? [],
 
+  /** Çalmayı bu cihaza aktarır (Spotify Connect). play=false ise duraklatılmış gelir. */
+  transfer: (deviceId: string, play = false) => api("/me/player", { method: "PUT", body: { device_ids: [deviceId], play } }),
+
+  /** Şu anki çalma durumu; hiçbir yerde bir şey açık değilse null. */
+  playback: () => api<any>("/me/player", { cache: false }),
+
   play: (deviceId: string, body: { context_uri?: string; uris?: string[]; offset?: { uri?: string; position?: number }; position_ms?: number }) =>
     api("/me/player/play", { method: "PUT", query: { device_id: deviceId }, body }),
 

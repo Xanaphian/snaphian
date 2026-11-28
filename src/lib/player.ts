@@ -84,6 +84,9 @@ async function ready(): Promise<boolean> {
     return false;
   }
   if (soloist.get().loggedIn) return true;
+  // Kayıtlı oturumla Spotify'a bağlanmış ama henüz seçilmemişse cihaz listesinde görünür:
+  // Web API'den doğrudan bu cihaza çalabiliriz, telefondan seçmeye gerek kalmaz.
+  if (await deviceId()) return true;
   toast("SPOTIFY UYGULAMASINDAN CİHAZ OLARAK '" + (settings.get().deviceName || "Naphian").toLocaleUpperCase("tr-TR") + "' SEÇ", "info");
   return waitLoggedIn(60000);
 }
@@ -99,11 +102,75 @@ async function deviceId(): Promise<string | null> {
       deviceIdCache = { id: d.id, at: Date.now() };
       return d.id;
     }
+    logLine(`device '${name}' not in list: ${devices.map((x) => x.name).join(", ") || "(boş)"}`);
   } catch (e) {
     logLine(`devices failed: ${e}`);
   }
   return null;
 }
+
+// ---- Otomatik bağlanma ----
+// Motor açılınca kayıtlı oturumla Spotify'a bağlanır ve hesabın cihaz listesinde görünür,
+// ama telefondan seçilene kadar "etkin" olmaz. Cihazı listede bulup çalmayı ona aktarırız:
+// başka bir cihazda müzik çalıyorsa ona dokunmayız (kullanıcı çal'a basınca zaten gelir).
+let activating = false;
+let activateStart = 0;
+export const engineLink = createStore<{ seen: boolean | null; note: string }>({ seen: null, note: "" });
+
+async function tryActivate(): Promise<boolean> {
+  deviceIdCache = null;
+  const id = await deviceId();
+  if (!id) {
+    engineLink.set({ seen: false, note: "Spotify cihaz listesinde henüz görünmüyor" });
+    return false;
+  }
+  engineLink.set({ seen: true, note: "Spotify cihaz listesinde görünüyor" });
+  try {
+    const pb = await sp.playback().catch(() => null);
+    const elsewhere = pb?.is_playing && pb?.device?.id && pb.device.id !== id;
+    if (elsewhere) {
+      engineLink.set({ seen: true, note: `Şu an ${pb.device.name ?? "başka bir cihazda"} çalıyor; Naphian'da çal'a basınca buraya geçer` });
+      return true;
+    }
+    await sp.transfer(id, false);
+    logLine("soloist: Web API ile etkinleştirildi");
+    send("get_auth_state");
+    return true;
+  } catch (e) {
+    logLine(`transfer failed: ${e}`);
+    return false;
+  }
+}
+
+function startAutoActivate() {
+  if (activating || !isTauri) return;
+  activating = true;
+  activateStart = Date.now();
+  const loop = async () => {
+    const s = soloist.get();
+    if (s.loggedIn || !s.connected) {
+      activating = false;
+      return;
+    }
+    let done = false;
+    try {
+      done = await tryActivate();
+    } catch {}
+    const elapsed = Date.now() - activateStart;
+    if (done || elapsed > 180000) {
+      activating = false;
+      return;
+    }
+    setTimeout(loop, elapsed < 30000 ? 2500 : 8000);
+  };
+  setTimeout(loop, 1500);
+}
+
+soloist.sub(() => {
+  const s = soloist.get();
+  if (s.connected && !s.loggedIn && s.phase === "waiting_pair") startAutoActivate();
+  if (s.loggedIn && engineLink.get().seen !== true) engineLink.set({ seen: true, note: "Bağlı" });
+});
 
 export interface PlayRequest {
   /** Albüm, liste, sanatçı ya da podcast URI'si. */
@@ -187,8 +254,15 @@ export function togglePlay() {
     soloist.set({ status: s.status === "playing" ? "paused" : "playing", positionMs: pos, positionAt: performance.now() });
     return;
   }
-  if (!s.connected) {
-    ready().then((ok) => ok && send("play"));
+  if (!s.connected || !s.loggedIn) {
+    useSpotify();
+    ready().then(async (ok) => {
+      if (!ok) return;
+      if (soloist.get().loggedIn) return void send("play");
+      // Motor henüz seçilmedi ama listede: çalmayı Web API ile buraya aktar.
+      const id = await deviceId();
+      if (id) await sp.transfer(id, true).catch((e) => logLine(`transfer play failed: ${e}`));
+    });
     return;
   }
   send(s.status === "playing" || s.status === "buffering" ? "pause" : "play");
