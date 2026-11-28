@@ -165,7 +165,7 @@ export function App() {
   const [booted, setBooted] = useState(false);
   const route = useStore(ui, (s) => s.route);
   const view = useStore(ui, (s) => s.view);
-  const st = useStore(settings, (s) => ({ theme: s.theme, panel: s.rightPanel, crt: s.crtLines, scale: s.uiScale, motion: s.motion, perf: s.perf }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, panel: s.rightPanel, crt: s.crtLines, scale: s.uiScale, motion: s.motion, perf: s.perf, rackPal: s.rackPalette }));
   const sideW = useStore(settings, (s) => s.sideWidth);
   const rightW = useStore(settings, (s) => s.rightWidth);
   const deckZ = useStore(settings, (s) => s.deckScale || 1);
@@ -235,6 +235,7 @@ export function App() {
     document.documentElement.classList.toggle("light", !!theme.light);
     document.documentElement.classList.toggle("pixel", !!theme.pixel);
     document.documentElement.classList.toggle("rack", !!theme.rack);
+    document.documentElement.dataset.rackPal = st.rackPal || "raf";
     document.documentElement.classList.toggle("crt", st.crt);
     document.documentElement.classList.toggle("no-motion", !st.motion || st.perf === "eco");
     document.documentElement.classList.toggle("eco", st.perf === "eco");
@@ -249,7 +250,7 @@ export function App() {
     } else {
       (document.body.style as any).zoom = String(st.scale);
     }
-  }, [theme.id, st.crt, st.scale, st.motion, st.perf]);
+  }, [theme.id, st.crt, st.scale, st.motion, st.perf, st.rackPal]);
 
   if (!booted) {
     return (

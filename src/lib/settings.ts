@@ -27,6 +27,8 @@ export interface Settings {
   deckScale: number;
   /** sol alt kapak düzeni: stack = kapak üstte, altında ad + saat; side = kapak solda, bilgi sağda */
   sideCoverLayout: "stack" | "side";
+  /** Hi-Fi Raf renk paleti (RACK_PALETTES id) */
+  rackPalette: string;
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
   motion: boolean;
@@ -68,6 +70,7 @@ export const defaults: Settings = {
   kasetShuffle: false,
   perf: "normal",
   hifiTried: false,
+  rackPalette: "raf",
 };
 
 export const settings = createStore<Settings>({ ...defaults });

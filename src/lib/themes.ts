@@ -20,3 +20,19 @@ export const THEMES: Theme[] = [
 export function themeById(id: string): Theme {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
+
+// Hi-Fi Raf renk paletleri: styles.css içinde :root.rack[data-rack-pal="id"] olarak tanımlı.
+export const RACK_PALETTES: { id: string; name: string; hint: string }[] = [
+  { id: "raf", name: "Gümüş Raf", hint: "Orijinal: fırçalanmış alüminyum, turkuaz VFD, turuncu tuşlar" },
+  { id: "siyah", name: "Siyah Amber", hint: "80'ler siyah eloksal panel, kehribar VFD, siyah tuşlar" },
+  { id: "sampanya", name: "Şampanya", hint: "90'lar şampanya altın panel, sıcak beyaz VFD, altın tuşlar" },
+  { id: "gece", name: "Gece Mavisi", hint: "Lacivert eloksal panel, buz mavisi VFD, gümüş tuşlar" },
+  { id: "kirmizi", name: "Kırmızı LED", hint: "Mat siyah panel, kırmızı LED ekran, kırmızı tuşlar" },
+  { id: "fosfor", name: "Fosfor", hint: "Koyu yeşil-gri panel, fosfor yeşili ekran, sarı tuşlar" },
+  { id: "synth", name: "Synthwave", hint: "Mor eloksal panel, pembe neon ekran, camgöbeği tuşlar" },
+  { id: "titanyum", name: "Titanyum", hint: "Grafit panel, beyaz VFD, elektrik mavisi tuşlar" },
+  { id: "bakir", name: "Bakır", hint: "Bakır-kahve panel, kehribar ekran, petrol yeşili tuşlar" },
+  { id: "zeytin", name: "Zeytin", hint: "Askeri telsiz yeşili panel, sarı ekran, haki tuşlar" },
+  { id: "gul", name: "Gül Kurusu", hint: "Gül-gri panel, pembe ekran, krem tuşlar" },
+  { id: "ceviz", name: "Ceviz Raf", hint: "Ceviz kaplama panel, sıcak kehribar ekran, pirinç tuşlar" },
+];
