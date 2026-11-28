@@ -323,9 +323,9 @@ export function WheelView() {
   }, [q, sf]);
 
   // ---- Liste açıcılar ----
-  const trackRows = (tracks: Track[], play: (t: Track, i: number) => void): Row[] =>
+  const trackRows = (tracks: Track[], play: (t: Track, i: number) => void, from = 0): Row[] =>
     tracks.map((t, i) => ({
-      key: `${t.uri}:${i}`,
+      key: `${t.uri}:${from + i}`,
       label: t.name,
       sub: names(t.artists),
       cover: bestImage(t.album?.images ?? t.images, 64),
@@ -336,17 +336,46 @@ export function WheelView() {
       },
     }));
 
+  /** Sayfalı listelerin hepsini getirir: ilk sayfayı döndürür, kalanları sırayla ekler. */
+  async function allPages<T>(get: (offset: number) => Promise<{ items: T[]; total: number }>, size: number, toRows: (items: T[], from: number) => Row[], append: (r: Row[]) => void, max = 10000) {
+    const first = await get(0);
+    const total = Math.min(first.total || first.items.length, max);
+    (async () => {
+      for (let off = size; off < total; off += size) {
+        try {
+          const pg = await get(off);
+          if (!pg.items.length) break;
+          append(toRows(pg.items, off));
+        } catch {
+          break;
+        }
+      }
+    })();
+    return toRows(first.items, 0);
+  }
+
   const openPlaylist = (p: Playlist) =>
-    openList(`pl:${p.id}`, p.name, async () => {
-      const page = await sp.playlistItems(p.id, 0, 100);
-      return trackRows(page.items.filter(Boolean), (t) => playSpotify({ contextUri: p.uri, ...(typeof t.pos === "number" ? { startIndex: t.pos } : { startUri: t.uri }) }));
-    });
+    openList(`pl:${p.id}`, p.name, (append) =>
+      allPages(
+        (off) => sp.playlistItems(p.id, off, 100),
+        100,
+        (items, from) => trackRows(items.filter(Boolean), (t) => playSpotify({ contextUri: p.uri, ...(typeof t.pos === "number" ? { startIndex: t.pos } : { startUri: t.uri }) }), from),
+        append,
+      ),
+    );
 
   const openLiked = () =>
-    openList("liked", "Beğenilenler", async () => {
-      const tracks = (await sp.savedTracks(0, 50)).items.filter(Boolean);
+    openList("liked", "Beğenilenler", (append) => {
       const me = library.get().me;
-      return trackRows(tracks, (t) => (me ? playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t.uri }) : playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri })));
+      return allPages(
+        (off) => sp.savedTracks(off, 50),
+        50,
+        (items, from) => {
+          const tracks = items.filter(Boolean);
+          return trackRows(tracks, (t) => (me ? playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t.uri }) : playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri })), from);
+        },
+        append,
+      );
     });
 
   function openAlbum(uri: string, name: string) {
@@ -389,15 +418,21 @@ export function WheelView() {
   }
 
   const openAlbums = () =>
-    openList("albums", "Albümler", async () =>
-      (await sp.savedAlbums(0)).items.filter(Boolean).map((a) => ({
-        key: a!.uri,
-        label: a!.name,
-        sub: names(a!.artists ?? []),
-        cover: bestImage(a!.images, 64),
-        more: true,
-        run: () => openAlbum(a!.uri, a!.name),
-      })),
+    openList("albums", "Albümler", (append) =>
+      allPages(
+        (off) => sp.savedAlbums(off),
+        50,
+        (items) =>
+          items.filter(Boolean).map((a) => ({
+            key: a!.uri,
+            label: a!.name,
+            sub: names(a!.artists ?? []),
+            cover: bestImage(a!.images, 64),
+            more: true,
+            run: () => openAlbum(a!.uri, a!.name),
+          })),
+        append,
+      ),
     );
 
   const openArtists = () =>
@@ -429,12 +464,15 @@ export function WheelView() {
         }));
     });
 
-  function openList(id: string, title: string, load: () => Promise<Row[]>) {
+  function openList(id: string, title: string, load: (append: (rows: Row[]) => void) => Promise<Row[]>) {
     setQ("");
     push({ kind: "list", id, title });
     if (lists[id] && !lists[id].error) return;
     setLists((m) => ({ ...m, [id]: { title, rows: [], loading: true } }));
-    load()
+    // ilk sayfa gelince liste açılır, kalan sayfalar arkadan eklenir
+    const append = (more: Row[]) =>
+      more.length && setLists((m) => (m[id] ? { ...m, [id]: { ...m[id], rows: [...m[id].rows, ...more] } } : m));
+    load(append)
       .then((rows) => setLists((m) => ({ ...m, [id]: { title, rows, loading: false } })))
       .catch((e) => setLists((m) => ({ ...m, [id]: { title, rows: [], loading: false, error: String((e as Error)?.message ?? e) } })));
   }
@@ -865,7 +903,7 @@ export function WheelView() {
       return;
     }
     listRef.current?.querySelector<HTMLElement>(".wl-row.on")?.scrollIntoView({ block: "nearest" });
-  }, [cur, rows.length, title]);
+  }, [cur, rows.length > 0, title]); // sayfa eklenince kaydırma
 
   // JAM penceresinin altındaki 6 yuvarlak tuş (deck'tekilerle aynı işler)
   const jamTools: { l: string; icon: string; title: string; run: (e: MouseEvent) => void; lit?: boolean; dim?: boolean }[] = [

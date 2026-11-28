@@ -10420,3 +10420,21 @@ html.wheel-mode .ctx-menu {
   letter-spacing: 0.02em;
   text-shadow: none;
 }
+
+/* Çark ekranındaki listeler: uzun listeler için ekranın dilinde ince kaydırma çubuğu */
+.wheel-app .wh-screen .wl { scrollbar-width: auto; }
+.wheel-app .wh-screen .wl::-webkit-scrollbar { display: block; width: 8px; background: transparent; }
+.wheel-app .wh-screen .wl::-webkit-scrollbar-track {
+  margin: 2px 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--vfd) 12%, transparent);
+  box-shadow: none;
+}
+.wheel-app .wh-screen .wl::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--vfd) 60%, transparent);
+  box-shadow: none;
+}
+.wheel-app .wh-screen .wl::-webkit-scrollbar-thumb:hover { background: var(--vfd); }
