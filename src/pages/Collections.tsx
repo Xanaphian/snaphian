@@ -10,7 +10,7 @@ import { go, openMenu, toast, toastError, ui } from "../lib/ui";
 import { likesChanged, player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue } from "../lib/player";
 import { useStore } from "../lib/store";
 import { isOwn, library, loadLibrary } from "../lib/library";
-import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
+import { cachedTracks, learnFromQueue, learnOrPlay, learnWhenQuiet, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
 
@@ -153,6 +153,7 @@ export function PlaylistPage({ id }: { id: string }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [learned, setLearned] = useState<Learned | null>(null);
   const [learning, setLearning] = useState(false);
+  const [deferred, setDeferred] = useState(false);
   const ctxUri = useStore(soloist, (s) => s.contextUri);
 
   // Her yüklemede artar: yarıda kalan eski yükleme (başka liste, yenileme) sonucu üstüne yazmasın.
@@ -195,12 +196,19 @@ export function PlaylistPage({ id }: { id: string }) {
     const c = cachedTracks(pl.uri);
     setLearned(c);
     if (c) return;
-    // Saklı liste yoksa düğme beklemeden arka planda oku (ses kısık, çalan şarkıya geri döner).
+    // Saklı liste yoksa düğme beklemeden oku. Müzik çalıyorsa çalan şarkıyı kesmemek için
+    // okuma şarkı değişince ya da müzik durunca yapılır.
     let live = true;
-    setLearning(true);
-    silentLearn(pl.uri)
+    const quiet = soloist.get().status !== "playing" || soloist.get().contextUri === pl.uri;
+    if (quiet) setLearning(true);
+    else setDeferred(true);
+    learnWhenQuiet(pl.uri)
       .then((l) => live && l && setLearned(l))
-      .finally(() => live && setLearning(false));
+      .finally(() => {
+        if (!live) return;
+        setLearning(false);
+        setDeferred(false);
+      });
     return () => {
       live = false;
     };
@@ -326,11 +334,13 @@ export function PlaylistPage({ id }: { id: string }) {
           </button>
         </div>
       ) : restricted ? (
-        <Empty icon="lyrics" title="ŞARKI LİSTESİ GÖRÜNTÜLENEMİYOR">
-          Spotify Şubat 2026'dan beri bir listenin şarkılarını yalnızca sahibine ve ortaklarına gösteriyor. Listeyi çalınca şarkılarını ses motorunun sırasından okuyup burada gösterebiliriz.
+        <Empty icon="lyrics" title={deferred ? "ŞARKILAR BU ŞARKI BİTİNCE GELECEK" : "ŞARKI LİSTESİ GÖRÜNTÜLENEMİYOR"}>
+          {deferred
+            ? "Spotify bu listenin şarkılarını yalnızca liste çalarken veriyor. Çalan şarkın kesilmesin diye şarkı değişince ya da durdurunca okuyacağız. Hemen görmek istersen bas (kısa bir sessizlik olur)."
+            : "Spotify Şubat 2026'dan beri bir listenin şarkılarını yalnızca sahibine ve ortaklarına gösteriyor. Listeyi çalınca şarkılarını ses motorunun sırasından okuyup burada gösterebiliriz."}
           <div class="pad">
             <button class="btn" disabled={learning} onClick={playAndLearn}>
-              {learning ? "OKUNUYOR…" : "ÇAL VE ŞARKILARI GÖSTER"}
+              {learning ? "OKUNUYOR…" : deferred ? "ŞİMDİ GÖSTER" : "ÇAL VE ŞARKILARI GÖSTER"}
             </button>
           </div>
         </Empty>
