@@ -284,7 +284,7 @@ export function DeckView() {
           </div>
           <div class="fx-col">
             <div class="fx-title">
-              KASET EFEKTİ{!isK ? <span class="dim"> · yalnız kasetlerde</span> : null}
+              KASET EFEKTİ{!isK ? <span class="dim"> · Spotify şarkılarında çalışmaz</span> : null}
             </div>
             <div class="fx-grid">
               {FX_MODES.map((f) => (

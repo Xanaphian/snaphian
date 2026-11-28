@@ -544,8 +544,9 @@ export function openFxMenu(e: MouseEvent, isK: boolean) {
     ...(isK
       ? []
       : [
-          { label: "YALNIZ KASETLERDE DUYULUR", disabled: true },
-          { label: "SPOTIFY SESİ AYRI MOTORDA ÇALAR", disabled: true },
+          { label: "ŞU AN SPOTIFY ÇALIYOR: EFEKT DUYULMAZ", disabled: true },
+          { label: "SPOTIFY SESİNİ UYGULAMAYA VERMİYOR", disabled: true },
+          { label: "EFEKTLER KASETLERDE ÇALIŞIR", disabled: true },
           { label: "", sep: true },
         ]),
     ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
@@ -707,7 +708,7 @@ export function PlayerBar() {
           <button key="t3" class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
             <Icon name="moon" />
           </button>,
-          <button key="t4" class={`tbtn ${kSet.fx !== "off" && isK ? "lit" : ""} ${isK ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Kaset efekti (yalnız kasetlerde)"}>
+          <button key="t4" class={`tbtn ${kSet.fx !== "off" && isK ? "lit" : ""} ${isK ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Efektler Spotify şarkılarında çalışmaz, yalnız kasetlerde"}>
             <Icon name="fx" />
           </button>,
           <button key="t5"
