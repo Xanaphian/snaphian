@@ -9,7 +9,7 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
   const easy = params.has("easy");
   switch (cmd) {
     case "settings_get":
-      return { setupDone: !setup, theme: params.get("theme") ?? "ceviz", rackPalette: params.get("pal") ?? "raf", rackCustom: params.get("custom") ? JSON.parse(params.get("custom")!) : null, ...(params.get("route") ? { lastRoute: params.get("route") } : {}), hifiTried: true, ...(params.has("wheel") ? { wheelMode: true } : {}), ...store };
+      return { setupDone: !setup, theme: params.get("theme") ?? "ceviz", rackPalette: params.get("pal") ?? "raf", rackCustom: params.get("custom") ? JSON.parse(params.get("custom")!) : null, ...(params.get("route") ? { lastRoute: params.get("route") } : {}), hifiTried: true, ...(params.has("wheel") ? { wheelMode: true } : {}), ...(params.get("skin") ? { wheelFinish: params.get("skin") } : {}), ...(params.get("col") ? { wheelColor: params.get("col") } : {}), ...store };
     case "settings_set":
       Object.assign(store, (args as any)?.patch ?? {});
       return store;

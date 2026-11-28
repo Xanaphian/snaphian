@@ -8,7 +8,8 @@ import { Spectrum } from "../components/Visualizer";
 import { WindowControls, openFxMenu, fxLabel } from "../components/Layout";
 import { InfoLcd } from "../components/InfoLcd";
 import { enterMini } from "../lib/window";
-import { VolumeKnob } from "../components/VolumeKnob";
+import { WheelVolume } from "./WheelVolume";
+import { skinVars } from "../lib/wheelSkin";
 import { isTauri } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
 
@@ -17,8 +18,8 @@ import { NOW_FULL, NowVariant } from "./WheelNow";
 const NP = Number(new URLSearchParams(location.search).get("np") || 3);
 /** Bu kadar süre hiçbir tuşa basılmazsa şimdi çalıyor ekranı gelir. */
 const IDLE_MS = 7000;
-/** Cihaz kaplaması önizlemesi (?dev=1..10). */
-const DEV = Number(new URLSearchParams(location.search).get("dev") || 0);
+/** Ses kontrolü önizlemesi (?vol=1..5). */
+const VOL = Number(new URLSearchParams(location.search).get("vol") || 5);
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
@@ -119,6 +120,7 @@ export function WheelView() {
   const vol = useStore(settings, (s) => s.volume);
   const quick = useStore(ui, (s) => s.quick);
   const fxOn = useStore(settings, (s) => s.fxMode !== "off");
+  const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus" }));
   const isK = now.source === "kaset";
 
   const [stack, setStack] = useState<Screen[]>([{ kind: "menu" }]);
@@ -642,6 +644,7 @@ export function WheelView() {
       run: (e) =>
         openMenu(e, [
           { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
+          { label: "KAPLAMA VE RENK…", run: () => ui.set({ quick: true }) },
           { label: "AYARLAR", run: () => ui.set({ quick: true }) },
           { label: "NORMAL GÖRÜNÜME DÖN  (CTRL+J)", run: () => setSetting("wheelMode", false) },
         ]),
@@ -741,7 +744,7 @@ export function WheelView() {
           </aside>
 
           {/* Cihaz */}
-          <div class={`wh-device ${DEV ? `dv${DEV}` : ""}`}>
+          <div class={`wh-device ${skin.finish !== "plain" ? `skin sk-${skin.finish}` : ""}`} style={skinVars(skin.finish, skin.color)}>
             <span class="wh-led" title={now.playing ? "Çalıyor" : "Duraklatıldı"} data-on={now.playing ? "1" : "0"} />
             <div class={`wh-screen ${special && screen.kind === "now" && NOW_FULL.has(NP) ? "np-full" : ""}`}>
               <form
@@ -841,9 +844,7 @@ export function WheelView() {
               />
             </div>
 
-            <div class="wh-volrow">
-              <VolumeKnob vol={Math.round(vol)} size={78} ring />
-            </div>
+            <WheelVolume v={VOL} vol={Math.round(vol)} />
           </div>
 
           {/* JAM · VS: küçük pencere, tıklayınca sağa açılır */}
