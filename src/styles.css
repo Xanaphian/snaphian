@@ -8072,3 +8072,436 @@ body.q-dragging * {
 .wh-device {
   grid-column: 2;
 }
+/* Çark: arka plan yok (saydam pencere) */
+html.wheel-mode,
+html.wheel-mode body,
+html.wheel-mode .wheel-app,
+:root.rack.wheel-mode .wheel-app {
+  background: transparent !important;
+}
+html.wheel-mode .wh-top {
+  border-bottom: 0;
+}
+html.wheel-mode .wh-brand,
+html.wheel-mode .wh-exit {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+html.wheel-mode .wh-exit {
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+}
+html.wheel-mode .wh-brand {
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+}
+/* Ses: Hi-Fi Raf'taki döner düğme */
+.wheel-app .wh-wheel,
+:root.rack .wheel-app .wh-wheel {
+  width: calc(var(--dh) * 0.36);
+  height: calc(var(--dh) * 0.36);
+  margin: auto 0 0;
+}
+.wh-volrow {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: auto 0 4px;
+  padding-bottom: 10px;
+}
+.wh-volrow .vk-pct {
+  font-size: 15px;
+  bottom: -12px;
+}
+.wh-volrow .vk-pct small {
+  font-size: 9px;
+}
+/* Koyu renk şeması saydam sayfaya koyu zemin boyar: kökte kapat, içeride koru */
+html.wheel-mode {
+  color-scheme: light !important;
+}
+html.wheel-mode .wheel-app,
+html.wheel-mode .qset,
+html.wheel-mode .ctx-menu {
+  color-scheme: dark;
+}
+
+/* ---- Çark: şimdi çalıyor düzenleri (1-10) ---- */
+.wh-screen.np-full .wh-title {
+  display: none;
+}
+.wv {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 8px;
+  overflow: hidden;
+  color: var(--vfd);
+}
+.wv-img {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--vfd) 10%, var(--vfd-bg));
+  color: color-mix(in srgb, var(--vfd) 50%, transparent);
+}
+.wv-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wv-cover {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  box-shadow: none;
+  min-width: 0;
+  height: auto;
+  flex: none;
+}
+.wv-cover .wv-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+.wv-name,
+.wv-name2,
+.wv-name3 {
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.2;
+}
+.wv-name2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.wv-artist {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wv-album {
+  font-size: 11px;
+  opacity: 0.65;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wv .q-link:hover {
+  color: var(--vfd);
+}
+.wv-acts {
+  display: flex;
+  gap: 6px;
+}
+.wv-c {
+  text-align: center;
+  min-width: 0;
+}
+.wv-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wv-grow {
+  flex: 1;
+}
+.wv .wn-times {
+  margin-top: -2px;
+}
+
+/* 1 Tam kapak */
+.wv-1 {
+  padding: 0;
+}
+.wv-1 .wv-bg {
+  position: absolute;
+  inset: 0;
+}
+.wv-1 .wv-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 40px 12px 8px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--vfd-bg) 92%, transparent) 55%);
+}
+.wv-1 .wv-name {
+  font-size: 17px;
+}
+.wv-topacts {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.wv-topacts .wn-act {
+  background: color-mix(in srgb, var(--vfd-bg) 70%, transparent);
+}
+
+/* 2 Ortalı büyük */
+.wv-2 {
+  align-items: stretch;
+}
+.wv-2 .wv-cover {
+  align-self: center;
+  width: 138px;
+  height: 138px;
+}
+
+/* 3 Solda tam boy */
+.wv-3 {
+  flex-direction: row;
+  gap: 12px;
+}
+.wv-3 .wv-cover {
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  width: auto;
+}
+.wv-3 .wv-cover .wv-img {
+  aspect-ratio: 1 / 1;
+  width: auto;
+}
+
+/* 4 Bulanık zemin */
+.wv-4 .wv-blur {
+  position: absolute;
+  inset: -20px;
+  filter: blur(18px) brightness(0.5) saturate(1.3);
+}
+.wv-4 > :not(.wv-blur) {
+  position: relative;
+}
+.wv-4 .wv-cover {
+  align-self: center;
+  width: 150px;
+  height: 150px;
+  margin-top: 4px;
+}
+.wv-4 .wv-c {
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.wv-4 .wn-times {
+  color: #fff;
+}
+
+/* 5 Plak kılıfı */
+.wv-sleeve {
+  position: relative;
+  align-self: center;
+  width: 210px;
+  height: 140px;
+  flex: none;
+}
+.wv-5 .wv-cover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 140px;
+  height: 140px;
+  z-index: 1;
+}
+.wv-disc {
+  position: absolute;
+  left: 62px;
+  top: 4px;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #151515 0 2px, #222 2px 3px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+  display: grid;
+  place-items: center;
+  animation: wv-spin 3.2s linear infinite paused;
+}
+.wv.playing .wv-disc,
+.wv.playing .wv-vinyl {
+  animation-play-state: running;
+}
+.wv-label {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+@keyframes wv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 6 Dönen plak */
+.wv-6 {
+  flex-direction: row;
+  gap: 12px;
+  align-items: center;
+}
+.wv-vinyl {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  flex: none;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #121212 0 2px, #1f1f1f 2px 3px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+  display: grid;
+  place-items: center;
+  animation: wv-spin 3.2s linear infinite paused;
+}
+.wv-vlabel {
+  width: 62%;
+  height: 62%;
+  border-radius: 50%;
+}
+.wv-hole {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vfd-bg);
+}
+.wv-6 .wv-col {
+  align-self: stretch;
+}
+
+/* 7 Afiş */
+.wv-7 {
+  padding: 0;
+  gap: 0;
+}
+.wv-banner {
+  height: 62%;
+  flex: none;
+}
+.wv-poster {
+  margin-top: -34px;
+  padding: 0 12px;
+  position: relative;
+}
+.wv-name3 {
+  font-size: 20px;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wv-foot {
+  margin-top: auto;
+  padding: 0 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 8 Polaroid */
+.wv-8 {
+  flex-direction: row;
+  gap: 14px;
+  align-items: center;
+}
+.wv-pola {
+  flex: none;
+  width: 150px;
+  padding: 8px 8px 0;
+  background: #f4f1ea;
+  border-radius: 2px;
+  transform: rotate(-3deg);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6);
+}
+.wv-pola .wv-img {
+  width: 134px;
+  height: 134px;
+}
+.wv-pola-cap {
+  display: block;
+  padding: 6px 2px 8px;
+  color: #222;
+  font: 700 12px var(--f-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.wv-8 .wv-col {
+  align-self: stretch;
+  padding-top: 8px;
+}
+
+/* 9 Halka */
+.wv-9 {
+  align-items: center;
+}
+.wv-ring {
+  position: relative;
+  width: 164px;
+  height: 164px;
+  flex: none;
+}
+.wv-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.wv-ring circle {
+  fill: none;
+  stroke-width: 5;
+}
+.wv-ring-bg {
+  stroke: color-mix(in srgb, var(--vfd) 18%, transparent);
+}
+.wv-ring-fg {
+  stroke: var(--vfd);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px var(--vfd-glow, transparent));
+}
+.wv-round {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+}
+.wv-t {
+  font-size: 11px;
+  opacity: 0.75;
+  margin-top: 2px;
+}
+
+/* 10 Kapak + söz */
+.wv-row {
+  display: flex;
+  gap: 12px;
+}
+.wv-10 .wv-cover {
+  width: 128px;
+  height: 128px;
+}
+.wv-10 .spectrum {
+  margin-top: auto;
+}
+.wv-lyric {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  text-shadow: 0 0 6px var(--vfd-glow, transparent);
+  overflow: hidden;
+}
+.no-motion .wv-disc,
+.no-motion .wv-vinyl {
+  animation: none;
+}

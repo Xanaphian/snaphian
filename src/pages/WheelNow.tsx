@@ -1,0 +1,286 @@
+// Çark: "Şimdi çalıyor" ekranının büyük kapaklı düzen seçenekleri (1-10).
+import { useEffect, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { Icon } from "../components/Icon";
+import { Marquee } from "../components/common";
+import { Spectrum } from "../components/Visualizer";
+import { useTicker } from "../components/Hifi";
+import { useStore } from "../lib/store";
+import { player, positionNow, setLiked, useNow } from "../lib/player";
+import { fmtTime } from "../lib/format";
+import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
+import { ui } from "../lib/ui";
+
+type Nav = { onArtist: (uri: string, name: string) => void; onAlbum: (uri: string, name: string) => void; onLyrics: () => void };
+
+/** Bu düzenler ekranın başlık şeridini de kullanır (kapak tam boy). */
+export const NOW_FULL = new Set([1, 4, 7]);
+
+function Img({ src, class: cls = "" }: { src?: string; class?: string }) {
+  const [bad, setBad] = useState(false);
+  useEffect(() => setBad(false), [src]);
+  return <div class={`wv-img ${cls}`}>{src && !bad ? <img src={src} alt="" draggable={false} onError={() => setBad(true)} /> : <Icon name="disc" size={28} />}</div>;
+}
+
+function useLyricLine(): string {
+  const now = useNow();
+  const [lyr, setLyr] = useState<Lyrics | null>(null);
+  const [line, setLine] = useState("");
+  useEffect(() => {
+    setLyr(null);
+    setLine("");
+    if (!now.item) return;
+    let alive = true;
+    getLyrics(now.item.name, now.item.artists[0]?.name ?? "", now.item.album?.name ?? "", now.item.durationMs).then((l) => alive && setLyr(l));
+    return () => {
+      alive = false;
+    };
+  }, [now.item?.uri]);
+  useEffect(() => {
+    const lines = lyr?.synced;
+    if (!lines?.length) return;
+    const t = setInterval(() => {
+      const i = lineIndex(lines, positionNow());
+      setLine(i >= 0 ? lines[i].text || "♪" : "♪");
+    }, 250);
+    return () => clearInterval(t);
+  }, [lyr]);
+  return line;
+}
+
+export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & Nav) {
+  const now = useNow();
+  const pos = useTicker(positionNow, 250);
+  const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
+  const lyric = useLyricLine();
+  if (!now.item) return <div class="wl-note">Bir şey çalmıyor. MENÜ ile listelere dön.</div>;
+  const it = now.item;
+  const dur = now.durationMs || 0;
+  const pct = dur ? Math.min(100, (pos / dur) * 100) : 0;
+  const isSp = it.uri.startsWith("spotify:");
+
+  const name = <Marquee text={it.name} class="wv-name" />;
+  const artist = (
+    <div class="wv-artist">
+      {it.artists.map((a, k) => (
+        <>
+          {k ? ", " : ""}
+          {a.uri?.startsWith("spotify:artist:") ? (
+            <button class="q-link" onClick={() => onArtist(a.uri!, a.name)}>
+              {a.name}
+            </button>
+          ) : (
+            a.name
+          )}
+        </>
+      ))}
+    </div>
+  );
+  const album = it.album?.name ? (
+    <div class="wv-album">
+      {it.album.uri && /^spotify:(album|show):/.test(it.album.uri) ? (
+        <button class="q-link" onClick={() => onAlbum(it.album!.uri!, it.album!.name)}>
+          {it.album.name}
+        </button>
+      ) : (
+        it.album.name
+      )}
+    </div>
+  ) : null;
+  const goAlbum = () => it.album?.uri && onAlbum(it.album.uri, it.album.name);
+  const acts = (
+    <div class="wv-acts">
+      {isSp ? (
+        <button class={`wn-act ${liked ? "on" : ""}`} onClick={() => setLiked([it.uri], !liked)} title="Beğen">
+          <Icon name={liked ? "heart" : "heartOutline"} size={12} />
+        </button>
+      ) : null}
+      <button class="wn-act" onClick={onLyrics} title="Sözler">
+        <Icon name="lyrics" size={12} />
+      </button>
+      {isSp ? (
+        <button class="wn-act" onClick={() => ui.set({ dialog: { kind: "addToPlaylist", uris: [it.uri] } })} title="Listeye ekle">
+          <Icon name="plus" size={12} />
+        </button>
+      ) : null}
+    </div>
+  );
+  const bar = (
+    <div class="wn-bar">
+      <span style={{ width: `${pct}%` }} />
+    </div>
+  );
+  const times = (
+    <div class="wn-times">
+      <span>{fmtTime(pos)}</span>
+      <span>-{fmtTime(Math.max(0, dur - pos))}</span>
+    </div>
+  );
+  const wrap = (children: ComponentChildren) => <div class={`wv wv-${v} ${now.playing ? "playing" : ""}`}>{children}</div>;
+  const cover = (cls = "") => (
+    <button class={`wv-cover ${cls}`} onClick={goAlbum} title="Albüme git">
+      <Img src={it.cover} />
+    </button>
+  );
+
+  switch (v) {
+    case 1: // Tam kapak
+      return (
+        wrap(<>
+          <Img src={it.cover} class="wv-bg" />
+          <div class="wv-shade">
+            {name}
+            {artist}
+            {bar}
+            {times}
+          </div>
+          <div class="wv-topacts">{acts}</div>
+        </>)
+      );
+    case 2: // Ortalı büyük kapak
+      return (
+        wrap(<>
+          {cover()}
+          <div class="wv-c">
+            {name}
+            {artist}
+          </div>
+          {bar}
+          {times}
+        </>)
+      );
+    case 3: // Solda tam boy kapak
+      return (
+        wrap(<>
+          {cover()}
+          <div class="wv-col">
+            <div class="wv-name2">{it.name}</div>
+            {artist}
+            {album}
+            {acts}
+            <div class="wv-grow" />
+            {bar}
+            {times}
+          </div>
+        </>)
+      );
+    case 4: // Bulanık zemin
+      return (
+        wrap(<>
+          <Img src={it.cover} class="wv-blur" />
+          {cover()}
+          <div class="wv-c">
+            {name}
+            {artist}
+          </div>
+          {bar}
+          {times}
+        </>)
+      );
+    case 5: // Plak kılıfı
+      return (
+        wrap(<>
+          <div class="wv-sleeve">
+            <div class="wv-disc">
+              <Img src={it.cover} class="wv-label" />
+            </div>
+            {cover()}
+          </div>
+          <div class="wv-c">
+            {name}
+            {artist}
+          </div>
+          {bar}
+          {times}
+        </>)
+      );
+    case 6: // Dönen plak
+      return (
+        wrap(<>
+          <div class="wv-vinyl">
+            <Img src={it.cover} class="wv-vlabel" />
+            <span class="wv-hole" />
+          </div>
+          <div class="wv-col">
+            <div class="wv-name2">{it.name}</div>
+            {artist}
+            {album}
+            <div class="wv-grow" />
+            {bar}
+            {times}
+          </div>
+        </>)
+      );
+    case 7: // Afiş
+      return (
+        wrap(<>
+          <Img src={it.cover} class="wv-banner" />
+          <div class="wv-poster">
+            <div class="wv-name3">{it.name}</div>
+            {artist}
+          </div>
+          <div class="wv-foot">
+            {bar}
+            {times}
+          </div>
+        </>)
+      );
+    case 8: // Polaroid
+      return (
+        wrap(<>
+          <div class="wv-pola">
+            <Img src={it.cover} />
+            <span class="wv-pola-cap">{it.name}</span>
+          </div>
+          <div class="wv-col">
+            {artist}
+            {album}
+            {acts}
+            <div class="wv-grow" />
+            {bar}
+            {times}
+          </div>
+        </>)
+      );
+    case 9: { // Halka
+      const R = 76;
+      const C = 2 * Math.PI * R;
+      return (
+        wrap(<>
+          <div class="wv-ring">
+            <svg viewBox="0 0 164 164" aria-hidden="true">
+              <circle cx="82" cy="82" r={R} class="wv-ring-bg" />
+              <circle cx="82" cy="82" r={R} class="wv-ring-fg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - pct / 100) }} />
+            </svg>
+            <Img src={it.cover} class="wv-round" />
+          </div>
+          <div class="wv-c">
+            {name}
+            {artist}
+            <div class="wv-t">
+              {fmtTime(pos)} / {fmtTime(dur)}
+            </div>
+          </div>
+        </>)
+      );
+    }
+    case 10: // Kapak + söz + spektrum
+    default:
+      return (
+        wrap(<>
+          <div class="wv-row">
+            {cover()}
+            <div class="wv-col">
+              <div class="wv-name2">{it.name}</div>
+              {artist}
+              {album}
+              <Spectrum bars={14} height={22} segs={6} />
+            </div>
+          </div>
+          <div class="wv-lyric">{lyric || "♪"}</div>
+          {bar}
+          {times}
+        </>)
+      );
+  }
+}

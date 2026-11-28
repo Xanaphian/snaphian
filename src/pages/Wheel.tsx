@@ -7,6 +7,12 @@ import { Cover, Marquee } from "../components/common";
 import { Spectrum, VuMeters } from "../components/Visualizer";
 import { useTicker } from "../components/Hifi";
 import { WindowControls } from "../components/Layout";
+import { VolumeKnob } from "../components/VolumeKnob";
+import { isTauri } from "../lib/tauri";
+import { NOW_FULL, NowVariant } from "./WheelNow";
+
+/** Önizleme: ?np=1..10 ile şimdi çalıyor düzeni */
+const NP = Number(new URLSearchParams(location.search).get("np") || 0);
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
@@ -132,6 +138,18 @@ export function WheelView() {
 
   useEffect(() => {
     if (!lib.loaded) loadLibrary();
+    // Arka plan yok: pencere saydam, yalnızca cihaz ve pencereler görünür.
+    document.documentElement.classList.add("wheel-mode");
+    const shadow = (on: boolean) =>
+      isTauri &&
+      import("@tauri-apps/api/window")
+        .then(({ getCurrentWindow }) => getCurrentWindow().setShadow(on))
+        .catch(() => {});
+    shadow(false);
+    return () => {
+      document.documentElement.classList.remove("wheel-mode");
+      shadow(true);
+    };
   }, []);
 
   // ---- Arama satırı ----
@@ -653,7 +671,7 @@ export function WheelView() {
           {/* Cihaz */}
           <div class="wh-device">
             <span class="wh-led" title={now.playing ? "Çalıyor" : "Duraklatıldı"} data-on={now.playing ? "1" : "0"} />
-            <div class="wh-screen">
+            <div class={`wh-screen ${special && screen.kind === "now" && NOW_FULL.has(NP) ? "np-full" : ""}`}>
               <form
                 class="wh-search"
                 onSubmit={(e) => {
@@ -668,7 +686,9 @@ export function WheelView() {
                 </span>
               </form>
               <div class="wh-title">{title}</div>
-              {special && screen.kind === "now" ? (
+              {special && screen.kind === "now" && NP ? (
+                <NowVariant v={NP} onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} onLyrics={() => push({ kind: "lyrics" })} />
+              ) : special && screen.kind === "now" ? (
                 <NowScreen onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} onLyrics={() => push({ kind: "lyrics" })} />
               ) : special ? (
                 <LyricsScreen />
@@ -740,7 +760,9 @@ export function WheelView() {
               />
             </div>
 
-            <Speaker vol={vol} />
+            <div class="wh-volrow">
+              <VolumeKnob vol={Math.round(vol)} size={78} ring />
+            </div>
           </div>
 
           {/* JAM · VS: küçük pencere, tıklayınca sağa açılır */}
@@ -929,42 +951,6 @@ function JamNow({ onArtist, onAlbum }: { onArtist: (uri: string, name: string) =
           <Icon name={liked ? "heart" : "heartOutline"} />
         </button>
       ) : null}
-    </div>
-  );
-}
-
-/** Alttaki hoparlör: dalgalar sesi gösterir; tıkla ya da tekerlekle değiştir. */
-function Speaker({ vol }: { vol: number }) {
-  const lit = vol <= 0 ? 0 : vol < 34 ? 1 : vol < 67 ? 2 : 3;
-  const acc = useRef(0);
-  return (
-    <div
-      class="wh-speaker"
-      onWheel={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        acc.current += e.deltaY;
-        while (Math.abs(acc.current) >= 40) {
-          const d = Math.sign(acc.current);
-          acc.current -= d * 40;
-          setVolume(settings.get().volume - d * 4);
-        }
-      }}
-      title={`Ses %${Math.round(vol)} · tekerlekle değiştir`}
-    >
-      <button class="wh-spk" onClick={() => setVolume(vol > 0 ? 0 : 60)} title={vol > 0 ? "Sessiz" : "Sesi aç"}>
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3.5 9h4L13 4.5v15L7.5 15h-4z" fill="currentColor" />
-        </svg>
-      </button>
-      {[1, 2, 3].map((n) => (
-        <button key={n} class={`wh-arc a${n} ${lit >= n ? "on" : ""}`} onClick={() => setVolume(n === 1 ? 25 : n === 2 ? 55 : 90)} aria-label={`Ses ${n}`}>
-          <svg width={8 + n * 5} height={10 + n * 8} viewBox={`0 0 ${8 + n * 5} ${10 + n * 8}`} aria-hidden="true">
-            <path d={`M2 2 Q ${6 + n * 5} ${5 + n * 4} 2 ${8 + n * 8}`} fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-          </svg>
-        </button>
-      ))}
-      <span class="wh-vol">%{Math.round(vol)}</span>
     </div>
   );
 }

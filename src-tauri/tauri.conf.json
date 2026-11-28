@@ -23,8 +23,8 @@
         "center": true,
         "decorations": false,
         "shadow": true,
-        "dragDropEnabled": true,
-        "backgroundColor": "#15100c"
+        "transparent": true,
+        "dragDropEnabled": true
       }
     ],
     "security": {
