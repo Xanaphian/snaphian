@@ -13,6 +13,10 @@ use std::path::PathBuf;
 const OUR_FILE: &str = "naphian.txt";
 const INCLUDE: &str = "Include: naphian.txt";
 pub const DOWNLOAD_PAGE: &str = "https://sourceforge.net/projects/equalizerapo/";
+/// Resmi kurulum dosyası (Equalizer APO 1.4.2, GPL). Naphian bunu kendisi dağıtmaz;
+/// kullanıcı "Kur"a basınca resmi SourceForge sunucusundan indirilir ve özeti doğrulanır.
+const INSTALLER_URL: &str = "https://downloads.sourceforge.net/project/equalizerapo/1.4.2/EqualizerAPO-x64-1.4.2.exe";
+const INSTALLER_SHA256: &str = "7403be7427bbe1936a40dded082829b6e217fc4f5990fee5cba501f0ae055afa";
 
 #[derive(Serialize, Clone)]
 pub struct ApoStatus {
@@ -125,5 +129,56 @@ pub fn apply(text: Option<&str>) -> Result<(), String> {
             }
         }
     }
+    Ok(())
+}
+
+#[derive(Serialize, Clone)]
+struct Progress {
+    received: u64,
+    total: Option<u64>,
+}
+
+/// Resmi kurulumu indirir, SHA-256 ile doğrular ve başlatır. Windows yönetici onayı
+/// (UAC) ister; kurulumun sonunda açılan pencerede kullanıcı hoparlörünü seçer.
+pub async fn install(app: &tauri::AppHandle) -> Result<(), String> {
+    use futures_util::StreamExt;
+    use sha2::{Digest, Sha256};
+    use tauri::Emitter;
+    use tauri_plugin_opener::OpenerExt;
+    if !cfg!(windows) {
+        return Err("yalnız Windows".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(600))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client.get(INSTALLER_URL).send().await.map_err(|e| format!("indirilemedi: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("indirilemedi: http {}", resp.status()));
+    }
+    let total = resp.content_length();
+    let mut bytes: Vec<u8> = Vec::with_capacity(total.unwrap_or(12_000_000) as usize);
+    let mut stream = resp.bytes_stream();
+    let mut last = 0u64;
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| format!("indirilemedi: {e}"))?;
+        bytes.extend_from_slice(&chunk);
+        let received = bytes.len() as u64;
+        if received - last > 256 * 1024 {
+            last = received;
+            let _ = app.emit("apo-download", Progress { received, total });
+        }
+    }
+    let _ = app.emit("apo-download", Progress { received: bytes.len() as u64, total });
+    let hash: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
+    if hash != INSTALLER_SHA256 {
+        return Err("indirilen dosya doğrulanamadı".into());
+    }
+    let path = std::env::temp_dir().join("EqualizerAPO-x64-1.4.2.exe");
+    std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+    // Kurulum yönetici ister; ShellExecute ile açılınca Windows onay penceresini gösterir.
+    app.opener()
+        .open_path(path.display().to_string(), None::<&str>)
+        .map_err(|e| format!("kurulum başlatılamadı: {e}"))?;
     Ok(())
 }

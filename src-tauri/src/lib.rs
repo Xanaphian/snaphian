@@ -57,6 +57,11 @@ fn apo_status() -> apo::ApoStatus {
 }
 
 #[tauri::command]
+async fn apo_install(app: AppHandle) -> Result<(), String> {
+    apo::install(&app).await
+}
+
+#[tauri::command]
 fn apo_apply(text: Option<String>) -> Result<(), String> {
     apo::apply(text.as_deref())
 }
@@ -418,6 +423,7 @@ pub fn run() {
             app_quit,
             apo_status,
             apo_apply,
+            apo_install,
         ])
         .build(tauri::generate_context!())
         .expect("Naphian başlatılamadı");

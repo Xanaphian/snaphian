@@ -17,7 +17,7 @@ import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
-import { apo, refreshApo, setApoEq } from "../lib/apo";
+import { apo, installApo, refreshApo, setApoEq } from "../lib/apo";
 import type { FxMode } from "../lib/settings";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
@@ -123,7 +123,7 @@ function SpotifyEq() {
         title="Spotify'da da uygula"
         hint={
           !installed
-            ? "Spotify sesi Naphian'dan geçmez. Ücretsiz Equalizer APO'yu kur (kurulumda hoparlörünü/kulaklığını işaretle, bilgisayarı yeniden başlat), sonra bunu aç."
+            ? "Spotify sesi Naphian'dan geçmez. Aşağıdaki Kur tuşuyla Equalizer APO'yu kur, bu ayar kendiliğinden açılır."
             : a.error
               ? `Yazılamadı: ${a.error}`
               : on
@@ -143,10 +143,32 @@ function SpotifyEq() {
         />
       </SetRow>
       {!installed ? (
-        <SetRow title="Equalizer APO'yu indir" hint="Ücretsiz, açık kaynak. Windows ses aygıtına EQ ekler.">
-          <button class="btn" onClick={() => openUrl(st?.download_page ?? "https://sourceforge.net/projects/equalizerapo/")}>
-            İndirme sayfası
-          </button>
+        <SetRow
+          title="Equalizer APO'yu kur"
+          hint={
+            a.phase === "downloading"
+              ? `İndiriliyor… %${a.pct}`
+              : a.phase === "waiting"
+                ? "Kurulum açıldı. Windows izin isterse Evet de. Son adımdaki listede hoparlörünü/kulaklığını işaretle. Bitince burada kendiliğinden açılır."
+                : a.phase === "error"
+                  ? `Olmadı: ${a.installError}. İstersen indirme sayfasından elle kur.`
+                  : "Ücretsiz, açık kaynak. Resmi kurulum indirilir ve doğrulanır; Windows bir kez izin ister, sonra hoparlörünü seçersin."
+          }
+        >
+          <div style={{ display: "flex", gap: "8px" }}>
+            <button class="btn primary" disabled={a.phase === "downloading"} onClick={() => installApo()}>
+              {a.phase === "downloading" ? "İndiriliyor…" : a.phase === "waiting" ? "Kurulumu yeniden aç" : "Kur"}
+            </button>
+            {a.phase === "error" ? (
+              <button class="btn" onClick={() => openUrl(st?.download_page ?? "https://sourceforge.net/projects/equalizerapo/")}>
+                İndirme sayfası
+              </button>
+            ) : null}
+          </div>
+        </SetRow>
+      ) : a.phase === "done" ? (
+        <SetRow title="Kuruldu" hint="Hoparlörünü seçtiysen bilgisayarı bir kez yeniden başlat; sonra efektler Spotify'da da duyulur.">
+          <span class="pill-note">Hazır</span>
         </SetRow>
       ) : null}
     </SetCard>
