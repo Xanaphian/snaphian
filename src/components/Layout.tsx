@@ -609,6 +609,13 @@ export function PlayerBar() {
 
   const fxMenu = (e: MouseEvent) =>
     openMenu(e, [
+      ...(isK
+        ? []
+        : [
+            { label: "YALNIZ KASETLERDE DUYULUR", disabled: true },
+            { label: "SPOTIFY SESİ AYRI MOTORDA ÇALAR", disabled: true },
+            { label: "", sep: true },
+          ]),
       ...FX.map((f) => ({ label: (kSet.fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
       { label: "", sep: true },
       ...[
@@ -689,7 +696,7 @@ export function PlayerBar() {
           <button class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı">
             <Icon name="moon" />
           </button>
-          <button class={`tbtn ${kSet.fx !== "off" ? "lit" : ""}`} onClick={fxMenu} title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Kaset efekti (yalnız kasetlerde)"}>
+          <button class={`tbtn ${kSet.fx !== "off" && isK ? "lit" : ""} ${isK ? "" : "dim"}`} onClick={fxMenu} title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Kaset efekti (yalnız kasetlerde)"}>
             <Icon name="fx" />
           </button>
           <button
