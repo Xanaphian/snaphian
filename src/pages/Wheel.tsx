@@ -17,6 +17,8 @@ import { NOW_FULL, NowVariant } from "./WheelNow";
 const NP = Number(new URLSearchParams(location.search).get("np") || 3);
 /** Bu kadar süre hiçbir tuşa basılmazsa şimdi çalıyor ekranı gelir. */
 const IDLE_MS = 7000;
+/** Cihaz kaplaması önizlemesi (?dev=1..10). */
+const DEV = Number(new URLSearchParams(location.search).get("dev") || 0);
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
@@ -739,7 +741,7 @@ export function WheelView() {
           </aside>
 
           {/* Cihaz */}
-          <div class="wh-device">
+          <div class={`wh-device ${DEV ? `dv${DEV}` : ""}`}>
             <span class="wh-led" title={now.playing ? "Çalıyor" : "Duraklatıldı"} data-on={now.playing ? "1" : "0"} />
             <div class={`wh-screen ${special && screen.kind === "now" && NOW_FULL.has(NP) ? "np-full" : ""}`}>
               <form
