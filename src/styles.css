@@ -10019,9 +10019,9 @@ html.wheel-mode .ctx-menu {
   cursor: pointer;
 }
 .wset-key:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--key-sh, #8a8d91), 0 1px 3px rgba(0, 0, 0, 0.3); }
-/* şerit açıkken cihaz boyutunu korur; yalnızca şeride değmeyecek kadar aşağı kayar (--qs-shift, Wheel.tsx ölçer) */
+/* şerit açıkken cihaz şeride değmeyecek kadar aşağı kayar, aşağıda yer yoksa orantılı küçülür (--qs-shift/--qs-scale, Wheel.tsx ölçer) */
 :root .wheel-app .wh-stage { transition: transform 0.18s ease; }
-:root .wheel-app.qs-on .wh-stage { transform: translateY(var(--qs-shift, 0px)); }
+:root .wheel-app.qs-on .wh-stage { transform: translateY(var(--qs-shift, 0px)) scale(var(--qs-scale, 1)); transform-origin: 50% 0; }
 
 /* ses düğmesi çarktan biraz daha uzakta: alta yaklaşır */
 :root .wheel-app .wh-device .wh-volrow.wk-row { margin-top: 20px; margin-bottom: -8px; padding-bottom: 4px; }
