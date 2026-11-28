@@ -21,25 +21,39 @@ const winAct = async (fn: "minimize" | "close") => {
   await getCurrentWindow()[fn]();
 };
 import { soloist } from "../lib/soloist";
-import { apo, installApo, refreshApo, setApoEq } from "../lib/apo";
+import { apo, installApo, refreshApo, setApoCable, setApoEq, setupMusicOnly } from "../lib/apo";
 
 /** Spotify şarkılarında efekt (Equalizer APO): kuruluysa aç/kapa, değilse tek tuşla kur. */
 function ApoQuick({ wheel }: { wheel: boolean }) {
-  const a = useStore(apo, (x) => ({ status: x.status, phase: x.phase, pct: x.pct }));
+  const a = useStore(apo, (x) => ({ status: x.status, phase: x.phase, pct: x.pct, wizBusy: x.wizBusy }));
   const on = useStore(settings, (s) => s.apoEq);
+  const cableOn = useStore(settings, (s) => s.apoCable);
   useEffect(() => {
     refreshApo();
   }, []);
   if (!a.status?.supported) return null;
   const label = <div class="qs-label">Spotify efekti</div>;
   const hint = "Ses efektleri Spotify şarkılarında da duyulsun (Equalizer APO ile, yalnız EQ)";
+  const musicOnly =
+    a.status.cable && cableOn ? (
+      <button class={wheel ? "wset-key on" : "btn sm"} onClick={() => setApoCable(false)} title="Efekt yalnız müzikte (Discord temiz). Kapatmak için tıkla.">
+        Yalnız müzik ✓
+      </button>
+    ) : (
+      <button class={wheel ? "wset-key" : "btn sm"} disabled={a.wizBusy} onClick={() => (a.status?.cable ? setApoCable(true) : setupMusicOnly())} title="Efekt Discord'a gitmesin: sanal kabloyu kurar ve ayarlar">
+        {a.wizBusy ? "Kuruluyor…" : "Discord temiz"}
+      </button>
+    );
   const body = a.status.installed ? (
-    <Segmented
-      small={!wheel}
-      value={on ? "on" : "off"}
-      options={[["off", "Kapalı"], ["on", "Açık"]] as const}
-      onChange={(v) => setApoEq(v === "on")}
-    />
+    <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+      <Segmented
+        small={!wheel}
+        value={on ? "on" : "off"}
+        options={[["off", "Kapalı"], ["on", "Açık"]] as const}
+        onChange={(v) => setApoEq(v === "on")}
+      />
+      {musicOnly}
+    </div>
   ) : (
     <button class={wheel ? "wset-key" : "btn sm"} disabled={a.phase === "downloading"} onClick={() => installApo()} title="Equalizer APO indirilir, doğrulanır ve kurulumu açılır">
       {a.phase === "downloading" ? `İndiriliyor %${a.pct}` : a.phase === "waiting" ? "Kurulum açık" : a.phase === "error" ? "Tekrar dene" : "Kur"}
