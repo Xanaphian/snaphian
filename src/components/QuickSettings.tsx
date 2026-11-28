@@ -19,7 +19,7 @@ export function QuickSettings() {
     if (!open) return;
     const away = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
-      if (ref.current?.contains(t) || t.closest(".tb-gear")) return;
+      if (ref.current?.contains(t) || t.closest(".tb-gear, .wh-gear")) return;
       ui.set({ quick: false });
     };
     const esc = (e: KeyboardEvent) => e.key === "Escape" && ui.set({ quick: false });

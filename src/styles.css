@@ -7003,6 +7003,95 @@ input[type="range"]::-webkit-slider-thumb {
 :root.rack .wc.close:hover { background: linear-gradient(#ff6a5a, #d81e1e); color: #fff; box-shadow: inset 0 -3px 0 #7a0a0a; }
 :root.rack .wc svg { width: 12px; height: 12px; }
 
+/* ---- Sıra: sürükle bırak, bağlantılar ---- */
+.q-now .q-row {
+  background: var(--sel);
+}
+.q-now .q-row .t-name {
+  color: var(--vfd);
+}
+.q-dnd .q-row {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+  position: relative;
+  transition: background 0.12s, box-shadow 0.12s, transform 0.12s;
+}
+.q-dnd .q-row.playable {
+  cursor: default;
+}
+.q-dnd .tt {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.q-dnd .t-name,
+.q-dnd .t-artist {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.q-grip {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 30px;
+  margin: 0 -4px 0 -4px;
+  color: var(--text-dim);
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.q-row:hover .q-grip,
+.q-dnd.dragging .q-grip {
+  opacity: 0.8;
+}
+.q-dnd.dragging .q-row {
+  cursor: grabbing;
+}
+.q-row.lift {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-hi, var(--panel)));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 8px 22px rgba(0, 0, 0, 0.45);
+  transform: scale(1.01);
+  z-index: 2;
+}
+.q-dnd .q-row.lift .q-grip {
+  opacity: 1;
+  color: var(--accent);
+}
+body.q-dragging,
+body.q-dragging * {
+  cursor: grabbing !important;
+}
+.q-link {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  box-shadow: none;
+}
+.q-link:hover {
+  text-decoration: underline;
+  color: var(--text);
+}
+.q-link.t-name:hover {
+  color: var(--vfd);
+}
+.q-link.dim {
+  opacity: 0.75;
+}
+.q-dnd .q-row {
+  content-visibility: visible;
+}
+
 /* ================= Çark görünümü (deneysel) ================= */
 .wheel-app {
   position: fixed;
@@ -7072,10 +7161,12 @@ input[type="range"]::-webkit-slider-thumb {
 .wh-wing {
   position: relative;
   z-index: 1;
-  align-self: center;
-  margin-bottom: calc(var(--dh) * 0.54 - 52px);
-  width: clamp(220px, 27vw, 400px);
-  height: calc(var(--dh) * 0.46 + 60px);
+  align-self: flex-start;
+  margin-top: 46px;
+  width: 132px;
+  height: 214px;
+  overflow: hidden;
+  transition: width 0.22s ease, height 0.22s ease;
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, color-mix(in srgb, var(--text) 5%, var(--panel)), var(--panel-2, var(--panel)));
@@ -7083,18 +7174,200 @@ input[type="range"]::-webkit-slider-thumb {
   box-shadow: 0 1px 0 color-mix(in srgb, white 6%, transparent) inset, 0 14px 30px rgba(0, 0, 0, 0.35);
   min-width: 0;
 }
+.wh-wing.open {
+  width: clamp(250px, 24vw, 340px);
+  height: calc(var(--dh) * 0.5);
+}
 .wh-wing.w-l {
   border-radius: 14px 0 0 14px;
   margin-right: -28px;
   padding-right: 28px;
-  transform: rotate(-0.6deg);
 }
 .wh-wing.w-r {
   border-radius: 0 14px 14px 0;
   margin-left: -28px;
   padding-left: 28px;
-  transform: rotate(0.6deg);
 }
+.no-motion .wh-wing {
+  transition: none;
+}
+.wh-rig {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.wh-top {
+  position: relative;
+  z-index: 50;
+}
+.wh-exit.on {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.wh-full {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  animation: wh-in 0.25s ease;
+}
+@keyframes wh-in {
+  from {
+    opacity: 0;
+  }
+}
+.wh-fold {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+  box-shadow: none;
+  min-width: 0;
+}
+.w-r .wh-fold {
+  margin-left: 0;
+}
+.wh-fold:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.wh-mini {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  box-shadow: none;
+  font: inherit;
+}
+.wh-mini:hover .wh-tag {
+  text-shadow: 0 0 8px var(--accent);
+}
+.wh-mini-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  align-self: stretch;
+  justify-content: center;
+  color: var(--text-dim);
+}
+.wh-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 34px);
+  gap: 5px;
+}
+.wh-mini-sub {
+  max-width: 100%;
+  font-size: 10px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.wh-mini .spectrum {
+  width: 70px;
+}
+.wh-mini .wh-tag.vs {
+  margin-left: 0;
+}
+.q-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 6px;
+}
+.q-scroll .q-row {
+  gap: 8px;
+  padding: 3px 6px;
+}
+.wj-cover {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  box-shadow: none;
+  min-width: 0;
+  height: auto;
+}
+.wl-val {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+}
+.wn-acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.wn-act {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--vfd) 45%, transparent);
+  background: transparent;
+  color: var(--vfd);
+  cursor: pointer;
+  box-shadow: none;
+  min-width: 0;
+}
+.wn-act.on,
+.wn-act:hover {
+  background: var(--vfd);
+  color: var(--vfd-bg);
+}
+.wn .q-link:hover {
+  color: var(--vfd);
+}
+.wly {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  text-align: center;
+  overflow: hidden;
+}
+.wly-l {
+  font-size: 11px;
+  opacity: 0.45;
+  min-height: 1.3em;
+}
+.wly-l.cur {
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 1;
+  text-shadow: 0 0 6px var(--vfd-glow, transparent);
+}
+.wly-plain {
+  align-self: stretch;
+  overflow-y: auto;
+  white-space: pre-line;
+  font-size: 11px;
+  text-align: left;
+}
+
 .wh-wing-head {
   display: flex;
   align-items: center;
@@ -7185,13 +7458,8 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 /* Sağ kanat */
-.wh-jam {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  padding: 0 14px;
-}
 .wj-now {
+  margin: 0 14px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -7212,6 +7480,7 @@ input[type="range"]::-webkit-slider-thumb {
   text-overflow: ellipsis;
 }
 .wj-next-h {
+  padding: 0 14px;
   font-size: 10px;
   color: var(--text-dim);
   text-transform: uppercase;
@@ -7619,6 +7888,8 @@ input[type="range"]::-webkit-slider-thumb {
 :root.rack .wh-pl {
   color: var(--ink-hi);
 }
+:root.rack .wh-mini-head,
+:root.rack .wh-mini-sub,
 :root.rack .wh-wing .t-artist,
 :root.rack .wh-wing-title,
 :root.rack .wj-next-h {
@@ -7679,4 +7950,125 @@ input[type="range"]::-webkit-slider-thumb {
   .wh-wing {
     display: none;
   }
+}
+
+/* Çark: düz, sade cihaz ve tıklama çarkı (Enes'in örneğine göre) */
+.wheel-app .wh-device {
+  --body: var(--panel-3, var(--panel));
+  --wheel: color-mix(in srgb, var(--body) 84%, var(--text));
+  --wlabel: color-mix(in srgb, var(--text) 88%, transparent);
+  border-radius: 24px;
+  padding: 22px 20px 16px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--body) 90%, white), var(--body) 30%, color-mix(in srgb, var(--body) 92%, black));
+  box-shadow:
+    0 1px 0 color-mix(in srgb, white 35%, transparent) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.25) inset,
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 26px 50px rgba(0, 0, 0, 0.5);
+}
+:root.rack .wheel-app .wh-device {
+  --body: var(--alu-2);
+  --wheel: color-mix(in srgb, var(--alu-2) 82%, var(--ink));
+  --wlabel: color-mix(in srgb, var(--alu-2) 18%, var(--ink-hi));
+  background: linear-gradient(180deg, var(--alu-1), var(--alu-2) 30%, var(--alu-3));
+}
+.wheel-app .wh-screen {
+  height: 44%;
+  border: 4px solid #101112;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, white 14%, transparent), 0 1px 4px rgba(0, 0, 0, 0.5) inset;
+}
+.wheel-app .wh-title {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vfd) 26%, var(--vfd-bg)), color-mix(in srgb, var(--vfd) 12%, var(--vfd-bg)));
+  border-bottom: 1px solid color-mix(in srgb, var(--vfd) 30%, transparent);
+}
+.wheel-app .wl-row.on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vfd) 100%, white 18%), var(--vfd));
+}
+.wheel-app .wh-wheel,
+:root.rack .wheel-app .wh-wheel {
+  width: calc(var(--dh) * 0.4);
+  height: calc(var(--dh) * 0.4);
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--wheel) 94%, white), var(--wheel) 70%);
+  box-shadow:
+    0 1px 1px color-mix(in srgb, white 12%, transparent) inset,
+    0 0 0 1px rgba(0, 0, 0, 0.22),
+    0 1px 0 color-mix(in srgb, white 20%, transparent);
+}
+.wheel-app .wh-wheel:active {
+  background: radial-gradient(circle at 50% 45%, var(--wheel), color-mix(in srgb, var(--wheel) 94%, black) 70%);
+}
+.wheel-app .wh-ring,
+:root.rack .wheel-app .wh-ring {
+  background: none;
+}
+.wheel-app .wh-grip {
+  display: none;
+}
+.wheel-app .wh-z,
+:root.rack .wheel-app .wh-z {
+  color: var(--wlabel);
+  opacity: 1;
+  font: 800 12px/1 "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: 0.04em;
+}
+.wheel-app .wh-z.z-menu {
+  top: 9%;
+}
+.wheel-app .wh-z.z-play {
+  bottom: 9%;
+}
+.wheel-app .wh-z.z-prev {
+  left: 7%;
+}
+.wheel-app .wh-z.z-next {
+  right: 7%;
+}
+.wheel-app .wh-z:hover,
+.wheel-app .wh-z.p {
+  color: var(--accent);
+}
+.wheel-app .wh-center,
+:root.rack .wheel-app .wh-center {
+  width: 37%;
+  height: 37%;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--body) 94%, white), var(--body) 60%, color-mix(in srgb, var(--body) 90%, black));
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35) inset,
+    0 -1px 0 color-mix(in srgb, white 12%, transparent) inset,
+    0 0 0 1px rgba(0, 0, 0, 0.18),
+    0 1px 0 color-mix(in srgb, white 14%, transparent);
+}
+.wheel-app .wh-center:active,
+.wheel-app .wh-center.p {
+  background: radial-gradient(circle at 50% 55%, var(--body), color-mix(in srgb, var(--body) 86%, black));
+}
+.wheel-app .wh-speaker {
+  margin-top: -4px;
+}
+.wheel-app .wh-wing:not(.open) {
+  width: 146px;
+}
+.wh-mini .wh-tag {
+  font-size: 13px;
+}
+.wh-mini .wh-tag.vs {
+  font-size: 9px;
+  padding: 1px 4px;
+}
+/* Cihaz ortada sabit kalsın; pencereler kendi tarafına doğru açılsın */
+.wh-rig {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  width: 100%;
+}
+.wh-wing.w-l {
+  justify-self: end;
+}
+.wh-wing.w-r {
+  justify-self: start;
+}
+.wh-device {
+  grid-column: 2;
 }

@@ -1,21 +1,46 @@
-// Deneysel "Çark" görünümü: ortada çarkla sürülen taşınabilir bir çalar, solda
-// çalma listeleri (PL), sağda çalan şarkı + sıradakiler (JAM) ve görselleştirici (VS).
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+// Deneysel "Çark" görünümü: ortada çarkla sürülen taşınabilir bir çalar. Yanında iki küçük
+// pencere: PL (çalma listeleri, tıklayınca sola açılır) ve JAM·VS (çalan şarkı + sıra +
+// görselleştirici, tıklayınca sağa açılır).
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
 import { Cover, Marquee } from "../components/common";
 import { Spectrum, VuMeters } from "../components/Visualizer";
 import { useTicker } from "../components/Hifi";
 import { WindowControls } from "../components/Layout";
+import { QuickSettings } from "../components/QuickSettings";
+import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
 import { library, loadLibrary } from "../lib/library";
-import { kaset, playKaset, coverSrc } from "../lib/kaset";
-import { soloist } from "../lib/soloist";
+import { kaset, playKaset, coverSrc, moveKaset, jumpKaset } from "../lib/kaset";
+import { soloist, type QueueEntry } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
-import { next, player, playSpotify, positionNow, prev, setLiked, setVolume, togglePlay, useNow } from "../lib/player";
-import { bestImage, sp } from "../lib/spotify";
+import {
+  addToSpotifyQueue,
+  cycleRepeat,
+  next,
+  player,
+  playFromUpcoming,
+  playSpotify,
+  positionNow,
+  prev,
+  setLiked,
+  setSpotifyUpcoming,
+  setVolume,
+  toggleShuffle,
+  togglePlay,
+  useNow,
+} from "../lib/player";
+import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
 import { fmtTime } from "../lib/format";
-import { ui } from "../lib/ui";
-import type { Playlist } from "../lib/types";
+import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
+import { openMenu, toast, ui, type MenuItem } from "../lib/ui";
+import type { Playlist, Track } from "../lib/types";
+
+interface TrackRef {
+  uri: string;
+  artists: { name: string; uri?: string }[];
+  album?: { name: string; uri?: string };
+}
 
 interface Row {
   key: string;
@@ -24,6 +49,12 @@ interface Row {
   cover?: string;
   /** sağda ">" işareti: içine girilir */
   more?: boolean;
+  /** sağda gösterilen durum (KARIŞTIR: AÇIK gibi) */
+  value?: string;
+  /** şarkı satırı: sağ tık menüsü için */
+  track?: TrackRef;
+  /** Sırada ekranında sıradaki konumu */
+  qi?: number;
   run: () => void;
 }
 
@@ -32,6 +63,7 @@ type Screen =
   | { kind: "playlists" }
   | { kind: "tapes" }
   | { kind: "now" }
+  | { kind: "lyrics" }
   | { kind: "queue" }
   | { kind: "list"; id: string; title: string };
 
@@ -44,12 +76,38 @@ interface ListData {
 
 const STEP_DEG = 22; // çarkta bir satır için gereken dönüş
 
+const names = (a: { name: string }[]) => a.map((x) => x.name).join(", ");
+
+function trackRef(t: Track): TrackRef {
+  return { uri: t.uri, artists: t.artists.map((a) => ({ name: a.name, uri: a.uri })), album: t.album ? { name: t.album.name, uri: t.album.uri } : t.show ? { name: t.show.name, uri: t.show.uri } : undefined };
+}
+
+function readOpen(key: string, def: boolean): boolean {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? def : v === "1";
+  } catch {
+    return def;
+  }
+}
+function saveOpen(key: string, v: boolean) {
+  try {
+    localStorage.setItem(key, v ? "1" : "0");
+  } catch {}
+}
+
 export function WheelView() {
   const now = useNow();
   const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me, loaded: s.loaded }));
   const tapes = useStore(kaset, (s) => s.library);
-  const upcoming = useStore(soloist, (s) => s.upcoming.slice(0, 12));
+  const kq = useStore(kaset, (s) => ({ queue: s.queue, index: s.index }));
+  const upcoming = useStore(soloist, (s) => s.upcoming);
+  const mode = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat }));
+  const kmode = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat }));
+  const sleepOn = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const vol = useStore(settings, (s) => s.volume);
+  const quick = useStore(ui, (s) => s.quick);
+  const isK = now.source === "kaset";
 
   const [stack, setStack] = useState<Screen[]>([{ kind: "menu" }]);
   const [sel, setSel] = useState<number[]>([0]);
@@ -58,8 +116,19 @@ export function WheelView() {
   const [lists, setLists] = useState<Record<string, ListData>>({});
   const [angle, setAngle] = useState(0);
   const [press, setPress] = useState<string | null>(null);
+  const [plOpen, setPlOpen] = useState(() => readOpen("wheel.pl", false));
+  const [jamOpen, setJamOpen] = useState(() => readOpen("wheel.jam", false));
   const screen = stack[stack.length - 1];
   const searching = q.trim().length > 0;
+
+  const togglePl = (v = !plOpen) => {
+    setPlOpen(v);
+    saveOpen("wheel.pl", v);
+  };
+  const toggleJam = (v = !jamOpen) => {
+    setJamOpen(v);
+    saveOpen("wheel.jam", v);
+  };
 
   useEffect(() => {
     if (!lib.loaded) loadLibrary();
@@ -75,22 +144,38 @@ export function WheelView() {
     setSearch({ title: "ARA", rows: [], loading: true });
     const t = setTimeout(async () => {
       try {
-        const r = await sp.search(term, ["track"], 0, 20);
-        const tracks = (r.tracks?.items ?? []).filter(Boolean) as any[];
-        setSearch({
-          title: "ARA",
-          loading: false,
-          rows: tracks.map((t) => ({
+        const r = await sp.search(term, ["track", "artist", "album"], 0, 10);
+        const tracks = (r.tracks?.items ?? []).filter(Boolean) as Track[];
+        const rows: Row[] = [
+          ...(r.artists?.items ?? []).filter(Boolean).slice(0, 3).map((a: any) => ({
+            key: a.uri,
+            label: a.name,
+            sub: "Sanatçı",
+            cover: bestImage(a.images, 64),
+            more: true,
+            run: () => openArtist(a.uri, a.name),
+          })),
+          ...(r.albums?.items ?? []).filter(Boolean).slice(0, 3).map((a: any) => ({
+            key: a.uri,
+            label: a.name,
+            sub: `Albüm · ${names(a.artists ?? [])}`,
+            cover: bestImage(a.images, 64),
+            more: true,
+            run: () => openAlbum(a.uri, a.name),
+          })),
+          ...tracks.map((t) => ({
             key: t.uri,
             label: t.name,
-            sub: t.artists.map((a: any) => a.name).join(", "),
+            sub: names(t.artists),
             cover: bestImage(t.album?.images, 64),
+            track: trackRef(t),
             run: () => {
               playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri });
               goNow();
             },
           })),
-        });
+        ];
+        setSearch({ title: "ARA", loading: false, rows });
         setSelAt(0);
       } catch (e) {
         setSearch({ title: "ARA", rows: [], loading: false, error: String((e as Error)?.message ?? e) });
@@ -99,56 +184,112 @@ export function WheelView() {
     return () => clearTimeout(t);
   }, [q]);
 
-  // ---- Liste yükleyici ----
-  const openPlaylist = (p: Playlist) => openList(`pl:${p.id}`, p.name, async () => {
-    const page = await sp.playlistItems(p.id, 0, 100);
-    const tracks = page.items.filter(Boolean);
-    return tracks.map((t, i) => ({
+  // ---- Liste açıcılar ----
+  const trackRows = (tracks: Track[], play: (t: Track, i: number) => void): Row[] =>
+    tracks.map((t, i) => ({
       key: `${t.uri}:${i}`,
       label: t.name,
-      sub: t.artists.map((a) => a.name).join(", "),
-      cover: bestImage(t.album?.images, 64),
+      sub: names(t.artists),
+      cover: bestImage(t.album?.images ?? t.images, 64),
+      track: trackRef(t),
       run: () => {
-        playSpotify({ contextUri: p.uri, ...(typeof t.pos === "number" ? { startIndex: t.pos } : { startUri: t.uri }) });
+        play(t, i);
         goNow();
       },
     }));
-  });
 
-  const openLiked = () => openList("liked", "Beğenilenler", async () => {
-    const page = await sp.savedTracks(0, 50);
-    const tracks = page.items.filter(Boolean);
-    const me = library.get().me;
-    return tracks.map((t) => ({
-      key: t.uri,
-      label: t.name,
-      sub: t.artists.map((a) => a.name).join(", "),
-      cover: bestImage(t.album?.images, 64),
-      run: () => {
-        if (me) playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t.uri });
-        else playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri });
-        goNow();
-      },
-    }));
-  });
+  const openPlaylist = (p: Playlist) =>
+    openList(`pl:${p.id}`, p.name, async () => {
+      const page = await sp.playlistItems(p.id, 0, 100);
+      return trackRows(page.items.filter(Boolean), (t) => playSpotify({ contextUri: p.uri, ...(typeof t.pos === "number" ? { startIndex: t.pos } : { startUri: t.uri }) }));
+    });
 
-  const openTape = (id: string | null, name: string) => openList(`tape:${id ?? "all"}`, name, async () => {
-    const lib = kaset.get().library;
-    const ids = id ? lib.tapes.find((t) => t.id === id)?.track_ids ?? [] : lib.tracks.map((t) => t.id);
-    return ids
-      .map((tid) => lib.tracks.find((t) => t.id === tid))
-      .filter(Boolean)
-      .map((t) => ({
-        key: t!.id,
-        label: t!.title,
-        sub: t!.artist,
-        cover: coverSrc(t!),
-        run: () => {
-          playKaset(ids, t!.id, id);
-          goNow();
-        },
-      }));
-  });
+  const openLiked = () =>
+    openList("liked", "Beğenilenler", async () => {
+      const tracks = (await sp.savedTracks(0, 50)).items.filter(Boolean);
+      const me = library.get().me;
+      return trackRows(tracks, (t) => (me ? playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t.uri }) : playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri })));
+    });
+
+  function openAlbum(uri: string, name: string) {
+    if (uri.startsWith("spotify:show:")) return openShow(uri, name);
+    if (!uri.startsWith("spotify:album:")) return;
+    const id = idFromUri(uri);
+    openList(`album:${id}`, name || "Albüm", async () => {
+      const al = await sp.album(id);
+      return trackRows(al.tracks, (t) => playSpotify({ contextUri: al.uri, startUri: t.uri }));
+    });
+  }
+
+  function openShow(uri: string, name: string) {
+    const id = idFromUri(uri);
+    openList(`show:${id}`, name || "Podcast", async () => {
+      const eps = (await sp.showEpisodes(id)).items.filter(Boolean);
+      return trackRows(eps, (t) => playSpotify({ contextUri: uri, startUri: t.uri }));
+    });
+  }
+
+  function openArtist(uri: string, name: string) {
+    if (!uri.startsWith("spotify:artist:")) return;
+    const id = idFromUri(uri);
+    openList(`artist:${id}`, name || "Sanatçı", async () => {
+      const [top, albums] = await Promise.all([sp.artistTop(id, name).catch(() => [] as Track[]), sp.artistAlbums(id).catch(() => null)]);
+      const rows: Row[] = [
+        { key: "play", label: "Sanatçıyı çal", more: false, run: () => (playSpotify({ contextUri: uri }), goNow()) },
+        ...trackRows(top.slice(0, 10), (t) => playSpotify({ uris: top.map((x) => x.uri), startUri: t.uri })),
+        ...(albums?.items ?? []).filter(Boolean).map((a) => ({
+          key: a!.uri,
+          label: a!.name,
+          sub: `${a!.album_type === "single" ? "Tekli" : "Albüm"} · ${(a!.release_date ?? "").slice(0, 4)}`,
+          cover: bestImage(a!.images, 64),
+          more: true,
+          run: () => openAlbum(a!.uri, a!.name),
+        })),
+      ];
+      return rows;
+    });
+  }
+
+  const openAlbums = () =>
+    openList("albums", "Albümler", async () =>
+      (await sp.savedAlbums(0)).items.filter(Boolean).map((a) => ({
+        key: a!.uri,
+        label: a!.name,
+        sub: names(a!.artists ?? []),
+        cover: bestImage(a!.images, 64),
+        more: true,
+        run: () => openAlbum(a!.uri, a!.name),
+      })),
+    );
+
+  const openArtists = () =>
+    openList("artists", "Sanatçılar", async () =>
+      (await sp.followedArtists()).map((a) => ({ key: a.uri, label: a.name, sub: "Sanatçı", cover: bestImage(a.images, 64), more: true, run: () => openArtist(a.uri, a.name) })),
+    );
+
+  const openShows = () =>
+    openList("shows", "Podcastler", async () =>
+      (await sp.savedShows(0)).items.filter(Boolean).map((s) => ({ key: s!.uri, label: s!.name, sub: s!.publisher, cover: bestImage(s!.images, 64), more: true, run: () => openShow(s!.uri, s!.name) })),
+    );
+
+  const openTape = (id: string | null, name: string) =>
+    openList(`tape:${id ?? "all"}`, name, async () => {
+      const lib = kaset.get().library;
+      const ids = id ? lib.tapes.find((t) => t.id === id)?.track_ids ?? [] : lib.tracks.map((t) => t.id);
+      return ids
+        .map((tid) => lib.tracks.find((t) => t.id === tid))
+        .filter(Boolean)
+        .map((t) => ({
+          key: t!.id,
+          label: t!.title,
+          sub: t!.artist,
+          cover: coverSrc(t!),
+          run: () => {
+            playKaset(ids, t!.id, id);
+            goNow();
+          },
+        }));
+    });
 
   function openList(id: string, title: string, load: () => Promise<Row[]>) {
     setQ("");
@@ -157,14 +298,18 @@ export function WheelView() {
     setLists((m) => ({ ...m, [id]: { title, rows: [], loading: true } }));
     load()
       .then((rows) => setLists((m) => ({ ...m, [id]: { title, rows, loading: false } })))
-      .catch((e) => {
-        setLists((m) => ({ ...m, [id]: { title, rows: [], loading: false, error: String((e as Error)?.message ?? e) } }));
-      });
+      .catch((e) => setLists((m) => ({ ...m, [id]: { title, rows: [], loading: false, error: String((e as Error)?.message ?? e) } })));
   }
+
+  const nav: QueueNav = { artist: (u, n) => openArtist(u, n), album: (u, n) => openAlbum(u, n) };
 
   // ---- Gezinti ----
   function push(s: Screen) {
-    setStack((st) => [...st, s]);
+    setStack((st) => {
+      const top = st[st.length - 1];
+      if (top.kind === s.kind && (top as any).id === (s as any).id) return st;
+      return [...st, s];
+    });
     setSel((x) => [...x, 0]);
   }
   function back() {
@@ -176,49 +321,67 @@ export function WheelView() {
     setSel((x) => (x.length > 1 ? x.slice(0, -1) : x));
   }
   function goNow() {
-    setStack((st) => (st[st.length - 1].kind === "now" ? st : [...st, { kind: "now" }]));
-    setSel((x) => [...x, 0]);
+    push({ kind: "now" });
   }
   function setSelAt(i: number) {
     setSel((x) => [...x.slice(0, -1), i]);
   }
 
+  // ---- Sıra ----
+  const queueRows: Row[] = isK
+    ? kq.queue.slice(kq.index + 1).map((id, i) => {
+        const t = tapes.tracks.find((x) => x.id === id);
+        return { key: `${id}:${i}`, label: t?.title ?? "?", sub: t?.artist ?? "", cover: coverSrc(t), qi: i, run: () => (jumpKaset(kq.index + 1 + i), goNow()) };
+      })
+    : upcoming.map((u, i) => ({
+        key: `${u.uid}:${i}`,
+        label: u.item.name,
+        sub: names(u.item.artists),
+        cover: u.item.cover,
+        qi: i,
+        track: { uri: u.item.uri, artists: u.item.artists, album: u.item.album },
+        run: () => (playFromUpcoming(i), goNow()),
+      }));
+
+  const moveQueue = (from: number, to: number) => {
+    if (isK) {
+      moveKaset(kq.index + 1 + from, kq.index + 1 + to);
+      return;
+    }
+    const list: QueueEntry[] = [...soloist.get().upcoming];
+    if (!list[from] || to < 0 || to >= list.length) return;
+    const [x] = list.splice(from, 1);
+    list.splice(to, 0, x);
+    setSpotifyUpcoming(list);
+  };
+
+  // ---- Menü ----
+  const shuffleOn = isK ? kmode.shuffle : mode.shuffle;
+  const repeat = isK ? (kmode.repeat === "all" ? "context" : kmode.repeat === "one" ? "track" : "off") : mode.repeat;
   const menuRows: Row[] = [
     { key: "now", label: "Şimdi çalıyor", more: true, run: goNow },
     { key: "pl", label: "Çalma listeleri", more: true, run: () => push({ kind: "playlists" }) },
     { key: "liked", label: "Beğenilenler", more: true, run: openLiked },
+    { key: "albums", label: "Albümler", more: true, run: openAlbums },
+    { key: "artists", label: "Sanatçılar", more: true, run: openArtists },
+    { key: "shows", label: "Podcastler", more: true, run: openShows },
     { key: "tapes", label: "Kasetler", more: true, run: () => push({ kind: "tapes" }) },
     { key: "queue", label: "Sırada", more: true, run: () => push({ kind: "queue" }) },
-    {
-      key: "search",
-      label: "Ara",
-      more: true,
-      run: () => document.getElementById("wheel-search")?.focus(),
-    },
+    { key: "lyrics", label: "Sözler", more: true, run: () => push({ kind: "lyrics" }) },
+    { key: "search", label: "Ara", more: true, run: () => document.getElementById("wheel-search")?.focus() },
+    { key: "shuffle", label: "Karıştır", value: shuffleOn ? "AÇIK" : "KAPALI", run: toggleShuffle },
+    { key: "repeat", label: "Tekrar", value: repeat === "context" ? "LİSTE" : repeat === "track" ? "ŞARKI" : "KAPALI", run: cycleRepeat },
+    { key: "sleep", label: "Uyku zamanlayıcısı", value: sleepOn ? "AÇIK" : "", run: () => ui.set({ dialog: { kind: "sleep" } }) },
+    { key: "settings", label: "Ayarlar", more: true, run: () => ui.set({ quick: true }) },
     { key: "exit", label: "Normal görünüme dön", run: () => setSetting("wheelMode", false) },
   ];
 
-  const playlistRows: Row[] = lib.playlists.map((p) => ({
-    key: p.id,
-    label: p.name,
-    sub: p.owner.display_name,
-    cover: bestImage(p.images, 64),
-    more: true,
-    run: () => openPlaylist(p),
-  }));
+  const playlistRows: Row[] = lib.playlists.map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, run: () => openPlaylist(p) }));
 
   const tapeRows: Row[] = [
     { key: "all", label: "Bütün dosyalar", sub: `${tapes.tracks.length} şarkı`, more: true, run: () => openTape(null, "Bütün dosyalar") },
     ...tapes.tapes.map((t) => ({ key: t.id, label: t.name, sub: `${t.track_ids.length} şarkı`, more: true, run: () => openTape(t.id, t.name) })),
   ];
-
-  const queueRows: Row[] = upcoming.map((u) => ({
-    key: u.uid,
-    label: u.item.name,
-    sub: u.item.artists.map((a) => a.name).join(", "),
-    cover: u.item.cover,
-    run: () => {},
-  }));
 
   let title = "NAPHIAN";
   let rows: Row[] = [];
@@ -247,13 +410,41 @@ export function WheelView() {
     loading = d?.loading ?? true;
     error = d?.error;
   } else if (screen.kind === "now") title = "Şimdi çalıyor";
+  else if (screen.kind === "lyrics") title = "Sözler";
 
   const cur = Math.min(sel[sel.length - 1] ?? 0, Math.max(0, rows.length - 1));
-  const isNow = !searching && screen.kind === "now";
+  const special = !searching && (screen.kind === "now" || screen.kind === "lyrics");
+
+  // ---- Sağ tık menüsü ----
+  const rowMenu = (e: MouseEvent, r: Row) => {
+    e.preventDefault();
+    const items: MenuItem[] = [];
+    const t = r.track;
+    items.push({ label: r.qi !== undefined ? "BURADAN ÇAL" : t ? "ÇAL" : "AÇ", run: r.run });
+    if (r.qi !== undefined) {
+      const n = queueRows.length;
+      if (r.qi > 0) items.push({ label: "EN ÜSTE TAŞI", run: () => moveQueue(r.qi!, 0) });
+      if (r.qi > 0) items.push({ label: "BİR YUKARI", run: () => moveQueue(r.qi!, r.qi! - 1) });
+      if (r.qi < n - 1) items.push({ label: "BİR AŞAĞI", run: () => moveQueue(r.qi!, r.qi! + 1) });
+    }
+    if (t?.uri.startsWith("spotify:")) {
+      const on = !!player.get().liked[t.uri];
+      if (r.qi === undefined) items.push({ label: "SIRAYA EKLE", run: () => addToSpotifyQueue([t.uri]) });
+      items.push({ label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: [t.uri] } }) });
+      items.push({ label: on ? "BEĞENİLENLERDEN ÇIKAR" : "BEĞEN", run: () => setLiked([t.uri], !on) });
+      items.push({ label: "", sep: true });
+      const ar = t.artists.find((a) => a.uri?.startsWith("spotify:artist:"));
+      if (ar) items.push({ label: "SANATÇIYA GİT", run: () => openArtist(ar.uri!, ar.name) });
+      if (t.album?.uri?.startsWith("spotify:album:")) items.push({ label: "ALBÜME GİT", run: () => openAlbum(t.album!.uri!, t.album!.name) });
+      if (t.album?.uri?.startsWith("spotify:show:")) items.push({ label: "PODCAST'E GİT", run: () => openShow(t.album!.uri!, t.album!.name) });
+      items.push({ label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(t.uri)).then(() => toast("BAĞLANTI KOPYALANDI", "ok")) });
+    }
+    openMenu(e, items);
+  };
 
   // ---- Çark ----
   function step(d: number) {
-    if (isNow) {
+    if (special) {
       setVolume(settings.get().volume + d * 2);
       return;
     }
@@ -261,7 +452,7 @@ export function WheelView() {
     setSelAt(Math.max(0, Math.min(rows.length - 1, cur + d)));
   }
   function select() {
-    if (isNow) {
+    if (special) {
       togglePlay();
       return;
     }
@@ -336,7 +527,8 @@ export function WheelView() {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       const typing = t.tagName === "INPUT";
-      if (ui.get().dialog || ui.get().palette || e.ctrlKey || e.metaKey || e.altKey) return;
+      const u = ui.get();
+      if (u.dialog || u.palette || u.quick || u.menu || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "ArrowDown") {
         e.preventDefault();
         stepRef.current(1);
@@ -368,6 +560,17 @@ export function WheelView() {
 
   const activePl = screen.kind === "list" ? screen.id : "";
 
+  // JAM penceresindeki sıra (sürükle bırak)
+  const jamItems: QItem[] = queueRows.slice(0, 30).map((r) => ({
+    key: r.key,
+    name: r.label,
+    artists: r.track?.artists ?? [{ name: r.sub ?? "" }],
+    album: r.track?.album,
+    cover: r.cover,
+    durationMs: 0,
+    uri: r.track?.uri,
+  }));
+
   return (
     <div class="wheel-app">
       <header class="wh-top" data-tauri-drag-region>
@@ -375,172 +578,273 @@ export function WheelView() {
           NAPHIAN <small data-tauri-drag-region>ÇARK · DENEYSEL</small>
         </span>
         <div class="wh-top-r" data-tauri-drag-region>
+          <button class={`wh-exit wh-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Ayarlar (Ctrl+,)">
+            <Icon name="settings" size={14} /> Ayarlar
+          </button>
           <button class="wh-exit" onClick={() => setSetting("wheelMode", false)} title="Normal görünüme dön (Ctrl+J)">
             <Icon name="panel" size={14} /> Normal görünüm
           </button>
           <WindowControls />
         </div>
+        <QuickSettings />
       </header>
 
       <div class="wh-stage">
-        {/* Sol kanat: çalma listeleri */}
-        <aside class="wh-wing w-l">
-          <div class="wh-wing-head">
-            <span class="wh-tag">PL</span>
-            <span class="wh-wing-title">Çalma listeleri</span>
-          </div>
-          <div class="wh-wing-scroll">
-            <button class={`wh-pl ${activePl === "liked" ? "on" : ""}`} onClick={openLiked}>
-              <span class="wh-pl-heart">
-                <Icon name="heart" size={14} />
-              </span>
-              <span class="tt">
-                <span class="t-name">Beğenilenler</span>
-                <span class="t-artist">Kitaplık</span>
-              </span>
-            </button>
-            {lib.playlists.map((p) => (
-              <button key={p.id} class={`wh-pl ${activePl === `pl:${p.id}` ? "on" : ""}`} onClick={() => openPlaylist(p)}>
-                <Cover src={bestImage(p.images, 64)} size={34} label={p.name} />
-                <span class="tt">
-                  <span class="t-name">{p.name}</span>
-                  <span class="t-artist">{p.owner.display_name}</span>
-                </span>
-              </button>
-            ))}
-            {tapes.tapes.map((t) => (
-              <button key={t.id} class={`wh-pl ${activePl === `tape:${t.id}` ? "on" : ""}`} onClick={() => openTape(t.id, t.name)}>
-                <span class="wh-pl-tape">
-                  <Icon name="tape" size={16} />
-                </span>
-                <span class="tt">
-                  <span class="t-name">{t.name}</span>
-                  <span class="t-artist">Kaset · {t.track_ids.length}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </aside>
-
-        {/* Cihaz */}
-        <div class="wh-device">
-          <span class="wh-led" title={now.playing ? "Çalıyor" : "Duraklatıldı"} data-on={now.playing ? "1" : "0"} />
-          <div class="wh-screen">
-            <form
-              class="wh-search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                (document.activeElement as HTMLElement | null)?.blur?.();
-              }}
-            >
-              <Icon name="search" size={13} />
-              <input id="wheel-search" placeholder="Ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} spellcheck={false} />
-              <span class="wh-batt" title={now.playing ? "Çalıyor" : "Duraklatıldı"}>
-                {now.playing ? <Icon name="play" size={10} /> : <Icon name="pause" size={10} />}
-              </span>
-            </form>
-            <div class="wh-title">{title}</div>
-            {isNow ? (
-              <NowScreen />
-            ) : (
-              <div class="wl" ref={listRef}>
-                {loading && !rows.length ? <div class="wl-note">Yükleniyor…</div> : null}
-                {error ? <div class="wl-note err">{error}</div> : null}
-                {!loading && !error && !rows.length ? <div class="wl-note">{searching ? "Sonuç yok" : "Boş"}</div> : null}
-                {rows.map((r, i) => (
-                  <button
-                    key={r.key}
-                    class={`wl-row ${i === cur ? "on" : ""}`}
-                    onClick={() => {
-                      setSelAt(i);
-                      r.run();
-                    }}
-                    onMouseEnter={() => setSelAt(i)}
-                  >
-                    {r.cover !== undefined || r.sub ? <Cover src={r.cover} size={26} label={r.label} /> : null}
-                    <span class="tt">
-                      <span class="t-name">{r.label}</span>
-                      {r.sub ? <span class="t-artist">{r.sub}</span> : null}
-                    </span>
-                    {r.more ? <span class="wl-more">›</span> : null}
+        <div class="wh-rig">
+          {/* PL: küçük pencere, tıklayınca sola açılır */}
+          <aside class={`wh-wing w-l ${plOpen ? "open" : ""}`}>
+            {plOpen ? (
+              <div class="wh-full">
+                <div class="wh-wing-head">
+                  <span class="wh-tag">PL</span>
+                  <span class="wh-wing-title">Çalma listeleri</span>
+                  <button class="wh-fold" onClick={() => togglePl(false)} title="Küçült">
+                    <Icon name="forward" size={14} />
                   </button>
-                ))}
+                </div>
+                <div class="wh-wing-scroll">
+                  <button class={`wh-pl ${activePl === "liked" ? "on" : ""}`} onClick={openLiked}>
+                    <span class="wh-pl-heart">
+                      <Icon name="heart" size={14} />
+                    </span>
+                    <span class="tt">
+                      <span class="t-name">Beğenilenler</span>
+                      <span class="t-artist">Kitaplık</span>
+                    </span>
+                  </button>
+                  {lib.playlists.map((p) => (
+                    <button key={p.id} class={`wh-pl ${activePl === `pl:${p.id}` ? "on" : ""}`} onClick={() => openPlaylist(p)} title={p.name}>
+                      <Cover src={bestImage(p.images, 64)} size={34} label={p.name} />
+                      <span class="tt">
+                        <span class="t-name">{p.name}</span>
+                        <span class="t-artist">{p.owner.display_name}</span>
+                      </span>
+                    </button>
+                  ))}
+                  {tapes.tapes.map((t) => (
+                    <button key={t.id} class={`wh-pl ${activePl === `tape:${t.id}` ? "on" : ""}`} onClick={() => openTape(t.id, t.name)}>
+                      <span class="wh-pl-tape">
+                        <Icon name="tape" size={16} />
+                      </span>
+                      <span class="tt">
+                        <span class="t-name">{t.name}</span>
+                        <span class="t-artist">Kaset · {t.track_ids.length}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
+            ) : (
+              <button class="wh-mini" onClick={() => togglePl(true)} title="Çalma listelerini aç">
+                <span class="wh-mini-head">
+                  <Icon name="back" size={12} />
+                  <span class="wh-tag">PL</span>
+                </span>
+                <span class="wh-mini-grid">
+                  {lib.playlists.slice(0, 4).map((p) => (
+                    <Cover key={p.id} src={bestImage(p.images, 64)} size={34} label={p.name} />
+                  ))}
+                </span>
+                <span class="wh-mini-sub">{lib.playlists.length} liste</span>
+              </button>
             )}
-          </div>
+          </aside>
 
-          <div
-            class="wh-wheel"
-            ref={wheelRef}
-            onPointerDown={onDown}
-            onPointerMove={onMove}
-            onPointerUp={onUp}
-            onPointerCancel={() => (drag.current = null)}
-            onWheel={onWheel}
-            title="Çevir: gez · Ortası: seç"
-          >
-            <div class="wh-ring" style={{ "--a": `${angle}deg` }}>
-              <span class="wh-grip" />
+          {/* Cihaz */}
+          <div class="wh-device">
+            <span class="wh-led" title={now.playing ? "Çalıyor" : "Duraklatıldı"} data-on={now.playing ? "1" : "0"} />
+            <div class="wh-screen">
+              <form
+                class="wh-search"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  (document.activeElement as HTMLElement | null)?.blur?.();
+                }}
+              >
+                <Icon name="search" size={13} />
+                <input id="wheel-search" placeholder="Ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} spellcheck={false} />
+                <span class="wh-batt" title={now.playing ? "Çalıyor" : "Duraklatıldı"}>
+                  {now.playing ? <Icon name="play" size={10} /> : <Icon name="pause" size={10} />}
+                </span>
+              </form>
+              <div class="wh-title">{title}</div>
+              {special && screen.kind === "now" ? (
+                <NowScreen onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} onLyrics={() => push({ kind: "lyrics" })} />
+              ) : special ? (
+                <LyricsScreen />
+              ) : (
+                <div class="wl" ref={listRef}>
+                  {loading && !rows.length ? <div class="wl-note">Yükleniyor…</div> : null}
+                  {error ? <div class="wl-note err">{error}</div> : null}
+                  {!loading && !error && !rows.length ? <div class="wl-note">{searching ? "Sonuç yok" : "Boş"}</div> : null}
+                  {rows.map((r, i) => (
+                    <button
+                      key={r.key}
+                      class={`wl-row ${i === cur ? "on" : ""}`}
+                      onClick={() => {
+                        setSelAt(i);
+                        r.run();
+                      }}
+                      onContextMenu={(e) => {
+                        setSelAt(i);
+                        rowMenu(e, r);
+                      }}
+                      onMouseEnter={() => setSelAt(i)}
+                    >
+                      {r.cover !== undefined || r.sub ? <Cover src={r.cover} size={26} label={r.label} /> : null}
+                      <span class="tt">
+                        <span class="t-name">{r.label}</span>
+                        {r.sub ? <span class="t-artist">{r.sub}</span> : null}
+                      </span>
+                      {r.value ? <span class="wl-val">{r.value}</span> : null}
+                      {r.more ? <span class="wl-more">›</span> : null}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <button class={`wh-z z-menu ${press === "menu" ? "p" : ""}`} data-z="menu" title="Menü / geri">
-              MENÜ
-            </button>
-            <button class={`wh-z z-prev ${press === "prev" ? "p" : ""}`} data-z="prev" title="Önceki">
-              <Icon name="prev" size={13} />
-            </button>
-            <button class={`wh-z z-next ${press === "next" ? "p" : ""}`} data-z="next" title="Sonraki">
-              <Icon name="next" size={13} />
-            </button>
-            <button class={`wh-z z-play ${press === "play" ? "p" : ""}`} data-z="play" title="Çal / duraklat">
-              <Icon name="play" size={11} />
-              <Icon name="pause" size={11} />
-            </button>
-            <button
-              class={`wh-center ${press === "center" ? "p" : ""}`}
-              onClick={() => {
-                flash("center");
-                select();
-              }}
-              title="Seç"
-            />
+
+            <div
+              class="wh-wheel"
+              ref={wheelRef}
+              onPointerDown={onDown}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onPointerCancel={() => (drag.current = null)}
+              onWheel={onWheel}
+              title="Çevir: gez · Ortası: seç"
+            >
+              <div class="wh-ring" style={{ "--a": `${angle}deg` }}>
+                <span class="wh-grip" />
+              </div>
+              <button class={`wh-z z-menu ${press === "menu" ? "p" : ""}`} data-z="menu" title="Menü / geri">
+                MENÜ
+              </button>
+              <button class={`wh-z z-prev ${press === "prev" ? "p" : ""}`} data-z="prev" title="Önceki">
+                <Icon name="prev" size={17} />
+              </button>
+              <button class={`wh-z z-next ${press === "next" ? "p" : ""}`} data-z="next" title="Sonraki">
+                <Icon name="next" size={17} />
+              </button>
+              <button class={`wh-z z-play ${press === "play" ? "p" : ""}`} data-z="play" title="Çal / duraklat">
+                <Icon name="play" size={13} />
+                <Icon name="pause" size={13} />
+              </button>
+              <button
+                class={`wh-center ${press === "center" ? "p" : ""}`}
+                onClick={() => {
+                  flash("center");
+                  select();
+                }}
+                title="Seç"
+              />
+            </div>
+
+            <Speaker vol={vol} />
           </div>
 
-          <Speaker vol={vol} />
+          {/* JAM · VS: küçük pencere, tıklayınca sağa açılır */}
+          <aside class={`wh-wing w-r ${jamOpen ? "open" : ""}`}>
+            {jamOpen ? (
+              <div class="wh-full">
+                <div class="wh-wing-head">
+                  <button class="wh-fold" onClick={() => toggleJam(false)} title="Küçült">
+                    <Icon name="back" size={14} />
+                  </button>
+                  <span class="wh-tag">JAM</span>
+                  <span class="wh-wing-title">Şimdi çalıyor</span>
+                  <span class="wh-tag vs">VS</span>
+                </div>
+                <JamNow onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} />
+                <div class="wj-next-h">
+                  Sırada <span class="dim">· basılı tut, sürükle</span>
+                </div>
+                <div class="q-scroll">
+                  {jamItems.length ? (
+                    <QueueList compact items={jamItems} nav={nav} onMove={moveQueue} onPlay={(i) => queueRows[i]?.run()} />
+                  ) : (
+                    <div class="wl-note">Sıra boş</div>
+                  )}
+                </div>
+                <div class="wh-vs">
+                  <Spectrum bars={20} height={44} segs={12} peaks />
+                  <VuMeters class="wh-vu" />
+                </div>
+              </div>
+            ) : (
+              <button class="wh-mini" onClick={() => toggleJam(true)} title="Çalan şarkı ve sırayı aç">
+                <span class="wh-mini-head">
+                  <span class="wh-tag">JAM</span>
+                  <span class="wh-tag vs">VS</span>
+                  <Icon name="forward" size={12} />
+                </span>
+                <Cover src={now.item?.cover} size={58} label={now.item?.name ?? ""} />
+                <span class="wh-mini-sub">{now.item?.name ?? "—"}</span>
+                <Spectrum bars={8} height={18} segs={6} />
+              </button>
+            )}
+          </aside>
         </div>
-
-        {/* Sağ kanat: JAM (çalan + sıra) ve VS (görselleştirici) */}
-        <aside class="wh-wing w-r">
-          <div class="wh-wing-head">
-            <span class="wh-tag">JAM</span>
-            <span class="wh-wing-title">Şimdi çalıyor</span>
-            <span class="wh-tag vs">VS</span>
-          </div>
-          <JamPanel />
-          <div class="wh-vs">
-            <Spectrum bars={20} height={44} segs={12} peaks />
-            <VuMeters class="wh-vu" />
-          </div>
-        </aside>
       </div>
     </div>
   );
 }
 
-function NowScreen() {
+function NowScreen({ onArtist, onAlbum, onLyrics }: { onArtist: (uri: string, name: string) => void; onAlbum: (uri: string, name: string) => void; onLyrics: () => void }) {
   const now = useNow();
   const pos = useTicker(positionNow, 250);
   const vol = useStore(settings, (s) => s.volume);
+  const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
   const dur = now.durationMs || 0;
   const pct = dur ? Math.min(100, (pos / dur) * 100) : 0;
   if (!now.item) return <div class="wl-note">Bir şey çalmıyor. MENÜ ile listelere dön.</div>;
+  const it = now.item;
   return (
     <div class="wn">
       <div class="wn-main">
-        <Cover src={now.item.cover} size={92} label={now.item.name} />
+        <Cover src={it.cover} size={92} label={it.name} />
         <div class="wn-text">
-          <Marquee text={now.item.name} class="wn-name" />
-          <div class="wn-artist">{now.item.artists.map((a) => a.name).join(", ")}</div>
-          <div class="wn-album">{now.item.album?.name ?? ""}</div>
+          <Marquee text={it.name} class="wn-name" />
+          <div class="wn-artist">
+            {it.artists.map((a, k) => (
+              <>
+                {k ? ", " : ""}
+                {a.uri?.startsWith("spotify:artist:") ? (
+                  <button class="q-link" onClick={() => onArtist(a.uri!, a.name)} title="Sanatçıya git">
+                    {a.name}
+                  </button>
+                ) : (
+                  a.name
+                )}
+              </>
+            ))}
+          </div>
+          {it.album?.name ? (
+            <div class="wn-album">
+              {it.album.uri && /^spotify:(album|show):/.test(it.album.uri) ? (
+                <button class="q-link" onClick={() => onAlbum(it.album!.uri!, it.album!.name)} title="Albüme git">
+                  {it.album.name}
+                </button>
+              ) : (
+                it.album.name
+              )}
+            </div>
+          ) : null}
+          <div class="wn-acts">
+            {it.uri.startsWith("spotify:") ? (
+              <button class={`wn-act ${liked ? "on" : ""}`} onClick={() => setLiked([it.uri], !liked)} title="Beğen">
+                <Icon name={liked ? "heart" : "heartOutline"} size={12} />
+              </button>
+            ) : null}
+            <button class="wn-act" onClick={onLyrics} title="Sözler">
+              <Icon name="lyrics" size={12} />
+            </button>
+            {it.uri.startsWith("spotify:") ? (
+              <button class="wn-act" onClick={() => ui.set({ dialog: { kind: "addToPlaylist", uris: [it.uri] } })} title="Listeye ekle">
+                <Icon name="plus" size={12} />
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
       <div class="wn-bar">
@@ -556,49 +860,75 @@ function NowScreen() {
   );
 }
 
-function JamPanel() {
+function LyricsScreen() {
+  const now = useNow();
+  const [lyr, setLyr] = useState<Lyrics | null | undefined>(undefined);
+  const [idx, setIdx] = useState(-1);
+  useEffect(() => {
+    setLyr(undefined);
+    if (!now.item) return;
+    let alive = true;
+    getLyrics(now.item.name, now.item.artists[0]?.name ?? "", now.item.album?.name ?? "", now.item.durationMs).then((l) => alive && setLyr(l));
+    return () => {
+      alive = false;
+    };
+  }, [now.item?.uri, now.item?.name]);
+  useEffect(() => {
+    if (!lyr?.synced) return;
+    const t = setInterval(() => setIdx(lineIndex(lyr.synced!, positionNow())), 250);
+    return () => clearInterval(t);
+  }, [lyr]);
+  if (!now.item) return <div class="wl-note">Bir şey çalmıyor.</div>;
+  const lines = lyr?.synced;
+  return (
+    <div class="wly">
+      {lyr === undefined ? (
+        <span class="dim">Sözler aranıyor…</span>
+      ) : lyr?.instrumental ? (
+        <span class="dim">♪ Enstrümantal ♪</span>
+      ) : lines?.length ? (
+        [-2, -1, 0, 1, 2].map((d) => (
+          <span key={d} class={`wly-l ${d === 0 ? "cur" : ""}`}>
+            {idx + d >= 0 ? lines[idx + d]?.text || (d === 0 ? "♪" : "") : d === 0 ? "♪" : ""}
+          </span>
+        ))
+      ) : lyr?.plain ? (
+        <div class="wly-plain">{lyr.plain}</div>
+      ) : (
+        <span class="dim">Söz bulunamadı</span>
+      )}
+    </div>
+  );
+}
+
+function JamNow({ onArtist, onAlbum }: { onArtist: (uri: string, name: string) => void; onAlbum: (uri: string, name: string) => void }) {
   const now = useNow();
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
-  const up = useStore(soloist, (s) => s.upcoming.slice(0, 3));
-  const k = useStore(kaset, (s) => ({ queue: s.queue, index: s.index, lib: s.library }));
   const ctx = useStore(soloist, (s) => s.contextName);
   const isK = now.source === "kaset";
-  const nextItems = useMemo(
-    () =>
-      isK
-        ? k.queue.slice(k.index + 1, k.index + 4).map((id) => {
-            const t = k.lib.tracks.find((x) => x.id === id);
-            return { key: id, name: t?.title ?? "?", artist: t?.artist ?? "", cover: coverSrc(t) };
-          })
-        : up.map((q) => ({ key: q.uid, name: q.item.name, artist: q.item.artists.map((a) => a.name).join(", "), cover: q.item.cover })),
-    [isK, k, up],
-  );
+  const it = now.item;
+  const ar = it?.artists.find((a) => a.uri?.startsWith("spotify:artist:"));
   return (
-    <div class="wh-jam">
-      <div class="wj-now">
-        <Cover src={now.item?.cover} size={64} label={now.item?.name ?? ""} />
-        <div class="tt">
-          <Marquee text={now.item?.name ?? "—"} class="t-name" />
-          <span class="t-artist">{now.item?.artists.map((a) => a.name).join(", ") ?? ""}</span>
-          <span class="wj-ctx">{isK ? "Kasetler" : ctx ?? ""}</span>
-        </div>
-        {now.item && !isK ? (
-          <button class={`like ${liked ? "on" : ""}`} onClick={() => setLiked([now.item!.uri], !liked)} title="Beğen">
-            <Icon name={liked ? "heart" : "heartOutline"} />
+    <div class="wj-now">
+      <button class="wj-cover" disabled={!it?.album?.uri} onClick={() => it?.album?.uri && onAlbum(it.album.uri, it.album.name)} title="Albüme git">
+        <Cover src={it?.cover} size={64} label={it?.name ?? ""} />
+      </button>
+      <div class="tt">
+        <Marquee text={it?.name ?? "—"} class="t-name" />
+        {ar ? (
+          <button class="q-link t-artist" onClick={() => onArtist(ar.uri!, ar.name)} title="Sanatçıya git">
+            {names(it!.artists)}
           </button>
-        ) : null}
+        ) : (
+          <span class="t-artist">{it ? names(it.artists) : ""}</span>
+        )}
+        <span class="wj-ctx">{isK ? "Kasetler" : ctx ?? ""}</span>
       </div>
-      <div class="wj-next-h">Sırada</div>
-      {nextItems.length === 0 ? <div class="wl-note">Sıra boş</div> : null}
-      {nextItems.map((n) => (
-        <div class="wj-row" key={n.key}>
-          <Cover src={n.cover} size={26} label={n.name} />
-          <span class="tt">
-            <span class="t-name">{n.name}</span>
-            <span class="t-artist">{n.artist}</span>
-          </span>
-        </div>
-      ))}
+      {it && !isK ? (
+        <button class={`like ${liked ? "on" : ""}`} onClick={() => setLiked([it.uri], !liked)} title="Beğen">
+          <Icon name={liked ? "heart" : "heartOutline"} />
+        </button>
+      ) : null}
     </div>
   );
 }

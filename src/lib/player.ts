@@ -1,6 +1,6 @@
 // Tek oynatıcı yüzü: Spotify (Soloist) ve Kaset aynı düğmelerle yönetilir.
 import { createStore, useStore } from "./store";
-import { currentPosition, ensureSoloist, send, soloist, soloistErrorText, waitLoggedIn, type NowItem } from "./soloist";
+import { currentPosition, ensureSoloist, send, soloist, soloistErrorText, waitLoggedIn, type NowItem, type QueueEntry } from "./soloist";
 import {
   kaset,
   nextKaset,
@@ -519,4 +519,28 @@ export function initPlayer() {
       else if (k === "prev") prev();
     });
   }
+}
+
+// ---- Sırayı düzenleme ----
+// Soloist sıraya yalnızca sona ekleyebiliyor; yer değiştirme ve atlama için çalmayı
+// yeni sırayla, şarkının kaldığı yerden yeniden başlatırız (Web API, en çok 100 şarkı).
+
+/** Sıradakilerin yeni düzeni: çalan şarkı kaldığı yerden sürer, ardından bu sıra gelir. */
+export async function setSpotifyUpcoming(entries: QueueEntry[]) {
+  const s = soloist.get();
+  if (!s.item) return;
+  soloist.set({ upcoming: entries });
+  const uris = [s.item.uri, ...entries.map((q) => q.item.uri)].slice(0, 100);
+  await playSpotify({ uris, startIndex: 0, positionMs: Math.round(currentPosition()) });
+  if (entries.length > 99) toast("SIRANIN İLK 99 ŞARKISI KORUNDU", "info");
+  window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
+}
+
+/** Sıradaki bir şarkıya atla (öncekiler sıradan düşer). */
+export async function playFromUpcoming(index: number) {
+  const up = soloist.get().upcoming;
+  if (!up[index]) return;
+  soloist.set({ upcoming: up.slice(index + 1) });
+  await playSpotify({ uris: up.slice(index, index + 100).map((q) => q.item.uri), startIndex: 0 });
+  window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
 }
