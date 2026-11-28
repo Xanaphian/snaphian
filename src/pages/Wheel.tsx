@@ -149,6 +149,9 @@ const JAM_KEY = "naphian.jamLink";
 function isJamLink(v: string): boolean {
   return /^https:\/\/(spotify\.link\/[\w-]+|spotify\.app\.link\/[\w-]+|open\.spotify\.com\/socialsession\/[\w-]+)/i.test(v);
 }
+function logLineSafe(m: string) {
+  invoke("log_line", { line: m }).catch(() => {});
+}
 async function readClipboard(): Promise<string> {
   try {
     if (isTauri) return (await invoke<string>("clipboard_text")) ?? "";
@@ -349,8 +352,10 @@ export function WheelView() {
   // BAŞLAT'tan sonra davet bağlantısı gelene kadar etikette ince bir ipucu kalır (talimat bildirimi yok).
   const [jamWait, setJamWait] = useState(false);
   const startJam = async () => {
-    const ok = isTauri ? await invoke("open_spotify_app").then(() => true).catch(() => false) : false;
-    if (!ok) return toast("SPOTIFY UYGULAMASI AÇILAMADI", "info");
+    const how = isTauri ? await invoke<string>("open_spotify_app").catch((e) => (logLineSafe(`open_spotify_app: ${e}`), "")) : "web";
+    if (!isTauri) window.open("https://open.spotify.com/", "_blank", "noopener");
+    if (!how) return toast("SPOTIFY AÇILAMADI", "info");
+    toast(how === "web" ? "SPOTIFY (WEB) AÇILDI" : "SPOTIFY AÇILDI", "ok");
     setJamWait(true);
   };
   const copyInvite = async () => {
