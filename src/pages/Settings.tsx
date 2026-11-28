@@ -181,20 +181,20 @@ function CableWizard() {
   const err = (e: unknown) => toastError(String(e));
   const manual = a.route && a.route.errors.length > 0;
   return (
-    <SetCard title="Discord'u temiz tut" hint="Efekt yalnız müzikte, sesli sohbet temiz.">
+    <SetCard title="Yalnız şarkı efektli" hint="Efekt yalnız şarkıda; diğer tüm sesler temiz.">
       <SetRow
-        title="Efekt yalnız müzikte"
+        title="Efekt yalnız şarkıda"
         hint={
           a.wizError
             ? `Olmadı: ${a.wizError}. Tekrar dene.`
             : a.wiz ??
               (ready
-                ? "Açık: Spotify sesi sanal kablodan geçer, efekt yalnız orada çalışır. Discord temiz kalır."
+                ? "Açık: Spotify sesi sanal kablodan geçer, efekt yalnız orada çalışır. Discord, oyunlar, tarayıcı ve diğer tüm sesler temiz kalır."
                 : "Tek tuş: eksik olanı kurar (ücretsiz sanal kablo VB-CABLE ve Equalizer APO), Spotify'ı kabloya yönlendirir, kablonun sesini hoparlörüne verir. Windows bir iki kez izin ister, sonunda bir kez yeniden başlatırsın.")
         }
       >
         {ready && !a.wizBusy ? (
-          <Switch value={cableOn} label="Efekt yalnız müzikte" onChange={(v) => setApoCable(v)} />
+          <Switch value={cableOn} label="Efekt yalnız şarkıda" onChange={(v) => setApoCable(v)} />
         ) : (
           <button class="btn primary" disabled={a.wizBusy} onClick={() => setupMusicOnly()}>
             {a.wizBusy ? "Kuruluyor…" : a.wizError ? "Tekrar dene" : "Kur ve ayarla"}

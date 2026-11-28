@@ -36,12 +36,12 @@ function ApoQuick({ wheel }: { wheel: boolean }) {
   const hint = "Ses efektleri Spotify şarkılarında da duyulsun (Equalizer APO ile, yalnız EQ)";
   const musicOnly =
     a.status.cable && cableOn ? (
-      <button class={wheel ? "wset-key on" : "btn sm"} onClick={() => setApoCable(false)} title="Efekt yalnız müzikte (Discord temiz). Kapatmak için tıkla.">
-        Yalnız müzik ✓
+      <button class={wheel ? "wset-key on" : "btn sm"} onClick={() => setApoCable(false)} title="Efekt yalnız şarkıda; Discord, oyun ve diğer tüm sesler temiz. Kapatmak için tıkla.">
+        Yalnız şarkı ✓
       </button>
     ) : (
-      <button class={wheel ? "wset-key" : "btn sm"} disabled={a.wizBusy} onClick={() => (a.status?.cable ? setApoCable(true) : setupMusicOnly())} title="Efekt Discord'a gitmesin: sanal kabloyu kurar ve ayarlar">
-        {a.wizBusy ? "Kuruluyor…" : "Discord temiz"}
+      <button class={wheel ? "wset-key" : "btn sm"} disabled={a.wizBusy} onClick={() => (a.status?.cable ? setApoCable(true) : setupMusicOnly())} title="Efekt yalnız şarkıya gitsin, diğer tüm sesler temiz kalsın: sanal kabloyu kurar ve ayarlar">
+        {a.wizBusy ? "Kuruluyor…" : "Yalnız şarkı"}
       </button>
     );
   const body = a.status.installed ? (

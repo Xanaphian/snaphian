@@ -293,7 +293,7 @@ export async function setupMusicOnly() {
     const r = apo.get().route;
     say(
       r && !r.errors.length
-        ? "Hazır. Bilgisayarı bir kez yeniden başlat; sonra efekt yalnız müzikte duyulur, Discord temiz kalır."
+        ? "Hazır. Bilgisayarı bir kez yeniden başlat; sonra efekt yalnız şarkıda duyulur, diğer tüm sesler temiz kalır."
         : "Neredeyse hazır: aşağıdaki adımları elle bir kez yap, sonra bilgisayarı yeniden başlat.",
     );
   } catch (e) {
