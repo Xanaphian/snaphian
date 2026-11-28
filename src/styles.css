@@ -10406,3 +10406,53 @@ html.wheel-mode .ctx-menu {
 .wv-3 { container-type: size; }
 .wv-3 .wv-cover { --cv: min(100cqh, 100cqw - 136px); width: var(--cv); height: var(--cv); flex: none; align-self: center; }
 .wv-3 .wv-cover .wv-img { width: 100%; height: 100%; object-fit: cover; }
+/* Şimdi çalıyor (3): dar yükseklikte sanatçı satırı ezilip kaybolmasın; gerekirse albüm satırı küçülsün */
+.wv-3 .wv-col > :not(.wv-grow):not(.wv-album) { flex-shrink: 0; }
+.wv-3 .wv-artist { font-size: 12.5px; font-weight: 600; }
+
+/* Sıra numaraları: ekran yazı tipinde 0 ile 8 karışıyordu; düz, eşit genişlikli rakam */
+.q-row .lcd.n,
+:root .wheel-app .wh-rig .w-r .q-scroll .lcd.n {
+  font-family: var(--f-ui, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+}
+
+/* Çark ekranındaki listeler: uzun listeler için ekranın dilinde ince kaydırma çubuğu */
+.wheel-app .wh-screen .wl { scrollbar-width: auto; }
+.wheel-app .wh-screen .wl::-webkit-scrollbar { display: block; width: 8px; background: transparent; }
+.wheel-app .wh-screen .wl::-webkit-scrollbar-track {
+  margin: 2px 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--vfd) 12%, transparent);
+  box-shadow: none;
+}
+.wheel-app .wh-screen .wl::-webkit-scrollbar-thumb {
+  min-height: 24px;
+  border: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--vfd) 60%, transparent);
+  box-shadow: none;
+}
+.wheel-app .wh-screen .wl::-webkit-scrollbar-thumb:hover { background: var(--vfd); }
+
+/* Sanatçı profili: başlık şeridi yerine fotoğraf + ad, altında sekmeler */
+.wh-art { flex: none; }
+.wh-art-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 4px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vfd) 20%, var(--vfd-bg)), color-mix(in srgb, var(--vfd) 8%, var(--vfd-bg)));
+}
+.wh-art-img { flex: none; width: 30px; height: 30px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 1px color-mix(in srgb, var(--vfd) 45%, transparent); }
+.wh-art-img img, .wh-art-img > * { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.wh-art-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+.wh-art-t small { font: 700 8.5px var(--f-ui); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.7; }
+.wh-art-t b { font: 800 14px var(--f-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* liste satırında sanatçı adları: tıklayınca profil */
+.wl-row .wl-ar { cursor: pointer; }
+.wl-row .wl-ar:hover { text-decoration: underline; text-underline-offset: 2px; opacity: 1; }

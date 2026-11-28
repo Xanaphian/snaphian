@@ -790,7 +790,7 @@ dependencies = [
 
 [[package]]
 name = "dalga"
-version = "0.8.11"
+version = "0.8.13"
 dependencies = [
  "base64 0.22.1",
  "discord-rich-presence",
