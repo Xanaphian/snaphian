@@ -623,10 +623,13 @@ function readResume(): Resume | null {
   }
 }
 
-function saveResume() {
+/** Şu anki şarkıyı ve saniyesini sakla (güncelleme kurulmadan önce de çağrılır). */
+export function saveResume() {
   if (resumePending) return; // önceki oturumun kaydı henüz kullanılmadı
   const s = soloist.get();
   if (!s.item || player.get().source !== "spotify") return;
+  // motor durduruldu/koptu: konum bilgisi bayat, son iyi kayıt kalsın
+  if (s.status === "idle" || !s.connected) return;
   try {
     localStorage.setItem(RESUME_KEY, JSON.stringify({ item: s.item, contextUri: s.contextUri, pos: Math.round(currentPosition(s)), at: Date.now() }));
   } catch {}
@@ -637,8 +640,11 @@ function showResume() {
   if (!resumePending || !resume) return;
   const s = soloist.get();
   if (s.status === "playing" || s.status === "buffering") {
-    resumePending = false; // başka bir şey çalmaya başladı
-    return;
+    resumePending = false;
+    // motor aynı şarkıyı kendiliğinden baştan çalmaya başladıysa kaldığı yere atla
+    const r = resume;
+    if (s.item?.uri === r.item.uri && r.pos > 3000 && (!r.item.durationMs || r.pos < r.item.durationMs - 3000) && currentPosition(s) < r.pos - 3000) seek(r.pos);
+    return; // başka bir şey çaldıysa kayıt bırakılır
   }
   if (!s.item) soloist.set({ item: resume.item, status: "paused", contextUri: resume.contextUri, positionMs: resume.pos, positionAt: performance.now() });
   else if (s.item.uri === resume.item.uri && Math.abs(s.positionMs - resume.pos) > 1500) soloist.set({ positionMs: resume.pos, positionAt: performance.now() });

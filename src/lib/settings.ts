@@ -45,7 +45,7 @@ export interface Settings {
   wheelMiniStyle: number;
   /** çark cihazının boyu (köşelerden tutup büyütme/küçültme), 1 = varsayılan */
   wheelScale: number;
-  /** çark ana menüsüne sabitlenen çalma listeleri (id) */
+  /** Playlists panelinde en üste sabitlenen çalma listeleri (id), son sabitlenen başta */
   wheelPins: string[];
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
