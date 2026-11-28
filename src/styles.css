@@ -9958,41 +9958,48 @@ html.wheel-mode .ctx-menu {
 :root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-n,
 :root .wheel-app.skinned .wh-rig .w-r .wj-next-h .dim { color: color-mix(in srgb, var(--sk-ink) 58%, transparent); }
 
-/* Çark ayarları: cihazın üstünde yatay uzun şerit */
+/* Çark ayarları: cihazın üstünde ince yatay şerit; cihaz küçülmez, gerekirse biraz aşağı kayar */
 :root.wheel-mode .qset.wset {
   position: fixed;
-  left: calc(var(--wd-x, 50vw) + var(--wd-w, 0px) / 2);
-  top: calc(var(--wd-y, 60px) + 14px);
+  left: 50%;
+  top: 8px;
   right: auto;
-  width: min(1040px, calc(100vw - 32px));
+  bottom: auto;
+  width: max-content;
+  max-width: calc(100vw - 24px);
   height: auto;
   max-height: none;
   overflow: visible;
   display: flex;
-  align-items: stretch;
-  padding: 14px 16px 14px 20px;
-  border-radius: 16px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  row-gap: 8px;
+  padding: 8px 10px 9px 16px;
+  border-radius: 14px;
   transform: translateX(-50%);
   animation: wset-in 0.16s ease-out;
 }
 @keyframes wset-in { from { opacity: 0; transform: translate(-50%, -6px); } }
-.wset-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 0 18px; }
+.wset-sec { flex: none; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0 14px; }
 .wset-sec:first-child { padding-left: 0; }
 .wset-sec + .wset-sec { box-shadow: -1px 0 0 rgba(0, 0, 0, 0.14), -2px 0 0 color-mix(in srgb, white 30%, transparent); }
-.wset .qs-label { margin: 0; }
-.wset .qs-hint { max-width: 200px; margin: 0; }
-.wset .wsk-cols { grid-template-columns: repeat(12, 24px); gap: 6px; }
-.wset .wsk-c { width: 24px; height: 24px; }
-.wset-end { margin-left: auto; align-items: flex-end; justify-content: space-between; }
+.wset .qs-label { margin: 0; font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; line-height: 12px; }
+.wset-row { display: flex; align-items: center; gap: 12px; }
+.wset-cols { display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(12 * 18px + 11 * 4px); }
+.wset .wsk-c { width: 18px; height: 18px; flex: none; }
+.wset .seg { display: flex; flex-wrap: nowrap; gap: 4px; padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; width: auto; }
+.wset .seg button { flex: none !important; height: 26px; padding: 0 9px; font-size: 9.5px; letter-spacing: 1.2px; white-space: nowrap; }
+.wset-end { flex-direction: row; align-items: center; gap: 8px; padding-right: 0; align-self: center; }
+.wset-x { width: 26px; height: 26px; }
 .wset-key {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 14px;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
   border: 0;
-  border-radius: 7px;
-  font: 700 11px var(--f-label, inherit);
+  border-radius: 6px;
+  font: 700 10px var(--f-label, inherit);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -10002,28 +10009,12 @@ html.wheel-mode .ctx-menu {
   cursor: pointer;
 }
 .wset-key:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--key-sh, #8a8d91), 0 1px 3px rgba(0, 0, 0, 0.3); }
-@media (max-width: 900px) {
-  :root.wheel-mode .qset.wset { flex-wrap: wrap; row-gap: 12px; }
-  .wset .wsk-cols { grid-template-columns: repeat(6, 24px); }
-}
-.wset-sec { flex: none; }
-.wset .seg { display: flex; flex-wrap: nowrap; gap: 5px; padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; width: auto; }
-.wset .seg button { flex: none !important; height: 30px; padding: 0 11px; white-space: nowrap; }
-.wset .wsk { gap: 12px; }
-.wset .qs-label { font-weight: 700; letter-spacing: 0.06em; }
-:root.wheel-mode .qset.wset { width: max-content; max-width: calc(100vw - 32px); }
-.wset-end { flex-direction: row-reverse; align-items: center; justify-content: flex-start; gap: 12px; margin-left: 0; padding-right: 0; }
-/* ayarlar açıkken cihaz biraz küçülüp aşağı iner; şerit üstünde, aralarında boşluk kalır */
-:root .wheel-app.qs-on .wh-stage {
-  --dh: clamp(380px, calc(100vh - 80px - 150px), 700px);
-  padding-top: 150px;
-}
-:root.wheel-mode .qset.wset {
-  top: auto;
-  bottom: calc(100vh - var(--wd-y, 200px) + 16px);
-  border-radius: 16px;
-}
+/* şerit açıkken cihaz boyutunu korur; yalnızca şeride değmeyecek kadar aşağı kayar (--qs-shift, Wheel.tsx ölçer) */
+:root .wheel-app .wh-stage { transition: transform 0.18s ease; }
+:root .wheel-app.qs-on .wh-stage { transform: translateY(var(--qs-shift, 0px)); }
 
+/* ses düğmesi çarktan biraz daha uzakta: alta yaklaşır */
+:root .wheel-app .wh-device .wh-volrow.wk-row { margin-top: 20px; margin-bottom: -8px; padding-bottom: 4px; }
 /* Kapalı tutamak yazısı: daha büyük, daha kalın, okunur yazı tipi ve zeminine göre gölge */
 :root .wheel-app .ws-d-name {
   font-family: var(--f-ui, system-ui, sans-serif);
@@ -10037,3 +10028,57 @@ html.wheel-mode .ctx-menu {
   text-shadow: 0 1px 1px var(--sk-hink-sh);
 }
 :root .wheel-app .ws29:hover .ws-d-name { color: var(--ink-hi, var(--ink)); }
+/* şerit: daha sıkı (tek satıra sığsın, cihazı az kaydırsın) */
+:root.wheel-mode .qset.wset { padding: 6px 8px 7px 14px; }
+.wset-sec { gap: 3px; padding: 0 10px; }
+.wset .qs-label { font-size: 9px; line-height: 11px; }
+.wset-row { gap: 9px; }
+.wset-cols { gap: 3px; max-width: none; flex-wrap: nowrap; }
+.wset .wsk-c { width: 16px; height: 16px; }
+:root .wset .seg { gap: 3px; }
+:root .wset .seg button { height: 24px; padding: 0 7px; font-size: 9px; letter-spacing: 0.5px; }
+.wset-key { height: 26px; padding: 0 9px; font-size: 9.5px; letter-spacing: 0.04em; }
+.wset-x { width: 24px; height: 24px; }
+
+/* Playlists satırları: numara yok, kapak ve yazı büyük; basılı tutup sürükleyerek sıralama */
+.wlb-row { gap: 12px; padding: 7px 8px; user-select: none; }
+.wlb-ic { width: 46px; height: 46px; border-radius: 5px; }
+.wlb-row .cover { border-radius: 5px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); }
+.wlb-name { font-size: 15px; font-weight: 700; }
+.wlb-sub { font-size: 12.5px; }
+.wlb-t { line-height: 1.3; gap: 1px; }
+.wlb-list.dragging .wlb-row { cursor: grabbing; transition: none; }
+.wlb-list.dragging .wlb-row:not(.lift) { opacity: 0.75; }
+:root .wheel-app .wh-rig .wh-wing.open .wlb-row.lift {
+  opacity: 1;
+  background: color-mix(in srgb, var(--sk-ink, var(--ink)) 12%, transparent);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), inset 0 0 0 1px color-mix(in srgb, var(--sk-ink, var(--ink)) 25%, transparent);
+  transform: scale(1.02);
+  position: relative;
+  z-index: 2;
+}
+
+/* Şimdi çalıyor: karışık ve tekrar anahtarları */
+.wv-modes { display: flex; flex-direction: column; gap: 6px; }
+.wv-mode {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 6px 9px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--vfd) 35%, transparent);
+  background: transparent;
+  color: var(--vfd);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+}
+.wv-mode:hover { border-color: color-mix(in srgb, var(--vfd) 70%, transparent); }
+.wv-mode.on { background: var(--vfd); color: var(--vfd-bg); border-color: var(--vfd); }
+.wv-mode-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.wv-mode-t b { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+.wv-mode-t small { font-size: 10.5px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.08em; }

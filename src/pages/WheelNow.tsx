@@ -6,7 +6,9 @@ import { Marquee } from "../components/common";
 import { Spectrum } from "../components/Visualizer";
 import { useTicker } from "../components/Hifi";
 import { useStore } from "../lib/store";
-import { player, positionNow, seek, setLiked, useNow } from "../lib/player";
+import { cycleRepeat, player, positionNow, seek, setLiked, toggleShuffle, useNow } from "../lib/player";
+import { soloist } from "../lib/soloist";
+import { settings } from "../lib/settings";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { ui } from "../lib/ui";
@@ -55,6 +57,11 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
   const [scrub, setScrub] = useState<number | null>(null);
   const pos = scrub ?? live;
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
+  const src = useStore(player, (s) => s.source);
+  const so = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat }));
+  const ks = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat }));
+  const shuf = src === "kaset" ? !!ks.shuffle : !!so.shuffle;
+  const rep: "off" | "context" | "track" = src === "kaset" ? (ks.repeat === "all" ? "context" : ks.repeat === "one" ? "track" : "off") : so.repeat;
   const lyric = useLyricLine();
   if (!now.item) return <div class="wl-note">Bir şey çalmıyor. MENÜ ile listelere dön.</div>;
   const it = now.item;
@@ -106,6 +113,25 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
           <Icon name="plus" size={12} />
         </button>
       ) : null}
+    </div>
+  );
+  // karışık ve tekrar: ekranın dilinde iki geniş anahtar
+  const modes = (
+    <div class="wv-modes">
+      <button class={`wv-mode ${shuf ? "on" : ""}`} onClick={toggleShuffle} title="Karışık çal">
+        <Icon name="shuffle" size={14} />
+        <span class="wv-mode-t">
+          <b>Karışık</b>
+          <small>{shuf ? "Açık" : "Kapalı"}</small>
+        </span>
+      </button>
+      <button class={`wv-mode ${rep !== "off" ? "on" : ""}`} onClick={cycleRepeat} title="Tekrar: kapalı → liste → şarkı">
+        <Icon name={rep === "track" ? "repeatOne" : "repeat"} size={14} />
+        <span class="wv-mode-t">
+          <b>Tekrar</b>
+          <small>{rep === "off" ? "Kapalı" : rep === "context" ? "Liste" : "Şarkı"}</small>
+        </span>
+      </button>
     </div>
   );
   const at = (e: PointerEvent) => {
@@ -184,6 +210,8 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
             {artist}
             {album}
             {acts}
+            <div class="wv-grow" />
+            {modes}
             <div class="wv-grow" />
             {bar}
             {times}
