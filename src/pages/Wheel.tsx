@@ -19,7 +19,7 @@ const NP = Number(new URLSearchParams(location.search).get("np") || 3);
 /** Bu kadar süre hiçbir tuşa basılmazsa şimdi çalıyor ekranı gelir. */
 const IDLE_MS = 7000;
 /** Ses kontrolü önizlemesi (?vol=1..5). */
-const VOL = Number(new URLSearchParams(location.search).get("vol") || 0);
+const VOL = Number(new URLSearchParams(location.search).get("vol") || 5);
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
