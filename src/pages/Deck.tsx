@@ -102,6 +102,8 @@ function TapePosition({ durationMs }: { durationMs: number }) {
         seek(at(e));
         setDrag(null);
       }}
+      onPointerCancel={() => setDrag(null)}
+      onLostPointerCapture={() => setDrag(null)}
     >
       <div class="tape-scale">
         {Array.from({ length: 21 }, (_, i) => (

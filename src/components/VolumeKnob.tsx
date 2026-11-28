@@ -54,9 +54,11 @@ export function VolumeKnob({ vol, size = 104, ring = false }: { vol: number; siz
           setVolume(Math.max(0, Math.min(100, vol + (e.deltaY < 0 ? 3 : -3))));
         }}
         onKeyDown={(e) => {
-          if (e.key === "ArrowRight" || e.key === "ArrowUp") setVolume(Math.min(100, vol + 5));
-          if (e.key === "ArrowLeft" || e.key === "ArrowDown") setVolume(Math.max(0, vol - 5));
-          if (e.key === "Enter" || e.key === " ") toggleMute();
+          // Boşluk her yerde çal/duraklat: burada sessize almaz (ikisi birden olmasın). Ctrl+ok genel kısayol.
+          if (e.ctrlKey || e.metaKey) return;
+          if (e.key === "ArrowRight" || e.key === "ArrowUp") (e.preventDefault(), setVolume(Math.min(100, vol + 5)));
+          if (e.key === "ArrowLeft" || e.key === "ArrowDown") (e.preventDefault(), setVolume(Math.max(0, vol - 5)));
+          if (e.key === "Enter") toggleMute();
         }}
         onPointerDown={(e) => {
           const el = e.currentTarget as HTMLElement;
@@ -69,14 +71,23 @@ export function VolumeKnob({ vol, size = 104, ring = false }: { vol: number; siz
             if (Math.abs(delta) > 3) d.moved = true;
             if (d.moved) setVolume(Math.round(Math.max(0, Math.min(100, d.v + delta * 0.6))));
           };
-          const up = () => {
+          // Sürükleme yarıda kesilirse (pencere odağı gitti vb.) dinleyiciler kalmasın:
+          // yoksa düğmenin üstünden geçen fare sesi değiştirir.
+          const end = () => {
             el.removeEventListener("pointermove", move);
             el.removeEventListener("pointerup", up);
-            if (drag.current && !drag.current.moved) toggleMute();
+            el.removeEventListener("pointercancel", end);
+            el.removeEventListener("lostpointercapture", end);
             drag.current = null;
+          };
+          const up = () => {
+            if (drag.current && !drag.current.moved) toggleMute();
+            end();
           };
           el.addEventListener("pointermove", move);
           el.addEventListener("pointerup", up);
+          el.addEventListener("pointercancel", end);
+          el.addEventListener("lostpointercapture", end);
         }}
       >
         <svg class="vk-ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">

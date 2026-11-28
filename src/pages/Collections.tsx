@@ -1,16 +1,16 @@
 // Liste, albüm, sanatçı, beğenilenler ve podcast sayfaları.
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bestImage, clearApiCache, openLink, sp } from "../lib/spotify";
 import type { AlbumRef, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, Shelf, Skeleton, useAsync } from "../components/common";
 import { TrackList } from "../components/TrackList";
 import { Icon } from "../components/Icon";
 import { go, openMenu, toast, toastError, ui } from "../lib/ui";
-import { player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue } from "../lib/player";
+import { likesChanged, player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue } from "../lib/player";
 import { useStore } from "../lib/store";
 import { isOwn, library, loadLibrary } from "../lib/library";
-import { cachedTracks, isPlayingContext, learnFromQueue, silentLearn, waitForContext, type Learned } from "../lib/contextTracks";
+import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
 
@@ -155,14 +155,19 @@ export function PlaylistPage({ id }: { id: string }) {
   const [learning, setLearning] = useState(false);
   const ctxUri = useStore(soloist, (s) => s.contextUri);
 
+  // Her yüklemede artar: yarıda kalan eski yükleme (başka liste, yenileme) sonucu üstüne yazmasın.
+  const loadSeq = useRef(0);
   const loadItems = async () => {
+    const seq = ++loadSeq.current;
     setTracks(null);
     setItemsErr(null);
+    setLoadingMore(false);
     try {
       let all: Track[] = [];
       let offset = 0;
       for (let guard = 0; guard < 100; guard++) {
         const p = await sp.playlistItems(id, offset);
+        if (seq !== loadSeq.current) return;
         all = [...all, ...p.items];
         setTracks(all);
         if (!p.next || p.items.length === 0) break;
@@ -170,6 +175,7 @@ export function PlaylistPage({ id }: { id: string }) {
         setLoadingMore(true);
       }
     } catch (e) {
+      if (seq !== loadSeq.current) return;
       setItemsErr(e);
       setTracks([]);
     }
@@ -212,15 +218,11 @@ export function PlaylistPage({ id }: { id: string }) {
     if (!pl || learning) return;
     setLearning(true);
     try {
-      let l = await silentLearn(pl.uri);
-      if (!l) {
-        if (!isPlayingContext(pl.uri)) await playSpotify({ contextUri: pl.uri });
-        l = (await waitForContext(pl.uri)) ? await learnFromQueue(pl.uri) : null;
-      }
+      const { learned: l, aborted } = await learnOrPlay(pl.uri);
       if (l) {
         setLearned(l);
         if (l.shuffled) toast("KARIŞIK ÇALMA AÇIK: SIRA LİSTENİN GERÇEK SIRASI DEĞİL", "info");
-      } else toast("ŞARKILAR OKUNAMADI. LİSTE NAPHIAN'DA ÇALIYOR MU?", "error");
+      } else if (!aborted) toast("ŞARKILAR OKUNAMADI. LİSTE NAPHIAN'DA ÇALIYOR MU?", "error");
     } finally {
       setLearning(false);
     }
@@ -240,7 +242,8 @@ export function PlaylistPage({ id }: { id: string }) {
   const remove = async (items: Track[]) => {
     const uris = [...new Set(items.map((t) => t.uri))];
     const before = tracks ?? [];
-    setTracks(before.filter((t) => !uris.includes(t.uri)));
+    // Kalanların sıra numarası yenilenir: çift tıklayınca doğru şarkı çalsın.
+    setTracks(before.filter((t) => !uris.includes(t.uri)).map((t, i) => (typeof t.pos === "number" ? { ...t, pos: i } : t)));
     try {
       await sp.removeFromPlaylist(id, uris.map((uri) => ({ uri })), pl.snapshot_id);
       clearApiCache(`/playlists/${id}`);
@@ -305,7 +308,7 @@ export function PlaylistPage({ id }: { id: string }) {
               ...(viewTracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", run: () => addToSpotifyQueue(viewTracks.map((t) => t.uri)) }] : []),
               ...(viewTracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: viewTracks.map((t) => t.uri) } }) }] : []),
               { label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(pl.uri)).then(() => toast("KOPYALANDI", "ok")) },
-              { label: "YENİLE", run: () => { clearApiCache(id); meta.reload(); loadLibrary(true); } },
+              { label: "YENİLE", run: () => { clearApiCache(id); meta.reload(); loadItems(); loadLibrary(true); } },
             ])
           }
         >
@@ -441,16 +444,22 @@ export function ArtistPage({ id }: { id: string }) {
 // ---------------- Beğenilen şarkılar ----------------
 
 let likedCache: { at: number; tracks: Track[]; total: number } | null = null;
+/** Liste yüklendikten sonra başka yerden (kalp düğmesi, sağ tık) beğeni değişti mi? */
+const likedStale = () => !likedCache || Date.now() - likedCache.at >= 120000 || likesChanged() > likedCache.at;
 
 export function LikedPage() {
   const me = useStore(library, (s) => s.me);
-  const [tracks, setTracks] = useState<Track[] | null>(likedCache?.tracks ?? null);
+  const [all, setTracks] = useState<Track[] | null>(likedCache?.tracks ?? null);
   const [total, setTotal] = useState(likedCache?.total ?? 0);
   const [err, setErr] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
+  // Buradan kaldırılan şarkı listeden düşer; "geri al" denirse (yeniden beğenilince) yerine geri gelir.
+  const [gone, setGone] = useState<Set<string>>(new Set());
+  const likedMap = useStore(player, (s) => s.liked);
+  const tracks = useMemo(() => all && all.filter((t) => !(gone.has(t.uri) && !likedMap[t.uri])), [all, gone, likedMap]);
 
   const load = async (force = false) => {
-    if (!force && likedCache && Date.now() - likedCache.at < 120000) return;
+    if (!force && !likedStale()) return;
     setErr(null);
     setLoading(true);
     try {
@@ -486,14 +495,14 @@ export function LikedPage() {
     else playSpotify({ uris, startUri: t?.uri });
   };
   const remove = async (items: Track[]) => {
-    await setLiked(items.map((t) => t.uri), false);
-    setTracks((cur) => (cur ?? []).filter((t) => !items.some((x) => x.uri === t.uri)));
-    likedCache = null;
+    const uris = items.map((t) => t.uri);
+    // Spotify kabul etmediyse satırlar yerinde kalır.
+    if (await setLiked(uris, false)) setGone((g) => new Set([...g, ...uris]));
   };
   const dur = (tracks ?? []).reduce((s, t) => s + t.duration_ms, 0);
   return (
     <div class="page">
-      <Header kind="Çalma listesi" title="Beğenilen Şarkılar" liked meta={`${plural(total || tracks?.length || 0, "şarkı")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
+      <Header kind="Çalma listesi" title="Beğenilen Şarkılar" liked meta={`${plural(loading ? total || tracks?.length || 0 : tracks?.length ?? total, "şarkı")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
         <PlayButtons onPlay={() => play()} onShuffle={tracks?.length ? () => playSpotify({ uris: shuffled(tracks.map((t) => t.uri)).slice(0, 100) }) : undefined} />
         <button class="icon-btn" title="Yenile" onClick={() => load(true)}>
           <Icon name="refresh" />
@@ -515,6 +524,7 @@ export function ShowPage({ id }: { id: string }) {
   }, [id]);
   const [more, setMore] = useState<Track[]>([]);
   const [hasMore, setHasMore] = useState(true);
+  const moreBusy = useRef(false);
   useEffect(() => {
     setMore([]);
     setHasMore(true);
@@ -523,13 +533,16 @@ export function ShowPage({ id }: { id: string }) {
   if (!data) return <div class="page"><Skeleton /></div>;
   const eps = [...data.eps, ...more];
   const loadMore = async () => {
+    if (moreBusy.current) return; // çift tık aynı bölümleri iki kez eklemesin
+    moreBusy.current = true;
     try {
       const p = await sp.showEpisodes(id, eps.length);
-      setMore((m) => [...m, ...p.items]);
+      setMore((m) => [...m, ...p.items.filter((x) => !m.some((y) => y.uri === x.uri))]);
       setHasMore(!!p.next);
     } catch (e) {
       toastError(e);
     }
+    moreBusy.current = false;
   };
   return (
     <div class="page">

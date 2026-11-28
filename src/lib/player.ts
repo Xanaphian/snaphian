@@ -189,9 +189,32 @@ export interface PlayRequest {
 }
 
 let radioSeq = 0;
+let radioBuilding = 0;
+let userPlays = 0;
+let userPlayAt = -1e9;
+
+function markUserPlay() {
+  userPlays++;
+  userPlayAt = performance.now();
+}
+
+/** Kullanıcının başlattığı çalmaların sayısı ve sonuncusunun zamanı (sessiz liste okuması bunların üstüne yazmasın diye). */
+export const userPlayMark = () => ({ n: userPlays, at: userPlayAt });
+/** Önerilen sıra şu an kuruluyor mu? */
+export const radioPending = () => radioBuilding > 0;
 
 /** Şarkıyı hemen çalar, ardından önerilen sırayı kurup şarkının kaldığı yerden sırayla sürdürür. */
 export async function startRadio(seed: Track, opts: { quiet?: boolean } = {}) {
+  markUserPlay();
+  radioBuilding++;
+  try {
+    await buildAndPlayRadio(seed, opts);
+  } finally {
+    radioBuilding--;
+  }
+}
+
+async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
   const seq = ++radioSeq;
   const built = buildRadio(seed).catch((e) => {
     logLine(`radio build failed: ${e}`);
@@ -226,7 +249,10 @@ export async function startRadio(seed: Track, opts: { quiet?: boolean } = {}) {
  * olmazsa Soloist'in kendi "play" komutuyla dener.
  */
 export async function playSpotify(req: PlayRequest, internal = false) {
-  if (!internal) radioSeq++; // yeni bir çalma, yarım kalan öneri kurulumunu iptal eder
+  if (!internal) {
+    radioSeq++; // yeni bir çalma, yarım kalan öneri kurulumunu iptal eder
+    markUserPlay();
+  }
   if (req.radio && settings.get().radioOnPlay !== false) return startRadio(req.radio);
   if (!isTauri) {
     useSpotify();
@@ -253,7 +279,7 @@ export async function playSpotify(req: PlayRequest, internal = false) {
         }
         body = { uris, offset: { position: start } };
       }
-      if (req.positionMs) body.position_ms = req.positionMs;
+      if (req.positionMs && body) body.position_ms = req.positionMs;
       await sp.play(id, body);
       return;
     } catch (e) {
@@ -379,8 +405,13 @@ export async function refreshLiked(uris: string[]) {
   } catch {}
 }
 
-export async function setLiked(uris: string[], value: boolean) {
-  const before = { ...player.get().liked };
+/** Beğeniler en son ne zaman değişti (Beğenilen Şarkılar sayfası listesini buna göre tazeler). */
+let likesChangedAt = 0;
+export const likesChanged = () => likesChangedAt;
+
+/** Beğen / beğeniyi kaldır. Spotify kabul ettiyse true döner. */
+export async function setLiked(uris: string[], value: boolean): Promise<boolean> {
+  const before = player.get().liked;
   player.set((s) => {
     const liked = { ...s.liked };
     uris.forEach((u) => (liked[u] = value));
@@ -389,10 +420,21 @@ export async function setLiked(uris: string[], value: boolean) {
   try {
     if (value) await sp.librarySave(uris);
     else await sp.libraryRemove(uris);
+    likesChangedAt = Date.now();
     toast(value ? "KİTAPLIĞA EKLENDİ" : "KİTAPLIKTAN ÇIKARILDI", "ok", value ? undefined : { label: "GERİ AL", run: () => setLiked(uris, true) });
+    return true;
   } catch (e) {
-    player.set({ liked: before });
+    // yalnız bu şarkıları eski haline döndür (bu arada değişen diğer beğeniler kalsın)
+    player.set((s) => {
+      const liked = { ...s.liked };
+      uris.forEach((u) => {
+        if (u in before) liked[u] = before[u];
+        else delete liked[u];
+      });
+      return { liked };
+    });
     toast(e instanceof SpotifyError ? e.message : String(e), "error");
+    return false;
   }
 }
 

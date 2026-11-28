@@ -47,20 +47,21 @@ function Img({ src, class: cls = "" }: { src?: string; class?: string }) {
   return <div class={`wv-img ${cls}`}>{src && !bad ? <img src={src} alt="" draggable={false} onError={() => setBad(true)} /> : <Icon name="disc" size={28} />}</div>;
 }
 
-function useLyricLine(): string {
+function useLyricLine(on: boolean): string {
   const now = useNow();
   const [lyr, setLyr] = useState<Lyrics | null>(null);
   const [line, setLine] = useState("");
   useEffect(() => {
     setLyr(null);
     setLine("");
-    if (!now.item) return;
+    // yalnız söz satırı gösteren düzende ara: diğerlerinde her şarkı için boşuna istek atılmasın
+    if (!now.item || !on) return;
     let alive = true;
     getLyrics(now.item.name, now.item.artists[0]?.name ?? "", now.item.album?.name ?? "", now.item.durationMs).then((l) => alive && setLyr(l));
     return () => {
       alive = false;
     };
-  }, [now.item?.uri]);
+  }, [now.item?.uri, on]);
   useEffect(() => {
     const lines = lyr?.synced;
     if (!lines?.length) return;
@@ -85,7 +86,7 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
   const ks = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat }));
   const shuf = src === "kaset" ? !!ks.shuffle : !!so.shuffle;
   const rep: "off" | "context" | "track" = src === "kaset" ? (ks.repeat === "all" ? "context" : ks.repeat === "one" ? "track" : "off") : so.repeat;
-  const lyric = useLyricLine();
+  const lyric = useLyricLine(v < 1 || v >= 10);
   const artists = useArtists(now.item?.uri ?? "", now.item?.artists ?? []);
   if (!now.item) return <div class="wl-note">Bir şey çalmıyor. MENÜ ile listelere dön.</div>;
   const it = now.item;
@@ -186,6 +187,7 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
         setScrub(null);
       }}
       onPointerCancel={() => setScrub(null)}
+      onLostPointerCapture={() => setScrub(null)}
     >
       <div class="wn-bar">
         <span style={{ width: `${pct}%` }} />

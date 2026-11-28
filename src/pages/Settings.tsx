@@ -417,7 +417,7 @@ function About() {
           <span class="lcd">SÜRÜM {info?.version ?? "?"}</span>
         </div>
         <p class="srow-hint">Retro hi-fi görünümlü Spotify istemcisi. Ses: Spotify Soloist. Veri: Spotify Web API. Sözler: LRCLIB.</p>
-        <SetRow title="Güncellemeler" hint={u.phase === "ready" ? `Naphian ${u.version} indirildi. Güncelle'ye basınca kurulur ve yeniden açılır.` : u.phase === "downloading" ? `Naphian ${u.version} indiriliyor… %${u.pct ?? 0}` : upd ? <span class="lcd">{upd}</span> : "Naphian saatte bir kendisi de bakar. Yeni sürüm çıkınca sağ üstte Güncelle düğmesi belirir."}>
+        <SetRow title="Güncellemeler" hint={u.phase === "ready" ? `Naphian ${u.version} indirildi. Güncelle'ye basınca kurulur ve yeniden açılır.` : u.phase === "downloading" ? `Naphian ${u.version} indiriliyor… %${u.pct ?? 0}` : upd ? <span class="lcd">{upd}</span> : "Naphian 10 dakikada bir kendisi de bakar. Yeni sürüm çıkınca sağ üstte Güncelle düğmesi belirir."}>
           {u.phase === "ready" || u.phase === "installing" ? (
             <button class="btn primary" disabled={u.phase === "installing"} onClick={() => void installUpdate()}>
               {u.phase === "installing" ? "Kuruluyor…" : "Güncelle"}

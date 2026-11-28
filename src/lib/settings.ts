@@ -125,9 +125,15 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
   if (!loaded) return;
   pending[key] = value;
   clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    const patch = pending;
-    pending = {};
-    invoke("settings_set", { patch }).catch(() => {});
-  }, 400);
+  saveTimer = window.setTimeout(flushSettings, 400);
 }
+
+/** Bekleyen ayarları hemen diske yaz (pencere kapanırken son değişiklik kaybolmasın). */
+function flushSettings() {
+  clearTimeout(saveTimer);
+  if (!Object.keys(pending).length) return;
+  const patch = pending;
+  pending = {};
+  invoke("settings_set", { patch }).catch(() => {});
+}
+if (typeof window !== "undefined") window.addEventListener("beforeunload", flushSettings);
