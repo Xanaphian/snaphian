@@ -807,13 +807,10 @@ export function WheelView() {
   }));
 
   return (
-    <div class={`wheel-app ${skin.finish !== "plain" ? "skinned" : ""}`} style={skinRackVars(skin.finish, skin.color)}>
+    <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""}`} style={{ ...skinRackVars(skin.finish, skin.color), ...skinVars(skin.finish, skin.color) }}>
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-top-sp" data-tauri-drag-region />
         <div class="wh-top-r" data-tauri-drag-region>
-          <button class={`wh-exit wh-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Ayarlar (Ctrl+,)">
-            <Icon name="settings" size={14} /> Ayarlar
-          </button>
           <button class="wh-exit" onClick={() => setSetting("wheelMode", false)} title="Normal görünüme dön (Ctrl+J)">
             <Icon name="panel" size={14} /> Normal görünüm
           </button>
@@ -882,6 +879,9 @@ export function WheelView() {
                 <span class="wh-navs">
                   <button type="button" class="wh-nav" onClick={home} disabled={stack.length < 2 && !searching} title="Ana menü">
                     <Icon name="home" size={12} />
+                  </button>
+                  <button type="button" class={`wh-nav wh-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Ayarlar (Ctrl+,)">
+                    <Icon name="settings" size={12} />
                   </button>
                   <button type="button" class="wh-nav" onClick={() => (flash("menu"), back())} disabled={stack.length < 2 && !searching} title="Geri">
                     <Icon name="back" size={12} />

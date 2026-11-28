@@ -9890,3 +9890,70 @@ html.wheel-mode .ctx-menu {
 :root.wheel-mode .wh-screen::-webkit-scrollbar-track { background: color-mix(in srgb, var(--vfd) 10%, transparent); box-shadow: none; }
 :root.wheel-mode .wh-screen ::-webkit-scrollbar-thumb,
 :root.wheel-mode .wh-screen::-webkit-scrollbar-thumb { border: 0; background: color-mix(in srgb, var(--vfd) 55%, transparent); box-shadow: 0 0 4px var(--vfd-glow, transparent); }
+
+/* Çark: ayarlar dişlisi ekranın üst çubuğunda; hızlı ayarlar cihazın tam üstünde açılır */
+:root.wheel-mode .wh-nav.wh-gear.on { background: var(--vfd); color: var(--vfd-bg); }
+:root.wheel-mode .qset {
+  position: fixed;
+  left: var(--wd-x, 50%);
+  top: var(--wd-y, 10vh);
+  right: auto;
+  width: var(--wd-w, 380px);
+  height: var(--wd-h, 80vh);
+  max-height: none;
+  padding: 10px 20px 18px;
+  border-radius: var(--wd-r, 24px);
+  animation: wd-in 0.16s ease-out;
+}
+
+/* Çark: yan pencereler ve tutamaklar cihazla aynı malzeme (renk, fırça izi ya da cila) */
+:root .wheel-app.fin-alu .wh-rig .wh-wing.open {
+  background: var(--dv-brush), linear-gradient(180deg, var(--sk-hi), var(--sk) 40%, var(--sk-lo));
+  border: 0;
+  box-shadow: 0 0 0 1px var(--sk-edge), 0 22px 44px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.22), inset 0 1px 0 color-mix(in srgb, white 45%, transparent);
+}
+:root .wheel-app.fin-gloss .wh-rig .wh-wing.open {
+  background:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.16) 0 16%, rgba(255, 255, 255, 0.04) 16.4% 34%, transparent 46%),
+    linear-gradient(180deg, var(--sk-hi), var(--sk) 60%, var(--sk-lo));
+  border: 0;
+  box-shadow: 0 0 0 1.5px #a9adb4, 0 0 0 3px var(--sk-edge), 0 22px 44px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.22);
+}
+:root .wheel-app.skinned .wh-rig .wh-wing.open,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wh-wing-name { color: var(--sk-ink); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wh-closer .wh-wing-title { color: color-mix(in srgb, var(--sk-ink) 60%, transparent); }
+:root .wheel-app.skinned .wh-rig .wh-wing-head.wh-closer:hover { background: color-mix(in srgb, var(--sk-ink) 8%, transparent); }
+:root .wheel-app.fin-alu .ws-l .ws-d {
+  background: var(--dv-brush), linear-gradient(180deg, color-mix(in srgb, white 18%, transparent), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.1)), linear-gradient(90deg, var(--sk-lo), var(--sk-hi) 46%, var(--sk) 62%, var(--sk-lo));
+}
+:root .wheel-app.fin-alu .ws-r .ws-d {
+  background: var(--dv-brush), linear-gradient(180deg, color-mix(in srgb, white 18%, transparent), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.1)), linear-gradient(270deg, var(--sk-lo), var(--sk-hi) 46%, var(--sk) 62%, var(--sk-lo));
+}
+:root .wheel-app.fin-gloss .ws-l .ws-d,
+:root .wheel-app.fin-gloss .ws-r .ws-d {
+  background:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.18) 0 22%, rgba(255, 255, 255, 0.05) 22.4% 40%, transparent 52%),
+    linear-gradient(180deg, var(--sk-hi), var(--sk) 60%, var(--sk-lo));
+  box-shadow: 0 0 0 1.5px #a9adb4, 0 0 0 3px var(--sk-edge), 0 10px 22px rgba(0, 0, 0, 0.32);
+}
+:root .wheel-app.skinned .ws-d-name { color: var(--sk-ink); text-shadow: none; }
+/* iç kağıt yaprağı da cihazın yüzeyine karışsın: düz gri panel yok */
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wh-wing-head,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wh-wing-scroll,
+:root .wheel-app.skinned .wh-rig .wh-wing.open.w-r .wh-full > :not(.wh-wing-head) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wh-wing-head { border-bottom: 1px solid color-mix(in srgb, var(--sk-ink) 12%, transparent); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row + .wlb-row,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .q-row + .q-row { box-shadow: 0 -1px 0 color-mix(in srgb, var(--sk-ink) 9%, transparent); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row:hover,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .q-row:hover { background: color-mix(in srgb, var(--sk-ink) 7%, transparent); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .t-name,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-name,
+:root .wheel-app.skinned .wh-rig .w-r .wj-next-h { color: var(--sk-ink); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .t-artist,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-sub,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-n,
+:root .wheel-app.skinned .wh-rig .w-r .wj-next-h .dim { color: color-mix(in srgb, var(--sk-ink) 58%, transparent); }
