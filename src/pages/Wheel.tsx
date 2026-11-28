@@ -4,9 +4,21 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
 import { Cover, Marquee } from "../components/common";
-import { Spectrum, VuMeters } from "../components/Visualizer";
-import { useTicker } from "../components/Hifi";
-import { WindowControls } from "../components/Layout";
+import { Spectrum } from "../components/Visualizer";
+import { WindowControls, openFxMenu, fxLabel } from "../components/Layout";
+import { InfoLcd } from "../components/InfoLcd";
+import { enterMini } from "../lib/window";
+import { VolumeKnob } from "../components/VolumeKnob";
+import { isTauri } from "../lib/tauri";
+import { NOW_FULL, NowVariant } from "./WheelNow";
+
+/** Önizleme: ?np=1..10 ile şimdi çalıyor düzeni */
+/** Şimdi çalıyor düzeni (Enes 3'ü seçti; ?np=N önizleme için). */
+const NP = Number(new URLSearchParams(location.search).get("np") || 3);
+/** Bu kadar süre hiçbir tuşa basılmazsa şimdi çalıyor ekranı gelir. */
+const IDLE_MS = 7000;
+/** Cihaz kaplaması önizlemesi (?dev=1..10). */
+const DEV = Number(new URLSearchParams(location.search).get("dev") || 0);
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
@@ -31,7 +43,6 @@ import {
   useNow,
 } from "../lib/player";
 import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
-import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { openMenu, toast, ui, type MenuItem } from "../lib/ui";
 import type { Playlist, Track } from "../lib/types";
@@ -107,10 +118,14 @@ export function WheelView() {
   const sleepOn = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const vol = useStore(settings, (s) => s.volume);
   const quick = useStore(ui, (s) => s.quick);
+  const fxOn = useStore(settings, (s) => s.fxMode !== "off");
   const isK = now.source === "kaset";
 
   const [stack, setStack] = useState<Screen[]>([{ kind: "menu" }]);
   const [sel, setSel] = useState<number[]>([0]);
+  const [fwd, setFwd] = useState<{ s: Screen; sel: number }[]>([]);
+  const stackRef = useRef(stack);
+  stackRef.current = stack;
   const [q, setQ] = useState("");
   const [search, setSearch] = useState<ListData | null>(null);
   const [lists, setLists] = useState<Record<string, ListData>>({});
@@ -132,6 +147,18 @@ export function WheelView() {
 
   useEffect(() => {
     if (!lib.loaded) loadLibrary();
+    // Arka plan yok: pencere saydam, yalnızca cihaz ve pencereler görünür.
+    document.documentElement.classList.add("wheel-mode");
+    const shadow = (on: boolean) =>
+      isTauri &&
+      import("@tauri-apps/api/window")
+        .then(({ getCurrentWindow }) => getCurrentWindow().setShadow(on))
+        .catch(() => {});
+    shadow(false);
+    return () => {
+      document.documentElement.classList.remove("wheel-mode");
+      shadow(true);
+    };
   }, []);
 
   // ---- Arama satırı ----
@@ -305,20 +332,39 @@ export function WheelView() {
 
   // ---- Gezinti ----
   function push(s: Screen) {
-    setStack((st) => {
-      const top = st[st.length - 1];
-      if (top.kind === s.kind && (top as any).id === (s as any).id) return st;
-      return [...st, s];
-    });
+    const cur = stackRef.current;
+    const top = cur[cur.length - 1];
+    if (top.kind === s.kind && (top as any).id === (s as any).id) return;
+    stackRef.current = [...cur, s];
+    setStack((st) => [...st, s]);
     setSel((x) => [...x, 0]);
+    setFwd([]);
   }
   function back() {
     if (searching) {
       setQ("");
       return;
     }
+    if (stack.length < 2) return;
+    setFwd((f) => [{ s: stack[stack.length - 1], sel: sel[sel.length - 1] ?? 0 }, ...f]);
     setStack((st) => (st.length > 1 ? st.slice(0, -1) : st));
     setSel((x) => (x.length > 1 ? x.slice(0, -1) : x));
+  }
+  function forward() {
+    const [n, ...rest] = fwd;
+    if (!n) return;
+    setQ("");
+    setStack((st) => [...st, n.s]);
+    setSel((x) => [...x, n.sel]);
+    setFwd(rest);
+  }
+  function home() {
+    setQ("");
+    if (stack.length < 2) return;
+    // Geri gelinebilsin diye açık ekranlar ileri geçmişine gider
+    setFwd(stack.slice(1).map((s, i) => ({ s, sel: sel[i + 1] ?? 0 })));
+    setStack([{ kind: "menu" }]);
+    setSel((x) => [x[0] ?? 0]);
   }
   function goNow() {
     push({ kind: "now" });
@@ -552,11 +598,55 @@ export function WheelView() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // 7 sn hiçbir tuşa basılmazsa şimdi çalıyor ekranına geç
+  const idleRef = useRef(() => {});
+  idleRef.current = () => {
+    const u = ui.get();
+    if (!now.item || searching || u.dialog || u.palette || u.quick || u.menu) return;
+    if (screen.kind === "now" || screen.kind === "lyrics") return;
+    if (document.activeElement?.id === "wheel-search" || document.body.classList.contains("q-dragging")) return;
+    push({ kind: "now" });
+  };
+  useEffect(() => {
+    let t = 0;
+    const arm = () => {
+      clearTimeout(t);
+      t = window.setTimeout(() => idleRef.current(), IDLE_MS);
+    };
+    const evs = ["pointerdown", "keydown", "wheel"] as const;
+    evs.forEach((ev) => window.addEventListener(ev, arm, { passive: true }));
+    arm();
+    return () => {
+      clearTimeout(t);
+      evs.forEach((ev) => window.removeEventListener(ev, arm));
+    };
+  }, []);
+
   // Seçili satır görünür kalsın
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(".wl-row.on")?.scrollIntoView({ block: "nearest" });
   }, [cur, rows.length, title]);
+
+  // JAM penceresinin altındaki 6 yuvarlak tuş (deck'tekilerle aynı işler)
+  const jamTools: { l: string; icon: string; title: string; run: (e: MouseEvent) => void; lit?: boolean; dim?: boolean }[] = [
+    { l: "PANEL", icon: "panel", title: "Çalma listeleri penceresi", lit: plOpen, run: () => togglePl() },
+    { l: "SÖZ", icon: "mic", title: "Sözler", lit: !searching && screen.kind === "lyrics", run: () => (screen.kind === "lyrics" ? back() : push({ kind: "lyrics" })) },
+    { l: "SIRA", icon: "queue", title: "Sıra", lit: !searching && screen.kind === "queue", run: () => (screen.kind === "queue" ? back() : push({ kind: "queue" })) },
+    { l: "UYKU", icon: "moon", title: "Uyku zamanlayıcısı", lit: sleepOn, run: () => ui.set({ dialog: { kind: "sleep" } }) },
+    { l: "EQ", icon: "fx", title: isK ? `Kaset efekti: ${fxLabel()}` : "Kaset efekti (yalnız kasetlerde)", lit: fxOn && isK, dim: !isK, run: (e) => openFxMenu(e, isK) },
+    {
+      l: "DAHA",
+      icon: "more",
+      title: "Daha fazla",
+      run: (e) =>
+        openMenu(e, [
+          { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
+          { label: "AYARLAR", run: () => ui.set({ quick: true }) },
+          { label: "NORMAL GÖRÜNÜME DÖN  (CTRL+J)", run: () => setSetting("wheelMode", false) },
+        ]),
+    },
+  ];
 
   const activePl = screen.kind === "list" ? screen.id : "";
 
@@ -651,9 +741,9 @@ export function WheelView() {
           </aside>
 
           {/* Cihaz */}
-          <div class="wh-device">
+          <div class={`wh-device ${DEV ? `dv${DEV}` : ""}`}>
             <span class="wh-led" title={now.playing ? "Çalıyor" : "Duraklatıldı"} data-on={now.playing ? "1" : "0"} />
-            <div class="wh-screen">
+            <div class={`wh-screen ${special && screen.kind === "now" && NOW_FULL.has(NP) ? "np-full" : ""}`}>
               <form
                 class="wh-search"
                 onSubmit={(e) => {
@@ -661,6 +751,17 @@ export function WheelView() {
                   (document.activeElement as HTMLElement | null)?.blur?.();
                 }}
               >
+                <span class="wh-navs">
+                  <button type="button" class="wh-nav" onClick={home} disabled={stack.length < 2 && !searching} title="Ana menü">
+                    <Icon name="home" size={12} />
+                  </button>
+                  <button type="button" class="wh-nav" onClick={() => (flash("menu"), back())} disabled={stack.length < 2 && !searching} title="Geri">
+                    <Icon name="back" size={12} />
+                  </button>
+                  <button type="button" class="wh-nav" onClick={forward} disabled={!fwd.length} title="İleri">
+                    <Icon name="forward" size={12} />
+                  </button>
+                </span>
                 <Icon name="search" size={13} />
                 <input id="wheel-search" placeholder="Ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} spellcheck={false} />
                 <span class="wh-batt" title={now.playing ? "Çalıyor" : "Duraklatıldı"}>
@@ -669,7 +770,7 @@ export function WheelView() {
               </form>
               <div class="wh-title">{title}</div>
               {special && screen.kind === "now" ? (
-                <NowScreen onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} onLyrics={() => push({ kind: "lyrics" })} />
+                <NowVariant v={NP} onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} onLyrics={() => push({ kind: "lyrics" })} />
               ) : special ? (
                 <LyricsScreen />
               ) : (
@@ -740,7 +841,9 @@ export function WheelView() {
               />
             </div>
 
-            <Speaker vol={vol} />
+            <div class="wh-volrow">
+              <VolumeKnob vol={Math.round(vol)} size={78} ring />
+            </div>
           </div>
 
           {/* JAM · VS: küçük pencere, tıklayınca sağa açılır */}
@@ -766,9 +869,18 @@ export function WheelView() {
                     <div class="wl-note">Sıra boş</div>
                   )}
                 </div>
-                <div class="wh-vs">
-                  <Spectrum bars={20} height={44} segs={12} peaks />
-                  <VuMeters class="wh-vu" />
+                <div class="wj-info">
+                  <InfoLcd item={now.item} source={now.source} />
+                  <div class="wj-tools">
+                    {jamTools.map((t) => (
+                      <button key={t.l} class={`wj-tool ${t.lit ? "lit" : ""} ${t.dim ? "dim" : ""}`} onClick={t.run} title={t.title}>
+                        <span class="wj-knob">
+                          <Icon name={t.icon} size={15} />
+                        </span>
+                        <span class="wj-l">{t.l}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             ) : (
@@ -786,76 +898,6 @@ export function WheelView() {
           </aside>
         </div>
       </div>
-    </div>
-  );
-}
-
-function NowScreen({ onArtist, onAlbum, onLyrics }: { onArtist: (uri: string, name: string) => void; onAlbum: (uri: string, name: string) => void; onLyrics: () => void }) {
-  const now = useNow();
-  const pos = useTicker(positionNow, 250);
-  const vol = useStore(settings, (s) => s.volume);
-  const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
-  const dur = now.durationMs || 0;
-  const pct = dur ? Math.min(100, (pos / dur) * 100) : 0;
-  if (!now.item) return <div class="wl-note">Bir şey çalmıyor. MENÜ ile listelere dön.</div>;
-  const it = now.item;
-  return (
-    <div class="wn">
-      <div class="wn-main">
-        <Cover src={it.cover} size={92} label={it.name} />
-        <div class="wn-text">
-          <Marquee text={it.name} class="wn-name" />
-          <div class="wn-artist">
-            {it.artists.map((a, k) => (
-              <>
-                {k ? ", " : ""}
-                {a.uri?.startsWith("spotify:artist:") ? (
-                  <button class="q-link" onClick={() => onArtist(a.uri!, a.name)} title="Sanatçıya git">
-                    {a.name}
-                  </button>
-                ) : (
-                  a.name
-                )}
-              </>
-            ))}
-          </div>
-          {it.album?.name ? (
-            <div class="wn-album">
-              {it.album.uri && /^spotify:(album|show):/.test(it.album.uri) ? (
-                <button class="q-link" onClick={() => onAlbum(it.album!.uri!, it.album!.name)} title="Albüme git">
-                  {it.album.name}
-                </button>
-              ) : (
-                it.album.name
-              )}
-            </div>
-          ) : null}
-          <div class="wn-acts">
-            {it.uri.startsWith("spotify:") ? (
-              <button class={`wn-act ${liked ? "on" : ""}`} onClick={() => setLiked([it.uri], !liked)} title="Beğen">
-                <Icon name={liked ? "heart" : "heartOutline"} size={12} />
-              </button>
-            ) : null}
-            <button class="wn-act" onClick={onLyrics} title="Sözler">
-              <Icon name="lyrics" size={12} />
-            </button>
-            {it.uri.startsWith("spotify:") ? (
-              <button class="wn-act" onClick={() => ui.set({ dialog: { kind: "addToPlaylist", uris: [it.uri] } })} title="Listeye ekle">
-                <Icon name="plus" size={12} />
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </div>
-      <div class="wn-bar">
-        <span style={{ width: `${pct}%` }} />
-      </div>
-      <div class="wn-times">
-        <span>{fmtTime(pos)}</span>
-        <span>{now.playing ? "ÇALIYOR" : "DURAKLATILDI"}</span>
-        <span>-{fmtTime(Math.max(0, dur - pos))}</span>
-      </div>
-      <div class="wn-hint">Çarkı çevir: ses %{Math.round(vol)}</div>
     </div>
   );
 }
@@ -929,42 +971,6 @@ function JamNow({ onArtist, onAlbum }: { onArtist: (uri: string, name: string) =
           <Icon name={liked ? "heart" : "heartOutline"} />
         </button>
       ) : null}
-    </div>
-  );
-}
-
-/** Alttaki hoparlör: dalgalar sesi gösterir; tıkla ya da tekerlekle değiştir. */
-function Speaker({ vol }: { vol: number }) {
-  const lit = vol <= 0 ? 0 : vol < 34 ? 1 : vol < 67 ? 2 : 3;
-  const acc = useRef(0);
-  return (
-    <div
-      class="wh-speaker"
-      onWheel={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        acc.current += e.deltaY;
-        while (Math.abs(acc.current) >= 40) {
-          const d = Math.sign(acc.current);
-          acc.current -= d * 40;
-          setVolume(settings.get().volume - d * 4);
-        }
-      }}
-      title={`Ses %${Math.round(vol)} · tekerlekle değiştir`}
-    >
-      <button class="wh-spk" onClick={() => setVolume(vol > 0 ? 0 : 60)} title={vol > 0 ? "Sessiz" : "Sesi aç"}>
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3.5 9h4L13 4.5v15L7.5 15h-4z" fill="currentColor" />
-        </svg>
-      </button>
-      {[1, 2, 3].map((n) => (
-        <button key={n} class={`wh-arc a${n} ${lit >= n ? "on" : ""}`} onClick={() => setVolume(n === 1 ? 25 : n === 2 ? 55 : 90)} aria-label={`Ses ${n}`}>
-          <svg width={8 + n * 5} height={10 + n * 8} viewBox={`0 0 ${8 + n * 5} ${10 + n * 8}`} aria-hidden="true">
-            <path d={`M2 2 Q ${6 + n * 5} ${5 + n * 4} 2 ${8 + n * 8}`} fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
-          </svg>
-        </button>
-      ))}
-      <span class="wh-vol">%{Math.round(vol)}</span>
     </div>
   );
 }
