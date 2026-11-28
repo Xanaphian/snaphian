@@ -1,4 +1,6 @@
 // Dalga ses efektleri (yalnız kasetler, yani bilgisayardaki dosyalar için).
+// Her efekt otomatik ses düzeyi eşitlemeyle çalışır: efekt açılınca ses
+// birden yükselmez ya da kısılmaz, yalnız rengi değişir.
 // AudioWorklet içinde çalışır. Mesaj: { mode, amount } — amount 0..1.
 // Modlar: off, plak, kaset, radyo, salon, bas, lofi
 
@@ -105,6 +107,12 @@ class DalgaFx extends AudioWorkletProcessor {
     this.gain = 1;       // efektler arası geçiş için çıkış kazancı
     this.target = 1;
     this.t = 0;
+    // Ses düzeyi eşitleme: efektli ses, efektsiz sesle aynı yükseklikte duyulsun.
+    this.eIn = 0;
+    this.eOut = 0;
+    this.makeup = 1;
+    this.kEnv = 1 / (sampleRate * 0.35);
+    this.kGain = 1 / (sampleRate * 0.12);
     this.ch = [new Channel(sampleRate, 0), new Channel(sampleRate, 1)];
     this.port.onmessage = (e) => {
       const { mode, amount } = e.data || {};
@@ -176,6 +184,7 @@ class DalgaFx extends AudioWorkletProcessor {
       return true;
     }
     const a = this.amount, sr = sampleRate;
+    const nc = output.length;
     for (let i = 0; i < n; i++) {
       // Geçiş kazancı (~20 ms)
       this.gain += (this.target - this.gain) * 0.0025;
@@ -186,8 +195,10 @@ class DalgaFx extends AudioWorkletProcessor {
       }
       this.t += 1 / sr;
       const t = this.t;
-      for (let c = 0; c < output.length; c++) {
+      let pin = 0, pout = 0;
+      for (let c = 0; c < nc; c++) {
         const x = (input[c] || input[0])[i];
+        pin += x * x;
         const ch = this.ch[c] || this.ch[0];
         let y = x;
         switch (this.mode) {
@@ -204,7 +215,7 @@ class DalgaFx extends AudioWorkletProcessor {
           case "kaset": {
             const wow = 0.0012 * sr * (0.6 + a) * (0.5 + 0.5 * Math.sin(TAU * 0.7 * t)) + 0.00012 * sr * a * Math.sin(TAU * 7.3 * t);
             y = ch.delay.run(y, 0.005 * sr + wow);
-            const drive = 1.2 + 2.2 * a;
+            const drive = 0.9 + 1.3 * a;
             y = Math.tanh(y * drive) / Math.tanh(drive);
             y = ch.f[2].run(ch.f[1].run(ch.f[0].run(y)));
             y += ch.f[3].run((Math.random() - 0.5) * 0.02 * a);
@@ -212,8 +223,8 @@ class DalgaFx extends AudioWorkletProcessor {
           }
           case "radyo": {
             y = ch.f[2].run(ch.f[1].run(ch.f[0].run(y)));
-            const drive = 2 + 4 * a;
-            y = Math.tanh(y * drive) / drive * 1.6;
+            const drive = 1.5 + 2.5 * a;
+            y = Math.tanh(y * drive) / Math.tanh(drive);
             y *= 1 - 0.08 * a * (0.5 + 0.5 * Math.sin(TAU * 0.3 * t));
             y += ch.f[3].run((Math.random() - 0.5) * 0.03 * a);
             break;
@@ -228,8 +239,9 @@ class DalgaFx extends AudioWorkletProcessor {
             break;
           }
           case "bas": {
-            y = ch.f[2].run(ch.f[1].run(ch.f[0].run(y)));
-            y = softClip(y * (0.8 - 0.15 * a));
+            // Yükseltmeden önce pay bırak, yoksa güçlü baslarda ses bozulur.
+            y = ch.f[2].run(ch.f[1].run(ch.f[0].run(y * (0.55 - 0.2 * a))));
+            y = softClip(y);
             break;
           }
           case "lofi": {
@@ -248,8 +260,18 @@ class DalgaFx extends AudioWorkletProcessor {
           default:
             break;
         }
-        output[c][i] = this.mode === "off" ? y * this.gain : limit(y * this.gain);
+        pout += y * y;
+        output[c][i] = y;
       }
+      // Giriş ve çıkışın ortalama gücünü izle, aradaki farkı yavaşça kapat.
+      this.eIn += (pin - this.eIn) * this.kEnv;
+      this.eOut += (pout - this.eOut) * this.kEnv;
+      if (this.mode !== "off" && this.eIn > 1e-7 && this.eOut > 1e-9) {
+        const want = Math.min(3, Math.max(0.3, Math.sqrt(this.eIn / this.eOut)));
+        this.makeup += (want - this.makeup) * this.kGain;
+      } else if (this.mode === "off") this.makeup += (1 - this.makeup) * this.kGain;
+      const g = this.gain * this.makeup;
+      for (let c = 0; c < nc; c++) output[c][i] = this.mode === "off" ? output[c][i] * g : limit(output[c][i] * g);
     }
     return true;
   }

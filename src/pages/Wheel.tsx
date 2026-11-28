@@ -1163,7 +1163,7 @@ export function WheelView() {
     { l: "SÖZ", icon: "mic", title: "Sözler", lit: !searching && screen.kind === "lyrics", run: () => (screen.kind === "lyrics" ? back() : push({ kind: "lyrics" })) },
     { l: "SIRA", icon: "queue", title: "Sıra", lit: !searching && screen.kind === "queue", run: () => (screen.kind === "queue" ? back() : push({ kind: "queue" })) },
     { l: "UYKU", icon: "moon", title: "Uyku zamanlayıcısı", lit: sleepOn, run: () => ui.set({ dialog: { kind: "sleep" } }) },
-    { l: "EQ", icon: "fx", title: isK ? `Kaset efekti: ${fxLabel()}` : "Kaset efekti (yalnız kasetlerde)", lit: fxOn && isK, dim: !isK, run: (e) => openFxMenu(e, isK) },
+    { l: "EQ", icon: "fx", title: isK ? `Kaset efekti: ${fxLabel()}` : "Efektler Spotify şarkılarında çalışmaz, yalnız kasetlerde", lit: fxOn && isK, dim: !isK, run: (e) => openFxMenu(e, isK) },
     { l: "MİNİ", icon: "mini", title: "Mini oynatıcı (Ctrl+Shift+M)", run: () => enterMini() },
   ];
 
