@@ -6060,3 +6060,156 @@ input[type="range"]::-webkit-slider-thumb {
 :root .col-head .col-actions { background: transparent !important; }
 :root .main .page:first-child { background: none !important; }
 .deck-tools .tbtn.dim { opacity: 0.45; }
+
+/* ---- Kasetler sayfası: kaset deck yuvası (her temada sade sarmalayıcı) ---- */
+.deck-bay, .bay-door { display: contents; }
+.bay-top, .bay-bottom, .link-plate { display: none; }
+
+:root.rack .kaset-head {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 28px;
+  align-items: stretch;
+  padding: 20px 0 18px;
+  border-bottom: 1px solid #0a0a0b;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: none;
+}
+:root.rack .deck-bay {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1c1d20, #141517);
+  box-shadow: inset 0 2px 6px #000, 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+:root.rack .bay-top,
+:root.rack .bay-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 500 9px var(--f-label);
+  letter-spacing: 3px;
+  color: #8d949b;
+}
+:root.rack .bay-door {
+  display: block;
+  position: relative;
+  padding: 12px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(40, 42, 46, 0.55), rgba(10, 10, 12, 0.75));
+  box-shadow: inset 0 0 0 1px #000, inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+}
+/* duman rengi pleksi kapak: üstten hafif yansıma, ışık yok */
+:root.rack .bay-door::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.07) 0 30%, transparent 30% 100%);
+  pointer-events: none;
+}
+:root.rack .bay-counter {
+  font: 15px var(--f-vfd);
+  letter-spacing: 3px;
+  color: #d9dcdf;
+  background: #0a0a0b;
+  padding: 1px 6px;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 2px #000;
+}
+/* kasetin kendisi: sade, gerçekçi */
+:root.rack .big-cassette {
+  width: 100%;
+  margin: 0;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2a2b2e, #1d1e21);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  filter: none;
+}
+:root.rack .big-cassette .bc-label { background: #ece6d6; border-radius: 3px; box-shadow: none; }
+:root.rack .big-cassette .bc-stripe { background: linear-gradient(#c94f24 0 33%, #d98a2b 33% 66%, #d9b53a 66%); opacity: 0.9; }
+:root.rack .big-cassette .bc-title { font: 700 18px var(--f-ui); letter-spacing: 1px; color: #1d1f22; }
+:root.rack .big-cassette .bc-sub { font: 500 11px var(--f-ui); letter-spacing: 1px; color: #5a5d62; }
+:root.rack .big-cassette .bc-side { font: 700 16px var(--f-ui); color: #1d1f22; }
+:root.rack .big-cassette .bc-window { background: #121214; box-shadow: inset 0 1px 3px #000; border: 1px solid #000; }
+:root.rack .big-cassette * { text-shadow: none !important; }
+:root.rack .big-cassette.on,
+:root.rack .big-cassette.on * { box-shadow: none; }
+
+:root.rack .kaset-head .col-info { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+:root.rack .kaset-head .col-title { font-size: 44px; line-height: 1.05; }
+:root.rack .kaset-head .col-meta { font: 14px var(--f-vfd); color: #aeb4ba; letter-spacing: 1px; margin-top: 4px; }
+:root.rack .kaset-head .col-actions { margin: 18px 0 0; padding: 0; gap: 8px; }
+
+/* deck tuşları: hepsi aynı aileden, düz gümüş; çal tuşu yalnız turuncu işaretli */
+:root.rack .kaset-head .col-actions .btn,
+:root.rack .kaset-head .col-actions .icon-btn,
+:root.rack .link-import .btn {
+  height: 40px;
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 3px;
+  background: linear-gradient(#e4e6e9, #b4b8bd);
+  color: #1d1f22;
+  border: 0;
+  box-shadow: inset 0 -3px 0 #8a8e93, 0 2px 0 #0a0a0a;
+  font: 500 10px var(--f-label);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-shadow: none;
+}
+:root.rack .kaset-head .col-actions .btn.primary.big {
+  width: auto;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 3px;
+  background: linear-gradient(#e4e6e9, #b4b8bd);
+  box-shadow: inset 0 -3px 0 #8a8e93, 0 2px 0 #0a0a0a;
+  border-left: 4px solid #e0731a;
+}
+:root.rack .kaset-head .col-actions .icon-btn { width: 40px; padding: 0; }
+:root.rack .kaset-head .col-actions .btn:active,
+:root.rack .link-import .btn:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 #8a8e93; }
+:root.rack .kaset-head .col-actions .btn:disabled { opacity: 0.55; }
+
+/* bağlantıdan ekle: arka panel "LINE IN" girişi gibi */
+:root.rack .link-import { margin: 16px 0 14px; padding: 0; background: none; border: 0; box-shadow: none; }
+:root.rack .link-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 10px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1c1d20, #141517);
+  box-shadow: inset 0 2px 5px #000, 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+:root.rack .link-plate {
+  display: inline-block;
+  font: 500 9px var(--f-label);
+  letter-spacing: 3px;
+  color: #1d1f22;
+  background: linear-gradient(#cfd3d7, #a9adb2);
+  padding: 5px 8px;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+:root.rack .link-row > .ico,
+:root.rack .link-row > svg { color: #8d949b; flex: none; }
+:root.rack .link-row .input {
+  flex: 1;
+  height: 34px;
+  background: #0a0a0b;
+  border: 1px solid #000;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 3px #000;
+  color: #d9dcdf;
+  font: 14px var(--f-vfd);
+}
+:root.rack .link-row .input::placeholder { color: #6a7076; }
+:root.rack .link-import .btn { height: 34px; }
+:root.rack .link-err { font: 13px var(--f-vfd); color: #ff8a6a; margin-top: 6px; }
+:root.rack .kaset-page .tape-dot { box-shadow: none; }
+:root .col-actions { background: transparent !important; }
+:root.rack .kaset-head .col-actions .btn { gap: 8px; }

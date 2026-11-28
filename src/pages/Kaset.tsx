@@ -79,6 +79,7 @@ function LinkImport({ tape }: { tape: Tape | null }) {
   return (
     <form class="link-import" onSubmit={go}>
       <div class="link-row">
+        <span class="link-plate">LINE IN</span>
         <Icon name="external" />
         <input
           class="input"
@@ -263,6 +264,12 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
   return (
     <div class={`page kaset-page ${dragging ? "dragging" : ""}`}>
       <div class="kaset-head">
+        <div class="deck-bay">
+          <div class="bay-top">
+            <span>CASSETTE DECK</span>
+            <span>{source === "kaset" && s.playing ? "PLAY" : "STOP"}</span>
+          </div>
+          <div class="bay-door">
         <BigCassette
           title={(tape?.name ?? "TÜM KASETLER").toLocaleUpperCase("tr-TR")}
           sub={s.current && source === "kaset" ? `${s.current.title} · ${s.current.artist}` : plural(list.length, "ŞARKI")}
@@ -270,6 +277,12 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
           playing={s.playing && source === "kaset"}
           color={tape?.color ?? undefined}
         />
+          </div>
+          <div class="bay-bottom">
+            <span>TYPE II · CrO₂</span>
+            <span class="bay-counter">{String(Math.floor((source === "kaset" ? s.positionMs : 0) / 1000) % 1000).padStart(3, "0")}</span>
+          </div>
+        </div>
         <div class="col-info">
           <div class="col-kind">KASETÇALAR</div>
           <h1 class="col-title">{tape?.name ?? "Kasetlerin"}</h1>
