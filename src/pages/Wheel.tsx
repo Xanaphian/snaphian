@@ -4,9 +4,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
 import { Cover, Marquee } from "../components/common";
-import { Spectrum, VuMeters } from "../components/Visualizer";
+import { Spectrum } from "../components/Visualizer";
 import { useTicker } from "../components/Hifi";
-import { WindowControls } from "../components/Layout";
+import { WindowControls, openFxMenu, fxLabel } from "../components/Layout";
+import { InfoLcd } from "../components/InfoLcd";
+import { enterMini } from "../lib/window";
 import { VolumeKnob } from "../components/VolumeKnob";
 import { isTauri } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
@@ -113,6 +115,7 @@ export function WheelView() {
   const sleepOn = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const vol = useStore(settings, (s) => s.volume);
   const quick = useStore(ui, (s) => s.quick);
+  const fxOn = useStore(settings, (s) => s.fxMode !== "off");
   const isK = now.source === "kaset";
 
   const [stack, setStack] = useState<Screen[]>([{ kind: "menu" }]);
@@ -576,6 +579,26 @@ export function WheelView() {
     listRef.current?.querySelector<HTMLElement>(".wl-row.on")?.scrollIntoView({ block: "nearest" });
   }, [cur, rows.length, title]);
 
+  // JAM penceresinin altındaki 6 yuvarlak tuş (deck'tekilerle aynı işler)
+  const jamTools: { l: string; icon: string; title: string; run: (e: MouseEvent) => void; lit?: boolean; dim?: boolean }[] = [
+    { l: "PANEL", icon: "panel", title: "Çalma listeleri penceresi", lit: plOpen, run: () => togglePl() },
+    { l: "SÖZ", icon: "mic", title: "Sözler", lit: !searching && screen.kind === "lyrics", run: () => (screen.kind === "lyrics" ? back() : push({ kind: "lyrics" })) },
+    { l: "SIRA", icon: "queue", title: "Sıra", lit: !searching && screen.kind === "queue", run: () => (screen.kind === "queue" ? back() : push({ kind: "queue" })) },
+    { l: "UYKU", icon: "moon", title: "Uyku zamanlayıcısı", lit: sleepOn, run: () => ui.set({ dialog: { kind: "sleep" } }) },
+    { l: "EQ", icon: "fx", title: isK ? `Kaset efekti: ${fxLabel()}` : "Kaset efekti (yalnız kasetlerde)", lit: fxOn && isK, dim: !isK, run: (e) => openFxMenu(e, isK) },
+    {
+      l: "DAHA",
+      icon: "more",
+      title: "Daha fazla",
+      run: (e) =>
+        openMenu(e, [
+          { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
+          { label: "AYARLAR", run: () => ui.set({ quick: true }) },
+          { label: "NORMAL GÖRÜNÜME DÖN  (CTRL+J)", run: () => setSetting("wheelMode", false) },
+        ]),
+    },
+  ];
+
   const activePl = screen.kind === "list" ? screen.id : "";
 
   // JAM penceresindeki sıra (sürükle bırak)
@@ -788,9 +811,18 @@ export function WheelView() {
                     <div class="wl-note">Sıra boş</div>
                   )}
                 </div>
-                <div class="wh-vs">
-                  <Spectrum bars={20} height={44} segs={12} peaks />
-                  <VuMeters class="wh-vu" />
+                <div class="wj-info">
+                  <InfoLcd item={now.item} source={now.source} />
+                  <div class="wj-tools">
+                    {jamTools.map((t) => (
+                      <button key={t.l} class={`wj-tool ${t.lit ? "lit" : ""} ${t.dim ? "dim" : ""}`} onClick={t.run} title={t.title}>
+                        <span class="wj-knob">
+                          <Icon name={t.icon} size={15} />
+                        </span>
+                        <span class="wj-l">{t.l}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             ) : (

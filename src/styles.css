@@ -7176,7 +7176,7 @@ body.q-dragging * {
 }
 .wh-wing.open {
   width: clamp(250px, 24vw, 340px);
-  height: calc(var(--dh) * 0.5);
+  height: calc(var(--dh) * 0.68);
 }
 .wh-wing.w-l {
   border-radius: 14px 0 0 14px;
@@ -7493,25 +7493,83 @@ body.q-dragging * {
   gap: 8px;
   padding: 3px 0;
 }
-.wh-vs {
+/* JAM altı: şarkı bilgisi ekranı + 6 yuvarlak tuş */
+.wj-info {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
   gap: 10px;
-  padding: 8px 14px 12px;
+  margin: 6px 10px 10px;
+  padding: 10px 10px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
 }
-.wh-vs .spectrum {
-  flex: 1;
+.wj-info .info-lcd {
+  height: auto;
+  min-height: 0;
+  gap: 3px;
+  padding: 5px 9px;
+  border-width: 2px;
+  background: linear-gradient(var(--lcd-1, #a9c25c), var(--lcd-2, #8fa84a));
+  color: var(--lcd-ink, #1c2410);
+}
+.wj-info .il-row {
+  font-size: 11px;
+}
+.wj-info .il-scroll {
+  font-size: 14px;
+}
+.wj-tools {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+}
+.wj-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
   min-width: 0;
+  height: auto;
+  padding: 3px 0 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
 }
-.wh-vu {
-  flex: none;
-  transform: scale(0.62);
-  transform-origin: right bottom;
-  margin: -30px -6px 0 -60px;
+.wj-knob {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, var(--metal-hi, #6a6e74), var(--metal-lo, #2a2c30) 70%);
+  box-shadow: 0 0 0 2px var(--metal-ring, #1a1b1e), 0 2px 5px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--metal-shine, rgba(255, 255, 255, 0.25));
+  color: var(--knob-ink, #ddd);
+  transition: color 0.15s, box-shadow 0.15s;
 }
-.wh-vs .spectrum {
-  height: 64px;
+.wj-tool:hover .wj-knob {
+  color: var(--accent);
+}
+.wj-tool:active .wj-knob {
+  transform: translateY(1px);
+}
+.wj-tool.lit .wj-knob {
+  color: var(--acc-led, var(--accent));
+  box-shadow: 0 0 0 2px var(--metal-ring, #1a1b1e), 0 0 10px color-mix(in srgb, var(--acc-led, var(--accent)) 50%, transparent), inset 0 1px 0 var(--metal-shine, rgba(255, 255, 255, 0.25));
+}
+.wj-tool.dim .wj-knob {
+  color: var(--text-dim);
+}
+.wj-l {
+  font: 500 8px var(--f-label, inherit);
+  letter-spacing: 1.2px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.wj-tool.lit .wj-l {
+  color: var(--accent);
 }
 
 /* --- Cihaz --- */
@@ -7905,12 +7963,9 @@ body.q-dragging * {
 :root.rack .wh-pl.on {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
-:root.rack .wh-vs {
+:root.rack .wj-info {
   background: var(--well);
   border-top: 0;
-  margin: 0 10px 10px;
-  border-radius: 6px;
-  padding: 8px 10px;
 }
 :root.rack .wh-wheel {
   background: radial-gradient(circle at 50% 30%, color-mix(in srgb, white 7%, transparent), transparent 60%), var(--well-2);

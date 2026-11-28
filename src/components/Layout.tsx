@@ -537,6 +537,31 @@ const FX: { id: FxMode; label: string }[] = [
   { id: "lofi", label: "LO-FI" },
 ];
 
+/** Kaset efekti (EQ) menüsü: deck ve Çark görünümü ortak kullanır. */
+export function openFxMenu(e: MouseEvent, isK: boolean) {
+  const { fxMode: fx, fxAmount: amount } = settings.get();
+  openMenu(e, [
+    ...(isK
+      ? []
+      : [
+          { label: "YALNIZ KASETLERDE DUYULUR", disabled: true },
+          { label: "SPOTIFY SESİ AYRI MOTORDA ÇALAR", disabled: true },
+          { label: "", sep: true },
+        ]),
+    ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
+    { label: "", sep: true },
+    ...[
+      ["AZ", 0.25],
+      ["ORTA", 0.55],
+      ["ÇOK", 1],
+    ].map(([l, v]) => ({ label: (Math.abs(amount - (v as number)) < 0.05 ? "● " : "  ") + "ETKİ: " + l, run: () => setFx(fx, v as number) })),
+  ]);
+}
+
+export function fxLabel(): string {
+  return FX.find((f) => f.id === settings.get().fxMode)?.label ?? "";
+}
+
 function SeekBar({ durationMs }: { durationMs: number }) {
   const [pos, setPos] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
@@ -667,23 +692,7 @@ export function PlayerBar() {
     if (now.item?.uri.startsWith("spotify:")) refreshLiked([now.item.uri]);
   }, [now.item?.uri]);
 
-  const fxMenu = (e: MouseEvent) =>
-    openMenu(e, [
-      ...(isK
-        ? []
-        : [
-            { label: "YALNIZ KASETLERDE DUYULUR", disabled: true },
-            { label: "SPOTIFY SESİ AYRI MOTORDA ÇALAR", disabled: true },
-            { label: "", sep: true },
-          ]),
-      ...FX.map((f) => ({ label: (kSet.fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
-      { label: "", sep: true },
-      ...[
-        ["AZ", 0.25],
-        ["ORTA", 0.55],
-        ["ÇOK", 1],
-      ].map(([l, v]) => ({ label: (Math.abs(kSet.amount - (v as number)) < 0.05 ? "● " : "  ") + "ETKİ: " + l, run: () => setFx(kSet.fx, v as number) })),
-    ]);
+  const fxMenu = (e: MouseEvent) => openFxMenu(e, isK);
 
   const tools = [
           <button key="t0" class={`tbtn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Şimdi çalıyor paneli" data-l="PANEL">
