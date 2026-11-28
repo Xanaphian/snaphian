@@ -11,9 +11,6 @@ const FIN_OPTS = [
   ["alu", "Metal"],
   ["gloss", "Cila"],
   ["mat", "Mat"],
-  ["karbon", "Karbon"],
-  ["buzlu", "Buzlu"],
-  ["ahsap", "Ahşap"],
 ] as const satisfies readonly (readonly [WheelFinish, string])[];
 import { setFx } from "../lib/kaset";
 import { isTauri } from "../lib/tauri";

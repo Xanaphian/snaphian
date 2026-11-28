@@ -38,7 +38,7 @@ export interface Settings {
   /** Deneysel "Çark" görünümü: çarkla sürülen taşınabilir çalar */
   wheelMode: boolean;
   /** Çark cihaz kaplaması: sade (paletten), fırçalanmış metal ya da parlak cila */
-  wheelFinish: "plain" | "alu" | "gloss" | "mat" | "karbon" | "buzlu" | "ahsap";
+  wheelFinish: "plain" | "alu" | "gloss" | "mat";
   /** Kaplama rengi (WHEEL_COLORS id) */
   wheelColor: string;
   /** Çarktan açılan mini oynatıcının tasarımı (1..10) */
@@ -118,7 +118,11 @@ export async function loadSettings() {
   // 0.8.26: tema seçimi kalktı, herkes Hi-Fi Raf'ı (raf rengiyle) kullanır.
   if (settings.get().theme !== "hifi") setSetting("theme", "hifi");
   // 0.8.36: "Sade" kaplama kalktı
-  if (settings.get().wheelFinish === "plain") setSetting("wheelFinish", "alu");
+  // 0.8.41: karbon / buzlu cam / ahşap kalktı; en yakın kaplamaya geçer
+  const fin = settings.get().wheelFinish as string;
+  if (fin === "plain" || fin === "ahsap") setSetting("wheelFinish", "alu");
+  else if (fin === "karbon") setSetting("wheelFinish", "mat");
+  else if (fin === "buzlu") setSetting("wheelFinish", "gloss");
 }
 
 /** Ayarı hemen uygula, diske 400 ms sonra toplu yaz. */
