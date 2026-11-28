@@ -47,6 +47,11 @@ export function skinVars(finish: WheelFinish, colorId: string): Record<string, s
     "--sk-wheel-lo": alu ? mix(wheel, K, 0.07) : light ? mix(wheel, K, 0.14) : mix(wheel, K, 0.35),
     "--sk-wlabel": wl ? mix(wheel, K, 0.55) : mix(wheel, W, 0.78),
     "--sk-ink": light ? mix(base, K, 0.8) : mix(base, W, 0.9),
+    // tutamak yazısı: tutamağın orta tonuna göre en yüksek karşıtlığı veren renk
+    ...(() => {
+      const hl = luma(alu ? mix(base, W, 0.3) : base) > 0.18;
+      return { "--sk-hink": hl ? mix(base, K, 0.84) : "#f4f5f7", "--sk-hink-sh": hl ? "rgba(255, 255, 255, 0.55)" : "rgba(0, 0, 0, 0.8)" };
+    })(),
     "--sk-c1": mix(base, W, 0.82),
     "--sk-c2": mix(base, W, 0.4),
     "--sk-c3": mix(base, K, 0.08),
