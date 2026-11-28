@@ -10,6 +10,8 @@ export interface Settings {
   volume: number; // 0..100 (Spotify ve kaset ortak)
   fxMode: FxMode;
   fxAmount: number; // 0..1
+  /** Spotify şarkılarında efektin EQ kısmını Equalizer APO ile uygula (tüm sistem sesi) */
+  apoEq: boolean;
   rightPanel: boolean;
   discordAppId: string;
   discordEnabled: boolean;
@@ -65,6 +67,7 @@ export const defaults: Settings = {
   volume: 70,
   fxMode: "off",
   fxAmount: 0.5,
+  apoEq: false,
   rightPanel: true,
   discordAppId: "",
   discordEnabled: false,

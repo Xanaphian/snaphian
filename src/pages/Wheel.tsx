@@ -205,6 +205,7 @@ export function WheelView() {
   const fxOn = useStore(settings, (s) => s.fxMode !== "off");
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus" }));
   const isK = now.source === "kaset";
+  const apoOn = useStore(settings, (s) => s.apoEq);
   // kaplama: açılır pencereler ve menüler de çalarla aynı renklerde olsun
   useEffect(() => applySkinToPage(skin.finish, skin.color), [skin.finish, skin.color]);
   // Ayarlar şeridi açıkken cihaz küçülmez; şeride değmeyecek kadar aşağı kayar
@@ -1159,7 +1160,7 @@ export function WheelView() {
     { l: "SÖZ", icon: "mic", title: "Sözler", lit: !searching && screen.kind === "lyrics", run: () => (screen.kind === "lyrics" ? back() : push({ kind: "lyrics" })) },
     { l: "SIRA", icon: "queue", title: "Sıra", lit: !searching && screen.kind === "queue", run: () => (screen.kind === "queue" ? back() : push({ kind: "queue" })) },
     { l: "UYKU", icon: "moon", title: "Uyku zamanlayıcısı", lit: sleepOn, run: () => ui.set({ dialog: { kind: "sleep" } }) },
-    { l: "EQ", icon: "fx", title: isK ? `Kaset efekti: ${fxLabel()}` : "Efektler Spotify şarkılarında çalışmaz, yalnız kasetlerde", lit: fxOn && isK, dim: !isK, run: (e) => openFxMenu(e, isK) },
+    { l: "EQ", icon: "fx", title: isK ? `Kaset efekti: ${fxLabel()}` : apoOn ? `Efekt (Equalizer APO): ${fxLabel()}` : "Spotify'da efekt için Ayarlar > Ses > Equalizer APO", lit: fxOn && (isK || apoOn), dim: !isK && !apoOn, run: (e) => openFxMenu(e, isK) },
     { l: "MİNİ", icon: "mini", title: "Mini oynatıcı (Ctrl+Shift+M)", run: () => enterMini() },
   ];
 

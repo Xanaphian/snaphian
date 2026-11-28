@@ -549,12 +549,17 @@ export function openFxMenu(e: MouseEvent, isK: boolean) {
   openMenu(e, [
     ...(isK
       ? []
-      : [
-          { label: "ŞU AN SPOTIFY ÇALIYOR: EFEKT DUYULMAZ", disabled: true },
-          { label: "SPOTIFY SESİNİ UYGULAMAYA VERMİYOR", disabled: true },
-          { label: "EFEKTLER KASETLERDE ÇALIŞIR", disabled: true },
-          { label: "", sep: true },
-        ]),
+      : settings.get().apoEq
+        ? [
+            { label: "SPOTIFY: EQUALIZER APO İLE (YALNIZ EQ)", disabled: true },
+            { label: "TÜM BİLGİSAYAR SESİNİ ETKİLER", disabled: true },
+            { label: "", sep: true },
+          ]
+        : [
+            { label: "SPOTIFY'DA DUYULMAZ (SES UYGULAMADAN GEÇMİYOR)", disabled: true },
+            { label: "SPOTIFY'DA DA AÇ: EQUALIZER APO…", run: () => go({ page: "settings", tab: "ses" }) },
+            { label: "", sep: true },
+          ]),
     ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
     { label: "", sep: true },
     ...[
@@ -694,7 +699,7 @@ export function PlayerBar() {
   const now = useNow();
   const route = useStore(ui, (s) => s.route);
   const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, phase: s.phase, active: s.isActive }));
-  const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel }));
+  const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel, apo: s.apoEq }));
   const liked = useStore(player, (s) => (now.item ? s.liked[now.item.uri] : false));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
@@ -721,7 +726,7 @@ export function PlayerBar() {
           <button key="t3" class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
             <Icon name="moon" />
           </button>,
-          <button key="t4" class={`tbtn ${kSet.fx !== "off" && isK ? "lit" : ""} ${isK ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Efektler Spotify şarkılarında çalışmaz, yalnız kasetlerde"}>
+          <button key="t4" class={`tbtn ${kSet.fx !== "off" && (isK || kSet.apo) ? "lit" : ""} ${isK || kSet.apo ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : kSet.apo ? `Efekt (Equalizer APO): ${FX.find((f) => f.id === kSet.fx)?.label}` : "Spotify'da efekt için Ayarlar > Ses > Equalizer APO"}>
             <Icon name="fx" />
           </button>,
           <button key="t5"
