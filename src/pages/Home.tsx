@@ -9,10 +9,15 @@ import { useStore } from "../lib/store";
 import { library } from "../lib/library";
 import { greeting, sentence } from "../lib/format";
 import { kaset, playKaset, coverSrc } from "../lib/kaset";
-import { HomeV } from "./HomeV";
+import { settings } from "../lib/settings";
+import { themeById } from "../lib/themes";
+import { HomeRack } from "./HomeRack";
 
-interface HomeData {
+export interface HomeData {
   recent: Track[];
+  /** Son çalınanların ne zaman çalındığı (uri → ISO zaman) ve bugünkü dinlemeler. */
+  playedAt: Record<string, string>;
+  today: Track[];
   recentContexts: { uri: string; type: string }[];
   topTracks: Track[];
   topArtists: Artist[];
@@ -22,7 +27,7 @@ interface HomeData {
 
 let cached: { at: number; data: HomeData } | null = null;
 
-async function loadHome(): Promise<HomeData> {
+export async function loadHome(): Promise<HomeData> {
   if (cached && Date.now() - cached.at < 5 * 60000) return cached.data;
   // Biri başarısız olursa diğerleri yine gösterilsin.
   const safe = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
@@ -37,10 +42,15 @@ async function loadHome(): Promise<HomeData> {
   const recentTracks: Track[] = [];
   const ctxSeen = new Set<string>();
   const recentContexts: { uri: string; type: string }[] = [];
-  for (const r of recent as { track: Track; context: any }[]) {
+  const playedAt: Record<string, string> = {};
+  const today: Track[] = [];
+  const day = new Date().toDateString();
+  for (const r of recent as { track: Track; context: any; played_at?: string }[]) {
+    if (r.played_at && new Date(r.played_at).toDateString() === day) today.push(r.track);
     if (!seen.has(r.track.uri)) {
       seen.add(r.track.uri);
       recentTracks.push(r.track);
+      if (r.played_at) playedAt[r.track.uri] = r.played_at;
     }
     const c = r.context;
     if (c?.uri && !ctxSeen.has(c.uri)) {
@@ -48,12 +58,17 @@ async function loadHome(): Promise<HomeData> {
       recentContexts.push({ uri: c.uri, type: c.type });
     }
   }
-  const data = { recent: recentTracks, recentContexts, topTracks: top.items, topArtists: artists.items, albums: albums.items, shows: shows.items };
+  const data = { recent: recentTracks, playedAt, today, recentContexts, topTracks: top.items, topArtists: artists.items, albums: albums.items, shows: shows.items };
   cached = { at: Date.now(), data };
   return data;
 }
 
 export function HomePage() {
+  const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
+  return rack ? <HomeRack /> : <HomeClassic />;
+}
+
+function HomeClassic() {
   const [data, setData] = useState<HomeData | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me, error: s.error }));
@@ -71,14 +86,6 @@ export function HomePage() {
     .map((c) => lib.playlists.find((p) => p.uri === c.uri))
     .filter((p): p is Playlist => !!p);
 
-  const hv = Number(new URLSearchParams(location.search).get("homeV") || 0);
-  if (hv)
-    return (
-      <HomeV
-        n={hv}
-        d={{ recent: data?.recent ?? [], topTracks: data?.topTracks ?? [], topArtists: data?.topArtists ?? [], playlists: lib.playlists, albums: data?.albums ?? [], name: lib.me?.display_name ?? "", greet: sentence(greeting()) + (lib.me?.display_name ? `, ${lib.me.display_name}` : "") }}
-      />
-    );
   return (
     <div class="page home">
       <div class="home-chips">

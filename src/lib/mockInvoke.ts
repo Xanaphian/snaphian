@@ -9,7 +9,7 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
   const easy = params.has("easy");
   switch (cmd) {
     case "settings_get":
-      return { setupDone: !setup, theme: params.get("theme") ?? "ceviz", ...(params.has("homeV") ? { rightPanel: false } : {}), ...store };
+      return { setupDone: !setup, theme: params.get("theme") ?? "ceviz", ...store };
     case "settings_set":
       Object.assign(store, (args as any)?.patch ?? {});
       return store;
