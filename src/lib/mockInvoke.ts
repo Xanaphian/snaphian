@@ -26,6 +26,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
     case "apo_open_configurator":
     case "open_windows_panel":
       return null;
+    case "cable_route":
+      return { app_output: true, listen: true, errors: [] };
     case "soloist_status":
       return {
         supported: true,
