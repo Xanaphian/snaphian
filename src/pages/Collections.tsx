@@ -10,7 +10,7 @@ import { go, openMenu, toast, toastError, ui } from "../lib/ui";
 import { likesChanged, player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue } from "../lib/player";
 import { useStore } from "../lib/store";
 import { isOwn, library, loadLibrary } from "../lib/library";
-import { cachedTracks, isPlayingContext, learnFromQueue, silentLearn, waitForContext, type Learned } from "../lib/contextTracks";
+import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
 
@@ -218,15 +218,11 @@ export function PlaylistPage({ id }: { id: string }) {
     if (!pl || learning) return;
     setLearning(true);
     try {
-      let l = await silentLearn(pl.uri);
-      if (!l) {
-        if (!isPlayingContext(pl.uri)) await playSpotify({ contextUri: pl.uri });
-        l = (await waitForContext(pl.uri)) ? await learnFromQueue(pl.uri) : null;
-      }
+      const { learned: l, aborted } = await learnOrPlay(pl.uri);
       if (l) {
         setLearned(l);
         if (l.shuffled) toast("KARIŞIK ÇALMA AÇIK: SIRA LİSTENİN GERÇEK SIRASI DEĞİL", "info");
-      } else toast("ŞARKILAR OKUNAMADI. LİSTE NAPHIAN'DA ÇALIYOR MU?", "error");
+      } else if (!aborted) toast("ŞARKILAR OKUNAMADI. LİSTE NAPHIAN'DA ÇALIYOR MU?", "error");
     } finally {
       setLearning(false);
     }

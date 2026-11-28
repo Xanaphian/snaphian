@@ -2,7 +2,7 @@
 // için yasal yol: liste Soloist'te çalarken resmi `get_queue` komutu sıradaki şarkıları verir.
 // Liste çalınınca sıradaki "context" girişlerinden şarkı listesini çıkarıp saklarız.
 import { currentPosition, entityToItem, onSoloistEvent, send, soloist, type NowItem } from "./soloist";
-import { player, playSpotify } from "./player";
+import { player, playSpotify, radioPending, userPlayMark } from "./player";
 import { kaset } from "./kaset";
 import { settings } from "./settings";
 import type { Track } from "./types";
@@ -154,13 +154,27 @@ let busy = false;
  * Düğmeye basmadan oku: sesi kısıp listeyi kısa süre yükler, sırayı okur, sonra
  * önceki şarkıya kaldığı yerden döner (duruyorsa yine durur), sesi geri açar.
  * Kaset çalıyorsa ya da başka bir okuma sürüyorsa hiçbir şey yapmaz.
+ * Okuma sırasında kullanıcı başka bir şey başlatırsa eski şarkıya dönmez; onunki sürer.
  */
 export async function silentLearn(contextUri: string): Promise<Learned | null> {
-  const s = soloist.get();
-  if (busy || !s.loggedIn) return null;
-  if (player.get().source === "kaset" && kaset.get().playing) return null;
-  if (s.contextUri === contextUri) return learnFromQueue(contextUri);
+  if (busy || !soloist.get().loggedIn) return null;
   busy = true;
+  try {
+    // Az önce başlatılan bir şarkı ya da kurulmakta olan önerilen sıra varsa önce yerleşmesini bekle:
+    // yoksa "önceki şarkı" diye eskisini kaydedip yeni başlayanın üstüne yazardık.
+    await waitFor(() => !radioPending() && performance.now() - userPlayMark().at > 1500, 12000);
+    if (radioPending()) return null;
+    const s = soloist.get();
+    if (!s.loggedIn || kaset.get().playing) return null;
+    if (s.contextUri === contextUri) return await learnFromQueue(contextUri);
+    return await readSilently(contextUri);
+  } finally {
+    busy = false;
+  }
+}
+
+async function readSilently(contextUri: string): Promise<Learned | null> {
+  const s = soloist.get();
   const prev = {
     ctx: s.contextUri,
     item: s.item?.uri ?? null,
@@ -169,32 +183,42 @@ export async function silentLearn(contextUri: string): Promise<Learned | null> {
     shuffle: s.shuffle,
     source: player.get().source,
   };
+  const mark = userPlayMark().n;
+  /** Okuma sürerken kullanıcı kendi bir şey başlattı mı (şarkı, liste, önerilen sıra, kaset)? */
+  const moved = () => userPlayMark().n !== mark || kaset.get().playing;
   const vol = Math.round(settings.get().volume);
   const t0 = performance.now();
   let learned: Learned | null = null;
   try {
     send("set_volume", { volume: 0 });
     if (prev.shuffle) send("set_shuffle", { enabled: false });
-    await playSpotify({ contextUri });
-    if (await waitForContext(contextUri, 6000)) learned = await learnFromQueue(contextUri, 3000, true);
+    // internal: yarım kalan önerilen sıra kurulumunu iptal etmesin, kullanıcı çalması sayılmasın.
+    await playSpotify({ contextUri }, true);
+    const loaded = () => isPlayingContext(contextUri) && !!soloist.get().item;
+    await waitFor(() => moved() || loaded(), 6000);
+    if (!moved() && loaded()) learned = await learnFromQueue(contextUri, 3000, true);
   } finally {
     try {
-      if (prev.item) {
-        await playSpotify(prev.ctx ? { contextUri: prev.ctx, startUri: prev.item, positionMs: prev.pos } : { uris: [prev.item], positionMs: prev.pos });
-        await waitFor(() => soloist.get().item?.uri === prev.item, 4000);
+      if (moved()) {
+        // Geçici liste duyulmasın diye kullanıcının başlattığının devreye girmesini kısaca bekle.
+        const temp = soloist.get().item?.uri;
+        await waitFor(() => kaset.get().playing || soloist.get().contextUri !== contextUri || soloist.get().item?.uri !== temp, 1200);
+      } else if (prev.item) {
+        await playSpotify(prev.ctx ? { contextUri: prev.ctx, startUri: prev.item, positionMs: prev.pos } : { uris: [prev.item], positionMs: prev.pos }, true);
+        await waitFor(() => moved() || soloist.get().item?.uri === prev.item, 4000);
         // Bazı durumlarda başlangıç konumu yok sayılıyor ve şarkı baştan başlıyor; kaldığı saniyeye açıkça sar.
         // Çalıyorduysa geçen süreyi de ekle: şarkı geri sarılmış gibi değil, kısa bir sessizlik gibi hissettirsin.
         const target = Math.round(prev.pos + (prev.playing ? performance.now() - t0 : 0));
-        if (target > 1000) {
+        if (target > 1000 && !moved() && soloist.get().item?.uri === prev.item) {
           send("seek", { position_ms: target });
           soloist.set({ positionMs: target, positionAt: performance.now() });
-          await waitFor(() => Math.abs(currentPosition() - target) < 4000, 1500);
+          await waitFor(() => moved() || Math.abs(currentPosition() - target) < 4000, 1500);
         }
       }
       if (prev.shuffle) send("set_shuffle", { enabled: true });
-      if (!prev.playing) {
+      if (!prev.playing && !moved()) {
         send("pause");
-        await waitFor(() => soloist.get().status !== "playing", 2000);
+        await waitFor(() => moved() || soloist.get().status !== "playing", 2000);
       }
     } finally {
       // Sesi yumuşakça geri aç.
@@ -203,9 +227,22 @@ export async function silentLearn(contextUri: string): Promise<Learned | null> {
         await new Promise((r) => window.setTimeout(r, 90));
       }
       send("set_volume", { volume: vol });
-      player.set({ source: prev.source });
-      busy = false;
+      if (!moved()) player.set({ source: prev.source });
     }
   }
   return learned;
+}
+
+/**
+ * Düğmeyle okuma: önce sessizce dener; olmazsa listeyi gerçekten çalıp sırayı okur.
+ * Kullanıcı bu arada başka bir şey başlattıysa (aborted) onun üstüne listeyi çalmaz.
+ */
+export async function learnOrPlay(contextUri: string): Promise<{ learned: Learned | null; aborted: boolean }> {
+  const mark = userPlayMark().n;
+  let learned = await silentLearn(contextUri);
+  if (learned) return { learned, aborted: false };
+  if (userPlayMark().n !== mark || kaset.get().playing) return { learned: null, aborted: true };
+  if (!isPlayingContext(contextUri)) await playSpotify({ contextUri });
+  learned = (await waitForContext(contextUri)) ? await learnFromQueue(contextUri) : null;
+  return { learned, aborted: false };
 }

@@ -189,9 +189,32 @@ export interface PlayRequest {
 }
 
 let radioSeq = 0;
+let radioBuilding = 0;
+let userPlays = 0;
+let userPlayAt = -1e9;
+
+function markUserPlay() {
+  userPlays++;
+  userPlayAt = performance.now();
+}
+
+/** Kullanıcının başlattığı çalmaların sayısı ve sonuncusunun zamanı (sessiz liste okuması bunların üstüne yazmasın diye). */
+export const userPlayMark = () => ({ n: userPlays, at: userPlayAt });
+/** Önerilen sıra şu an kuruluyor mu? */
+export const radioPending = () => radioBuilding > 0;
 
 /** Şarkıyı hemen çalar, ardından önerilen sırayı kurup şarkının kaldığı yerden sırayla sürdürür. */
 export async function startRadio(seed: Track, opts: { quiet?: boolean } = {}) {
+  markUserPlay();
+  radioBuilding++;
+  try {
+    await buildAndPlayRadio(seed, opts);
+  } finally {
+    radioBuilding--;
+  }
+}
+
+async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
   const seq = ++radioSeq;
   const built = buildRadio(seed).catch((e) => {
     logLine(`radio build failed: ${e}`);
@@ -226,7 +249,10 @@ export async function startRadio(seed: Track, opts: { quiet?: boolean } = {}) {
  * olmazsa Soloist'in kendi "play" komutuyla dener.
  */
 export async function playSpotify(req: PlayRequest, internal = false) {
-  if (!internal) radioSeq++; // yeni bir çalma, yarım kalan öneri kurulumunu iptal eder
+  if (!internal) {
+    radioSeq++; // yeni bir çalma, yarım kalan öneri kurulumunu iptal eder
+    markUserPlay();
+  }
   if (req.radio && settings.get().radioOnPlay !== false) return startRadio(req.radio);
   if (!isTauri) {
     useSpotify();

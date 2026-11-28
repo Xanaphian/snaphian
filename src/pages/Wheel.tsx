@@ -62,7 +62,7 @@ import {
   useNow,
 } from "../lib/player";
 import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
-import { cachedTracks, isPlayingContext, learnFromQueue, silentLearn, waitForContext, type Learned } from "../lib/contextTracks";
+import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { openMenu, toast, ui, type MenuItem } from "../lib/ui";
 import type { Playlist, Track } from "../lib/types";
@@ -517,13 +517,9 @@ export function WheelView() {
   const learnPlaylist = async (p: Playlist) => {
     const id = `pl:${p.id}`;
     setLists((m) => ({ ...m, [id]: { title: p.name, rows: m[id]?.rows ?? [], loading: true } }));
-    let l = await silentLearn(p.uri);
-    if (!l) {
-      if (!isPlayingContext(p.uri)) await playSpotify({ contextUri: p.uri });
-      l = (await waitForContext(p.uri)) ? await learnFromQueue(p.uri) : null;
-    }
-    if (!l) toast("ŞARKILAR OKUNAMADI. LİSTE NAPHIAN'DA ÇALIYOR MU?", "error");
-    else if (l.shuffled) toast("KARIŞIK ÇALMA AÇIK: SIRA LİSTENİN GERÇEK SIRASI DEĞİL", "info");
+    const { learned: l, aborted } = await learnOrPlay(p.uri);
+    if (!l && !aborted) toast("ŞARKILAR OKUNAMADI. LİSTE NAPHIAN'DA ÇALIYOR MU?", "error");
+    else if (l?.shuffled) toast("KARIŞIK ÇALMA AÇIK: SIRA LİSTENİN GERÇEK SIRASI DEĞİL", "info");
     const known = l ?? cachedTracks(p.uri);
     setLists((m) => ({ ...m, [id]: { title: p.name, rows: restrictedRows(p, known), loading: false } }));
   };
