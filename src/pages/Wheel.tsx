@@ -11,6 +11,7 @@ import { enterMini } from "../lib/window";
 import { WheelVolume } from "./WheelVolume";
 import { JamMiniView, PlMiniView } from "./WheelMini";
 import { skinRackVars, skinVars } from "../lib/wheelSkin";
+import { WingShape } from "./WheelWing";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { isTauri } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
@@ -22,6 +23,7 @@ const NP = Number(new URLSearchParams(location.search).get("np") || 3);
 const IDLE_MS = 7000;
 /** Kapalı pencere tasarımı önizlemesi (?mini=1..10). */
 const MINI = Number(new URLSearchParams(location.search).get("mini") || 0);
+const SHAPE = Number(new URLSearchParams(location.search).get("shape") || 0);
 /** Ses kontrolü önizlemesi (?vol=1..10). */
 const VOL = Number(new URLSearchParams(location.search).get("vol") || 5);
 import { QuickSettings } from "../components/QuickSettings";
@@ -692,7 +694,7 @@ export function WheelView() {
       <div class="wh-stage">
         <div class="wh-rig">
           {/* PL: küçük pencere, tıklayınca sola açılır */}
-          <aside class={`wh-wing w-l ${plOpen ? "open" : ""}`}>
+          <aside class={`wh-wing w-l ${plOpen ? "open" : SHAPE ? "ws-on" : ""}`}>
             {plOpen ? (
               <div class="wh-full">
                 <div class="wh-wing-head">
@@ -734,6 +736,8 @@ export function WheelView() {
                   ))}
                 </div>
               </div>
+            ) : SHAPE ? (
+              <WingShape v={SHAPE} side="l" onOpen={() => togglePl(true)} d={{ cover: bestImage(lib.playlists[0]?.images, 128), sub: `${lib.playlists.length} liste`, count: lib.playlists.length }} />
             ) : MINI ? (
               <PlMiniView
                 v={MINI}
@@ -866,7 +870,7 @@ export function WheelView() {
           </div>
 
           {/* JAM · VS: küçük pencere, tıklayınca sağa açılır */}
-          <aside class={`wh-wing w-r ${jamOpen ? "open" : ""}`}>
+          <aside class={`wh-wing w-r ${jamOpen ? "open" : SHAPE ? "ws-on" : ""}`}>
             {jamOpen ? (
               <div class="wh-full">
                 <div class="wh-wing-head">
@@ -902,6 +906,8 @@ export function WheelView() {
                   </div>
                 </div>
               </div>
+            ) : SHAPE ? (
+              <WingShape v={SHAPE} side="r" onOpen={() => toggleJam(true)} d={{ cover: now.item?.cover, sub: now.item?.name ?? "—" }} />
             ) : MINI ? (
               <JamMiniView v={MINI} onOpen={() => toggleJam(true)} d={{ next: jamItems.slice(0, 3).map((q) => q.name) }} />
             ) : (
