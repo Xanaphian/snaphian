@@ -10369,3 +10369,40 @@ html.wheel-mode .ctx-menu {
 .q-row:hover .q-num .q-n { opacity: 0; }
 .q-row .q-play:hover { filter: brightness(1.12); }
 .q-dnd.dragging .q-play { display: none; }
+
+/* Arama: başlık şeridi yerine filtre sekmeleri */
+.wh-sfil {
+  display: flex;
+  gap: 2px;
+  padding: 2px 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vfd) 26%, var(--vfd-bg)), color-mix(in srgb, var(--vfd) 12%, var(--vfd-bg)));
+  border-bottom: 1px solid color-mix(in srgb, var(--vfd) 30%, transparent);
+  flex: none;
+}
+.wh-sf {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 18px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--vfd);
+  font: 700 10px var(--f-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  opacity: 0.75;
+  box-shadow: none;
+}
+.wh-sf:hover { opacity: 1; background: color-mix(in srgb, var(--vfd) 14%, transparent); }
+.wh-sf.on { opacity: 1; background: var(--vfd); color: var(--vfd-bg); }
+
+/* Şimdi çalıyor (3): başlık kalkınca kapak büyüdü; sağ sütun en az ~124px kalsın */
+.wv-3 .wv-col { min-width: 124px; }
+.wv-3 { container-type: size; }
+.wv-3 .wv-cover { --cv: min(100cqh, 100cqw - 136px); width: var(--cv); height: var(--cv); flex: none; align-self: center; }
+.wv-3 .wv-cover .wv-img { width: 100%; height: 100%; object-fit: cover; }
