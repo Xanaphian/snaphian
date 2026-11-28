@@ -324,22 +324,29 @@ export function WheelView() {
   useEffect(() => {
     const onFocus = () =>
       grabJamFromClipboard().then((t) => {
-        if (t && keepJam(t)) toast("JAM BAĞLANTISI ALINDI · LİNK İLE PAYLAŞ", "ok");
+        if (t && keepJam(t)) {
+          setJamWait(false);
+          toast("JAM BAĞLANTISI ALINDI", "ok");
+        }
       });
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, []);
+  // BAŞLAT'tan sonra davet bağlantısı gelene kadar etikette ince bir ipucu kalır (talimat bildirimi yok).
+  const [jamWait, setJamWait] = useState(false);
   const startJam = async () => {
     const ok = isTauri ? await invoke("open_spotify_app").then(() => true).catch(() => false) : false;
-    toast(ok ? "SPOTIFY'DA: JAM BAŞLAT → DAVET ET → BAĞLANTIYI KOPYALA" : "SPOTIFY UYGULAMASI AÇILAMADI", ok ? "ok" : "info");
+    if (!ok) return toast("SPOTIFY UYGULAMASI AÇILAMADI", "info");
+    setJamWait(true);
   };
   const copyInvite = async () => {
     const fresh = await grabJamFromClipboard();
     if (fresh) keepJam(fresh);
     const link = fresh || jamLink;
-    if (!link) return toast("ÖNCE BAŞLAT: SPOTIFY'DA JAM'İN DAVET BAĞLANTISINI KOPYALA", "info");
+    if (!link) return startJam();
+    setJamWait(false);
     await writeClipboard(link);
-    toast("JAM BAĞLANTISI KOPYALANDI · ARKADAŞINA YAPIŞTIR", "ok");
+    toast("JAM LİNKİ KOPYALANDI", "ok");
   };
 
   useEffect(() => {
@@ -1440,7 +1447,7 @@ export function WheelView() {
                     <span class="wj-jam-led" />
                     <span class="wj-jam-t">
                       <b>JAM</b>
-                      <small>{jamLink ? "Davet bağlantısı hazır" : "Birlikte dinle"}</small>
+                      <small>{jamWait ? "Davet linkini kopyala" : jamLink ? "Link hazır" : "Birlikte dinle"}</small>
                     </span>
                     <button class="wj-key" onClick={startJam} title="Spotify uygulamasını aç: Jam başlat → Davet et → Bağlantıyı kopyala">
                       <i />
