@@ -191,6 +191,19 @@ function saveOpen(key: string, v: boolean) {
   } catch {}
 }
 
+/** Yalnız uygulamanın ilk açılışında: son dinlenen bir şarkı varsa "Şimdi çalıyor" açılır. */
+let launchShown = false;
+function openNowOnLaunch(): boolean {
+  if (launchShown) return false;
+  launchShown = true;
+  if (soloist.get().item || kaset.get().current) return true;
+  try {
+    return !!localStorage.getItem("naphian.resume");
+  } catch {
+    return false;
+  }
+}
+
 export function WheelView() {
   const now = useNow();
   const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me, loaded: s.loaded }));
@@ -280,8 +293,9 @@ export function WheelView() {
     window.addEventListener("pointerup", up);
   };
 
-  const [stack, setStack] = useState<Screen[]>([{ kind: "menu" }]);
-  const [sel, setSel] = useState<number[]>([0]);
+  // uygulama açılınca son dinlenen şarkı ekranda olsun (Menü ile ana menüye dönülür)
+  const [stack, setStack] = useState<Screen[]>(() => (openNowOnLaunch() ? [{ kind: "menu" }, { kind: "now" }] : [{ kind: "menu" }]));
+  const [sel, setSel] = useState<number[]>(() => stack.map(() => 0));
   const [fwd, setFwd] = useState<{ s: Screen; sel: number }[]>([]);
   const stackRef = useRef(stack);
   stackRef.current = stack;
@@ -324,22 +338,29 @@ export function WheelView() {
   useEffect(() => {
     const onFocus = () =>
       grabJamFromClipboard().then((t) => {
-        if (t && keepJam(t)) toast("JAM BAĞLANTISI ALINDI · LİNK İLE PAYLAŞ", "ok");
+        if (t && keepJam(t)) {
+          setJamWait(false);
+          toast("JAM BAĞLANTISI ALINDI", "ok");
+        }
       });
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, []);
+  // BAŞLAT'tan sonra davet bağlantısı gelene kadar etikette ince bir ipucu kalır (talimat bildirimi yok).
+  const [jamWait, setJamWait] = useState(false);
   const startJam = async () => {
     const ok = isTauri ? await invoke("open_spotify_app").then(() => true).catch(() => false) : false;
-    toast(ok ? "SPOTIFY'DA: JAM BAŞLAT → DAVET ET → BAĞLANTIYI KOPYALA" : "SPOTIFY UYGULAMASI AÇILAMADI", ok ? "ok" : "info");
+    if (!ok) return toast("SPOTIFY UYGULAMASI AÇILAMADI", "info");
+    setJamWait(true);
   };
   const copyInvite = async () => {
     const fresh = await grabJamFromClipboard();
     if (fresh) keepJam(fresh);
     const link = fresh || jamLink;
-    if (!link) return toast("ÖNCE BAŞLAT: SPOTIFY'DA JAM'İN DAVET BAĞLANTISINI KOPYALA", "info");
+    if (!link) return startJam();
+    setJamWait(false);
     await writeClipboard(link);
-    toast("JAM BAĞLANTISI KOPYALANDI · ARKADAŞINA YAPIŞTIR", "ok");
+    toast("JAM LİNKİ KOPYALANDI", "ok");
   };
 
   useEffect(() => {
@@ -1440,7 +1461,7 @@ export function WheelView() {
                     <span class="wj-jam-led" />
                     <span class="wj-jam-t">
                       <b>JAM</b>
-                      <small>{jamLink ? "Davet bağlantısı hazır" : "Birlikte dinle"}</small>
+                      <small>{jamWait ? "Davet linkini kopyala" : jamLink ? "Link hazır" : "Birlikte dinle"}</small>
                     </span>
                     <button class="wj-key" onClick={startJam} title="Spotify uygulamasını aç: Jam başlat → Davet et → Bağlantıyı kopyala">
                       <i />
