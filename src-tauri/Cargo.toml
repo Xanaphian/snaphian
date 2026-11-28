@@ -34,6 +34,16 @@ base64 = "0.22"
 rand = "0.8"
 url = "2"
 discord-rich-presence = "0.2"
+# Gömülü Spotify Connect motoru (librespot). Ses çıkışını kendimiz yazdığımız için
+# librespot'un ses kartı arka uçları (rodio/cpal) kapalı.
+librespot-core = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-connect = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-playback = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-metadata = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-discovery = { version = "0.8", default-features = false, features = ["with-libmdns", "rustls-tls-webpki-roots"] }
+librespot-oauth = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["handshake", "connect"] }
+log = { version = "0.4", features = ["std"] }
 
 [target.'cfg(windows)'.dependencies]
 souvlaki = { version = "0.8", default-features = false }

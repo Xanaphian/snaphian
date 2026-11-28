@@ -1,8 +1,8 @@
-// İlk açılış sihirbazı: Spotify uygulaması (Client ID) → giriş → Soloist → eşleştirme.
+// İlk açılış sihirbazı: Spotify uygulaması (Client ID) → giriş → ses motoru → eşleştirme.
 import { useEffect, useState } from "preact/hooks";
 import { invoke, isTauri, listen, openUrl } from "../lib/tauri";
 import { useStore } from "../lib/store";
-import { ensureSoloist, soloist, soloistErrorText } from "../lib/soloist";
+import { ensureSoloist, loginBrowser, soloist, soloistErrorText } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
 import { go, toast } from "../lib/ui";
 import { loadLibrary } from "../lib/library";
@@ -237,8 +237,33 @@ export function SoloistStep({ status, onChange }: { status: SoloistStatus | null
   );
 }
 
+/** Ses motoru seçimi: librespot (gömülü, kurulum yok) ya da Soloist (resmi, indirme ve anahtar). */
+export function EngineStep({ status, onChange }: { status: SoloistStatus | null; onChange: (s: SoloistStatus) => void }) {
+  const engine = useStore(settings, (x) => x.engine);
+  return (
+    <div class="step-body">
+      <div class="row gap wrap">
+        <button class={`btn ${engine === "librespot" ? "primary" : ""}`} onClick={() => setSetting("engine", "librespot")}>
+          LIBRESPOT (ÖNERİLEN)
+        </button>
+        <button class={`btn ${engine === "soloist" ? "primary" : ""}`} onClick={() => setSetting("engine", "soloist")}>
+          SOLOIST (RESMİ)
+        </button>
+      </div>
+      {engine === "librespot" ? (
+        <p class="lead">
+          Müziği Naphian'ın içindeki <b>librespot</b> motoru çalar. İndirme ya da anahtar gerekmez. Ses Naphian'dan geçtiği için efektler ve gerçek görselleştirici Spotify şarkılarında da çalışır. Librespot açık kaynaklıdır, Spotify'ın resmi aracı değildir.
+        </p>
+      ) : (
+        <SoloistStep status={status} onChange={onChange} />
+      )}
+    </div>
+  );
+}
+
 export function PairStep() {
   const s = useStore(soloist, (x) => ({ phase: x.phase, error: x.error, loggedIn: x.loggedIn }));
+  const ls = useStore(settings, (x) => x.engine === "librespot");
   const name = useStore(settings, (x) => x.deviceName);
   const [busy, setBusy] = useState(false);
   const start = async () => {
@@ -264,7 +289,15 @@ export function PairStep() {
           <Icon name="disc" size={32} class="spin" />
           <div>
             <b>Son adım (yalnız ilk seferde):</b> Telefonunda ya da bilgisayarında Spotify uygulamasını aç, aynı Wi-Fi ağında olduğundan emin ol, alttaki <b>cihazlar</b> düğmesine bas ve listeden <b>"{name || "Naphian"}"</b> cihazını seç. Bir şarkı başlat. Naphian bunu görünce otomatik devam eder.
+            {ls ? " Telefon elinde değilse alttaki tuşla tarayıcıda Spotify'a giriş yapman da yeter." : ""}
           </div>
+        </div>
+      ) : null}
+      {ls && s.phase === "waiting_pair" ? (
+        <div class="row gap">
+          <button class="btn" onClick={() => loginBrowser()}>
+            TARAYICIYLA GİRİŞ YAP
+          </button>
         </div>
       ) : null}
       {s.phase === "error" && s.error ? <div class="err-line">{soloistErrorText(s.error)}</div> : null}
@@ -278,6 +311,7 @@ export function SetupPage() {
   const [auth, setAuth] = useState<AuthStatus | null>(null);
   const [sol, setSol] = useState<SoloistStatus | null>(null);
   const loggedIn = useStore(soloist, (s) => s.loggedIn);
+  const ls = useStore(settings, (x) => x.engine === "librespot");
   useEffect(() => {
     invoke<AuthStatus>("auth_status").then(setAuth).catch(() => {});
     invoke<SoloistStatus>("soloist_status").then(setSol).catch(() => {});
@@ -287,7 +321,7 @@ export function SetupPage() {
     go({ page: "home" });
   };
   const steps = ["HOŞ GELDİN", auth?.builtin ? "SPOTIFY GİRİŞİ" : "SPOTIFY HESABI", "SES MOTORU", "EŞLEŞTİRME"];
-  const canNext = step === 0 || (step === 1 && auth?.logged_in) || (step === 2 && sol?.installed && sol?.has_key) || step === 3;
+  const canNext = step === 0 || (step === 1 && auth?.logged_in) || (step === 2 && (ls || (sol?.installed && sol?.has_key))) || step === 3;
   return (
     <div class="setup">
       <div class="setup-card panel">
@@ -308,18 +342,20 @@ export function SetupPage() {
             <p class="lead">Naphian, Spotify hesabınla çalışan retro hi-fi görünümlü bir müzik çalar. Bilgisayarındaki ses dosyalarını da "kaset" olarak çalabilir.</p>
             <ul class="check-list">
               <li>Spotify Premium hesabı (Spotify'ın geliştirici kuralı)</li>
-              {auth?.builtin && sol?.builtin_key ? (
-                <li>Hiçbir anahtar girmen gerekmiyor: Spotify ile giriş yapıp ses motorunu tek tıkla indireceğiz</li>
+              {auth?.builtin && (ls || sol?.builtin_key) ? (
+                <li>Hiçbir anahtar girmen gerekmiyor: Spotify ile giriş yapman yeterli</li>
+              ) : ls ? (
+                <li>Birkaç dakika: bir Spotify geliştirici uygulaması (Client ID) oluşturacağız</li>
               ) : (
                 <li>5 dakika: bir Spotify geliştirici uygulaması ve bir Soloist anahtarı oluşturacağız</li>
               )}
               <li>İlk seferde telefonundaki Spotify'dan cihaz olarak "Naphian"ı seçmen gerekecek</li>
             </ul>
-            <p class="note">Naphian'ın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese açık geliştirici araçlarını (Web API ve Soloist) kullanır.</p>
+            <p class="note">Naphian'ın Spotify ile resmi bir bağı yoktur. Kitaplık ve arama için Spotify Web API'sini, ses için açık kaynak librespot motorunu (ya da istersen Spotify'ın resmi Soloist motorunu) kullanır.</p>
           </div>
         ) : null}
         {step === 1 ? <SpotifyAppStep status={auth} onChange={setAuth} /> : null}
-        {step === 2 ? <SoloistStep status={sol} onChange={setSol} /> : null}
+        {step === 2 ? <EngineStep status={sol} onChange={setSol} /> : null}
         {step === 3 ? <PairStep /> : null}
         <div class="setup-nav">
           {step === 0 ? (
