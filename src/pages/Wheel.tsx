@@ -10,7 +10,7 @@ import { InfoLcd } from "../components/InfoLcd";
 import { enterMini } from "../lib/window";
 import { WheelVolume } from "./WheelVolume";
 import { JamMiniView, PlMiniView } from "./WheelMini";
-import { skinVars } from "../lib/wheelSkin";
+import { skinRackVars, skinVars } from "../lib/wheelSkin";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { isTauri } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
@@ -672,7 +672,7 @@ export function WheelView() {
   }));
 
   return (
-    <div class="wheel-app">
+    <div class={`wheel-app ${skin.finish !== "plain" ? "skinned" : ""}`} style={skinRackVars(skin.finish, skin.color)}>
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-brand" data-tauri-drag-region>
           NAPHIAN <small data-tauri-drag-region>ÇARK · DENEYSEL</small>
