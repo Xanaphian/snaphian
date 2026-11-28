@@ -14,7 +14,7 @@ import {
 } from "./kaset";
 import { settings, setSetting } from "./settings";
 import { sp, SpotifyError } from "./spotify";
-import { buildRadio } from "./radio";
+import { buildRadio, RADIO_SIZE } from "./radio";
 import type { Track } from "./types";
 import { invoke, isTauri, listen, logLine } from "./tauri";
 import { toast } from "./ui";
@@ -203,6 +203,21 @@ export const userPlayMark = () => ({ n: userPlays, at: userPlayAt });
 /** Önerilen sıra şu an kuruluyor mu? */
 export const radioPending = () => radioBuilding > 0;
 
+const idOf = (uri?: string) => uri?.split(":").pop() ?? "";
+
+/** Soloist sırasındaki öğeyi öneri listesinin kullandığı şarkı biçimine çevirir. */
+function nowItemTrack(it: NowItem): Track {
+  return {
+    id: idOf(it.uri),
+    uri: it.uri,
+    name: it.name,
+    artists: it.artists.map((a) => ({ id: idOf(a.uri), name: a.name, uri: a.uri ?? "" })),
+    album: it.album ? { id: idOf(it.album.uri) || it.album.name, name: it.album.name, uri: it.album.uri ?? "", images: it.cover ? [{ url: it.cover }] : [] } : undefined,
+    duration_ms: it.durationMs,
+    type: "track",
+  };
+}
+
 const hasAutoplay = () => soloist.get().upcoming.some((q) => q.source === "autoplay");
 
 /** Spotify'ın otomatik oynatması sıraya öneri koydu mu? Birkaç saniye sırayı sorar. */
@@ -216,6 +231,7 @@ async function waitSpotifyAutoplay(seq: number): Promise<boolean> {
   await new Promise((r) => setTimeout(r, 600));
   if (hasAutoplay()) {
     send("get_queue", { limit: 60 });
+    await new Promise((r) => setTimeout(r, 800)); // tam sıranın gelmesini bekle (yayın 10 girdiyle sınırlı)
     return true;
   }
   return false;
@@ -241,12 +257,16 @@ async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
   await playSpotify({ uris: [seed.uri], startIndex: 0 }, true);
   // Önce Spotify'ın kendi önerileri: tek şarkılık bağlam bitince Spotify otomatik oynatmayla
   // benzer şarkıları kendisi sıraya koyar (sırada "autoplay" kaynağıyla görünür).
-  if (isTauri && (await waitSpotifyAutoplay(seq))) {
-    if (seq === radioSeq && !opts.quiet) toast("SPOTIFY ÖNERİLERİ SIRADA", "ok");
-    return;
-  }
+  // Spotify az şarkı koyuyor (8-10); onları alıp sanatçılarıyla 60'a tamamlarız.
+  const fromSpotify = isTauri && (await waitSpotifyAutoplay(seq));
   if (seq !== radioSeq) return;
-  const recs = await built;
+  const picks = fromSpotify ? soloist.get().upcoming.filter((q) => q.source === "autoplay").map((q) => nowItemTrack(q.item)) : [];
+  const recs = picks.length
+    ? await buildRadio(seed, RADIO_SIZE, picks).catch((e) => {
+        logLine(`radio build (spotify) failed: ${e}`);
+        return picks;
+      })
+    : await built;
   if (seq !== radioSeq) return; // bu arada başka bir şey çalındı
   if (!recs.length) {
     if (!opts.quiet) toast("ÖNERİ BULUNAMADI", "info");

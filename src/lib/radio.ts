@@ -76,7 +76,7 @@ async function genreArtists(genres: string[], skip: Set<string>): Promise<Artist
 }
 
 /** Tohum şarkıdan aday havuzu toplar. */
-async function collect(seed: Track): Promise<Cand[]> {
+async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
   const seedArtists = seed.artists.filter((a) => a.id).slice(0, 3);
   const main = seedArtists[0];
   if (!main) return [];
@@ -110,13 +110,17 @@ async function collect(seed: Track): Promise<Cand[]> {
   const collabTop = [...collab.values()].sort((a, b) => b.n - a.n).slice(0, 6);
   const skip = new Set([...seedIds, ...collab.keys()]);
   const gArtists = await safe(genreArtists(genres, skip), [] as Artist[]);
+  // Spotify'ın kendi otomatik oynatmasının seçtiği sanatçılar en isabetli "benzer sanatçı".
+  const pickArtists = new Map<string, { id: string; name: string; n: number }>();
+  for (const t of spotifyPicks) for (const a of t.artists) if (a.id && !seedIds.has(a.id) && !pickArtists.has(a.id)) pickArtists.set(a.id, { id: a.id, name: a.name, n: 0 });
   const relatedArtists = [
+    ...[...pickArtists.values()].slice(0, 8),
     ...collabTop,
     ...genreFriends.map((a) => ({ id: a.id, name: a.name, n: 0 })),
     ...gArtists.slice(0, 6).map((a) => ({ id: a.id, name: a.name, n: 0 })),
   ];
   const seenRel = new Set<string>();
-  const rel = relatedArtists.filter((a) => (seenRel.has(a.id) ? false : (seenRel.add(a.id), true))).slice(0, 10);
+  const rel = relatedArtists.filter((a) => (seenRel.has(a.id) ? false : (seenRel.add(a.id), true))).slice(0, 14);
 
   const relTracks = await Promise.all(rel.map((a) => artistTracks(a.id, a.name, false).then((ts) => ts.slice(0, 6)))).then((x) => x.flat());
 
@@ -130,10 +134,13 @@ async function collect(seed: Track): Promise<Cand[]> {
   const add = (list: Track[], w: number) => {
     for (const t of list) if (t && t.type === "track" && t.playable !== false) out.push({ t, w: w + Math.random() * 0.15 });
   };
+  add(spotifyPicks, 1.3);
   add(mainTracks, 1);
   add(coTracks, 0.9);
   add(relTracks, 0.8);
   add(personalNear, 0.75);
+  // Yalnızca 60'a tamamlamak için: kişisel listeler en sona (ağırlık düşük, önce yakınlar biter).
+  add(personal, 0.05);
   return out;
 }
 
@@ -144,7 +151,7 @@ async function collect(seed: Track): Promise<Cand[]> {
  * - aynı sanatçı art arda gelmez; tohum sanatçı ~her 4-5 şarkıda bir
  * - sanatçı başına sınır (tohum 14, diğerleri 4)
  */
-export function arrange(seed: Track, cands: Cand[], size = RADIO_SIZE): Track[] {
+export function arrange(seed: Track, cands: Cand[], size = RADIO_SIZE, caps = { seed: 20, other: 5 }): Track[] {
   const seen = new Set<string>([songKey(seed), seed.id]);
   const perArtist = new Map<string, number>();
   const pool: Cand[] = [];
@@ -153,7 +160,7 @@ export function arrange(seed: Track, cands: Cand[], size = RADIO_SIZE): Track[] 
     const k = songKey(c.t);
     if (seen.has(k) || seen.has(c.t.id)) continue;
     const ak = artistKey(c.t);
-    const cap = ak === seedArtist ? 20 : 5;
+    const cap = ak === seedArtist ? caps.seed : caps.other;
     const n = perArtist.get(ak) ?? 0;
     if (n >= cap) continue;
     perArtist.set(ak, n + 1);
@@ -200,7 +207,11 @@ export function arrange(seed: Track, cands: Cand[], size = RADIO_SIZE): Track[] 
 }
 
 /** Tohum şarkıdan sonra gelecek önerilen şarkılar (tohum dahil değil). */
-export async function buildRadio(seed: Track, size = RADIO_SIZE): Promise<Track[]> {
-  const cands = await collect(seed);
-  return arrange(seed, cands, size);
+export async function buildRadio(seed: Track, size = RADIO_SIZE, spotifyPicks: Track[] = []): Promise<Track[]> {
+  const cands = await collect(seed, spotifyPicks);
+  // Her zaman tam `size` şarkı: az aday çıkarsa sanatçı sınırlarını gevşetip yeniden diz.
+  let out = arrange(seed, cands.slice(), size);
+  if (out.length < size) out = arrange(seed, cands.slice(), size, { seed: 30, other: 10 });
+  if (out.length < size) out = arrange(seed, cands.slice(), size, { seed: 60, other: 60 });
+  return out;
 }
