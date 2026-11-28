@@ -16,12 +16,16 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
     case "auth_status":
       return { client_id: setup && !easy ? null : "0123456789abcdef0123456789abcdef", logged_in: !setup, redirect_uri: "http://127.0.0.1:5589/callback", scope_ok: true, builtin: easy };
     case "apo_status":
-      return { supported: true, installed: false, config_dir: null, download_page: "https://sourceforge.net/projects/equalizerapo/" };
+      return { supported: true, installed: true, cable: false, config_dir: null, download_page: "https://sourceforge.net/projects/equalizerapo/" };
     case "apo_apply":
     case "apo_install":
       return null;
     case "apo_take_pending":
       return false;
+    case "cable_install":
+    case "apo_open_configurator":
+    case "open_windows_panel":
+      return null;
     case "soloist_status":
       return {
         supported: true,

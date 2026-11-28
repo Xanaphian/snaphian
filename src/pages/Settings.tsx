@@ -17,7 +17,7 @@ import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
-import { apo, installApo, refreshApo, setApoEq } from "../lib/apo";
+import { apo, installApo, installCable, openConfigurator, openWindowsPanel, refreshApo, setApoCable, setApoEq } from "../lib/apo";
 import type { FxMode } from "../lib/settings";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
@@ -100,6 +100,7 @@ function Sound() {
         </SetRow>
       </SetCard>
       <SpotifyEq />
+      <CableWizard />
     </>
   );
 }
@@ -166,6 +167,65 @@ function SpotifyEq() {
           <span class="pill-note">Hazır</span>
         </SetRow>
       ) : null}
+    </SetCard>
+  );
+}
+
+/** Discord'u temiz tut: Spotify sanal kabloya (VB-CABLE) gider, efekt yalnız orada çalışır. */
+function CableWizard() {
+  const a = useStore(apo, (x) => x);
+  const cableOn = useStore(settings, (s) => s.apoCable);
+  const st = a.status;
+  if (!st?.supported || !st.installed) return null;
+  const err = (e: unknown) => toastError(String(e));
+  return (
+    <SetCard title="Discord'u temiz tut" hint="Efekt yalnız müzikte, sesli sohbet temiz.">
+      <SetRow
+        title="Nasıl çalışır"
+        hint="Windows bütün uygulamaların sesini birleştirdiği için efekt Discord'a da gider. Çözüm: Spotify sesi ücretsiz bir sanal kabloya (VB-CABLE) gider, efekt yalnız o kabloda çalışır, kablonun sesi hoparlörüne aktarılır. Discord doğrudan hoparlöre gider ve temiz kalır. Adımlar bir kerelik."
+      >
+        <span class="pill-note">{st.cable && cableOn ? "Açık" : "Kurulmadı"}</span>
+      </SetRow>
+      <SetRow
+        title="1. Sanal kabloyu kur"
+        hint={
+          st.cable
+            ? "VB-CABLE kurulu. (VB-Audio'nun bağış destekli ücretsiz programı, vb-cable.com)"
+            : a.cablePhase === "downloading"
+              ? "İndiriliyor…"
+              : a.cablePhase === "waiting"
+                ? "Kurulum açıldı: Windows izin isterse Evet de, sonra \"Install Driver\"a bas. Bitince bilgisayarı yeniden başlat."
+                : a.cablePhase === "error"
+                  ? `Olmadı: ${a.cableError}`
+                  : "VB-CABLE, VB-Audio'nun bağış destekli ücretsiz programıdır (vb-cable.com). Resmi paket indirilir, imzası doğrulanır ve kurulumu açılır."
+        }
+      >
+        {st.cable ? (
+          <span class="pill-note">Tamam</span>
+        ) : (
+          <button class="btn primary" disabled={a.cablePhase === "downloading"} onClick={() => installCable()}>
+            {a.cablePhase === "downloading" ? "İndiriliyor…" : a.cablePhase === "error" ? "Tekrar dene" : "Kur"}
+          </button>
+        )}
+      </SetRow>
+      <SetRow title="2. Equalizer APO'yu kabloya bağla" hint={'Açılan pencerede "CABLE Input" kutusunu işaretle, Tamam de ve bilgisayarı yeniden başlat.'}>
+        <button class="btn" disabled={!st.cable} onClick={() => openConfigurator().catch(err)}>
+          Aç
+        </button>
+      </SetRow>
+      <SetRow title="3. Spotify'ı kabloya gönder" hint={'Naphian\'da bir şarkı çalarken aç. Listede "Soloist"in Çıkış ayarını "CABLE Input" yap. Windows bunu hatırlar.'}>
+        <button class="btn" disabled={!st.cable} onClick={() => openWindowsPanel("apps-volume").catch(err)}>
+          Aç
+        </button>
+      </SetRow>
+      <SetRow title="4. Kablonun sesini hoparlöre ver" hint={'Kayıt sekmesinde "CABLE Output"a çift tıkla > Dinle > "Bu aygıtı dinle"yi işaretle, altta hoparlörünü/kulaklığını seç > Tamam.'}>
+        <button class="btn" disabled={!st.cable} onClick={() => openWindowsPanel("recording").catch(err)}>
+          Aç
+        </button>
+      </SetRow>
+      <SetRow title="Efekti yalnız kabloya uygula" hint={cableOn ? "Açık: efekt yalnız CABLE Input'ta çalışır, hoparlörüne giden diğer sesler (Discord) temiz." : "Kapalı: efekt APO'nun bağlı olduğu bütün cihazlarda çalışır."}>
+        <Switch value={cableOn && st.cable} label="Efekti yalnız kabloya uygula" onChange={(v) => setApoCable(v && st.cable)} />
+      </SetRow>
     </SetCard>
   );
 }
