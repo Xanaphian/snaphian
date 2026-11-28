@@ -11,7 +11,7 @@ import { loadKaset } from "./lib/kaset";
 import { initPlayer, next, prev, setLiked, setVolume, togglePlay, useNow, player } from "./lib/player";
 import { initHistory } from "./lib/history";
 import { themeById } from "./lib/themes";
-import { PlayerBar, RightPanel, Sidebar, TopBar } from "./components/Layout";
+import { PlayerBar, RightPanel, Sidebar, TopBar, UpdateBanner } from "./components/Layout";
 import { CommandPalette, ContextMenu, Dialogs, Toasts } from "./components/Overlays";
 import { WaveBackground, startEnergyLoop } from "./components/Visualizer";
 import { SetupPage } from "./pages/Setup";
@@ -314,6 +314,7 @@ export function App() {
       <ContextMenu />
       <Dialogs />
       <CommandPalette />
+      <UpdateBanner />
       <Toasts />
     </div>
   );

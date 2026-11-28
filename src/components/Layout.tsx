@@ -412,6 +412,30 @@ function UpdateButton() {
   );
 }
 
+/** Yeni sürüm hazır olunca kendiliğinden çıkan, kapatılana kadar duran şerit. */
+export function UpdateBanner() {
+  const u = useStore(updates, (x) => x);
+  const [hidden, setHidden] = useState("");
+  if (u.phase !== "ready" && u.phase !== "installing") return null;
+  if (hidden === u.version) return null;
+  return (
+    <div class="update-banner" role="status">
+      <Icon name="refresh" size={16} />
+      <span>
+        <b>Yeni sürüm hazır:</b> Naphian {u.version}
+      </span>
+      <button class="ub-go" disabled={u.phase === "installing"} onClick={() => void installUpdate()}>
+        {u.phase === "installing" ? "Kuruluyor…" : "Şimdi güncelle"}
+      </button>
+      {u.phase === "ready" ? (
+        <button class="ub-later" onClick={() => setHidden(u.version)} title="Sağ üstteki Güncelle düğmesinden sonra da kurabilirsin">
+          Sonra
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function TopBar() {
   const s = useStore(ui, (x) => ({ back: x.back.length, fwd: x.forward.length, route: x.route }));
   const me = useStore(library, (x) => x.me);

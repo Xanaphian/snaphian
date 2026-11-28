@@ -1,4 +1,4 @@
-// Otomatik güncelleme: açılıştan kısa süre sonra ve saatte bir GitHub sürümlerine bakar.
+// Otomatik güncelleme: açılıştan kısa süre sonra, 10 dakikada bir ve pencereye dönünce GitHub sürümlerine bakar.
 // Yeni sürüm varsa arka planda indirir. Durum `updates` deposunda tutulur; üst çubuktaki
 // "Güncelle" düğmesi bunu gösterir, tıklanınca kurar ve uygulamayı yeniden başlatır.
 import { isTauri } from "./tauri";
@@ -7,7 +7,9 @@ import { createStore } from "./store";
 import { invoke, listen } from "./tauri";
 
 const FIRST_CHECK_MS = 15_000;
-const EVERY_MS = 60 * 60 * 1000;
+const EVERY_MS = 10 * 60 * 1000;
+const FOCUS_GAP_MS = 2 * 60 * 1000;
+let lastCheck = 0;
 
 export type UpdatePhase = "idle" | "downloading" | "ready" | "installing" | "error";
 export const updates = createStore<{ phase: UpdatePhase; version: string; pct: number | null }>({ phase: "idle", version: "", pct: null });
@@ -50,14 +52,17 @@ export async function installUpdate() {
 
 export async function checkForUpdate(manual = false): Promise<"none" | "ready" | "error"> {
   if (!isTauri || busy) return "none";
-  if (pending) {
-    if (manual) toast(`NAPHIAN ${updates.get().version} HAZIR, SAĞ ÜSTTEKİ GÜNCELLE DÜĞMESİNE BAS`, "info");
+  if (pending && manual) {
+    toast(`NAPHIAN ${updates.get().version} HAZIR, SAĞ ÜSTTEKİ GÜNCELLE DÜĞMESİNE BAS`, "info");
     return "ready";
   }
   busy = true;
+  lastCheck = Date.now();
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
     const u = await check();
+    // Hazır bekleyen sürümden daha yenisi çıkmadıysa bir şey yapma
+    if (pending && (!u || u.version === updates.get().version)) return "ready";
     if (!u) {
       if (manual) toast("NAPHIAN GÜNCEL", "ok");
       return "none";
@@ -75,7 +80,7 @@ export async function checkForUpdate(manual = false): Promise<"none" | "ready" |
     pending = u;
     updates.set({ phase: "ready", pct: null });
     invoke("tray_set_update", { version: u.version }).catch(() => {});
-    toast(`NAPHIAN ${u.version} HAZIR`, "ok", { label: "ŞİMDİ GÜNCELLE", run: () => void installUpdate() }, 20_000);
+    // Bildirim artık kalıcı şeritte (UpdateBanner): kapanana kadar ekranda durur.
     return "ready";
   } catch (e) {
     console.warn("güncelleme denetimi başarısız", e);
@@ -93,4 +98,10 @@ export function startAutoUpdate() {
   listen("tray-update", () => (pending ? void installUpdate() : void checkForUpdate(true)));
   window.setTimeout(() => checkForUpdate(), FIRST_CHECK_MS);
   window.setInterval(() => checkForUpdate(), EVERY_MS);
+  // Pencereye dönünce de bak: arka planda kalırken çıkan sürüm hemen görünsün
+  const onBack = () => {
+    if (document.visibilityState === "visible" && Date.now() - lastCheck > FOCUS_GAP_MS) void checkForUpdate();
+  };
+  window.addEventListener("focus", onBack);
+  document.addEventListener("visibilitychange", onBack);
 }
