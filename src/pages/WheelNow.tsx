@@ -118,22 +118,22 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
   // karışık ve tekrar: ekranın dilinde iki geniş anahtar
   const modes = (
     <div class="wv-modes">
-      <button class={`wv-mode ${shuf ? "on" : ""}`} onClick={toggleShuffle} title="Karışık çal">
-        <Icon name="shuffle" size={14} />
+      <button class={`wv-mode ${shuf ? "on" : ""}`} onClick={toggleShuffle} title={`Karışık çal: ${shuf ? "açık" : "kapalı"}`}>
+        <Icon name="shuffle" size={12} />
         <span class="wv-mode-t">
           <b>Karışık</b>
           <small>{shuf ? "Açık" : "Kapalı"}</small>
         </span>
       </button>
-      <button class={`wv-mode ${rep !== "off" ? "on" : ""}`} onClick={cycleRepeat} title="Tekrar: kapalı → liste → şarkı">
-        <Icon name={rep === "track" ? "repeatOne" : "repeat"} size={14} />
+      <button class={`wv-mode ${rep !== "off" ? "on" : ""}`} onClick={cycleRepeat} title={`Tekrar: ${rep === "off" ? "kapalı" : rep === "context" ? "liste" : "şarkı"} (kapalı → liste → şarkı)`}>
+        <Icon name={rep === "track" ? "repeatOne" : "repeat"} size={12} />
         <span class="wv-mode-t">
           <b>Tekrar</b>
           <small>{rep === "off" ? "Kapalı" : rep === "context" ? "Liste" : "Şarkı"}</small>
         </span>
       </button>
       <button class="wv-mode" onClick={onLyrics} title="Şarkı sözlerini aç">
-        <Icon name="lyrics" size={14} />
+        <Icon name="lyrics" size={12} />
         <span class="wv-mode-t">
           <b>Sözler</b>
           <small>Aç</small>
