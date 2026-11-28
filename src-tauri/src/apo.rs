@@ -364,3 +364,195 @@ pub fn open_windows_panel(which: &str) -> Result<(), String> {
         Err("yalnız Windows".into())
     }
 }
+
+// ---- Otomatik yönlendirme: Soloist → CABLE Input, CABLE Output → hoparlör ----
+//
+// Windows'un kendi "Uygulama ses seçenekleri" ve "Bu aygıtı dinle" ayarlarını,
+// EarTrumpet ve SoundVolumeView'un da kullandığı Windows ses ilkesi arayüzleriyle
+// yapar. Bu arayüzler belgelenmemiştir; Windows sürümüne göre başarısız olabilir,
+// o zaman arayüz kullanıcıya elle yapma yolunu gösterir.
+
+/// Kayıt defterinden uç nokta GUID'ini bulur ("Render" ya da "Capture").
+#[cfg(windows)]
+fn find_endpoint(flow: &str, name: &str) -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let root = format!(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\{flow}");
+    let out = std::process::Command::new("reg")
+        .args(["query", &root, "/s", "/f", name, "/d"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    let mut key = String::new();
+    for line in text.lines() {
+        if line.starts_with("HKEY_") {
+            key = line.trim().to_string();
+        } else if line.contains(name) && key.ends_with(r"\Properties") {
+            // ...\Render\{guid}\Properties
+            let parts: Vec<&str> = key.split('\\').collect();
+            if parts.len() >= 2 {
+                let guid = parts[parts.len() - 2];
+                if guid.starts_with('{') {
+                    // Bu uç nokta etkin mi? DeviceState = 1
+                    return Some(guid.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn windows_build() -> u32 {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new("reg")
+        .args(["query", r"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "/v", "CurrentBuildNumber"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .ok()
+        .and_then(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .split_whitespace()
+                .last()
+                .and_then(|v| v.parse().ok())
+        })
+        .unwrap_or(0)
+}
+
+#[cfg(windows)]
+unsafe fn vfn(obj: *mut std::ffi::c_void, idx: usize) -> *const std::ffi::c_void {
+    let vtbl = *(obj as *const *const *const std::ffi::c_void);
+    *vtbl.add(idx)
+}
+
+#[cfg(windows)]
+unsafe fn release(obj: *mut std::ffi::c_void) {
+    let f: unsafe extern "system" fn(*mut std::ffi::c_void) -> u32 = std::mem::transmute(vfn(obj, 2));
+    f(obj);
+}
+
+/// Verilen sürecin ses çıkışını bir uç noktaya sabitler (Ayarlar > Uygulama ses seçenekleri).
+/// `render_guid` None ise sürecin ayarı varsayılana döner.
+#[cfg(windows)]
+fn set_app_output(pid: u32, render_guid: Option<&str>) -> Result<(), String> {
+    use std::ffi::c_void;
+    use windows_core::{GUID, HRESULT, HSTRING};
+    windows_link::link!("api-ms-win-core-winrt-l1-1-0.dll" "system" fn RoGetActivationFactory(id: *mut c_void, iid: *const GUID, out: *mut *mut c_void) -> HRESULT);
+    windows_link::link!("ole32.dll" "system" fn CoInitializeEx(reserved: *const c_void, coinit: u32) -> HRESULT);
+    let iid = if windows_build() >= 21390 {
+        GUID::from_u128(0xab3d4648_e242_459f_b02f_541c70306324)
+    } else {
+        GUID::from_u128(0x2a59116d_6c4f_45e0_a74f_707e3fef9258)
+    };
+    unsafe {
+        let _ = CoInitializeEx(std::ptr::null(), 0); // MTA
+        let cls = HSTRING::from("Windows.Media.Internal.AudioPolicyConfig");
+        let mut f: *mut c_void = std::ptr::null_mut();
+        let hr = RoGetActivationFactory(std::mem::transmute_copy(&cls), &iid, &mut f);
+        if hr.is_err() || f.is_null() {
+            return Err(format!("ses ilkesi arayüzü yok ({:#x})", hr.0));
+        }
+        let id = match render_guid {
+            Some(g) => HSTRING::from(format!(r"\\?\SWD#MMDEVAPI#{{0.0.0.00000000}}.{g}#{{e6327cad-dcec-4949-ae8a-991e976a79d2}}")),
+            None => HSTRING::new(),
+        };
+        // IInspectable (6) + 19 yöntemden sonra SetPersistedDefaultAudioEndpoint
+        type SetFn = unsafe extern "system" fn(*mut c_void, u32, i32, i32, *mut c_void) -> HRESULT;
+        let set: SetFn = std::mem::transmute(vfn(f, 25));
+        let mut res = Ok(());
+        for role in [0, 1] {
+            // eRender = 0; eConsole = 0, eMultimedia = 1
+            let hr = set(f, pid, 0, role, std::mem::transmute_copy(&id));
+            if hr.is_err() {
+                res = Err(format!("çıkış ayarlanamadı ({:#x})", hr.0));
+            }
+        }
+        release(f);
+        res
+    }
+}
+
+#[repr(C)]
+struct RawPropVariant {
+    vt: u16,
+    r1: u16,
+    r2: u16,
+    r3: u16,
+    data: [u64; 2],
+}
+
+/// "Bu aygıtı dinle": kayıt ucunun sesini varsayılan hoparlöre aktarır.
+#[cfg(windows)]
+fn set_listen(capture_guid: &str, on: bool) -> Result<(), String> {
+    use std::ffi::c_void;
+    use windows_core::{GUID, HRESULT, PCWSTR};
+    #[repr(C)]
+    struct PropKey {
+        fmtid: GUID,
+        pid: u32,
+    }
+    windows_link::link!("ole32.dll" "system" fn CoCreateInstance(clsid: *const GUID, outer: *mut c_void, ctx: u32, iid: *const GUID, out: *mut *mut c_void) -> HRESULT);
+    windows_link::link!("ole32.dll" "system" fn CoInitializeEx(reserved: *const c_void, coinit: u32) -> HRESULT);
+    let clsid = GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
+    let iid = GUID::from_u128(0xf8679f50_850a_41cf_9c72_430f290290c8);
+    unsafe {
+        let _ = CoInitializeEx(std::ptr::null(), 0);
+        let mut pc: *mut c_void = std::ptr::null_mut();
+        let hr = CoCreateInstance(&clsid, std::ptr::null_mut(), 0x17 /* CLSCTX_ALL */, &iid, &mut pc);
+        if hr.is_err() || pc.is_null() {
+            return Err(format!("ses ayar arayüzü yok ({:#x})", hr.0));
+        }
+        let dev: Vec<u16> = format!("{{0.0.1.00000000}}.{capture_guid}").encode_utf16().chain([0]).collect();
+        let key = PropKey { fmtid: GUID::from_u128(0x24dbb0fc_9311_4b3d_9cf0_18ff155639d4), pid: 1 };
+        // VT_BOOL = 11, VARIANT_TRUE = 0xFFFF
+        let val = RawPropVariant { vt: 11, r1: 0, r2: 0, r3: 0, data: [if on { 0xFFFF } else { 0 }, 0] };
+        type SetProp = unsafe extern "system" fn(*mut c_void, PCWSTR, i32, *const PropKey, *const RawPropVariant) -> HRESULT;
+        let set: SetProp = std::mem::transmute(vfn(pc, 12));
+        let hr = set(pc, PCWSTR(dev.as_ptr()), 0, &key, &val);
+        release(pc);
+        if hr.is_err() {
+            return Err(format!("dinleme açılamadı ({:#x})", hr.0));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Serialize, Clone, Default)]
+pub struct RouteResult {
+    pub app_output: bool,
+    pub listen: bool,
+    pub errors: Vec<String>,
+}
+
+/// Sanal kablo yolunu kurar (`on`) ya da geri alır. `pid`: Soloist süreci.
+pub fn route_cable(pid: Option<u32>, on: bool) -> RouteResult {
+    let mut r = RouteResult::default();
+    #[cfg(windows)]
+    {
+        let render = find_endpoint("Render", "CABLE Input");
+        let capture = find_endpoint("Capture", "CABLE Output");
+        match (pid, &render) {
+            (Some(pid), Some(g)) => match set_app_output(pid, if on { Some(g) } else { None }) {
+                Ok(()) => r.app_output = true,
+                Err(e) => r.errors.push(e),
+            },
+            (None, _) => r.errors.push("Spotify motoru çalışmıyor".into()),
+            (_, None) => r.errors.push("CABLE Input bulunamadı".into()),
+        }
+        match &capture {
+            Some(g) => match set_listen(g, on) {
+                Ok(()) => r.listen = true,
+                Err(e) => r.errors.push(e),
+            },
+            None => r.errors.push("CABLE Output bulunamadı".into()),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (pid, on);
+        r.errors.push("yalnız Windows".into());
+    }
+    r
+}

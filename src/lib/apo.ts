@@ -18,7 +18,7 @@ export interface ApoStatus {
 
 type InstallPhase = "idle" | "downloading" | "waiting" | "done" | "error";
 type CablePhase = "idle" | "downloading" | "waiting" | "error";
-export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null; phase: InstallPhase; pct: number; installError: string | null; cablePhase: CablePhase; cableError: string | null }>({
+export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null; phase: InstallPhase; pct: number; installError: string | null; cablePhase: CablePhase; cableError: string | null; wiz: string | null; wizBusy: boolean; wizError: string | null; route: RouteResult | null }>({
   status: null,
   active: false,
   error: null,
@@ -27,6 +27,10 @@ export const apo = createStore<{ status: ApoStatus | null; active: boolean; erro
   installError: null,
   cablePhase: "idle",
   cableError: null,
+  wiz: null,
+  wizBusy: false,
+  wizError: null,
+  route: null,
 });
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -121,6 +125,15 @@ export async function initApo() {
   player.sub(sync);
   soloist.sub(sync);
   sync();
+  // Sanal kablo modu açıksa Soloist her başladığında yönlendirmeyi tazele.
+  let lastPort: number | null = null;
+  soloist.sub(() => {
+    const port = soloist.get().port ?? null;
+    if (port && port !== lastPort) {
+      lastPort = port;
+      if (settings.get().apoCable && apo.get().status?.cable) routeCable(true).then((route) => apo.set({ route }));
+    }
+  });
   // Naphian kurulurken "Equalizer APO da kurulsun" denildiyse şimdi başlat.
   if (!st.installed && (await invoke<boolean>("apo_take_pending").catch(() => false))) {
     const { toast } = await import("./ui");
@@ -208,8 +221,84 @@ export async function installCable() {
 export const openConfigurator = () => invoke("apo_open_configurator");
 export const openWindowsPanel = (which: "apps-volume" | "recording") => invoke("open_windows_panel", { which });
 
-export function setApoCable(on: boolean) {
+export interface RouteResult {
+  app_output: boolean;
+  listen: boolean;
+  errors: string[];
+}
+
+/** Soloist'i sanal kabloya yönlendir, kablonun sesini hoparlöre aktar (ya da geri al). */
+export async function routeCable(on: boolean): Promise<RouteResult> {
+  try {
+    const r = await invoke<RouteResult>("cable_route", { on });
+    if (r.errors.length) logLine(`cable route: ${r.errors.join("; ")}`);
+    return r;
+  } catch (e) {
+    return { app_output: false, listen: false, errors: [String(e)] };
+  }
+}
+
+export async function setApoCable(on: boolean) {
   setSetting("apoCable", on);
   last = undefined;
   sync();
+  const r = await routeCable(on);
+  apo.set({ route: r });
+}
+
+const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+async function waitFor(ok: (st: ApoStatus) => boolean, minutes = 15) {
+  const end = Date.now() + minutes * 60_000;
+  while (Date.now() < end) {
+    const st = await refreshApo();
+    if (st && ok(st)) return true;
+    await sleep(3000);
+  }
+  return false;
+}
+
+/**
+ * Tek tuş: efekt yalnız müzikte. Eksik olanı kurar (sanal kablo, Equalizer APO),
+ * APO'yu kabloya bağlatır, Spotify'ı kabloya yönlendirir, kablonun sesini hoparlöre verir.
+ * Windows'un zorunlu izin ve yeniden başlatma adımları kullanıcıda kalır.
+ */
+export async function setupMusicOnly() {
+  if (apo.get().wizBusy) return;
+  const say = (wiz: string) => apo.set({ wiz });
+  apo.set({ wizBusy: true, wizError: null, route: null });
+  try {
+    let st = await refreshApo();
+    if (!st?.supported) throw new Error("yalnız Windows");
+    if (!st.cable) {
+      say("1/3 · Sanal kablo kuruluyor. Windows izin isterse Evet de, sonra \"Install Driver\"a bas.");
+      await installCable();
+      if (apo.get().cablePhase === "error") throw new Error(apo.get().cableError ?? "sanal kablo kurulamadı");
+      if (!(await waitFor((x) => x.cable))) throw new Error("sanal kablo bulunamadı");
+    }
+    st = (await refreshApo()) ?? st;
+    if (!st.installed) {
+      say("2/3 · Equalizer APO kuruluyor. Listede \"CABLE Input\"u işaretle, Tamam de.");
+      await installApo();
+      if (apo.get().phase === "error") throw new Error(apo.get().installError ?? "Equalizer APO kurulamadı");
+      if (!(await waitFor((x) => x.installed))) throw new Error("Equalizer APO bulunamadı");
+    } else {
+      say("2/3 · Açılan pencerede \"CABLE Input\"u işaretle, Tamam de (Windows izin isterse Evet).");
+      await openConfigurator().catch(() => {});
+      await sleep(4000);
+    }
+    say("3/3 · Spotify sanal kabloya yönlendiriliyor…");
+    setSetting("apoEq", true);
+    if (settings.get().fxMode === "off") setSetting("fxMode", "bas");
+    await setApoCable(true);
+    const r = apo.get().route;
+    say(
+      r && !r.errors.length
+        ? "Hazır. Bilgisayarı bir kez yeniden başlat; sonra efekt yalnız müzikte duyulur, Discord temiz kalır."
+        : "Neredeyse hazır: aşağıdaki adımları elle bir kez yap, sonra bilgisayarı yeniden başlat.",
+    );
+  } catch (e) {
+    apo.set({ wizError: String(e instanceof Error ? e.message : e), wiz: null });
+  } finally {
+    apo.set({ wizBusy: false });
+  }
 }

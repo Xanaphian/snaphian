@@ -17,7 +17,7 @@ import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
-import { apo, installApo, installCable, openConfigurator, openWindowsPanel, refreshApo, setApoCable, setApoEq } from "../lib/apo";
+import { apo, installApo, openConfigurator, openWindowsPanel, refreshApo, setApoCable, setApoEq, setupMusicOnly } from "../lib/apo";
 import type { FxMode } from "../lib/settings";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
@@ -176,55 +176,54 @@ function CableWizard() {
   const a = useStore(apo, (x) => x);
   const cableOn = useStore(settings, (s) => s.apoCable);
   const st = a.status;
-  if (!st?.supported || !st.installed) return null;
+  if (!st?.supported) return null;
+  const ready = st.cable && st.installed && cableOn;
   const err = (e: unknown) => toastError(String(e));
+  const manual = a.route && a.route.errors.length > 0;
   return (
     <SetCard title="Discord'u temiz tut" hint="Efekt yalnız müzikte, sesli sohbet temiz.">
       <SetRow
-        title="Nasıl çalışır"
-        hint="Windows bütün uygulamaların sesini birleştirdiği için efekt Discord'a da gider. Çözüm: Spotify sesi ücretsiz bir sanal kabloya (VB-CABLE) gider, efekt yalnız o kabloda çalışır, kablonun sesi hoparlörüne aktarılır. Discord doğrudan hoparlöre gider ve temiz kalır. Adımlar bir kerelik."
-      >
-        <span class="pill-note">{st.cable && cableOn ? "Açık" : "Kurulmadı"}</span>
-      </SetRow>
-      <SetRow
-        title="1. Sanal kabloyu kur"
+        title="Efekt yalnız müzikte"
         hint={
-          st.cable
-            ? "VB-CABLE kurulu. (VB-Audio'nun bağış destekli ücretsiz programı, vb-cable.com)"
-            : a.cablePhase === "downloading"
-              ? "İndiriliyor…"
-              : a.cablePhase === "waiting"
-                ? "Kurulum açıldı: Windows izin isterse Evet de, sonra \"Install Driver\"a bas. Bitince bilgisayarı yeniden başlat."
-                : a.cablePhase === "error"
-                  ? `Olmadı: ${a.cableError}`
-                  : "VB-CABLE, VB-Audio'nun bağış destekli ücretsiz programıdır (vb-cable.com). Resmi paket indirilir, imzası doğrulanır ve kurulumu açılır."
+          a.wizError
+            ? `Olmadı: ${a.wizError}. Tekrar dene.`
+            : a.wiz ??
+              (ready
+                ? "Açık: Spotify sesi sanal kablodan geçer, efekt yalnız orada çalışır. Discord temiz kalır."
+                : "Tek tuş: eksik olanı kurar (ücretsiz sanal kablo VB-CABLE ve Equalizer APO), Spotify'ı kabloya yönlendirir, kablonun sesini hoparlörüne verir. Windows bir iki kez izin ister, sonunda bir kez yeniden başlatırsın.")
         }
       >
-        {st.cable ? (
-          <span class="pill-note">Tamam</span>
+        {ready && !a.wizBusy ? (
+          <Switch value={cableOn} label="Efekt yalnız müzikte" onChange={(v) => setApoCable(v)} />
         ) : (
-          <button class="btn primary" disabled={a.cablePhase === "downloading"} onClick={() => installCable()}>
-            {a.cablePhase === "downloading" ? "İndiriliyor…" : a.cablePhase === "error" ? "Tekrar dene" : "Kur"}
+          <button class="btn primary" disabled={a.wizBusy} onClick={() => setupMusicOnly()}>
+            {a.wizBusy ? "Kuruluyor…" : a.wizError ? "Tekrar dene" : "Kur ve ayarla"}
           </button>
         )}
       </SetRow>
-      <SetRow title="2. Equalizer APO'yu kabloya bağla" hint={'Açılan pencerede "CABLE Input" kutusunu işaretle, Tamam de ve bilgisayarı yeniden başlat.'}>
-        <button class="btn" disabled={!st.cable} onClick={() => openConfigurator().catch(err)}>
-          Aç
-        </button>
-      </SetRow>
-      <SetRow title="3. Spotify'ı kabloya gönder" hint={'Naphian\'da bir şarkı çalarken aç. Listede "Soloist"in Çıkış ayarını "CABLE Input" yap. Windows bunu hatırlar.'}>
-        <button class="btn" disabled={!st.cable} onClick={() => openWindowsPanel("apps-volume").catch(err)}>
-          Aç
-        </button>
-      </SetRow>
-      <SetRow title="4. Kablonun sesini hoparlöre ver" hint={'Kayıt sekmesinde "CABLE Output"a çift tıkla > Dinle > "Bu aygıtı dinle"yi işaretle, altta hoparlörünü/kulaklığını seç > Tamam.'}>
-        <button class="btn" disabled={!st.cable} onClick={() => openWindowsPanel("recording").catch(err)}>
-          Aç
-        </button>
-      </SetRow>
-      <SetRow title="Efekti yalnız kabloya uygula" hint={cableOn ? "Açık: efekt yalnız CABLE Input'ta çalışır, hoparlörüne giden diğer sesler (Discord) temiz." : "Kapalı: efekt APO'nun bağlı olduğu bütün cihazlarda çalışır."}>
-        <Switch value={cableOn && st.cable} label="Efekti yalnız kabloya uygula" onChange={(v) => setApoCable(v && st.cable)} />
+      {manual && a.route && !a.route.app_output ? (
+        <SetRow title="Elle: Spotify'ı kabloya gönder" hint={'Naphian\'da bir şarkı çalarken aç. "Soloist"in Çıkış ayarını "CABLE Input" yap.'}>
+          <button class="btn" onClick={() => openWindowsPanel("apps-volume").catch(err)}>
+            Aç
+          </button>
+        </SetRow>
+      ) : null}
+      {manual && a.route && !a.route.listen ? (
+        <SetRow title="Elle: kablonun sesini hoparlöre ver" hint={'"CABLE Output"a çift tıkla > Dinle > "Bu aygıtı dinle" > Tamam.'}>
+          <button class="btn" onClick={() => openWindowsPanel("recording").catch(err)}>
+            Aç
+          </button>
+        </SetRow>
+      ) : null}
+      {st.cable && st.installed ? (
+        <SetRow title="APO'yu kabloya bağla" hint={'Efekt duyulmuyorsa: açılan pencerede "CABLE Input"u işaretle, Tamam de, bilgisayarı yeniden başlat.'}>
+          <button class="btn" onClick={() => openConfigurator().catch(err)}>
+            Aç
+          </button>
+        </SetRow>
+      ) : null}
+      <SetRow title="VB-CABLE" hint="VB-Audio'nun bağış destekli ücretsiz programı (vb-cable.com).">
+        <span class="pill-note">{st.cable ? "Kurulu" : "Kurulu değil"}</span>
       </SetRow>
     </SetCard>
   );

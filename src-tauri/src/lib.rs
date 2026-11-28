@@ -72,6 +72,12 @@ fn open_windows_panel(which: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn cable_route(s: S<'_>, on: bool) -> Result<apo::RouteResult, String> {
+    let pid = s.soloist.pid();
+    tokio::task::spawn_blocking(move || apo::route_cable(pid, on)).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn apo_take_pending() -> bool {
     apo::take_pending_install()
 }
@@ -472,6 +478,7 @@ pub fn run() {
             apo_apply,
             apo_install,
             apo_take_pending,
+            cable_route,
             cable_install,
             apo_open_configurator,
             open_windows_panel,
