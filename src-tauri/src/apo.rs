@@ -335,10 +335,13 @@ pub async fn install_cable(app: &tauri::AppHandle) -> Result<(), String> {
 pub fn open_configurator(app: &tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
     let dir = config_dir().ok_or("Equalizer APO bulunamadı")?;
-    let exe = dir.parent().map(|p| p.join("Configurator.exe")).ok_or("Configurator bulunamadı")?;
-    if !exe.is_file() {
-        return Err("Configurator bulunamadı".into());
-    }
+    // APO 1.4'ten beri aygıt listesi DeviceSelector.exe; eski sürümlerde Configurator.exe.
+    let root = dir.parent().ok_or("Equalizer APO klasörü bulunamadı")?;
+    let exe = ["DeviceSelector.exe", "Configurator.exe"]
+        .iter()
+        .map(|n| root.join(n))
+        .find(|p| p.is_file())
+        .ok_or("Equalizer APO'nun aygıt seçici programı bulunamadı")?;
     app.opener().open_path(exe.display().to_string(), None::<&str>).map_err(|e| e.to_string())
 }
 

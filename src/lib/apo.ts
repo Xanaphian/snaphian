@@ -26,7 +26,7 @@ export interface CableCheck {
 
 type InstallPhase = "idle" | "downloading" | "waiting" | "done" | "error";
 type CablePhase = "idle" | "downloading" | "waiting" | "error";
-export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null; phase: InstallPhase; pct: number; installError: string | null; cablePhase: CablePhase; cableError: string | null; wiz: string | null; wizBusy: boolean; wizError: string | null; route: RouteResult | null; check: CableCheck | null }>({
+export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null; phase: InstallPhase; pct: number; installError: string | null; cablePhase: CablePhase; cableError: string | null; wiz: string | null; wizBusy: boolean; wizError: string | null; wizWaiting: boolean; route: RouteResult | null; check: CableCheck | null }>({
   status: null,
   active: false,
   error: null,
@@ -40,6 +40,7 @@ export const apo = createStore<{ status: ApoStatus | null; active: boolean; erro
   wizError: null,
   route: null,
   check: null,
+  wizWaiting: false,
 });
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -291,9 +292,17 @@ export function musicOnlyBroken(c: CableCheck | null) {
   return !!c && (!c.cable || !c.apo_on_cable || c.on_cable === false);
 }
 
+let cancelled = false;
+/** Bekleyen "Düzelt" adımından vazgeç. */
+export function cancelMusicOnly() {
+  cancelled = true;
+}
+/** Aygıt seçici penceresini yeniden aç (kapandıysa ya da arkada kaldıysa). */
+export const reopenSelector = () => openConfigurator().catch((e) => apo.set({ wizError: String(e) }));
+
 async function waitCheck(ok: (c: CableCheck) => boolean, minutes = 10) {
   const end = Date.now() + minutes * 60_000;
-  while (Date.now() < end) {
+  while (Date.now() < end && !cancelled) {
     const c = await checkCable();
     if (c && ok(c)) return true;
     await sleep(3000);
@@ -320,6 +329,7 @@ async function restartEngine() {
 export async function setupMusicOnly() {
   if (apo.get().wizBusy) return;
   const say = (wiz: string) => apo.set({ wiz });
+  cancelled = false;
   apo.set({ wizBusy: true, wizError: null, route: null });
   try {
     let st = await refreshApo();
@@ -342,9 +352,15 @@ export async function setupMusicOnly() {
     const needLink = !!c && !c.apo_on_cable;
     if (needLink) {
       // Asıl sorun genelde bu: APO yalnız hoparlöre bağlı, kabloya değil.
-      say("Açılan pencerede \"CABLE Input\"u işaretle (hoparlörün işaretli kalabilir), Tamam de. Yeniden başlat diye sorarsa Hayır de, ben hallederim.");
-      await openConfigurator().catch(() => {});
-      if (!(await waitCheck((x) => x.apo_on_cable))) throw new Error("\"CABLE Input\" işaretlenmedi");
+      await openConfigurator().catch((e) => {
+        throw new Error(`Equalizer APO'nun aygıt listesi açılamadı (${e})`);
+      });
+      say("Açılan \"Device Selector\" penceresinde \"CABLE Input\"u işaretle (hoparlörün işaretli kalabilir), Tamam de. Yeniden başlat diye sorarsa Hayır de, ben hallederim.");
+      apo.set({ wizWaiting: true });
+      const ok = await waitCheck((x) => x.apo_on_cable, 3);
+      apo.set({ wizWaiting: false });
+      if (cancelled) throw new Error("vazgeçildi");
+      if (!ok) throw new Error("\"CABLE Input\" işaretlenmiş görünmüyor. Pencere açılmadıysa ya da işaretlediysen tekrar dene");
     }
     if (needLink) {
       say("Ses hizmeti yeniden başlatılıyor (bilgisayarı yeniden başlatmana gerek yok). Windows izin isterse Evet de.");
@@ -374,8 +390,13 @@ export async function setupMusicOnly() {
       say(audioRestarted ? "Hazır. Şarkıyı yeniden başlat; efekt yalnız şarkıda duyulur." : "Hazır. Efekt yalnız şarkıda duyulur, diğer tüm sesler temiz kalır.");
     }
   } catch (e) {
-    apo.set({ wizError: String(e instanceof Error ? e.message : e), wiz: null });
+    const msg = String(e instanceof Error ? e.message : e);
+    apo.set({ wizError: msg === "vazgeçildi" ? null : msg, wiz: null });
+    if (msg !== "vazgeçildi") {
+      const { toastError } = await import("./ui");
+      toastError(`Düzeltilemedi: ${msg}`);
+    }
   } finally {
-    apo.set({ wizBusy: false });
+    apo.set({ wizBusy: false, wizWaiting: false });
   }
 }
