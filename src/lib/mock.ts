@@ -98,6 +98,10 @@ export async function mockApi(path: string, opts: any): Promise<unknown> {
     const a = albums.find((x) => x.id === p.split("/")[2]) ?? albums[0];
     return { ...a, label: "Bağımsız", tracks: pageOf(tracks.slice(0, 10).map((t) => ({ ...t, album: undefined }))) };
   }
+  if (p.startsWith("/tracks/")) {
+    const t = tracks.find((x) => x.id === p.split("/")[2]) ?? tracks[0];
+    return { ...t, popularity: 72, track_number: 4, album: { ...(t.album ?? albums[0]), release_date: "2004-05-12", album_type: "album", total_tracks: 11 } };
+  }
   if (p.match(/^\/artists\/[^/]+\/albums/)) return pageOf(albums);
   if (p.startsWith("/artists/")) return artists.find((x) => x.id === p.split("/")[2]) ?? artists[0];
   if (p === "/search") {

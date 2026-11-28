@@ -16,6 +16,8 @@ import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini } from "../lib/window";
 import { invoke, isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
+import { VolumeKnob } from "./VolumeKnob";
+import { themeById } from "../lib/themes";
 
 
 /** Spotify düzeni: üstte gezinme kutusu, altında "Kitaplığın" kutusu. */
@@ -570,6 +572,8 @@ function StairVolume({ vol }: { vol: number }) {
 
 function Volume() {
   const vol = useStore(settings, (s) => s.volume);
+  const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
+  if (rack) return <VolumeKnob vol={vol} />;
   const [before, setBefore] = useState(70);
   return (
     <div class="volume" onWheel={(e) => setVolume(vol + (e.deltaY < 0 ? 5 : -5))}>
@@ -684,24 +688,25 @@ export function PlayerBar() {
 
       <div class="deck-right">
         <div class="deck-tools">
-          <button class={`tbtn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Şimdi çalıyor paneli">
+          <button class={`tbtn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Şimdi çalıyor paneli" data-l="PANEL">
             <Icon name="panel" />
           </button>
-          <button class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => go({ page: "lyrics" })} title="Sözler">
+          <button class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => go({ page: "lyrics" })} title="Sözler" data-l="SÖZ">
             <Icon name="mic" />
           </button>
-          <button class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra">
+          <button class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra" data-l="SIRA">
             <Icon name="queue" />
           </button>
-          <button class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı">
+          <button class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
             <Icon name="moon" />
           </button>
-          <button class={`tbtn ${kSet.fx !== "off" && isK ? "lit" : ""} ${isK ? "" : "dim"}`} onClick={fxMenu} title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Kaset efekti (yalnız kasetlerde)"}>
+          <button class={`tbtn ${kSet.fx !== "off" && isK ? "lit" : ""} ${isK ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Kaset efekti (yalnız kasetlerde)"}>
             <Icon name="fx" />
           </button>
           <button
             class="tbtn"
             title="Daha fazla"
+            data-l="DAHA"
             onClick={(e) =>
               openMenu(e, [
                 { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },

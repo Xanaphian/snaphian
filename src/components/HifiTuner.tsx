@@ -1,13 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
 import { Cover, Marquee } from "./common";
-import { Spectrum, VuMeters } from "./Visualizer";
+import { Spectrum } from "./Visualizer";
+import { InfoLcd } from "./InfoLcd";
 import { positionNow, useNow } from "../lib/player";
 import { fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { soloist } from "../lib/soloist";
 import { ui } from "../lib/ui";
 
-/** Hi-Fi Raf temasında üstteki tuner ünitesi: kapak, VFD ekran, spektrum ve VU ibreleri. */
+/** Hi-Fi Raf temasında üstteki tuner ünitesi: kapak, VFD ekran, spektrum ve şarkı bilgi LCD'si. */
 export function HifiTuner() {
   const now = useNow();
   const upcoming = useStore(soloist, (s) => s.upcoming.length);
@@ -53,7 +54,7 @@ export function HifiTuner() {
         <div class="ht-brand">
           NAPHIAN<small>STEREO TUNER-AMP NX-500</small>
         </div>
-        <VuMeters class="ht-vu" />
+        <InfoLcd item={item} source={now.source} />
       </div>
     </section>
   );

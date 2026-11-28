@@ -6017,7 +6017,7 @@ input[type="range"]::-webkit-slider-thumb {
   border-radius: 3px;
   box-shadow: inset 0 1px 0 #555;
 }
-:root.rack .deck-tools .tbtn.on { color: var(--vfd); text-shadow: 0 0 6px var(--vfd-glow); }
+:root.rack .deck-tools .tbtn.on, :root.rack .deck-tools .tbtn.lit { color: var(--vfd); text-shadow: 0 0 6px var(--vfd-glow); }
 :root.rack .stair-vol i { background: var(--vfd-dim); border-radius: 0; }
 :root.rack .stair-vol i.on { background: var(--vfd); box-shadow: 0 0 5px var(--vfd-glow); }
 :root.rack .dev-tag { font-family: var(--f-label); font-size: 9px; letter-spacing: 2px; color: var(--vfd); border-color: var(--vfd-dim); }
@@ -6213,3 +6213,146 @@ input[type="range"]::-webkit-slider-thumb {
 :root.rack .kaset-page .tape-dot { box-shadow: none; }
 :root .col-actions { background: transparent !important; }
 :root.rack .kaset-head .col-actions .btn { gap: 8px; }
+
+/* ==== Hi-Fi Raf · A1 ses düğmesi + yuvarlak metal tuşlar ==== */
+.app.rack { grid-template-rows: 52px 168px minmax(0, 1fr) 132px; }
+:root.rack .deck-right { flex-direction: row; align-items: center; justify-content: flex-end; gap: 22px; }
+:root.rack .deck-tools {
+  display: grid;
+  grid-template-columns: repeat(3, 34px);
+  gap: 12px 18px;
+  align-content: center;
+}
+:root.rack .deck-tools .tbtn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  margin: 0 0 6px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #6a6e74, #2a2c30 70%);
+  box-shadow: 0 0 0 3px #141516, 0 3px 6px #000, inset 0 1px 0 #8a8e94;
+  color: #d8dcdf;
+  display: grid;
+  place-items: center;
+  text-shadow: none;
+}
+:root.rack .deck-tools .tbtn svg { width: 15px; height: 15px; }
+:root.rack .deck-tools .tbtn::after {
+  content: attr(data-l);
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  font: 500 8px var(--f-label);
+  letter-spacing: 1.5px;
+  color: #8d949b;
+  white-space: nowrap;
+  pointer-events: none;
+}
+:root.rack .deck-tools .tbtn:active { transform: translateY(1px); box-shadow: 0 0 0 3px #141516, 0 1px 2px #000, inset 0 1px 0 #8a8e94; }
+:root.rack .deck-tools .tbtn.on, :root.rack .deck-tools .tbtn.lit { color: #ff8a2a; text-shadow: none; box-shadow: 0 0 0 3px #141516, 0 0 12px rgba(255, 138, 42, 0.5), inset 0 1px 0 #8a8e94; }
+:root.rack .deck-tools .tbtn.on::after, :root.rack .deck-tools .tbtn.lit::after { content: attr(data-l); color: #ff9a3c; width: auto; height: auto; margin: 0; bottom: auto; background: none; border-radius: 0; box-shadow: none; }
+:root.rack .deck-tools .tbtn.dim { opacity: 1; color: #7d8287; }
+
+.vknob-wrap {
+  position: relative;
+  display: grid;
+  grid-template-columns: 104px auto;
+  grid-template-rows: 104px;
+  align-items: center;
+  column-gap: 14px;
+}
+.vknob {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+  border-radius: 50%;
+}
+.vknob:active { cursor: grabbing; }
+.vknob:focus-visible { box-shadow: 0 0 0 2px var(--vfd); }
+.vk-ring { position: absolute; inset: 0; }
+.vk-ring line { stroke: #3a3c40; stroke-width: 2.4; stroke-linecap: round; }
+.vk-ring line.on { stroke: #ff8a2a; filter: drop-shadow(0 0 2px rgba(255, 138, 42, 0.9)); }
+.vk-body {
+  position: absolute;
+  inset: 15px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #888, #eee, #777, #ddd, #666, #eee, #888);
+  box-shadow: 0 0 0 4px #1b1c1e, 0 5px 10px #000;
+}
+.vk-body::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 35%, #d7dadd, #9a9ea3 60%, #7c8085);
+  box-shadow: inset 0 1px 1px #fff, inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+}
+.vk-mark { position: absolute; inset: 0; pointer-events: none; }
+.vk-mark::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 4px;
+  height: 18px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #ff8a2a;
+  box-shadow: 0 0 6px #ff8a2a;
+}
+.vk-cap { position: absolute; top: -13px; left: 0; width: 104px; text-align: center; font: 500 8px var(--f-label); letter-spacing: 3px; color: #8d949b; }
+.vk-min,
+.vk-max { position: absolute; bottom: -4px; font: 500 7px var(--f-label); letter-spacing: 1px; color: #8d949b; }
+.vk-min { left: 6px; }
+.vk-max { left: 80px; }
+.vk-vfd {
+  min-width: 64px;
+  padding: 6px 10px;
+  background: var(--vfd-bg);
+  border: 2px solid #000;
+  border-radius: 3px;
+  box-shadow: inset 0 0 14px #000;
+  font-family: var(--f-vfd);
+  color: var(--vfd);
+  text-shadow: 0 0 6px var(--vfd-glow);
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+}
+.vk-vfd b { font-weight: 400; font-size: 26px; line-height: 1; }
+.vk-vfd small { font-size: 11px; opacity: 0.8; }
+.vk-vfd.mute { color: #ff8a2a; text-shadow: 0 0 6px rgba(255, 138, 42, 0.7); }
+.vk-vfd.mute b { font-size: 18px; }
+
+/* ==== Hi-Fi Raf · B5 şarkı bilgi LCD'si (VU ibrelerinin yerine) ==== */
+.info-lcd {
+  height: 92px;
+  padding: 7px 12px;
+  border: 3px solid #111;
+  border-radius: 4px;
+  background: linear-gradient(#a9c25c, #8fae3e);
+  color: #1d2a0a;
+  font-family: "Share Tech Mono", monospace;
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+.il-row { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.12); white-space: nowrap; }
+.il-scroll { overflow: hidden; white-space: nowrap; font-size: 19px; border-top: 1px solid #1d2a0a55; border-bottom: 1px solid #1d2a0a55; padding: 2px 0; }
+.il-scroll span { display: inline-block; padding-left: 100%; animation: il-scroll 22s linear infinite; }
+@keyframes il-scroll { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .il-scroll span { animation: none; padding-left: 0; } }
+@media (max-height: 760px) {
+  .app.rack { grid-template-rows: 52px 120px minmax(0, 1fr) 124px; }
+  .info-lcd { height: 76px; }
+  .il-scroll { font-size: 16px; }
+}
