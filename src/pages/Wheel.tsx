@@ -814,9 +814,15 @@ export function WheelView() {
     };
   }, []);
 
-  // Seçili satır görünür kalsın
+  // Seçili satır görünür kalsın (çark ve klavyeyle seçince). Fareyle üstüne gelince kaydırma:
+  // kenardaki yarım satıra gelince liste kayıp yeni satır imlecin altına giriyor, durmadan kayıyordu.
   const listRef = useRef<HTMLDivElement>(null);
+  const hoverSel = useRef(false);
   useEffect(() => {
+    if (hoverSel.current) {
+      hoverSel.current = false;
+      return;
+    }
     listRef.current?.querySelector<HTMLElement>(".wl-row.on")?.scrollIntoView({ block: "nearest" });
   }, [cur, rows.length, title]);
 
@@ -949,7 +955,11 @@ export function WheelView() {
                         setSelAt(i);
                         rowMenu(e, r);
                       }}
-                      onMouseEnter={() => setSelAt(i)}
+                      onMouseEnter={() => {
+                        if (i === cur) return;
+                        hoverSel.current = true;
+                        setSelAt(i);
+                      }}
                     >
                       {r.cover !== undefined || r.sub ? <Cover src={r.cover} size={26} label={r.label} /> : null}
                       <span class="tt">
