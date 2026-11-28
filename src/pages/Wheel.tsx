@@ -936,7 +936,7 @@ export function WheelView() {
               {special && screen.kind === "now" ? (
                 <NowVariant v={NP} onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} onLyrics={() => push({ kind: "lyrics" })} />
               ) : special ? (
-                <LyricsScreen />
+                <LyricsScreen onCover={() => (stack[stack.length - 2]?.kind === "now" ? back() : push({ kind: "now" }))} />
               ) : (
                 <div class="wl" ref={listRef}>
                   {loading && !rows.length ? <div class="wl-note">Yükleniyor…</div> : null}
@@ -1082,7 +1082,19 @@ export function WheelView() {
   );
 }
 
-function LyricsScreen() {
+function LyricsScreen({ onCover }: { onCover: () => void }) {
+  return (
+    <div class="wly-wrap">
+      <LyricsBody />
+      <button class="wly-back" onClick={onCover} title="Şimdi çalıyor ekranına (kapağa) dön">
+        <Icon name="back" size={11} />
+        <span>Kapak</span>
+      </button>
+    </div>
+  );
+}
+
+function LyricsBody() {
   const now = useNow();
   const [lyr, setLyr] = useState<Lyrics | null | undefined>(undefined);
   const [idx, setIdx] = useState(-1);

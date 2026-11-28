@@ -132,6 +132,13 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
           <small>{rep === "off" ? "Kapalı" : rep === "context" ? "Liste" : "Şarkı"}</small>
         </span>
       </button>
+      <button class="wv-mode" onClick={onLyrics} title="Şarkı sözlerini aç">
+        <Icon name="lyrics" size={14} />
+        <span class="wv-mode-t">
+          <b>Sözler</b>
+          <small>Aç</small>
+        </span>
+      </button>
     </div>
   );
   const at = (e: PointerEvent) => {
