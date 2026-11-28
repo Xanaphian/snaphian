@@ -28,6 +28,10 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       return null;
     case "cable_route":
       return { app_output: true, listen: true, errors: [] };
+    case "cable_check":
+      return { cable: true, apo_on_cable: false, on_cable: false };
+    case "audio_restart":
+      return null;
     case "soloist_status":
       return {
         supported: true,

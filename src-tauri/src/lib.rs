@@ -78,6 +78,17 @@ async fn cable_route(s: S<'_>, on: bool) -> Result<apo::RouteResult, String> {
 }
 
 #[tauri::command]
+async fn cable_check(s: S<'_>) -> Result<apo::CableCheck, String> {
+    let pid = s.soloist.pid();
+    tokio::task::spawn_blocking(move || apo::cable_check(pid)).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn audio_restart() -> Result<(), String> {
+    tokio::task::spawn_blocking(apo::restart_audio).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn apo_take_pending() -> bool {
     apo::take_pending_install()
 }
@@ -483,6 +494,8 @@ pub fn run() {
             apo_install,
             apo_take_pending,
             cable_route,
+            cable_check,
+            audio_restart,
             cable_install,
             apo_open_configurator,
             open_windows_panel,

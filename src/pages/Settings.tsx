@@ -17,7 +17,7 @@ import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
-import { apo, installApo, openConfigurator, openWindowsPanel, refreshApo, setApoCable, setApoEq, setupMusicOnly } from "../lib/apo";
+import { type CableCheck, apo, checkCable, installApo, musicOnlyBroken, openWindowsPanel, refreshApo, setApoCable, setApoEq, setupMusicOnly } from "../lib/apo";
 import type { FxMode } from "../lib/settings";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
@@ -171,6 +171,12 @@ function SpotifyEq() {
   );
 }
 
+function checkText(c: CableCheck | null) {
+  if (!c) return "Efekt duyulmuyorsa bas: her adımı Windows'tan okuyup eksik olanı düzeltir.";
+  const mark = (ok: boolean | null) => (ok === null ? "…" : ok ? "✓" : "✗");
+  return `Sanal kablo ${mark(c.cable)} · APO kabloda ${mark(c.apo_on_cable)} · Şarkı kablodan ${c.on_cable === null ? "(bir şarkı çal)" : mark(c.on_cable)}`;
+}
+
 /** Discord'u temiz tut: Spotify sanal kabloya (VB-CABLE) gider, efekt yalnız orada çalışır. */
 function CableWizard() {
   const a = useStore(apo, (x) => x);
@@ -215,10 +221,10 @@ function CableWizard() {
           </button>
         </SetRow>
       ) : null}
-      {st.cable && st.installed ? (
-        <SetRow title="APO'yu kabloya bağla" hint={'Efekt duyulmuyorsa: açılan pencerede "CABLE Input"u işaretle, Tamam de, bilgisayarı yeniden başlat.'}>
-          <button class="btn" onClick={() => openConfigurator().catch(err)}>
-            Aç
+      {ready ? (
+        <SetRow title="Kontrol et ve düzelt" hint={checkText(a.check)}>
+          <button class="btn" disabled={a.wizBusy} onClick={() => (musicOnlyBroken(a.check) ? setupMusicOnly() : checkCable())}>
+            {musicOnlyBroken(a.check) ? "Düzelt" : "Kontrol et"}
           </button>
         </SetRow>
       ) : null}
