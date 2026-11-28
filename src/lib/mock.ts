@@ -118,7 +118,7 @@ export async function mockApi(path: string, opts: any): Promise<unknown> {
     if (/[?&]many\b/.test(location.search)) {
       const off = Number(opts?.query?.offset ?? 0);
       const items = Array.from({ length: Math.max(0, Math.min(50, 230 - off)) }, (_, k) => ({ track: tracks[(off + k) % tracks.length], added_at: "2026-11-20T10:00:00Z" }));
-      return { ...pageOf(items), total: 230, offset: off };
+      return { ...pageOf(items), total: 230, offset: off, next: off + 50 < 230 ? `https://api.spotify.com/v1/me/tracks?offset=${off + 50}&limit=50` : null };
     }
     return { ...pageOf(tracks.map((t) => ({ track: t, added_at: "2026-11-20T10:00:00Z" }))), total: 20 };
   }
