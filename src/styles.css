@@ -10023,3 +10023,17 @@ html.wheel-mode .ctx-menu {
   bottom: calc(100vh - var(--wd-y, 200px) + 16px);
   border-radius: 16px;
 }
+
+/* Kapalı tutamak yazısı: daha büyük, daha kalın, okunur yazı tipi ve zeminine göre gölge */
+:root .wheel-app .ws-d-name {
+  font-family: var(--f-ui, system-ui, sans-serif);
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+}
+:root .wheel-app.skinned .ws-d-name,
+:root .wheel-app.skinned .ws29:hover .ws-d-name {
+  color: var(--sk-hink);
+  text-shadow: 0 1px 1px var(--sk-hink-sh);
+}
+:root .wheel-app .ws29:hover .ws-d-name { color: var(--ink-hi, var(--ink)); }
