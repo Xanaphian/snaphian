@@ -155,8 +155,12 @@ export function SoloistStep({ status, onChange }: { status: SoloistStatus | null
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let un: (() => void) | undefined;
-    listen<{ received: number; total: number | null }>("soloist-download", setProgress).then((u) => (un = u));
-    return () => un?.();
+    let dead = false;
+    listen<{ received: number; total: number | null }>("soloist-download", setProgress).then((u) => (dead ? u() : (un = u)));
+    return () => {
+      dead = true;
+      un?.();
+    };
   }, []);
   const install = async () => {
     setBusy("install");

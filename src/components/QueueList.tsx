@@ -60,6 +60,17 @@ export function QueueList({
   const hold = useRef<{ timer: number; x: number; y: number; i: number; id: number } | null>(null);
   const dragRef = useRef(drag);
   dragRef.current = drag;
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
+
+  // Sürüklerken sıra değişirse (şarkı bitti, yeni şarkı eklendi) satır numaraları kayar:
+  // yanlış şarkıyı taşımamak için sürüklemeyi bırak.
+  const sig = items.map((x) => x.key).join("|");
+  useEffect(() => {
+    if (!dragRef.current) return;
+    setDrag(null);
+    document.body.classList.remove("q-dragging");
+  }, [sig]);
 
   const targetAt = (y: number) => {
     const rows = [...(box.current?.querySelectorAll<HTMLElement>(":scope > .q-row") ?? [])];
@@ -95,19 +106,22 @@ export function QueueList({
         else if (e.clientY > r.bottom - 40) sc.scrollTop += 12;
       }
     };
-    const up = () => {
+    const end = (commit: boolean) => {
       const d = dragRef.current;
       setDrag(null);
       document.body.classList.remove("q-dragging");
-      if (d && d.from !== d.to) onMove?.(d.from, d.to);
+      if (commit && d && d.from !== d.to) onMoveRef.current?.(d.from, d.to);
     };
+    const up = () => end(true);
+    const cancel = () => end(false);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up, { once: true });
-    window.addEventListener("pointercancel", up, { once: true });
+    window.addEventListener("pointercancel", cancel, { once: true });
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("pointercancel", cancel);
+      document.body.classList.remove("q-dragging");
     };
   }, [!!drag]);
 

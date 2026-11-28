@@ -206,9 +206,25 @@ impl Auth {
             .ok_or("client_id_missing")?;
 
         self.cancel_login();
-        let listener = TcpListener::bind(("127.0.0.1", REDIRECT_PORT))
-            .await
-            .map_err(|e| format!("port_busy: {e}"))?;
+        // Az önce iptal edilen giriş denemesi portu hemen bırakmayabilir: kısa süre yeniden dene
+        // ("Giriş yap"a art arda basınca "port dolu" hatası çıkmasın).
+        let mut bound = None;
+        let mut bind_err = String::new();
+        for attempt in 0..10 {
+            match TcpListener::bind(("127.0.0.1", REDIRECT_PORT)).await {
+                Ok(l) => {
+                    bound = Some(l);
+                    break;
+                }
+                Err(e) => {
+                    bind_err = e.to_string();
+                    if attempt < 9 {
+                        tokio::time::sleep(Duration::from_millis(150)).await;
+                    }
+                }
+            }
+        }
+        let listener = bound.ok_or_else(|| format!("port_busy: {bind_err}"))?;
 
         let verifier = random_string(96);
         let state = random_string(24);

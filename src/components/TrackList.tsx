@@ -38,7 +38,8 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
 
   useEffect(() => {
     setSelected(new Set());
-    setLimit(PAGE);
+    // Açılmış satır sayısını koru: taşıma/kaldırma sonrası uzun liste 150 satıra çöküp kaydırma başa atlamasın.
+    setLimit((l) => Math.max(PAGE, Math.min(l, Math.ceil(tracks.length / PAGE) * PAGE)));
   }, [tracks]);
 
   const visible = useMemo(() => tracks.slice(0, limit), [tracks, limit]);
@@ -124,7 +125,9 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
       const n = Math.max(0, Math.min(tracks.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1)));
       setSelected(new Set([n]));
       setAnchor(n);
-      document.querySelector(`[data-row="${n}"]`)?.scrollIntoView({ block: "nearest" });
+      if (n >= limit) setLimit(n + PAGE);
+      // sayfada birden çok liste olabilir: yalnız bu listenin satırına kaydır
+      (e.currentTarget as HTMLElement).querySelector(`[data-row="${n}"]`)?.scrollIntoView({ block: "nearest" });
     } else if (e.key === "a" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       setSelected(new Set(tracks.map((_, i) => i)));
@@ -218,7 +221,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
                   <a
                     onClick={(e) => {
                       e.stopPropagation();
-                      go({ page: "album", id: t.album!.id });
+                      if (t.album!.id) go({ page: "album", id: t.album!.id });
                     }}
                   >
                     {t.album.name}

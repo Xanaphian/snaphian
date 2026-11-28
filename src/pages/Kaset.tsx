@@ -9,6 +9,7 @@ import {
   importUrl,
   kaset,
   playKaset,
+  pruneMissing,
   removeTracks,
   saveTapes,
   type KasetTrack,
@@ -18,8 +19,8 @@ import { Cover, Empty } from "../components/common";
 import { BigCassette } from "../components/Hifi";
 import { Icon } from "../components/Icon";
 import { fmtTime, fmtTotal, plural } from "../lib/format";
-import { invoke, isTauri, listen } from "../lib/tauri";
-import { askText, openMenu, toast, toastError } from "../lib/ui";
+import { isTauri, listen } from "../lib/tauri";
+import { askConfirm, askText, openMenu, toast, toastError } from "../lib/ui";
 import { player } from "../lib/player";
 
 const URL_ERRORS: Record<string, string> = {
@@ -49,8 +50,12 @@ function LinkImport({ tape }: { tape: Tape | null }) {
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let un: (() => void) | undefined;
-    listen<{ received: number; total: number | null }>("kaset-download", (p) => setPct(p.total ? Math.round((p.received / p.total) * 100) : null)).then((u) => (un = u));
-    return () => un?.();
+    let dead = false;
+    listen<{ received: number; total: number | null }>("kaset-download", (p) => setPct(p.total ? Math.round((p.received / p.total) * 100) : null)).then((u) => (dead ? u() : (un = u)));
+    return () => {
+      dead = true;
+      un?.();
+    };
   }, []);
   const go = async (e: Event) => {
     e.preventDefault();
@@ -195,6 +200,7 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
   useEffect(() => {
     if (!isTauri) return;
     let un: (() => void) | undefined;
+    let dead = false;
     import("@tauri-apps/api/webview").then(({ getCurrentWebview }) =>
       getCurrentWebview()
         .onDragDropEvent((ev) => {
@@ -206,9 +212,13 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
             doImport(p.paths ?? []);
           }
         })
-        .then((u) => (un = u)),
+        .then((u) => (dead ? u() : (un = u))),
     );
-    return () => un?.();
+    // Dinleyici hazır olmadan sayfadan çıkıldıysa geldiği anda kapat (yoksa bırakılan dosya iki kez eklenir).
+    return () => {
+      dead = true;
+      un?.();
+    };
   }, []);
 
   const tape = s.lib.tapes.find((t) => t.id === tab) ?? null;
@@ -257,7 +267,13 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
       { label: "", sep: true },
       ...(ids.length === 1 ? [{ label: "DÜZENLE", run: () => setEditing(t) }] : []),
       ...(tape ? [{ label: "BU KASETTEN ÇIKAR", run: () => removeFromTape(ids) }] : []),
-      { label: ids.length > 1 ? `${ids.length} ŞARKIYI KİTAPLIKTAN KALDIR` : "KİTAPLIKTAN KALDIR", danger: true, run: () => removeTracks(ids).then(() => setSel(new Set())) },
+      { label: ids.length > 1 ? `${ids.length} ŞARKIYI KİTAPLIKTAN KALDIR` : "KİTAPLIKTAN KALDIR", danger: true, run: async () => {
+          // Geri alınamaz: yanlışlıkla tıklanınca kasetlerdeki yerleri de gider.
+          if (!(await askConfirm(ids.length > 1 ? `${ids.length} ŞARKI KİTAPLIKTAN KALDIRILSIN MI? (DOSYALAR SİLİNMEZ)` : `"${t.title.toLocaleUpperCase("tr-TR")}" KİTAPLIKTAN KALDIRILSIN MI? (DOSYA SİLİNMEZ)`, "KALDIR", true))) return;
+          await removeTracks(ids);
+          setSel(new Set());
+        },
+      },
     ]);
   };
 
@@ -307,9 +323,12 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
                   {
                     label: "BULUNAMAYAN DOSYALARI TEMİZLE",
                     run: async () => {
-                      const r = await invoke<{ library: any; removed: number }>("kaset_prune");
-                      kaset.set({ library: r.library });
-                      toast(r.removed ? `${r.removed} KAYIP DOSYA ÇIKARILDI` : "HER ŞEY YERİNDE", "ok");
+                      try {
+                        const removed = await pruneMissing();
+                        toast(removed ? `${removed} KAYIP DOSYA ÇIKARILDI` : "HER ŞEY YERİNDE", "ok");
+                      } catch (e) {
+                        toastError(e);
+                      }
                     },
                   },
                   ...(tape
@@ -321,7 +340,12 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
                             if (name) saveTapes(s.lib.tapes.map((tp) => (tp.id === tape.id ? { ...tp, name } : tp)));
                           },
                         },
-                        { label: "KASETİ SİL (ŞARKILAR KALIR)", danger: true, run: () => saveTapes(s.lib.tapes.filter((tp) => tp.id !== tape.id)).then(() => setTab("all")) },
+                        { label: "KASETİ SİL (ŞARKILAR KALIR)", danger: true, run: async () => {
+                            if (!(await askConfirm(`"${tape.name.toLocaleUpperCase("tr-TR")}" KASETİ SİLİNSİN Mİ? (ŞARKILAR KİTAPLIKTA KALIR)`, "SİL", true))) return;
+                            await saveTapes(s.lib.tapes.filter((tp) => tp.id !== tape.id));
+                            setTab("all");
+                          },
+                        },
                       ]
                     : []),
                 ])

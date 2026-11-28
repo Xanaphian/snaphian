@@ -1,5 +1,5 @@
 // Bağlam menüsü, bildirimler, diyaloglar ve komut paleti.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { sentence } from "../lib/format";
 import { closeMenu, go, toast, toastError, ui, type Route } from "../lib/ui";
@@ -19,7 +19,8 @@ function menuLabel(l: string): string {
 export function ContextMenu() {
   const menu = useStore(ui, (s) => s.menu);
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
+  // Konum, ait olduğu menüyle birlikte tutulur: yeni menü bir an eskisinin yerinde görünmesin.
+  const [pos, setPos] = useState<{ of: unknown; x: number; y: number } | null>(null);
   useEffect(() => {
     if (!menu) return;
     const close = () => closeMenu();
@@ -35,14 +36,16 @@ export function ContextMenu() {
       window.removeEventListener("resize", close);
     };
   }, [menu]);
-  useEffect(() => {
+  // Ekrana sığdırma çizimden önce yapılır (kenardaki menü titremesin).
+  useLayoutEffect(() => {
     if (!menu || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
-    setPos({ x: Math.min(menu.x, window.innerWidth - r.width - 8), y: Math.min(menu.y, window.innerHeight - r.height - 8) });
+    setPos({ of: menu, x: Math.min(menu.x, window.innerWidth - r.width - 8), y: Math.min(menu.y, window.innerHeight - r.height - 8) });
   }, [menu]);
   if (!menu) return null;
+  const at = pos && pos.of === menu ? pos : menu;
   return (
-    <div class="ctx-menu panel" ref={ref} style={`left:${Math.max(4, pos.x || menu.x)}px;top:${Math.max(4, pos.y || menu.y)}px`} onPointerDown={(e) => e.stopPropagation()}>
+    <div class="ctx-menu panel" ref={ref} style={`left:${Math.max(4, at.x)}px;top:${Math.max(4, at.y)}px`} onPointerDown={(e) => e.stopPropagation()}>
       {menu.items.map((it, i) =>
         it.sep ? (
           <div class="ctx-sep" key={i} />
@@ -122,6 +125,7 @@ function AddToPlaylist({ uris }: { uris: string[] }) {
     try {
       await sp.addToPlaylist(id, uris);
       clearApiCache(`/playlists/${id}`);
+      loadLibrary(true); // kitaplıktaki şarkı sayısı ve kapak tazelensin
       toast(`${uris.length > 1 ? uris.length + " ŞARKI " : ""}"${name.toLocaleUpperCase("tr-TR")}" LİSTESİNE EKLENDİ`, "ok");
       close();
     } catch (e) {
@@ -320,6 +324,8 @@ export function CommandPalette() {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const inp = useRef<HTMLInputElement>(null);
+  const listEl = useRef<HTMLDivElement>(null);
+  const keyAt = useRef(0);
   useEffect(() => {
     if (!open) return;
     setQ("");
@@ -373,6 +379,12 @@ export function CommandPalette() {
     ui.set({ palette: false });
     c.run();
   };
+  // Ok tuşlarıyla gezerken seçili satır görünür kalsın (liste kayınca farenin altındaki satır seçimi çalmasın).
+  const keyNav = (i: number) => {
+    keyAt.current = Date.now();
+    setSel(i);
+    listEl.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
+  };
   return (
     <div class="modal-back top" onPointerDown={() => ui.set({ palette: false })}>
       <div class="palette panel" onPointerDown={(e) => e.stopPropagation()}>
@@ -380,7 +392,7 @@ export function CommandPalette() {
           class="input big"
           ref={inp}
           autoFocus
-          placeholder="Sayfa, liste, tema ya da komut…"
+          placeholder="Sayfa, liste ya da komut…"
           value={q}
           onInput={(e) => {
             setQ((e.target as HTMLInputElement).value);
@@ -389,16 +401,16 @@ export function CommandPalette() {
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault();
-              setSel((s) => Math.min(list.length - 1, s + 1));
+              keyNav(Math.min(list.length - 1, sel + 1));
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
-              setSel((s) => Math.max(0, s - 1));
+              keyNav(Math.max(0, sel - 1));
             } else if (e.key === "Enter") run(list[sel]);
           }}
         />
-        <div class="pal-list">
+        <div class="pal-list" ref={listEl}>
           {list.map((c, i) => (
-            <button key={c.label + i} class={`pal-row ${i === sel ? "sel" : ""}`} onMouseEnter={() => setSel(i)} onClick={() => run(c)}>
+            <button key={c.label + i} data-i={i} class={`pal-row ${i === sel ? "sel" : ""}`} onMouseEnter={() => Date.now() - keyAt.current > 250 && setSel(i)} onClick={() => run(c)}>
               <span>{c.label}</span>
               <span class="dim">{c.hint}</span>
             </button>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { bestImage } from "../lib/spotify";
 import type { Playlist, Track } from "../lib/types";
-import { Cover, ErrorBox } from "../components/common";
+import { Cover, ErrorBox, Marquee } from "../components/common";
 import { Icon } from "../components/Icon";
 import { go } from "../lib/ui";
 import { playSpotify } from "../lib/player";
@@ -156,11 +156,9 @@ export function HomeRack() {
     <div class="page home rk">
       <div class="rk-top">
         <div class="rk-lcd">
-          <div class="rk-greet">
-            {greeting()}
-            {name ? `, ${up(name)}` : ""}
-          </div>
-          <div class="rk-stat">{todayStats(data, data?.topArtists[0]?.name)}</div>
+          {/* dar pencerede ad ve özet "…" ile kesilmesin: sığmayınca ekranda kayar */}
+          <Marquee class="rk-greet" text={`${greeting()}${name ? `, ${up(name)}` : ""}`} />
+          <Marquee class="rk-stat" text={todayStats(data, data?.topArtists[0]?.name)} />
         </div>
         <div class="rk-rot" role="radiogroup" aria-label="Kaynak">
           <button class="rk-knob" title="Kaynağı değiştir" onClick={cycle} style={{ "--a": `${ANGLE[src]}deg` } as any} />
@@ -179,7 +177,7 @@ export function HomeRack() {
         <div class="quick-grid rk-pins">
           {pinned.map((p) => (
             <button key={p.id} class="quick" onClick={() => go({ page: "playlist", id: p.id })}>
-              <img src={bestImage(p.images, 64)} alt="" />
+              <Cover src={bestImage(p.images, 64)} size={52} label={p.name} />
               <span>{p.name}</span>
               <span
                 class="quick-play"

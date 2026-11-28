@@ -51,6 +51,18 @@ export function clearApiCache(prefix?: string) {
   else for (const k of cache.keys()) if (k.includes(prefix)) cache.delete(k);
 }
 
+/** Önbellek sınırsız büyümesin (yazdıkça arama her harfte yeni kayıt açar). */
+const CACHE_MAX = 300;
+function pruneCache() {
+  if (cache.size <= CACHE_MAX) return;
+  const now = Date.now();
+  for (const [k, v] of cache) if (now - v.at >= CACHE_MS) cache.delete(k);
+  for (const k of cache.keys()) {
+    if (cache.size <= CACHE_MAX) break;
+    cache.delete(k);
+  }
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
@@ -107,10 +119,15 @@ export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
       } catch {}
       throw new SpotifyError(res.status, String(msg).slice(0, 200), trMessage(res.status, String(msg)));
     }
-    if (method !== "GET") clearApiCache();
+    // Çalma komutları (çal, aktar, sıraya ekle) kitaplığı değiştirmez: yalnız oynatıcı kayıtlarını at.
+    if (method !== "GET") clearApiCache(path.startsWith("/me/player") ? "/me/player" : undefined);
     const text = await res.text();
     const data = text ? JSON.parse(text) : null;
-    if (useCache) cache.set(url, { at: Date.now(), data });
+    if (useCache) {
+      cache.delete(url); // yeniden eklenince sıranın sonuna geçsin
+      cache.set(url, { at: Date.now(), data });
+      pruneCache();
+    }
     return data as T;
   }
   throw new SpotifyError(0, "retry", "SPOTIFY'A ULAŞILAMADI");

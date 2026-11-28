@@ -80,7 +80,22 @@ export async function importUrl(url: string) {
 export async function removeTracks(ids: string[]) {
   if (kaset.get().current && ids.includes(kaset.get().current!.id)) stopKaset();
   const lib = await invoke<KasetLibrary>("kaset_remove", { ids });
-  kaset.set((s) => ({ library: lib, queue: s.queue.filter((q) => !ids.includes(q)) }));
+  kaset.set((s) => {
+    // Çalan şarkının önünden silinenler kadar sıra numarası da geri kayar (yoksa sonraki/önceki yanlış şarkıya gider).
+    const gone = s.index > 0 ? s.queue.slice(0, s.index).filter((q) => ids.includes(q)).length : 0;
+    return { library: lib, queue: s.queue.filter((q) => !ids.includes(q)), index: s.index - gone };
+  });
+}
+
+/** Diskte artık bulunmayan dosyaları kitaplıktan ve sıradan çıkar; kaç dosya çıktığını döndürür. */
+export async function pruneMissing(): Promise<number> {
+  const r = await invoke<{ library: KasetLibrary; removed: number }>("kaset_prune");
+  kaset.set((s) => {
+    const known = new Set(r.library.tracks.map((t) => t.id));
+    const gone = s.index > 0 ? s.queue.slice(0, s.index).filter((q) => !known.has(q)).length : 0;
+    return { library: r.library, queue: s.queue.filter((q) => known.has(q)), index: s.index - gone };
+  });
+  return r.removed;
 }
 
 export async function editTrack(id: string, title: string, artist: string, album: string) {
@@ -101,6 +116,10 @@ let fxNode: AudioWorkletNode | null = null;
 let analyser: AnalyserNode | null = null;
 let graphReady: Promise<void> | null = null;
 let onStartHook: (() => void) | null = null;
+/** Art arda açılamayan dosya sayısı. */
+let failStreak = 0;
+/** Her yüklemede artar: hızlı geçişte eski "çal" isteğinin sonucu yok sayılır. */
+let loadSeq = 0;
 
 /** Kaset çalmaya başlayınca Spotify'ı durdurmak için. */
 export function setKasetStartHook(fn: () => void) {
@@ -126,13 +145,18 @@ function el(): HTMLAudioElement {
     scheduleSleep(true);
   });
   audio.addEventListener("ended", () => onEnded());
+  audio.addEventListener("playing", () => (failStreak = 0));
   audio.addEventListener("error", () => {
     const cur = kaset.get().current;
-    kaset.set({ playing: false, error: `ÇALINAMADI: ${cur?.title ?? ""}` });
-    logLine(`kaset error ${audio?.error?.code} ${cur?.path}`);
-    // Bozuk dosyada takılma: birkaç saniye sonra sıradakine geç.
+    if (!cur) return; // durdurulurken kaynak boşaltıldı
+    kaset.set({ playing: false, error: `ÇALINAMADI: ${cur.title}` });
+    logLine(`kaset error ${audio?.error?.code} ${cur.path}`);
+    failStreak++;
+    // Bozuk dosyada takılma: birkaç saniye sonra sıradakine geç. Art arda hepsi açılmıyorsa
+    // (ör. disk takılı değil) sırayı sonsuza kadar dolaşma.
+    if (failStreak >= Math.min(5, kaset.get().queue.length)) return;
     window.setTimeout(() => {
-      if (kaset.get().current?.id === cur?.id && !kaset.get().playing) nextKaset(true);
+      if (kaset.get().current?.id === cur.id && !kaset.get().playing) nextKaset(true);
     }, 2500);
   });
   audio.volume = settings.get().volume / 100;
@@ -245,6 +269,7 @@ async function loadAndPlay(index: number) {
   }
   onStartHook?.();
   const a = el();
+  const seq = ++loadSeq;
   kaset.set({ index, current: t, positionMs: 0, durationMs: t.duration_ms, error: null });
   a.src = isTauri ? fileSrc(t.path) : "";
   if (!isTauri) {
@@ -256,6 +281,8 @@ async function loadAndPlay(index: number) {
     if (ctx?.state === "suspended") await ctx.resume();
     await a.play();
   } catch (e) {
+    // Hızlı ileri/geri: önceki istek yarıda kesilir, bu bir hata değil. Dosya hatasını "error" olayı bildirir.
+    if (seq !== loadSeq || (e as { name?: string })?.name === "AbortError" || a.error) return;
     kaset.set({ playing: false, error: String(e) });
   }
 }
@@ -267,7 +294,11 @@ export function playKaset(ids: string[], startId?: string, tapeId: string | null
   let start = startId ? Math.max(0, queue.indexOf(startId)) : 0;
   if (settings.get().kasetShuffle) {
     const first = queue[start];
-    const rest = queue.filter((_, i) => i !== start).sort(() => Math.random() - 0.5);
+    const rest = queue.filter((_, i) => i !== start);
+    for (let i = rest.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [rest[i], rest[j]] = [rest[j], rest[i]];
+    }
     queue = [first, ...rest];
     start = 0;
   }

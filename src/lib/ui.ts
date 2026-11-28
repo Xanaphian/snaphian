@@ -70,7 +70,12 @@ export function go(route: Route) {
   const cur = ui.get().route;
   if (routeKey(cur) === routeKey(route)) return;
   rememberScroll();
-  ui.set((s) => ({ route, back: [...s.back.slice(-50), cur], forward: [] }));
+  ui.set((s) => {
+    // Yeni açılan sayfa baştan başlar; kaydırma yalnız geri/ileri gidince geri yüklenir.
+    const scrollMemory = { ...s.scrollMemory };
+    delete scrollMemory[routeKey(route)];
+    return { route, back: [...s.back.slice(-50), cur], forward: [], scrollMemory };
+  });
   if (persistable(route)) setSetting("lastRoute", routeKey(route));
 }
 
@@ -84,6 +89,7 @@ export function goBack() {
   if (!prev) return;
   rememberScroll();
   ui.set({ route: prev, back: s.back.slice(0, -1), forward: [s.route, ...s.forward] });
+  if (persistable(prev)) setSetting("lastRoute", routeKey(prev));
 }
 
 export function goForward() {
@@ -92,6 +98,7 @@ export function goForward() {
   if (!next) return;
   rememberScroll();
   ui.set({ route: next, forward: s.forward.slice(1), back: [...s.back, s.route] });
+  if (persistable(next)) setSetting("lastRoute", routeKey(next));
 }
 
 function rememberScroll() {

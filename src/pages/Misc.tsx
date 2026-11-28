@@ -14,11 +14,19 @@ import { QueueList, type QItem } from "../components/QueueList";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { sentence } from "../lib/format";
 import { history } from "../lib/history";
+import { useFilled } from "../lib/fillMeta";
 import { Icon } from "../components/Icon";
 
 // ---------------- Kitaplık ----------------
 
 type LibTab = "playlists" | "albums" | "artists" | "shows";
+
+/** Beğenilen Şarkılar kartının kapağı (diğer yerlerdeki mor kalple aynı; boş çizgili kutu yerine). */
+const LIKED_COVER =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#4b2bb3'/><stop offset='1' stop-color='#a78bfa'/></linearGradient></defs><rect width='300' height='300' fill='url(#g)'/><path fill='#fff' d='M150 208l-8-7c-30-27-50-45-50-67 0-18 14-32 32-32 10 0 20 5 26 12 6-7 16-12 26-12 18 0 32 14 32 32 0 22-20 40-50 67l-8 7z'/></svg>",
+  );
 
 export function LibraryPage({ tab: initial }: { tab?: string }) {
   const [tab, setTab] = useState<LibTab>((initial as LibTab) || "playlists");
@@ -74,7 +82,7 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
             </button>
           </div>
           <div class="grid wrap">
-            <Card img={undefined} title="Beğenilen Şarkılar" sub="Çalma listesi" onOpen={() => go({ page: "liked" })} />
+            {match("Beğenilen Şarkılar") ? <Card img={LIKED_COVER} title="Beğenilen Şarkılar" sub="Çalma listesi" onOpen={() => go({ page: "liked" })} /> : null}
             {order(pls.playlists.filter((p) => match(p.name))).map((p) => (
               <Card
                 key={p.id}
@@ -151,6 +159,8 @@ export function QueuePage() {
   const now = useNow();
   const s = useStore(soloist, (x) => ({ upcoming: x.upcoming, previous: x.previous, connected: x.connected, ctx: x.contextName }));
   const k = useStore(kaset, (x) => ({ queue: x.queue, index: x.index, lib: x.library }));
+  // Sıra bazen yalnız şarkı adresiyle gelir: boş satır görünmesin, adı ve kapağı tamamla.
+  const upcoming = useFilled(s.upcoming, 60);
   useEffect(() => {
     send("get_queue", { limit: 0 });
   }, []);
@@ -220,7 +230,7 @@ export function QueuePage() {
       ) : null}
       <h2 class="sub-title">SIRADAKİLER</h2>
       {s.upcoming.length ? (
-        <QueueList items={s.upcoming.map((q, i) => toItem(q, i))} onMove={move} onPlay={(i) => playFromUpcoming(i)} />
+        <QueueList items={upcoming.map((q, i) => toItem(q, i))} onMove={move} onPlay={(i) => playFromUpcoming(i)} />
       ) : (
         <div class="dim pad">SIRADA ŞARKI YOK</div>
       )}

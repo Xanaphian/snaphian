@@ -108,7 +108,8 @@ function useShortcuts() {
       }
       if (ctrl && !e.shiftKey && (e.key === "j" || e.key === "J")) {
         e.preventDefault();
-        setSetting("wheelMode", !settings.get().wheelMode);
+        // mini oynatıcıda ve kurulumda görünüm değişmez (pencere boyu karışmasın)
+        if (ui.get().view !== "mini" && ui.get().route.page !== "setup") setSetting("wheelMode", !settings.get().wheelMode);
         return;
       }
       if (ctrl && e.shiftKey && (e.key === "m" || e.key === "M")) {
@@ -235,7 +236,32 @@ export function App() {
     const el = document.querySelector(".main-scroll");
     if (!el) return;
     const y = ui.get().scrollMemory[routeKey(route)] ?? 0;
-    requestAnimationFrame(() => (el.scrollTop = y));
+    if (!y) {
+      requestAnimationFrame(() => (el.scrollTop = 0));
+      return;
+    }
+    // Sayfanın içeriği (liste, raflar) sonradan gelir: yeterince uzayana kadar kısa süre yeniden dene.
+    // Kullanıcı bu arada kendisi kaydırırsa bırak.
+    let stop = false;
+    let raf = 0;
+    const t0 = performance.now();
+    const give = () => (stop = true);
+    el.addEventListener("wheel", give, { passive: true });
+    el.addEventListener("pointerdown", give);
+    window.addEventListener("keydown", give);
+    const tick = () => {
+      if (stop) return;
+      el.scrollTop = y;
+      if (Math.abs(el.scrollTop - y) > 2 && performance.now() - t0 < 2500) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      stop = true;
+      cancelAnimationFrame(raf);
+      el.removeEventListener("wheel", give);
+      el.removeEventListener("pointerdown", give);
+      window.removeEventListener("keydown", give);
+    };
   }, [route]);
 
   const theme = themeById(st.theme);

@@ -172,6 +172,7 @@ export function WheelLibrary(a: LibActions) {
     hold.current = { timer, x, y, move };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", cancelHold, { once: true });
+    window.addEventListener("pointercancel", cancelHold, { once: true });
   };
   const cancelHold = () => {
     const h = hold.current;
@@ -179,6 +180,7 @@ export function WheelLibrary(a: LibActions) {
     clearTimeout(h.timer);
     window.removeEventListener("pointermove", h.move);
     window.removeEventListener("pointerup", cancelHold);
+    window.removeEventListener("pointercancel", cancelHold);
     hold.current = null;
   };
 

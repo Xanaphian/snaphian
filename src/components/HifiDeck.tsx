@@ -40,7 +40,7 @@ function SegSeek({ durationMs }: { durationMs: number }) {
         aria-valuemax={durationMs}
         aria-valuenow={shown}
         onPointerDown={(e) => {
-          if (!durationMs) return;
+          if (!durationMs || e.button !== 0) return;
           (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
           setDrag(at(e));
         }}
@@ -52,6 +52,8 @@ function SegSeek({ durationMs }: { durationMs: number }) {
           setPos(v);
           setDrag(null);
         }}
+        onPointerCancel={() => setDrag(null)}
+        onLostPointerCapture={() => setDrag(null)}
       >
         {Array.from({ length: SEGS }, (_, k) => (
           <i key={k} class={k < lit ? "on" : ""} />

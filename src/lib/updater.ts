@@ -47,6 +47,8 @@ export async function installUpdate() {
     console.warn("güncelleme kurulamadı", e);
     updates.set({ phase: "ready" });
     toast("GÜNCELLEME KURULAMADI, TEKRAR DENE", "error");
+    // Kurulum için kapattığımız ses motorunu geri aç; yoksa müzik yeniden başlatana kadar çalmaz.
+    import("./soloist").then((m) => m.ensureSoloist()).catch(() => {});
   }
 }
 

@@ -365,13 +365,19 @@ export function WindowControls() {
   useEffect(() => {
     if (!isTauri) return;
     let un: (() => void) | undefined;
+    let dead = false;
     (async () => {
       const { getCurrentWindow } = await import("@tauri-apps/api/window");
       const w = getCurrentWindow();
       setMax(await w.isMaximized());
-      un = await w.onResized(async () => setMax(await w.isMaximized()));
+      const u = await w.onResized(async () => !dead && setMax(await w.isMaximized()));
+      if (dead) u();
+      else un = u;
     })().catch(() => {});
-    return () => un?.();
+    return () => {
+      dead = true;
+      un?.();
+    };
   }, []);
   if (!isTauri && !location.search.includes("wc")) return null; // ?wc: tarayıcı önizlemesinde de göster
   const act = (fn: "minimize" | "toggleMaximize" | "close") => async () => {
@@ -584,7 +590,7 @@ function SeekBar({ durationMs }: { durationMs: number }) {
         class="seek-bar"
         ref={bar}
         onPointerDown={(e) => {
-          if (!durationMs) return;
+          if (!durationMs || e.button !== 0) return;
           (e.target as HTMLElement).setPointerCapture(e.pointerId);
           setDrag(at(e));
         }}
@@ -595,6 +601,9 @@ function SeekBar({ durationMs }: { durationMs: number }) {
           setPos(at(e));
           setDrag(null);
         }}
+        // sürükleme yarıda kesilirse süre göstergesi donup kalmasın
+        onPointerCancel={() => setDrag(null)}
+        onLostPointerCapture={() => setDrag(null)}
         role="slider"
         aria-valuemin={0}
         aria-valuemax={durationMs}
@@ -638,9 +647,13 @@ function StairVolume({ vol }: { vol: number }) {
         const up = () => {
           el.removeEventListener("pointermove", move);
           el.removeEventListener("pointerup", up);
+          el.removeEventListener("pointercancel", up);
+          el.removeEventListener("lostpointercapture", up);
         };
         el.addEventListener("pointermove", move);
         el.addEventListener("pointerup", up);
+        el.addEventListener("pointercancel", up);
+        el.addEventListener("lostpointercapture", up);
       }}
     >
       {Array.from({ length: N }, (_, i) => (

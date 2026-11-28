@@ -186,6 +186,8 @@ impl Kaset {
             }
         }
         let mut lib = self.lib.lock().unwrap();
+        // Dosyalar okunurken başka bir ekleme aynı şarkıyı yazmış olabilir: iki kez ekleme.
+        added.retain(|t| !lib.tracks.iter().any(|x| x.id == t.id));
         lib.tracks.extend(added.iter().cloned());
         write_json(&self.path, &*lib)?;
         Ok(ImportResult { added, skipped, library: lib.clone() })

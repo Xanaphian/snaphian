@@ -43,11 +43,35 @@ export function cachedTracks(contextUri: string): Learned | null {
   }
 }
 
+/** En çok bu kadar liste saklanır; fazlası (en eski okunanlar) silinir ki depolama dolmasın. */
+const KEEP = 30;
+
+function prune(keep: number) {
+  const all: { k: string; at: number }[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k?.startsWith(KEY)) continue;
+    let at = 0;
+    try {
+      at = Number(JSON.parse(localStorage.getItem(k) ?? "{}")?.at) || 0;
+    } catch {}
+    all.push({ k, at });
+  }
+  all.sort((a, b) => b.at - a.at);
+  for (const x of all.slice(keep)) localStorage.removeItem(x.k);
+}
+
 function save(contextUri: string, l: Learned) {
+  const text = JSON.stringify(l);
   try {
-    localStorage.setItem(KEY + contextUri, JSON.stringify(l));
+    localStorage.setItem(KEY + contextUri, text);
+    prune(KEEP);
   } catch {
-    /* depolama yoksa yalnız bu oturumda göster */
+    // Depolama dolu: eski listeleri atıp bir kez daha dene; yine olmazsa yalnız bu oturumda göster.
+    try {
+      prune(5);
+      localStorage.setItem(KEY + contextUri, text);
+    } catch {}
   }
 }
 

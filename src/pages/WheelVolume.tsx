@@ -42,8 +42,9 @@ function Knob({ vol, size, cls, children, label = true }: { vol: number; size: n
           setVolume(clamp(vol + (e.deltaY < 0 ? 3 : -3)));
         }}
         onKeyDown={(e) => {
-          if (e.key === "ArrowRight" || e.key === "ArrowUp") setVolume(clamp(vol + 5));
-          if (e.key === "ArrowLeft" || e.key === "ArrowDown") setVolume(clamp(vol - 5));
+          if (e.ctrlKey || e.metaKey) return;
+          if (e.key === "ArrowRight" || e.key === "ArrowUp") (e.preventDefault(), e.stopPropagation(), setVolume(clamp(vol + 5)));
+          if (e.key === "ArrowLeft" || e.key === "ArrowDown") (e.preventDefault(), e.stopPropagation(), setVolume(clamp(vol - 5)));
         }}
         onPointerDown={(e) => {
           const el = e.currentTarget as HTMLElement;
@@ -56,14 +57,21 @@ function Knob({ vol, size, cls, children, label = true }: { vol: number; size: n
             if (Math.abs(delta) > 3) d.moved = true;
             if (d.moved) setVolume(clamp(d.v + delta * 0.6));
           };
-          const up = () => {
+          const end = () => {
             el.removeEventListener("pointermove", move);
             el.removeEventListener("pointerup", up);
-            if (drag.current && !drag.current.moved) toggle();
+            el.removeEventListener("pointercancel", end);
+            el.removeEventListener("lostpointercapture", end);
             drag.current = null;
+          };
+          const up = () => {
+            if (drag.current && !drag.current.moved) toggle();
+            end();
           };
           el.addEventListener("pointermove", move);
           el.addEventListener("pointerup", up);
+          el.addEventListener("pointercancel", end);
+          el.addEventListener("lostpointercapture", end);
         }}
       >
         {children}

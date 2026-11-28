@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bestImage, sp } from "../lib/spotify";
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
 import { Card, Empty, ErrorBox, Skeleton } from "../components/common";
@@ -27,6 +27,13 @@ interface Results {
   playlists: Playlist[];
   shows: Show[];
   more: Record<string, boolean>;
+}
+
+function saveRecent(q: string) {
+  if (q.length < 2) return;
+  const cur = settings.get().recentSearches;
+  if (cur[0] === q) return;
+  setSetting("recentSearches", [q, ...cur.filter((x) => x.toLocaleLowerCase("tr-TR") !== q.toLocaleLowerCase("tr-TR"))].slice(0, 10));
 }
 
 const empty = (): Results => ({ tracks: [], artists: [], albums: [], playlists: [], shows: [], more: {} });
@@ -69,8 +76,6 @@ export function SearchPage({ q }: { q?: string }) {
             show: !!r.shows?.next,
           },
         });
-        const list = [query, ...settings.get().recentSearches.filter((x) => x.toLocaleLowerCase("tr-TR") !== query.toLocaleLowerCase("tr-TR"))].slice(0, 10);
-        setSetting("recentSearches", list);
       } catch (e) {
         if (alive) setErr(e);
       } finally {
@@ -83,16 +88,35 @@ export function SearchPage({ q }: { q?: string }) {
     };
   }, [query, tab]);
 
+  // Son aramalar: yazarken her ara hâl ("rad", "radio"…) değil, yalnız üzerinde durulan ya da
+  // sonucuna gidilen arama saklanır.
+  const lastQuery = useRef(query);
+  lastQuery.current = query;
+  useEffect(() => {
+    if (!query) return;
+    const t = window.setTimeout(() => saveRecent(query), 1500);
+    return () => clearTimeout(t);
+  }, [query]);
+  useEffect(() => () => saveRecent(lastQuery.current), []);
+
+  const moreBusy = useRef(false);
   const loadMore = async (type: Exclude<Tab, "all">) => {
+    if (moreBusy.current) return;
+    moreBusy.current = true;
     const key = (type + "s") as keyof Results;
     const offset = (res[key] as unknown[]).length;
+    const asked = query;
     try {
       const r = await sp.search(query, [type], offset, 10);
-      const page = (r as any)[type + "s"];
-      setRes((cur) => ({ ...cur, [key]: [...(cur[key] as unknown[]), ...(page?.items ?? [])], more: { ...cur.more, [type]: !!page?.next } }));
+      // bu arada arama değiştiyse eski sonuçları yeni listeye ekleme
+      if (asked === lastQuery.current) {
+        const page = (r as any)[type + "s"];
+        setRes((cur) => ({ ...cur, [key]: [...(cur[key] as unknown[]), ...(page?.items ?? [])], more: { ...cur.more, [type]: !!page?.next } }));
+      }
     } catch (e) {
       setErr(e);
     }
+    moreBusy.current = false;
   };
 
   // Kitaplığında eşleşen listeler

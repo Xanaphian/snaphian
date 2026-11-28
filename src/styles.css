@@ -2054,8 +2054,12 @@ input[type="range"]::-webkit-slider-thumb {
   flex-direction: column;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(10px);
+  /* uzun menü (çok liste/kaset) pencereden taşmasın: kendi içinde kayar */
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
 }
 .ctx-item {
+  flex: none;
   text-align: left;
   border: 0;
   background: none;
@@ -6695,17 +6699,19 @@ input[type="range"]::-webkit-slider-thumb {
 .rk-rl.p1 { right: 20px; top: 4px; }
 .rk-rl.p2 { left: 0; bottom: 4px; }
 .rk-rl.p3 { right: 6px; bottom: 4px; }
-.rk-pins.quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.rk-pins.quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 10px; margin: 0; }
 .rk-pins .quick { height: 52px; min-width: 0; }
 .rk-pins .quick img { width: 52px; height: 52px; }
-.rk-pins .quick span:first-of-type { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-pins .quick span:first-of-type { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; overflow-wrap: anywhere; }
+.rk-greet.marquee, .rk-stat.marquee { padding-right: 0; text-overflow: clip; }
 .rk-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .rk-mod { position: relative; background: var(--alu); border-radius: 5px; box-shadow: var(--shadow); padding: 12px 14px; }
 .rk-mod::before, .rk-mod::after { content: ""; position: absolute; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #c9c9c9, #3a3a3a 70%); box-shadow: 0 0 0 2px #151515; }
 .rk-mod::before { left: 8px; }
 .rk-mod::after { right: 8px; }
 .rk-mh { display: flex; justify-content: space-between; align-items: center; padding: 0 14px 10px; }
-.rk-mh h2 { margin: 0; font: 500 11px var(--f-label); letter-spacing: 4px; color: var(--text-2); text-transform: uppercase; }
+.rk-mh h2 { margin: 0; min-width: 0; font: 500 11px var(--f-label); letter-spacing: 4px; color: var(--text-2); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-mh .rk-more { flex: none; white-space: nowrap; }
 .rk-more { border: 0; background: none; cursor: pointer; padding: 0; font: 10px var(--f-label); letter-spacing: 3px; color: var(--vfd); }
 .rk-more:hover { text-shadow: 0 0 6px var(--vfd-glow); }
 .rk-body { background: var(--vfd-bg); border-radius: 3px; box-shadow: inset 0 2px 8px #000; overflow: hidden; }
@@ -6737,7 +6743,7 @@ input[type="range"]::-webkit-slider-thumb {
 .rk-empty { padding: 14px; font: 14px var(--f-vfd); color: var(--vfd-sub); letter-spacing: 2px; }
 .rk-empty.big { text-align: center; padding: 40px; background: var(--vfd-bg); border-radius: 4px; box-shadow: inset 0 2px 8px #000; }
 @container (max-width: 900px) { .rk-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 1100px) { .rk-two { grid-template-columns: 1fr; } .rk-pins.quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rk-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .rk-two { grid-template-columns: 1fr; } .rk-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 /* ==== yeni sürüm şeridi ==== */
 .update-banner {
@@ -10529,3 +10535,48 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 /* Playlists: kapak resmi tarayıcının kendi sürüklemesini başlatmasın (sıra sürüklemesi bozulur) */
 .wlb-row, .wl-row { user-select: none; -webkit-user-select: none; }
 .wlb-row img, .wl-row img { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
+
+/* ---- Dar pencere (≤1000px): daraltılmış kitaplık şeridi ----
+   Arama, sekmeler ve araç düğmeleri 76px'lik şeride sığmıyor, taşıp ana alanın üstüne biniyordu.
+   Şeritte yalnız kitaplık düğmesi ve kapaklar kalır; hepsi için kitaplık sayfası açılır. */
+@media (max-width: 1000px) {
+  .sidebar .lib-search,
+  .sidebar .lib-tabs,
+  .sidebar .lib-tools { display: none; }
+  :root.rack .sidebar .lrow::before { display: none; }
+  :root.rack .sidebar .lrow { justify-content: center; padding-left: 0; padding-right: 0; }
+}
+
+/* ---- Şarkı listesi: dar alanda başlık sütunu ezilmesin ----
+   Sağ panel açıkken (varsayılan pencere boyunda) "Eklenme tarihi" sütunu şarkı adına 3-4 harf
+   bırakıyordu. Listenin kendi genişliğine göre önce tarih, sonra albüm sütunu gizlenir. */
+:root.rack .tracklist { container-type: inline-size; container-name: tl; }
+@container tl (max-width: 780px) {
+  :root.rack .tracklist.cols-num-title-album-added-like-dur .tl-head,
+  :root.rack .tracklist.cols-num-title-album-added-like-dur .tl-row { grid-template-columns: 54px minmax(0, 5fr) minmax(0, 3.2fr) 34px 84px; }
+  :root.rack .tracklist.cols-num-title-album-added-like-dur .c-added { display: none; }
+}
+@container tl (max-width: 540px) {
+  :root.rack .tracklist .tl-head,
+  :root.rack .tracklist .tl-row { grid-template-columns: 44px minmax(0, 1fr) 34px 84px !important; }
+  :root.rack .tracklist .c-album,
+  :root.rack .tracklist .c-added { display: none; }
+}
+
+/* ---- Ayar kartları: başlık ve açıklama okunur olsun ----
+   Kart başlığına verilen etiket yazısı (büyük harf, 4px aralık) açıklama paragrafına da
+   miras kalıyor, uzun açıklamalar okunmuyordu. */
+:root.rack .scard-head h2 { letter-spacing: 0.3px !important; text-transform: none !important; }
+:root.rack .scard-head p { font-family: var(--f-ui) !important; font-size: 13px !important; font-weight: 400 !important; letter-spacing: 0 !important; text-transform: none !important; }
+
+/* ---- Çark · sol panel ----
+   Sekmeler: beş eşit sütunda "SANATÇI" ve "PODCAST" tuşuna sığmayıp yandakine taşıyordu;
+   tuşlar artık yazısı kadar yer alır. */
+.wlb-tabs { display: flex; gap: 4px; }
+.wlb-tab { flex: 1 1 auto; padding: 4px 3px 5px; letter-spacing: 0.02em; }
+/* Açık olan liste (koyu ekran zeminli satır): kaplamalı gövdede yazı koyu kalıp okunmuyordu. */
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row.on,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row.on:hover { background: var(--vfd-bg); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row.on .wlb-name { color: var(--vfd); }
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row.on .wlb-sub,
+:root .wheel-app.skinned .wh-rig .wh-wing.open .wlb-row.on .wlb-n { color: color-mix(in srgb, var(--vfd) 70%, transparent); }

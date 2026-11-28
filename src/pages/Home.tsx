@@ -30,7 +30,12 @@ let cached: { at: number; data: HomeData } | null = null;
 export async function loadHome(): Promise<HomeData> {
   if (cached && Date.now() - cached.at < 5 * 60000) return cached.data;
   // Biri başarısız olursa diğerleri yine gösterilsin.
-  const safe = <T,>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
+  const failed: unknown[] = [];
+  const safe = <T,>(p: Promise<T>, fallback: T) =>
+    p.catch((e) => {
+      failed.push(e);
+      return fallback;
+    });
   const [recent, top, artists, albums, shows] = await Promise.all([
     safe(sp.recentlyPlayed(), [] as { track: Track; context: any }[]),
     safe(sp.topTracks("short_term"), { items: [] as Track[], total: 0, next: null, offset: 0 }),
@@ -58,8 +63,11 @@ export async function loadHome(): Promise<HomeData> {
       recentContexts.push({ uri: c.uri, type: c.type });
     }
   }
+  // Hiçbiri gelmediyse (internet yok, oturum düştü) boş sayfa yerine hatayı göster.
+  if (failed.length === 5) throw failed[0];
   const data = { recent: recentTracks, playedAt, today, recentContexts, topTracks: top.items, topArtists: artists.items, albums: albums.items, shows: shows.items };
-  cached = { at: Date.now(), data };
+  // Eksik gelen sonucu 5 dakika saklama: bir sonraki açılışta yeniden denensin.
+  cached = failed.length ? null : { at: Date.now(), data };
   return data;
 }
 
