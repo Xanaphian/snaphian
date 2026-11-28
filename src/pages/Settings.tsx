@@ -30,7 +30,7 @@ const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
 ];
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode }));
   return (
     <>
       <SetCard title="Tema" hint="Naphian'ın rengi ve havası. Seçtiğin anda uygulanır.">
@@ -53,6 +53,9 @@ function Appearance() {
         </SetCard>
       )}
       <SetCard title="Ekran">
+        <SetRow title="Çark görünümü (deneysel)" hint="Ortada çarkla sürülen taşınabilir bir çalar; solda listeler, sağda çalan şarkı. Ctrl+J ile aç/kapat.">
+          <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
+        </SetRow>
         <SetRow title="Arayüz boyutu" hint="Yazıları ve düğmeleri büyütür ya da küçültür.">
           <Segmented value={st.scale} options={SCALE_OPTS} onChange={(v) => setSetting("uiScale", v)} />
         </SetRow>
@@ -324,6 +327,7 @@ const KEYS: [string, string][] = [
   ["Alt + ← / →", "Geri / ileri"],
   ["Ctrl + D", "Hi-Fi görünümü (Esc ile çık)"],
   ["Ctrl + Shift + M", "Mini oynatıcı"],
+  ["Ctrl + J", "Çark görünümü (deneysel)"],
 ];
 
 /** Hata kodundan sonraki ham ayrıntı (Soloist günlüğünün son satırları). */

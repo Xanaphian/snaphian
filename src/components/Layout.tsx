@@ -360,7 +360,7 @@ function RightResizer() {
 }
 
 /** Çerçevesiz pencere için küçült / büyüt / kapat (Spotify gibi sağ üstte). */
-function WindowControls() {
+export function WindowControls() {
   const [max, setMax] = useState(false);
   useEffect(() => {
     if (!isTauri) return;

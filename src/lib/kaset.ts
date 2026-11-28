@@ -349,3 +349,23 @@ export function enqueueKaset(ids: string[], next = false) {
     return { queue: q };
   });
 }
+
+/** Sıradaki bir şarkıyı başka bir yere taşı (sıra içindeki mutlak konumlar). */
+export function moveKaset(from: number, to: number) {
+  kaset.set((s) => {
+    if (from === to || from < 0 || to < 0 || from >= s.queue.length || to >= s.queue.length) return {};
+    const q = [...s.queue];
+    const [x] = q.splice(from, 1);
+    q.splice(to, 0, x);
+    let idx = s.index;
+    if (from === idx) idx = to;
+    else if (from < idx && to >= idx) idx--;
+    else if (from > idx && to <= idx) idx++;
+    return { queue: q, index: idx };
+  });
+}
+
+/** Sıradaki bir şarkıya atla. */
+export function jumpKaset(index: number) {
+  if (index >= 0 && index < kaset.get().queue.length) loadAndPlay(index);
+}

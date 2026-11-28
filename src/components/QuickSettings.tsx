@@ -12,14 +12,14 @@ import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint, themeLabel
 /** Sağ üstteki dişliden açılan hızlı ayarlar paneli. */
 export function QuickSettings() {
   const open = useStore(ui, (s) => s.quick);
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, perf: s.perf, discord: s.discordEnabled, notify: s.notifySong, rackPal: s.rackPalette }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, perf: s.perf, discord: s.discordEnabled, notify: s.notifySong, wheel: s.wheelMode, rackPal: s.rackPalette }));
   const phase = useStore(soloist, (s) => s.phase);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
-      if (ref.current?.contains(t) || t.closest(".tb-gear")) return;
+      if (ref.current?.contains(t) || t.closest(".tb-gear, .wh-gear")) return;
       ui.set({ quick: false });
     };
     const esc = (e: KeyboardEvent) => e.key === "Escape" && ui.set({ quick: false });
@@ -84,6 +84,10 @@ export function QuickSettings() {
       </div>
 
       <div class="qs-sec qs-switches">
+        <label class="qs-sw">
+          <span>Çark görünümü (deneysel)</span>
+          <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
+        </label>
         <label class="qs-sw">
           <span>Hareketli süslemeler</span>
           <Switch label="Hareketli süslemeler" value={st.motion} onChange={(v) => setSetting("motion", v)} />

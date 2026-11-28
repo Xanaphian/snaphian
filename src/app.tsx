@@ -3,7 +3,7 @@ import { ProfilePage } from "./pages/Profile";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "./lib/store";
 import { go, goBack, goForward, routeKey, ui, type Route, replaceRoute } from "./lib/ui";
-import { loadSettings, settings } from "./lib/settings";
+import { loadSettings, settings, setSetting } from "./lib/settings";
 import { invoke, isTauri, setMock } from "./lib/tauri";
 import { loadLibrary } from "./lib/library";
 import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
@@ -25,6 +25,7 @@ import { SettingsPage } from "./pages/Settings";
 import { mockInvoke } from "./lib/mockInvoke";
 import { DeckView, MiniPlayer } from "./pages/Deck";
 import { enterMini } from "./lib/window";
+import { WheelView } from "./pages/Wheel";
 
 if (!isTauri) setMock(mockInvoke);
 
@@ -104,6 +105,11 @@ function useShortcuts() {
         if (ui.get().view !== "mini") ui.set({ view: ui.get().view === "deck" ? "app" : "deck" });
         return;
       }
+      if (ctrl && !e.shiftKey && (e.key === "j" || e.key === "J")) {
+        e.preventDefault();
+        setSetting("wheelMode", !settings.get().wheelMode);
+        return;
+      }
       if (ctrl && e.shiftKey && (e.key === "m" || e.key === "M")) {
         e.preventDefault();
         enterMini();
@@ -170,6 +176,7 @@ export function App() {
   const sideW = useStore(settings, (s) => s.sideWidth);
   const rightW = useStore(settings, (s) => s.rightWidth);
   const deckZ = useStore(settings, (s) => s.deckScale || 1);
+  const wheel = useStore(settings, (s) => s.wheelMode);
   useShortcuts();
 
   useEffect(() => {
@@ -284,6 +291,20 @@ export function App() {
       <>
         {theme.animated && st.perf !== "eco" ? <WaveBackground /> : null}
         <SetupPage />
+        <Toasts />
+      </>
+    );
+  }
+
+  if (wheel) {
+    return (
+      <>
+        <NowUriBridge />
+        <WheelView />
+        <ContextMenu />
+        <Dialogs />
+        <CommandPalette />
+        <UpdateBanner />
         <Toasts />
       </>
     );

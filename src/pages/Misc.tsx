@@ -5,13 +5,14 @@ import type { AlbumRef, Artist, Show, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, SkeletonGrid, useAsync } from "../components/common";
 import { TrackList } from "../components/TrackList";
 import { go, openMenu, ui } from "../lib/ui";
-import { playSpotify, positionNow, useNow, seek } from "../lib/player";
+import { playSpotify, positionNow, useNow, seek, setSpotifyUpcoming, playFromUpcoming } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library, loadLibrary } from "../lib/library";
-import { soloist, send } from "../lib/soloist";
-import { kaset } from "../lib/kaset";
+import { soloist, send, type QueueEntry } from "../lib/soloist";
+import { kaset, coverSrc, moveKaset, jumpKaset } from "../lib/kaset";
+import { QueueList, type QItem } from "../components/QueueList";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
-import { fmtTime, sentence } from "../lib/format";
+import { sentence } from "../lib/format";
 import { history } from "../lib/history";
 import { Icon } from "../components/Icon";
 
@@ -154,36 +155,57 @@ export function QueuePage() {
     send("get_queue", { limit: 0 });
   }, []);
   if (now.source === "kaset") {
-    const items = k.queue.map((id) => k.lib.tracks.find((t) => t.id === id)).filter(Boolean);
+    const items = k.queue
+      .map((id, i) => {
+        const t = k.lib.tracks.find((x) => x.id === id);
+        return t ? { key: `${id}:${i}`, name: t.title, artists: [{ name: t.artist }], cover: coverSrc(t), durationMs: t.duration_ms, abs: i } : null;
+      })
+      .filter(Boolean) as (QItem & { abs: number })[];
+    const cur = items.find((x) => x.abs === k.index);
+    const up = items.filter((x) => x.abs > k.index);
+    const done = items.filter((x) => x.abs < k.index);
     return (
       <div class="page">
         <h1 class="page-title">SIRA · KASET</h1>
-        <div class="queue-list">
-          {items.map((t, i) => (
-            <div key={t!.id + i} class={`q-row ${i === k.index ? "now" : i < k.index ? "past" : ""}`}>
-              <span class="lcd n">{String(i + 1).padStart(2, "0")}</span>
-              <div class="tt">
-                <span class="t-name">{t!.title}</span>
-                <span class="t-artist">{t!.artist}</span>
-              </div>
-              <span class="lcd">{fmtTime(t!.duration_ms)}</span>
-            </div>
-          ))}
-        </div>
+        {cur ? (
+          <>
+            <h2 class="sub-title keep">Şimdi çalıyor</h2>
+            <QueueList items={[cur]} />
+          </>
+        ) : null}
+        <h2 class="sub-title">SIRADAKİLER</h2>
+        {up.length ? (
+          <QueueList items={up} onMove={(f, t) => moveKaset(up[f].abs, up[t].abs)} onPlay={(i) => jumpKaset(up[i].abs)} />
+        ) : (
+          <div class="dim pad">SIRADA ŞARKI YOK</div>
+        )}
+        {done.length ? (
+          <>
+            <h2 class="sub-title">ÖNCEKİLER</h2>
+            <QueueList items={done} past onPlay={(i) => jumpKaset(done[i].abs)} />
+          </>
+        ) : null}
+        <p class="note">Basılı tutup sürükleyerek ya da soldaki tutamaktan sıranın yerini değiştirebilirsin. Çift tıkla: o şarkıya atla.</p>
       </div>
     );
   }
-  const row = (q: { uid: string; source: string; item: any }, i: number, past = false) => (
-    <div key={q.uid + i} class={`q-row ${past ? "past" : ""}`}>
-      <Cover src={q.item.cover} size={40} label={q.item.name} />
-      <div class="tt">
-        <span class="t-name">{q.item.name}</span>
-        <span class="t-artist">{q.item.artists.map((a: any) => a.name).join(", ")}</span>
-      </div>
-      <span class="badge src">{q.source === "queue" ? "SIRAYA EKLENDİ" : q.source === "autoplay" ? "OTOMATİK" : "LİSTE"}</span>
-      <span class="lcd">{fmtTime(q.item.durationMs)}</span>
-    </div>
-  );
+  const badge = (src: string) => (src === "queue" ? "SIRAYA EKLENDİ" : src === "autoplay" ? "OTOMATİK" : "LİSTE");
+  const toItem = (q: QueueEntry, i: number, past = false): QItem => ({
+    key: `${past ? "p" : "u"}:${q.uid}:${i}`,
+    name: q.item.name,
+    artists: q.item.artists,
+    album: q.item.album,
+    cover: q.item.cover,
+    durationMs: q.item.durationMs,
+    badge: badge(q.source),
+    uri: q.item.uri,
+  });
+  const move = (from: number, to: number) => {
+    const list = [...s.upcoming];
+    const [x] = list.splice(from, 1);
+    list.splice(to, 0, x);
+    setSpotifyUpcoming(list);
+  };
   return (
     <div class="page">
       <h1 class="page-title">SIRA</h1>
@@ -191,27 +213,24 @@ export function QueuePage() {
       {now.item ? (
         <>
           <h2 class="sub-title keep">Şimdi çalıyor{s.ctx ? ` · ${s.ctx}` : ""}</h2>
-          <div class="q-row now">
-            <Cover src={now.item.cover} size={48} label={now.item.name} />
-            <div class="tt">
-              <span class="t-name">{now.item.name}</span>
-              <span class="t-artist">{now.item.artists.map((a) => a.name).join(", ")}</span>
-            </div>
-            <span class="lcd">{fmtTime(now.item.durationMs)}</span>
+          <div class="q-now">
+            <QueueList items={[{ key: "now", name: now.item.name, artists: now.item.artists, album: now.item.album, cover: now.item.cover, durationMs: now.item.durationMs, uri: now.item.uri }]} />
           </div>
         </>
       ) : null}
       <h2 class="sub-title">SIRADAKİLER</h2>
-      <div class="queue-list">
-        {s.upcoming.length ? s.upcoming.map((q, i) => row(q, i)) : <div class="dim pad">SIRADA ŞARKI YOK</div>}
-      </div>
+      {s.upcoming.length ? (
+        <QueueList items={s.upcoming.map((q, i) => toItem(q, i))} onMove={move} onPlay={(i) => playFromUpcoming(i)} />
+      ) : (
+        <div class="dim pad">SIRADA ŞARKI YOK</div>
+      )}
       {s.previous.length ? (
         <>
           <h2 class="sub-title">ÖNCEKİLER</h2>
-          <div class="queue-list">{s.previous.slice(0, 15).map((q, i) => row(q, i, true))}</div>
+          <QueueList items={s.previous.slice(0, 15).map((q, i) => toItem(q, i, true))} past />
         </>
       ) : null}
-      <p class="note">Spotify Soloist sıraya yalnızca sona ekleme yapabiliyor; sıra içinde yer değiştirme şimdilik desteklenmiyor.</p>
+      <p class="note">Basılı tutup sürükleyerek ya da soldaki tutamaktan sıranın yerini değiştirebilirsin; şarkı adına tıkla albüme, sanatçı adına tıkla sanatçıya git; çift tıkla o şarkıya atla, sağ tıkla daha fazlası. Spotify sırayı yerinde değiştirmeye izin vermediği için yeni düzen, çalan şarkı kaldığı yerden sürecek şekilde yeniden başlatılır.</p>
     </div>
   );
 }
