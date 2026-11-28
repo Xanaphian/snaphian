@@ -1014,11 +1014,16 @@ export function WheelView() {
     const r = wheelRef.current!.getBoundingClientRect();
     return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
   };
+  const quadAt = (a: number) => (a >= -135 && a < -45 ? "menu" : a >= -45 && a < 45 ? "next" : a >= 45 && a < 135 ? "play" : "prev");
+  const [hz, setHz] = useState<string | null>(null);
   const onDown = (e: PointerEvent) => {
     const t = e.target as HTMLElement;
     if (t.closest(".wh-center")) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag.current = { last: angAt(e), acc: 0, moved: false, zone: (t.closest(".wh-z") as HTMLElement | null)?.dataset.z ?? null };
+    // çarkın hangi çeyreğine basıldıysa o tuş sayılır (yalnız yazı/simge değil, bütün dilim)
+    const a = angAt(e);
+    const quad = quadAt(a);
+    drag.current = { last: a, acc: 0, moved: false, zone: (t.closest(".wh-z") as HTMLElement | null)?.dataset.z ?? quad };
     const z = drag.current.zone;
     if (z === "prev" || z === "next") {
       const dir = z === "next" ? 1 : -1;
@@ -1042,7 +1047,12 @@ export function WheelView() {
   };
   const onMove = (e: PointerEvent) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d) {
+      // fare hangi dilimdeyse o tuş belirginleşir
+      const q = (e.target as HTMLElement).closest(".wh-center") ? null : quadAt(angAt(e));
+      if (q !== hz) setHz(q);
+      return;
+    }
     const a = angAt(e);
     let delta = a - d.last;
     if (delta > 180) delta -= 360;
@@ -1375,22 +1385,23 @@ export function WheelView() {
               onPointerMove={onMove}
               onPointerUp={onUp}
               onPointerCancel={() => (drag.current = null)}
+              onPointerLeave={() => setHz(null)}
               onWheel={onWheel}
               title="Çevir: gez · Ortası: seç"
             >
               <div class="wh-ring" style={{ "--a": `${angle}deg` }}>
                 <span class="wh-grip" />
               </div>
-              <button class={`wh-z z-menu ${press === "menu" ? "p" : ""}`} data-z="menu" title="Menü / geri">
+              <button class={`wh-z z-menu ${press === "menu" ? "p" : ""} ${hz === "menu" ? "h" : ""}`} data-z="menu" title="Menü / geri">
                 MENÜ
               </button>
-              <button class={`wh-z z-prev ${press === "prev" ? "p" : ""}`} data-z="prev" title="Önceki">
+              <button class={`wh-z z-prev ${press === "prev" ? "p" : ""} ${hz === "prev" ? "h" : ""}`} data-z="prev" title="Önceki">
                 <Icon name="prev" size={17} />
               </button>
-              <button class={`wh-z z-next ${press === "next" ? "p" : ""}`} data-z="next" title="Sonraki">
+              <button class={`wh-z z-next ${press === "next" ? "p" : ""} ${hz === "next" ? "h" : ""}`} data-z="next" title="Sonraki">
                 <Icon name="next" size={17} />
               </button>
-              <button class={`wh-z z-play ${press === "play" ? "p" : ""}`} data-z="play" title="Çal / duraklat">
+              <button class={`wh-z z-play ${press === "play" ? "p" : ""} ${hz === "play" ? "h" : ""}`} data-z="play" title="Çal / duraklat">
                 <Icon name="play" size={13} />
                 <Icon name="pause" size={13} />
               </button>
