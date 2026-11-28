@@ -7643,6 +7643,35 @@ body.q-dragging * {
 .wh-search input::placeholder {
   color: color-mix(in srgb, var(--vfd) 50%, transparent);
 }
+.wh-navs {
+  display: flex;
+  gap: 2px;
+  margin-right: 2px;
+  padding-right: 6px;
+  border-right: 1px solid color-mix(in srgb, var(--vfd) 30%, transparent);
+}
+.wh-nav {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 18px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--vfd);
+  cursor: pointer;
+}
+.wh-nav:hover:not(:disabled) {
+  background: var(--vfd);
+  color: var(--vfd-bg);
+}
+.wh-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
 .wh-batt {
   display: inline-flex;
   opacity: 0.8;

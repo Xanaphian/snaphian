@@ -1,6 +1,6 @@
 [package]
 name = "dalga"
-version = "0.7.8"
+version = "0.7.9"
 description = "Naphian - retro hi-fi Spotify istemcisi"
 edition = "2021"
 license = "MIT"
