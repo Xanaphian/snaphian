@@ -86,6 +86,8 @@ interface Row {
   track?: TrackRef;
   /** Sırada ekranında sıradaki konumu */
   qi?: number;
+  /** çalma listesi satırı: sağ tıkta sabitle */
+  pl?: Playlist;
   run: () => void;
 }
 
@@ -643,6 +645,14 @@ export function WheelView() {
     playSpotify({ contextUri: uri });
     goNow();
   };
+  // ana menüye sabitlenen listeler
+  const pins = useStore(settings, (s) => s.wheelPins ?? []);
+  const togglePin = (p: Playlist) => {
+    const cur = settings.get().wheelPins ?? [];
+    const on = cur.includes(p.id);
+    setSetting("wheelPins", on ? cur.filter((x) => x !== p.id) : [...cur, p.id]);
+    toast(on ? "SABİTLEME KALDIRILDI" : "ANA EKRANA SABİTLENDİ", "ok");
+  };
   function openOptions(o: WOpt) {
     const me = library.get().me;
     let id = "",
@@ -665,6 +675,14 @@ export function WheelView() {
         { key: "head", label: p.name, sub: `${p.owner.display_name ?? "Çalma listesi"}${p.total != null ? ` · ${p.total} şarkı` : ""}`, cover: bestImage(p.images, 128), more: true, run: () => openPlaylist(p) },
         { key: "play", label: "Çal", run: () => (playSpotify({ contextUri: p.uri }), goNow()) },
         { key: "shuf", label: "Karıştırarak çal", run: () => shufflePlay(p.uri) },
+        {
+          key: "pin",
+          label: pins.includes(p.id) ? "Ana ekrandan kaldır" : "Ana ekrana sabitle",
+          run: () => {
+            togglePin(p);
+            back();
+          },
+        },
         ...(mine
           ? [
               { key: "cover", label: "Kapağı değiştir", run: () => changePlaylistCover(p.id) },
@@ -795,8 +813,13 @@ export function WheelView() {
   // ---- Menü ----
   const shuffleOn = isK ? kmode.shuffle : mode.shuffle;
   const repeat = isK ? (kmode.repeat === "all" ? "context" : kmode.repeat === "one" ? "track" : "off") : mode.repeat;
+  const pinRows: Row[] = pins
+    .map((id) => lib.playlists.find((p) => p.id === id))
+    .filter((p): p is Playlist => !!p)
+    .map((p) => ({ key: `pin:${p.id}`, label: p.name, sub: "Sabitlendi", cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
   const menuRows: Row[] = [
     { key: "now", label: "Şimdi çalıyor", more: true, run: goNow },
+    ...pinRows,
     { key: "pl", label: "Çalma listeleri", more: true, run: () => push({ kind: "playlists" }) },
     { key: "liked", label: "Beğenilenler", more: true, run: openLiked },
     { key: "albums", label: "Albümler", more: true, run: openAlbums },
@@ -813,7 +836,7 @@ export function WheelView() {
     { key: "exit", label: "Normal görünüme dön", run: () => setSetting("wheelMode", false) },
   ];
 
-  const playlistRows: Row[] = lib.playlists.map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, run: () => openPlaylist(p) }));
+  const playlistRows: Row[] = lib.playlists.map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
 
   const tapeRows: Row[] = [
     { key: "all", label: "Bütün dosyalar", sub: `${tapes.tracks.length} şarkı`, more: true, run: () => openTape(null, "Bütün dosyalar") },
@@ -886,6 +909,10 @@ export function WheelView() {
       if (t.album?.uri?.startsWith("spotify:album:")) items.push({ label: "ALBÜME GİT", run: () => openAlbum(t.album!.uri!, t.album!.name) });
       if (t.album?.uri?.startsWith("spotify:show:")) items.push({ label: "PODCAST'E GİT", run: () => openShow(t.album!.uri!, t.album!.name) });
       items.push({ label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(t.uri)).then(() => toast("BAĞLANTI KOPYALANDI", "ok")) });
+    }
+    if (r.pl) {
+      const p = r.pl;
+      items.push({ label: pins.includes(p.id) ? "ANA EKRANDAN KALDIR" : "ANA EKRANA SABİTLE", run: () => togglePin(p) });
     }
     openMenu(e, items);
   };
