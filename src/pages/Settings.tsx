@@ -2,7 +2,8 @@ import { engineLink } from "../lib/player";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
-import { THEMES } from "../lib/themes";
+import { THEMES, themeById } from "../lib/themes";
+import { RackPalettePicker } from "../components/RackPalette";
 import { invoke, isTauri, openUrl } from "../lib/tauri";
 import { ensureSoloist, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
 import { askConfirm, go, toast, toastError } from "../lib/ui";
@@ -29,7 +30,7 @@ const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
 ];
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette }));
   return (
     <>
       <SetCard title="Tema" hint="Naphian'ın rengi ve havası. Seçtiğin anda uygulanır.">
@@ -46,6 +47,11 @@ function Appearance() {
           ))}
         </div>
       </SetCard>
+      {themeById(st.theme).rack && (
+        <SetCard title="Raf rengi" hint="Hi-Fi Raf'ın paneli, ekranı ve tuşları. Seçtiğin anda uygulanır.">
+          <RackPalettePicker value={st.rackPal} />
+        </SetCard>
+      )}
       <SetCard title="Ekran">
         <SetRow title="Arayüz boyutu" hint="Yazıları ve düğmeleri büyütür ya da küçültür.">
           <Segmented value={st.scale} options={SCALE_OPTS} onChange={(v) => setSetting("uiScale", v)} />

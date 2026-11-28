@@ -3,7 +3,8 @@ import { Icon } from "./Icon";
 import { useStore } from "../lib/store";
 import { go, ui } from "../lib/ui";
 import { settings, setSetting, type FxMode } from "../lib/settings";
-import { THEMES } from "../lib/themes";
+import { THEMES, themeById } from "../lib/themes";
+import { RackPalettePicker } from "./RackPalette";
 import { setFx } from "../lib/kaset";
 import { soloist } from "../lib/soloist";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint, themeLabel } from "./SettingBits";
@@ -11,7 +12,7 @@ import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint, themeLabel
 /** Sağ üstteki dişliden açılan hızlı ayarlar paneli. */
 export function QuickSettings() {
   const open = useStore(ui, (s) => s.quick);
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, perf: s.perf, discord: s.discordEnabled, notify: s.notifySong }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, perf: s.perf, discord: s.discordEnabled, notify: s.notifySong, rackPal: s.rackPalette }));
   const phase = useStore(soloist, (s) => s.phase);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -58,6 +59,13 @@ export function QuickSettings() {
           ))}
         </div>
       </div>
+
+      {themeById(st.theme).rack && (
+        <div class="qs-sec">
+          <div class="qs-label">Raf rengi</div>
+          <RackPalettePicker small value={st.rackPal} />
+        </div>
+      )}
 
       <div class="qs-sec">
         <div class="qs-label">Performans</div>

@@ -20,3 +20,4 @@ export const THEMES: Theme[] = [
 export function themeById(id: string): Theme {
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
+
