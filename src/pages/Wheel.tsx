@@ -582,7 +582,8 @@ export function WheelView() {
     ...tapes.tapes.map((t) => ({ key: t.id, label: t.name, sub: `${t.track_ids.length} şarkı`, more: true, run: () => openTape(t.id, t.name) })),
   ];
 
-  let title = "NAPHIAN";
+  // ana menü başlığı: hesabın görünen adı (yoksa kullanıcı adı)
+  let title = lib.me?.display_name || lib.me?.id || "NAPHIAN";
   let rows: Row[] = [];
   let loading = false;
   let error: string | undefined;
@@ -656,6 +657,14 @@ export function WheelView() {
       return;
     }
     rows[cur]?.run();
+  }
+  /** orta tuş: şimdi çalan şarkının ekranına gider (çalma/duraklatma alttaki tuşta) */
+  function centerPress() {
+    if (searching) setQ("");
+    if (!now.item) return select();
+    if (screen.kind === "now" && !searching) return;
+    if (screen.kind === "lyrics" && stack[stack.length - 2]?.kind === "now") return back();
+    push({ kind: "now" });
   }
   const stepRef = useRef(step);
   stepRef.current = step;
@@ -999,9 +1008,9 @@ export function WheelView() {
                 class={`wh-center ${press === "center" ? "p" : ""}`}
                 onClick={() => {
                   flash("center");
-                  select();
+                  centerPress();
                 }}
-                title="Seç"
+                title="Şimdi çalan"
               />
             </div>
 
