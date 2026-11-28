@@ -73,3 +73,40 @@ export function skinRackVars(finish: WheelFinish, colorId: string): Record<strin
   for (const [k, val] of Object.entries(v)) o["--" + k] = val;
   return o;
 }
+
+/** Kaplamadan türeyen değişkenler; paletten türetilenleri yeniden bağlar (tema ne olursa olsun). */
+const DERIVED = `--text: var(--ink); --text-hi: var(--ink-hi); --text-2: var(--ink-2); --text-dim: var(--ink-dim);
+--panel: var(--alu-2); --panel-2: var(--well); --panel-3: color-mix(in srgb, var(--alu-1) 40%, var(--alu-2));
+--surface-hi: var(--alu-2); --edge: color-mix(in srgb, var(--bg) 70%, #000);
+--metal-ring: color-mix(in srgb, var(--alu-3) 45%, #000); --metal-shine: color-mix(in srgb, var(--metal-hi), #fff 25%);
+--well-in: color-mix(in srgb, var(--well) 80%, #000); --knob-ink: var(--wink);
+--acc-shine: color-mix(in srgb, var(--acc-hi), #fff 50%); --vfd-glow2: color-mix(in srgb, var(--vfd-sub) 50%, transparent);
+--key: color-mix(in srgb, var(--key-hi), var(--key-lo)); --ok: var(--vfd); --sel: color-mix(in srgb, var(--vfd) 12%, transparent);
+--alu: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px), linear-gradient(180deg, var(--alu-1), var(--alu-2) 38%, var(--alu-3));`;
+
+/** Çark açıkken kaplamayı bütün sayfaya (açılır pencereler, menüler, ayarlar) yayar.
+ *  Paletin <html> üstüne satır içi yazdığı değerleri ezmek için !important kullanır. */
+export function applySkinToPage(finish: WheelFinish, colorId: string): () => void {
+  const root = document.documentElement;
+  const vars = skinRackVars(finish, colorId);
+  let el = document.getElementById("wheel-skin") as HTMLStyleElement | null;
+  if (!Object.keys(vars).length) {
+    el?.remove();
+    root.classList.remove("wsk");
+    return () => {};
+  }
+  if (!el) {
+    el = document.createElement("style");
+    el.id = "wheel-skin";
+    document.head.appendChild(el);
+  }
+  const raw = Object.entries(vars)
+    .map(([k, v]) => `${k}: ${v} !important;`)
+    .join(" ");
+  el.textContent = `html.wheel-mode.wsk { ${raw} ${DERIVED} }`;
+  root.classList.add("wsk");
+  return () => {
+    document.getElementById("wheel-skin")?.remove();
+    root.classList.remove("wsk");
+  };
+}
