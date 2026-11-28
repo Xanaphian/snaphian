@@ -40,6 +40,7 @@ export async function installUpdate() {
     } catch {
       /* motor yoksa sorun değil */
     }
+    await invoke("apo_apply", { text: null }).catch(() => {});
     await u.install();
     const { relaunch } = await import("@tauri-apps/plugin-process");
     await relaunch();

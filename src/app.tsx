@@ -8,6 +8,7 @@ import { invoke, isTauri, setMock } from "./lib/tauri";
 import { loadLibrary } from "./lib/library";
 import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
 import { loadKaset } from "./lib/kaset";
+import { initApo } from "./lib/apo";
 import { initPlayer, next, prev, setLiked, setVolume, togglePlay, useNow, player } from "./lib/player";
 import { initHistory } from "./lib/history";
 import { applyVars, paletteVars } from "./lib/rackPalette";
@@ -189,6 +190,7 @@ export function App() {
       initHistory();
       startEnergyLoop();
       loadKaset();
+      initApo();
       startAutoUpdate();
       {
         // X düğmesi tepsiye mi gizlesin, kapatsın mı: Rust tarafına bildir.

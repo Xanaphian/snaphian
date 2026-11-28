@@ -1,0 +1,119 @@
+// Spotify şarkıları için sistem EQ'su (Equalizer APO, yalnız Windows, isteğe bağlı).
+// Spotify sesi Naphian'dan geçmez; bu yüzden efektin EQ kısmı Equalizer APO'ya
+// ayar dosyası olarak yazılır. Kasetler çalarken, efekt kapalıyken ya da ayar
+// kapalıyken dosya boşaltılır (kasetlerde efekt zaten Naphian'ın içinde çalışır).
+import { createStore } from "./store";
+import { invoke, isTauri, logLine } from "./tauri";
+import { settings, setSetting, type FxMode } from "./settings";
+import { player } from "./player";
+import { soloist } from "./soloist";
+
+export interface ApoStatus {
+  supported: boolean;
+  installed: boolean;
+  config_dir: string | null;
+  download_page: string;
+}
+
+export const apo = createStore<{ status: ApoStatus | null; active: boolean; error: string | null }>({ status: null, active: false, error: null });
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Efektin Equalizer APO karşılığı. Çıtırtı, titreme, yankı gibi parçalar EQ ile yapılamaz. */
+export function apoConfig(mode: FxMode, a: number): string | null {
+  const f: string[] = [];
+  const hp = (hz: number) => f.push(`Filter: ON HP Fc ${Math.round(hz)} Hz`);
+  const hpq = (hz: number, q: number) => f.push(`Filter: ON HPQ Fc ${Math.round(hz)} Hz Q ${q}`);
+  const lpq = (hz: number, q: number) => f.push(`Filter: ON LPQ Fc ${Math.round(hz)} Hz Q ${q}`);
+  const pk = (hz: number, g: number, q: number) => f.push(`Filter: ON PK Fc ${Math.round(hz)} Hz Gain ${r1(g)} dB Q ${q}`);
+  const ls = (hz: number, g: number) => f.push(`Filter: ON LS Fc ${Math.round(hz)} Hz Gain ${r1(g)} dB`);
+  const hs = (hz: number, g: number) => f.push(`Filter: ON HS Fc ${Math.round(hz)} Hz Gain ${r1(g)} dB`);
+  let boost = 0; // en büyük yükseltme: bozulmasın diye önce bu kadar kısılır
+  let level = 0; // süzgeçlerin götürdüğü ses için telafi
+  switch (mode) {
+    case "plak":
+      hp(35); lpq(12500 - 6000 * a, 0.7); pk(180, 1.5 + 2 * a, 0.9); hs(9000, -2 * a);
+      boost = 1.5 + 2 * a;
+      break;
+    case "kaset":
+      hp(45); lpq(11000 - 5000 * a, 0.6); pk(120, 2 + 2 * a, 0.8); pk(3000, 1 + a, 1);
+      boost = 2 + 2 * a;
+      break;
+    case "radyo":
+      hpq(320 + 200 * a, 0.8); lpq(3600 - 900 * a, 0.9); pk(1600, 4 + 3 * a, 1.2);
+      boost = 4 + 3 * a; level = 4;
+      break;
+    case "salon":
+      hp(60); pk(250, 1.5 + 1.5 * a, 0.8); hs(6000, -2 - 3 * a);
+      boost = 1.5 + 1.5 * a;
+      break;
+    case "bas":
+      ls(95, 4 + 8 * a); pk(55, 2 + 4 * a, 1); pk(350, -1 - 2 * a, 1);
+      boost = 4 + 8 * a + 1;
+      break;
+    case "lofi":
+      hp(90); lpq(5200 - 2200 * a, 0.7); pk(900, 2, 0.8);
+      boost = 2; level = 2;
+      break;
+    default:
+      return null;
+  }
+  const pre = r1(-boost + Math.min(level, boost));
+  return [`# Naphian tarafından yazıldı: ${mode} %${Math.round(a * 100)}. Naphian kapanınca boşaltılır.`, `Preamp: ${pre} dB`, ...f, ""].join("\r\n");
+}
+
+export async function refreshApo(): Promise<ApoStatus | null> {
+  if (!isTauri) return null;
+  try {
+    const status = await invoke<ApoStatus>("apo_status");
+    apo.set({ status });
+    return status;
+  } catch {
+    return null;
+  }
+}
+
+let last: string | null | undefined;
+let timer: number | undefined;
+
+function sync() {
+  if (timer !== undefined) return;
+  timer = window.setTimeout(async () => {
+    timer = undefined;
+    const s = settings.get();
+    const st = soloist.get().status;
+    // Yalnız Spotify bu bilgisayarda çalarken: duraklayınca diğer uygulamaların sesi etkilenmesin.
+    const spotifyHere = player.get().source !== "kaset" && (st === "playing" || st === "buffering");
+    const want = s.apoEq && spotifyHere && apo.get().status?.installed ? apoConfig(s.fxMode, s.fxAmount) : null;
+    if (want === last) return;
+    try {
+      await invoke("apo_apply", { text: want });
+      last = want;
+      apo.set({ active: !!want, error: null });
+    } catch (e) {
+      logLine(`apo: ${e}`);
+      apo.set({ active: false, error: String(e) });
+    }
+  }, 250);
+}
+
+export async function initApo() {
+  if (!isTauri) return;
+  const st = await refreshApo();
+  if (!st?.supported) return;
+  // Önceki oturum çökerek kapandıysa kalan ayarı temizle, sonra güncel olanı yaz.
+  last = undefined;
+  settings.sub(sync);
+  player.sub(sync);
+  soloist.sub(sync);
+  sync();
+}
+
+/** Ayarı aç/kapa: açarken APO yoksa false döner. */
+export async function setApoEq(on: boolean) {
+  const st = on ? await refreshApo() : apo.get().status;
+  setSetting("apoEq", on && !!st?.installed);
+  if (on && st?.installed) last = undefined;
+  sync();
+  return !on || !!st?.installed;
+}
