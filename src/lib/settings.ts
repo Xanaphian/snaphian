@@ -31,6 +31,8 @@ export interface Settings {
   rackPalette: string;
   /** "Kendi rengin" tohum renkleri */
   rackCustom: { face: string; vfd: string; acc: string; key: string } | null;
+  /** Deneysel "Çark" görünümü: çarkla sürülen taşınabilir çalar */
+  wheelMode: boolean;
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
   motion: boolean;
@@ -74,6 +76,7 @@ export const defaults: Settings = {
   hifiTried: false,
   rackPalette: "raf",
   rackCustom: null,
+  wheelMode: false,
 };
 
 export const settings = createStore<Settings>({ ...defaults });
