@@ -811,9 +811,6 @@ export function WheelView() {
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-top-sp" data-tauri-drag-region />
         <div class="wh-top-r" data-tauri-drag-region>
-          <button class="wh-exit" onClick={() => setSetting("wheelMode", false)} title="Normal görünüme dön (Ctrl+J)">
-            <Icon name="panel" size={14} /> Normal görünüm
-          </button>
           <WindowControls />
         </div>
         <QuickSettings />
