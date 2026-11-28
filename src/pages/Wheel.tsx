@@ -1424,9 +1424,8 @@ function LyricsScreen({ onCover }: { onCover: () => void }) {
   return (
     <div class="wly-wrap">
       <LyricsBody />
-      <button class="wly-back" onClick={onCover} title="Şimdi çalıyor ekranına (kapağa) dön">
-        <Icon name="back" size={11} />
-        <span>Kapak</span>
+      <button class="wly-back" onClick={onCover} title="Kapağa dön" aria-label="Kapağa dön">
+        <Icon name="back" size={13} />
       </button>
     </div>
   );

@@ -65,6 +65,20 @@ export function QuickSettings() {
                 {WHEEL_COLORS.map((c) => (
                   <button key={c.id} class={`wsk-c ${sk.color === c.id ? "on" : ""}`} style={{ background: swatchBg(sk.finish, c.hex) }} title={c.name} aria-label={c.name} onClick={() => setSetting("wheelColor", c.id)} />
                 ))}
+                {/* özel renk: istediğin tonu seç (seçim kaydedilir) */}
+                <label
+                  class={`wsk-c wsk-custom ${sk.color.startsWith("#") ? "on" : ""}`}
+                  style={sk.color.startsWith("#") ? { background: swatchBg(sk.finish, sk.color) } : undefined}
+                  title="Özel renk: istediğin tonu seç"
+                >
+                  <input
+                    type="color"
+                    value={sk.color.startsWith("#") ? sk.color : "#5a8dee"}
+                    onInput={(e) => setSetting("wheelColor", (e.target as HTMLInputElement).value)}
+                    aria-label="Özel renk"
+                  />
+                  {sk.color.startsWith("#") ? null : <span>+</span>}
+                </label>
               </div>
             )}
           </div>
