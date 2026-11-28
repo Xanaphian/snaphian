@@ -22,6 +22,7 @@ const INSTALLER_SHA256: &str = "7403be7427bbe1936a40dded082829b6e217fc4f5990fee5
 pub struct ApoStatus {
     pub supported: bool,
     pub installed: bool,
+    pub cable: bool,
     pub config_dir: Option<String>,
     pub download_page: &'static str,
 }
@@ -70,6 +71,7 @@ pub fn status() -> ApoStatus {
     ApoStatus {
         supported: cfg!(windows),
         installed: dir.is_some(),
+        cable: cable_installed(),
         config_dir: dir.map(|d| d.display().to_string()),
         download_page: DOWNLOAD_PAGE,
     }
@@ -208,5 +210,157 @@ pub fn take_pending_install() -> bool {
     #[cfg(not(windows))]
     {
         false
+    }
+}
+
+// ---- Sanal kablo (VB-CABLE): efekt yalnız müzikte, Discord temiz ----
+//
+// Windows bütün uygulamaların sesini birleştirdiği için APO, Spotify ile Discord'u
+// ayıramaz. Çözüm: Spotify'ın çalıcısı (soloist.exe) Windows'un uygulama başına çıkış
+// ayarıyla sanal kabloya gider, APO yalnız o kabloda çalışır (`Device: CABLE Input`),
+// kablonun sesi "Bu aygıtı dinle" ile hoparlöre verilir. Discord hoparlörde temiz kalır.
+// VB-CABLE, VB-Audio'nun bağış destekli (donationware) ücretsiz sürücüsüdür (vb-cable.com).
+
+const CABLE_URLS: [&str; 2] = [
+    "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip",
+    "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip",
+];
+
+/// Sanal kablonun çıkış ucu ("CABLE Input") Windows'ta var mı?
+pub fn cable_installed() -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let out = std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render",
+                "/s",
+                "/f",
+                "CABLE Input",
+                "/d",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        out.map(|o| String::from_utf8_lossy(&o.stdout).contains("CABLE Input")).unwrap_or(false)
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+#[cfg(windows)]
+fn signature_ok(path: &std::path::Path) -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let p = path.display().to_string().replace('\'', "''");
+    let script = format!("$s = Get-AuthenticodeSignature -LiteralPath '{p}'; \"$($s.Status)|$($s.SignerCertificate.Subject)\"");
+    let out = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    let Ok(o) = out else { return false };
+    let t = String::from_utf8_lossy(&o.stdout).to_lowercase();
+    t.starts_with("valid|") && (t.contains("vb-audio") || t.contains("burel"))
+}
+
+/// VB-CABLE'ı resmi sunucudan indirir, açar, kurulum programının imzasını doğrular
+/// ve başlatır (Windows yönetici onayı ister; kullanıcı "Install Driver"a basar).
+pub async fn install_cable(app: &tauri::AppHandle) -> Result<(), String> {
+    use std::io::Read;
+    use tauri::Emitter;
+    use tauri_plugin_opener::OpenerExt;
+    if !cfg!(windows) {
+        return Err("yalnız Windows".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(300))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut bytes = None;
+    let mut last_err = String::new();
+    for url in CABLE_URLS {
+        match client.get(url).send().await {
+            Ok(r) if r.status().is_success() => match r.bytes().await {
+                Ok(b) => {
+                    bytes = Some(b);
+                    break;
+                }
+                Err(e) => last_err = e.to_string(),
+            },
+            Ok(r) => last_err = format!("http {}", r.status()),
+            Err(e) => last_err = e.to_string(),
+        }
+    }
+    let bytes = bytes.ok_or(format!("indirilemedi: {last_err}"))?;
+    let _ = app.emit("cable-download", true);
+    let dir = std::env::temp_dir().join("naphian-vbcable");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes[..])).map_err(|e| format!("arşiv açılamadı: {e}"))?;
+    let mut setup = None;
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
+        let Some(rel) = f.enclosed_name() else { continue };
+        let dest = dir.join(rel);
+        if f.is_dir() {
+            let _ = std::fs::create_dir_all(&dest);
+            continue;
+        }
+        if let Some(parent) = dest.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let mut buf = Vec::new();
+        f.read_to_end(&mut buf).map_err(|e| e.to_string())?;
+        std::fs::write(&dest, buf).map_err(|e| e.to_string())?;
+        let name = dest.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if name.ends_with(".exe") && name.contains("setup") && name.contains("x64") {
+            setup = Some(dest);
+        }
+    }
+    let setup = setup.ok_or("kurulum programı bulunamadı")?;
+    #[cfg(windows)]
+    if !signature_ok(&setup) {
+        return Err("kurulum programının imzası doğrulanamadı".into());
+    }
+    app.opener()
+        .open_path(setup.display().to_string(), None::<&str>)
+        .map_err(|e| format!("kurulum başlatılamadı: {e}"))?;
+    Ok(())
+}
+
+/// Equalizer APO'nun cihaz seçme penceresini açar (yönetici onayı ister).
+pub fn open_configurator(app: &tauri::AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = config_dir().ok_or("Equalizer APO bulunamadı")?;
+    let exe = dir.parent().map(|p| p.join("Configurator.exe")).ok_or("Configurator bulunamadı")?;
+    if !exe.is_file() {
+        return Err("Configurator bulunamadı".into());
+    }
+    app.opener().open_path(exe.display().to_string(), None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Windows ayar pencerelerini açar: uygulama başına ses çıkışı ya da Kayıt aygıtları.
+pub fn open_windows_panel(which: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let r = match which {
+            "apps-volume" => std::process::Command::new("cmd")
+                .args(["/C", "start", "", "ms-settings:apps-volume"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .spawn(),
+            "recording" => std::process::Command::new("control").args(["mmsys.cpl,,1"]).spawn(),
+            _ => return Err("bilinmeyen pencere".into()),
+        };
+        r.map(|_| ()).map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = which;
+        Err("yalnız Windows".into())
     }
 }
