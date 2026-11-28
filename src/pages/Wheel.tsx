@@ -61,6 +61,7 @@ import {
   useNow,
 } from "../lib/player";
 import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
+import { cachedTracks, isPlayingContext, learnFromQueue, waitForContext, type Learned } from "../lib/contextTracks";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { openMenu, toast, ui, type MenuItem } from "../lib/ui";
 import type { Playlist, Track } from "../lib/types";
@@ -335,10 +336,40 @@ export function WheelView() {
       },
     }));
 
+  // Başkasının listesi: Spotify şarkıları vermiyor (Şubat 2026 kuralı). Liste çalarken
+  // ses motorunun sırasından (Soloist get_queue) okuyup gösteriyoruz.
+  const restrictedRows = (p: Playlist, known: Learned | null): Row[] => [
+    {
+      key: "learn",
+      label: known ? "Şarkıları tekrar oku" : "Çal ve şarkıları göster",
+      sub: known ? `Çalarken okundu${known.shuffled ? " · karışık sırada" : ""}` : "Spotify bu listenin şarkılarını vermiyor; çalınca okunur",
+      run: () => learnPlaylist(p),
+    },
+    ...(known ? trackRows(known.tracks, (t) => playSpotify({ contextUri: p.uri, startUri: t.uri })) : []),
+  ];
+
+  const learnPlaylist = async (p: Playlist) => {
+    const id = `pl:${p.id}`;
+    setLists((m) => ({ ...m, [id]: { title: p.name, rows: m[id]?.rows ?? [], loading: true } }));
+    if (!isPlayingContext(p.uri)) await playSpotify({ contextUri: p.uri });
+    const l = (await waitForContext(p.uri)) ? await learnFromQueue(p.uri) : null;
+    if (!l) toast("ŞARKILAR OKUNAMADI. LİSTE NAPHIAN'DA ÇALIYOR MU?", "error");
+    else if (l.shuffled) toast("KARIŞIK ÇALMA AÇIK: SIRA LİSTENİN GERÇEK SIRASI DEĞİL", "info");
+    const known = l ?? cachedTracks(p.uri);
+    setLists((m) => ({ ...m, [id]: { title: p.name, rows: restrictedRows(p, known), loading: false } }));
+  };
+
   const openPlaylist = (p: Playlist) =>
     openList(`pl:${p.id}`, p.name, async () => {
-      const page = await sp.playlistItems(p.id, 0, 100);
-      return trackRows(page.items.filter(Boolean), (t) => playSpotify({ contextUri: p.uri, ...(typeof t.pos === "number" ? { startIndex: t.pos } : { startUri: t.uri }) }));
+      try {
+        const page = await sp.playlistItems(p.id, 0, 100);
+        return trackRows(page.items.filter(Boolean), (t) => playSpotify({ contextUri: p.uri, ...(typeof t.pos === "number" ? { startIndex: t.pos } : { startUri: t.uri }) }));
+      } catch (e) {
+        const st = (e as { status?: number })?.status;
+        if (st !== 403 && st !== 404) throw e;
+        const known = (isPlayingContext(p.uri) ? await learnFromQueue(p.uri) : null) ?? cachedTracks(p.uri);
+        return restrictedRows(p, known);
+      }
     });
 
   const openLiked = () =>
