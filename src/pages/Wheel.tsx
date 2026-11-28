@@ -20,6 +20,14 @@ import { NOW_FULL, NowVariant } from "./WheelNow";
 
 /** Önizleme: ?np=1..10 ile şimdi çalıyor düzeni */
 /** Şimdi çalıyor düzeni (Enes 3'ü seçti; ?np=N önizleme için). */
+type SearchFilter = "all" | "track" | "artist" | "album" | "playlist";
+const SEARCH_FILTERS: [SearchFilter, string][] = [
+  ["all", "Tümü"],
+  ["track", "Şarkı"],
+  ["artist", "Sanatçı"],
+  ["album", "Albüm"],
+  ["playlist", "Liste"],
+];
 const NP = Number(new URLSearchParams(location.search).get("np") || 3);
 /** Bu kadar süre hiçbir tuşa basılmazsa şimdi çalıyor ekranı gelir. */
 const IDLE_MS = 7000;
@@ -165,6 +173,7 @@ export function WheelView() {
   stackRef.current = stack;
   const [q, setQ] = useState("");
   const [search, setSearch] = useState<ListData | null>(null);
+  const [sf, setSf] = useState<SearchFilter>("all");
   const [lists, setLists] = useState<Record<string, ListData>>({});
   const [angle, setAngle] = useState(0);
   const [press, setPress] = useState<string | null>(null);
@@ -232,6 +241,8 @@ export function WheelView() {
   }, []);
 
   // ---- Arama satırı ----
+  // Filtre: Tümü / Şarkı / Sanatçı / Albüm / Liste. Sonuçlar 10'arlık sayfalar hâlinde
+  // paralel çekilir, 50'ye kadar kaydırılabilir (Spotify bir istekte en çok 10 veriyor).
   useEffect(() => {
     const term = q.trim();
     if (!term) {
@@ -239,47 +250,76 @@ export function WheelView() {
       return;
     }
     setSearch({ title: "ARA", rows: [], loading: true });
+    let dead = false;
+    const many = async (type: string, total: number) => {
+      const pages = await Promise.allSettled(Array.from({ length: Math.ceil(total / 10) }, (_, k) => sp.search(term, [type], k * 10, 10)));
+      const out: any[] = [];
+      const seen = new Set<string>();
+      for (const pg of pages) {
+        if (pg.status !== "fulfilled") continue;
+        const r: any = pg.value;
+        const items = (r[type + "s"]?.items ?? []).filter(Boolean);
+        for (const it of items) if (!seen.has(it.uri)) (seen.add(it.uri), out.push(it));
+      }
+      if (!out.length && pages.every((pg) => pg.status === "rejected")) throw (pages[0] as PromiseRejectedResult).reason;
+      return out;
+    };
+    const artistRow = (a: any): Row => ({ key: a.uri, label: a.name, sub: "Sanatçı", cover: bestImage(a.images, 64), more: true, run: () => openArtist(a.uri, a.name) });
+    const albumRow = (a: any): Row => ({
+      key: a.uri,
+      label: a.name,
+      sub: `Albüm · ${names(a.artists ?? [])}`,
+      cover: bestImage(a.images, 64),
+      more: true,
+      run: () => openAlbum(a.uri, a.name),
+    });
+    const listRow = (p: Playlist): Row => ({
+      key: p.uri,
+      label: p.name,
+      sub: `Liste · ${p.owner?.display_name ?? ""}`,
+      cover: bestImage(p.images, 64),
+      more: true,
+      run: () => openPlaylist(p),
+    });
+    const trackRows2 = (tracks: Track[]): Row[] =>
+      tracks.map((t) => ({
+        key: t.uri,
+        label: t.name,
+        sub: names(t.artists),
+        cover: bestImage(t.album?.images, 64),
+        track: trackRef(t),
+        run: () => {
+          playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri });
+          goNow();
+        },
+      }));
     const t = setTimeout(async () => {
       try {
-        const r = await sp.search(term, ["track", "artist", "album"], 0, 10);
-        const tracks = (r.tracks?.items ?? []).filter(Boolean) as Track[];
-        const rows: Row[] = [
-          ...(r.artists?.items ?? []).filter(Boolean).slice(0, 3).map((a: any) => ({
-            key: a.uri,
-            label: a.name,
-            sub: "Sanatçı",
-            cover: bestImage(a.images, 64),
-            more: true,
-            run: () => openArtist(a.uri, a.name),
-          })),
-          ...(r.albums?.items ?? []).filter(Boolean).slice(0, 3).map((a: any) => ({
-            key: a.uri,
-            label: a.name,
-            sub: `Albüm · ${names(a.artists ?? [])}`,
-            cover: bestImage(a.images, 64),
-            more: true,
-            run: () => openAlbum(a.uri, a.name),
-          })),
-          ...tracks.map((t) => ({
-            key: t.uri,
-            label: t.name,
-            sub: names(t.artists),
-            cover: bestImage(t.album?.images, 64),
-            track: trackRef(t),
-            run: () => {
-              playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri });
-              goNow();
-            },
-          })),
-        ];
+        let rows: Row[];
+        if (sf === "track") rows = trackRows2(await many("track", 50));
+        else if (sf === "artist") rows = (await many("artist", 50)).map(artistRow);
+        else if (sf === "album") rows = (await many("album", 50)).map(albumRow);
+        else if (sf === "playlist") rows = (await many("playlist", 50)).map(listRow);
+        else {
+          const [top, tracks] = await Promise.all([sp.search(term, ["artist", "album"], 0, 10), many("track", 50)]);
+          rows = [
+            ...(top.artists?.items ?? []).filter(Boolean).slice(0, 3).map(artistRow),
+            ...(top.albums?.items ?? []).filter(Boolean).slice(0, 3).map(albumRow),
+            ...trackRows2(tracks),
+          ];
+        }
+        if (dead) return;
         setSearch({ title: "ARA", loading: false, rows });
         setSelAt(0);
       } catch (e) {
-        setSearch({ title: "ARA", rows: [], loading: false, error: String((e as Error)?.message ?? e) });
+        if (!dead) setSearch({ title: "ARA", rows: [], loading: false, error: String((e as Error)?.message ?? e) });
       }
     }, 320);
-    return () => clearTimeout(t);
-  }, [q]);
+    return () => {
+      dead = true;
+      clearTimeout(t);
+    };
+  }, [q, sf]);
 
   // ---- Liste açıcılar ----
   const trackRows = (tracks: Track[], play: (t: Track, i: number) => void): Row[] =>
@@ -933,7 +973,17 @@ export function WheelView() {
                   {now.playing ? <Icon name="play" size={10} /> : <Icon name="pause" size={10} />}
                 </span>
               </form>
-              <div class="wh-title">{title}</div>
+              {searching ? (
+                <div class="wh-sfil" role="tablist">
+                  {SEARCH_FILTERS.map(([id, label]) => (
+                    <button key={id} type="button" role="tab" class={`wh-sf ${sf === id ? "on" : ""}`} onMouseDown={(e) => e.preventDefault()} onClick={() => setSf(id)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div class="wh-title">{title}</div>
+              )}
               {special && screen.kind === "now" ? (
                 <NowVariant v={NP} onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} onLyrics={() => push({ kind: "lyrics" })} />
               ) : special ? (
