@@ -5924,6 +5924,8 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* ---- kartlar: CD değiştirici yuvaları ---- */
 :root.rack .grid { counter-reset: disc; gap: 14px; }
+/* kapalı rafta ikinci sıra görünmesin (gap row-gap'i ezip yarım kart gösteriyordu) */
+:root.rack .shelf:not(.open) .grid { row-gap: 0; }
 :root.rack .card {
   counter-increment: disc;
   background: #151618;
