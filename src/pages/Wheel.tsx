@@ -9,7 +9,9 @@ import { WindowControls, openFxMenu, fxLabel } from "../components/Layout";
 import { InfoLcd } from "../components/InfoLcd";
 import { enterMini } from "../lib/window";
 import { WheelVolume } from "./WheelVolume";
+import { JamMiniView, PlMiniView } from "./WheelMini";
 import { skinVars } from "../lib/wheelSkin";
+import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { isTauri } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
 
@@ -18,7 +20,9 @@ import { NOW_FULL, NowVariant } from "./WheelNow";
 const NP = Number(new URLSearchParams(location.search).get("np") || 3);
 /** Bu kadar süre hiçbir tuşa basılmazsa şimdi çalıyor ekranı gelir. */
 const IDLE_MS = 7000;
-/** Ses kontrolü önizlemesi (?vol=1..5). */
+/** Kapalı pencere tasarımı önizlemesi (?mini=1..10). */
+const MINI = Number(new URLSearchParams(location.search).get("mini") || 0);
+/** Ses kontrolü önizlemesi (?vol=1..10). */
 const VOL = Number(new URLSearchParams(location.search).get("vol") || 5);
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
@@ -157,7 +161,10 @@ export function WheelView() {
         .then(({ getCurrentWindow }) => getCurrentWindow().setShadow(on))
         .catch(() => {});
     shadow(false);
+    // Boş (saydam) yere tıklayınca tıklama arkadaki pencereye geçsin
+    const stopThrough = startClickThrough();
     return () => {
+      stopThrough();
       document.documentElement.classList.remove("wheel-mode");
       shadow(true);
     };
@@ -727,6 +734,12 @@ export function WheelView() {
                   ))}
                 </div>
               </div>
+            ) : MINI ? (
+              <PlMiniView
+                v={MINI}
+                onOpen={() => togglePl(true)}
+                d={{ covers: lib.playlists.slice(0, 4).map((p) => bestImage(p.images, 128)), names: lib.playlists.slice(0, 4).map((p) => p.name), count: lib.playlists.length, tapes: tapes.tapes.length }}
+              />
             ) : (
               <button class="wh-mini" onClick={() => togglePl(true)} title="Çalma listelerini aç">
                 <span class="wh-mini-head">
@@ -744,7 +757,12 @@ export function WheelView() {
           </aside>
 
           {/* Cihaz */}
-          <div class={`wh-device ${skin.finish !== "plain" ? `skin sk-${skin.finish}` : ""}`} style={skinVars(skin.finish, skin.color)}>
+          <div
+            class={`wh-device ${skin.finish !== "plain" ? `skin sk-${skin.finish}` : ""}`}
+            style={skinVars(skin.finish, skin.color)}
+            onPointerDown={(e) => (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("wh-grab")) && dragWindow(e)}
+          >
+            <span class="wh-grab" title="Tutup sürükle: pencereyi taşı" />
             <span class="wh-led" title={now.playing ? "Çalıyor" : "Duraklatıldı"} data-on={now.playing ? "1" : "0"} />
             <div class={`wh-screen ${special && screen.kind === "now" && NOW_FULL.has(NP) ? "np-full" : ""}`}>
               <form
@@ -884,6 +902,8 @@ export function WheelView() {
                   </div>
                 </div>
               </div>
+            ) : MINI ? (
+              <JamMiniView v={MINI} onOpen={() => toggleJam(true)} d={{ next: jamItems.slice(0, 3).map((q) => q.name) }} />
             ) : (
               <button class="wh-mini" onClick={() => toggleJam(true)} title="Çalan şarkı ve sırayı aç">
                 <span class="wh-mini-head">

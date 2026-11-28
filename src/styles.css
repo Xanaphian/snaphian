@@ -8853,3 +8853,286 @@ html.wheel-mode .ctx-menu {
 }
 .wsk-c.on { box-shadow: 0 0 0 2px var(--panel, #222), 0 0 0 4px var(--accent); }
 .k5 + .wk-pct { margin-top: 8px; }
+
+/* Çark: cihazın tepesinden tutup pencereyi taşıma */
+.wheel-app .wh-device { cursor: default; }
+.wh-grab {
+  position: absolute;
+  top: 0;
+  left: 34px;
+  right: 34px;
+  height: 22px;
+  z-index: 3;
+  cursor: grab;
+}
+.wh-grab::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 46px;
+  height: 5px;
+  margin-left: -23px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--wlabel, #666) 35%, transparent);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.25), 0 1px 0 rgba(255, 255, 255, 0.35);
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+.wh-grab:hover::after { opacity: 1; }
+.wh-grab:active { cursor: grabbing; }
+
+/* ===== Çark: kapalı pencere tasarımları (wm1..wm10) ===== */
+.wm { position: relative; overflow: hidden; gap: 7px; }
+.wm-tags { display: inline-flex; align-items: center; gap: 5px; }
+.wm-head { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink-dim, var(--text-dim)); }
+.wm-name {
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-hi, var(--text));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wm-bar { display: block; width: 100%; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink, var(--text)) 16%, transparent); overflow: hidden; }
+.wm-bar i { display: block; height: 100%; background: var(--accent); }
+.wm .cover { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2); }
+
+/* 1 · Sekme + kart (açık pencereyle aynı dil) */
+.wm1 { justify-content: flex-start; padding: 10px 10px 12px; gap: 0; }
+.wm1 .wm-tab {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px 4px;
+  border-radius: 7px 7px 0 0;
+  background: color-mix(in srgb, var(--alu-1, #eee) 40%, var(--metal-hi, #fff));
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-bottom: 0;
+  color: var(--ink-dim, var(--text-dim));
+}
+.wm-r.wm1 .wm-tab { align-self: flex-end; }
+.wm1 .wm-card {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 0 8px 8px 8px;
+  background: color-mix(in srgb, var(--alu-1, #eee) 40%, var(--metal-hi, #fff));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+.wm-r.wm1 .wm-card { border-radius: 8px 0 8px 8px; }
+.wm1 .wh-mini-grid { grid-template-columns: repeat(2, 36px); }
+
+/* 2 · Yelpaze / kılıftan çıkan plak */
+.wm-fan { position: relative; width: 96px; height: 92px; }
+.wm-fan-i { position: absolute; left: 17px; top: 12px; transition: transform 0.25s; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3); }
+.wm-fan-i.f0 { transform: rotate(-14deg) translate(-10px, 4px); z-index: 1; }
+.wm-fan-i.f1 { transform: rotate(-2deg); z-index: 2; }
+.wm-fan-i.f2 { transform: rotate(11deg) translate(12px, 3px); z-index: 3; }
+.wm2:hover .wm-fan-i.f0 { transform: rotate(-20deg) translate(-16px, 2px); }
+.wm2:hover .wm-fan-i.f2 { transform: rotate(17deg) translate(18px, 1px); }
+.wm-slv { position: relative; width: 96px; height: 70px; }
+.wm-slv .cover { position: absolute; left: 0; top: 2px; z-index: 2; box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.35); }
+.wm-disc {
+  position: absolute;
+  left: 26px;
+  top: 4px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent) 0 14%, #111 15% 17%, transparent 17.5%), repeating-radial-gradient(circle, #1a1a1c 0 1px, #232326 1px 2.5px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  transition: left 0.4s;
+}
+.wm-slv.playing .wm-disc { left: 32px; animation: wm-spin 3s linear infinite; }
+@keyframes wm-spin { to { transform: rotate(360deg); } }
+
+/* 3 · Dikey etiket */
+.wm3 { flex-direction: row; align-items: stretch; justify-content: center; gap: 8px; padding: 12px 10px; }
+.wm-vert {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font: 700 11px var(--f-label, inherit);
+  letter-spacing: 0.22em;
+  color: var(--ink-dim, var(--text-dim));
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 100%;
+  border-left: 1px solid rgba(0, 0, 0, 0.15);
+  padding-left: 6px;
+}
+.wm-r .wm-vert { transform: none; border-left: 0; border-right: 1px solid rgba(0, 0, 0, 0.15); padding: 0 6px 0 0; color: var(--ink-hi, var(--text)); }
+.wm-vcol { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.wm-num { font: 400 13px "Share Tech Mono", monospace; color: var(--ink-hi, var(--text)); }
+.wm-vbar { flex: 1; width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--ink, var(--text)) 16%, transparent); display: flex; align-items: flex-end; overflow: hidden; }
+.wm-vbar i { display: block; width: 100%; background: var(--accent); }
+
+/* 4 · Mini VFD ekran */
+.wm-vfd {
+  align-self: stretch;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border: 4px solid #0b0b0c;
+  border-radius: 8px;
+  background: var(--vfd-bg, #071012);
+  color: var(--vfd, #7fe8ff);
+  font-family: "Share Tech Mono", monospace;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3), inset 0 1px 4px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+.wm-vfd b { font-weight: 400; font-size: 28px; line-height: 1; text-shadow: 0 0 6px color-mix(in srgb, var(--vfd, #7fe8ff) 60%, transparent); }
+.wm-vfd b.s { font-size: 18px; }
+.wm-vfd span { font-size: 9px; letter-spacing: 0.2em; opacity: 0.7; }
+.wm-vfd i { width: 60%; height: 1px; margin: 4px 0; background: color-mix(in srgb, var(--vfd, #7fe8ff) 30%, transparent); }
+.wm-vfd .wm-vfd-name { font-size: 11px; letter-spacing: 0.05em; opacity: 1; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wm-vfd .spectrum { width: 70px; }
+
+/* 5 · Kaset */
+.wm-tape {
+  position: relative;
+  width: 100px;
+  height: 64px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2d31, #1b1c1f);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 3px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.wm-tape-label {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 5px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(180deg, transparent 0 5px, rgba(40, 60, 120, 0.15) 5px 6px), #f3ecd6;
+  border-top: 3px solid var(--accent);
+  font: 700 8px/13px var(--f-ui, sans-serif);
+  color: #2b2720;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.wm-tape-label b { color: var(--accent); }
+.wm-tape-win { position: absolute; left: 30px; right: 30px; top: 31px; height: 17px; border-radius: 3px; background: rgba(120, 90, 60, 0.55); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.wm-reel {
+  position: absolute;
+  left: 14px;
+  top: 30px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  z-index: 1;
+  background: repeating-conic-gradient(#ddd 0 20deg, #888 20deg 60deg);
+  box-shadow: 0 0 0 2px #111, inset 0 0 0 5px #eee;
+}
+.wm-reel.r { left: auto; right: 14px; }
+.wm-tape.playing .wm-reel { animation: wm-spin 2s linear infinite; }
+
+/* 6 · Plak sandığı / dönen plak */
+.wm-crate { position: relative; width: 100px; height: 92px; }
+.wm-sleeve { position: absolute; left: 15px; transform-origin: bottom center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+.wm-sleeve.s0 { top: 0; transform: rotate(-9deg); }
+.wm-sleeve.s1 { top: 4px; transform: rotate(-3deg); }
+.wm-sleeve.s2 { top: 8px; transform: rotate(3deg); }
+.wm-sleeve.s3 { top: 12px; transform: rotate(8deg); }
+.wm-crate-box {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  height: 36px;
+  z-index: 5;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.08) 0 2px, transparent 2px 9px), linear-gradient(180deg, #a27a4c, #7c5833);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.wm-vinyl {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.18), transparent 40%), repeating-radial-gradient(circle, #19191b 0 1px, #242427 1px 2.5px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+.wm-vinyl.playing { animation: wm-spin 4s linear infinite; }
+
+/* 7 · Liste önizleme */
+.wm-rows { align-self: stretch; display: flex; flex-direction: column; gap: 5px; }
+.wm-row { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 10.5px; font-weight: 600; color: var(--ink-hi, var(--text)); }
+.wm-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wm-row em { font: 400 10px "Share Tech Mono", monospace; color: var(--accent); font-style: normal; }
+.wm-rows.q .wm-row { font-weight: 500; color: var(--ink-dim, var(--text-dim)); }
+.wm-now { align-self: stretch; display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--ink-hi, var(--text)); min-width: 0; }
+.wm-now span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 8 · Büyük kapak */
+.wm8 { padding: 10px 10px 12px; }
+.wm-big { position: relative; }
+.wm-big .cover { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); }
+.wm-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 24px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-ink, #fff);
+  font: 700 11px var(--f-ui, sans-serif);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* 9 · Yuvarlak kolaj / halka ilerleme */
+.wm-round {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 44px;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--alu-1, #eee) 40%, var(--metal-hi, #fff)), 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+.wm-round .cover { border-radius: 0; box-shadow: none; }
+.wm-hole { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; translate: -50% -50%; border-radius: 50%; background: var(--alu-2, #ccc); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); }
+.wm-ring { position: relative; width: 90px; height: 90px; display: grid; place-items: center; }
+.wm-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.wm-ring circle { fill: none; stroke-width: 4; }
+.wm-ring .bg { stroke: color-mix(in srgb, var(--ink, var(--text)) 16%, transparent); }
+.wm-ring .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+
+/* 10 · Sade, kazınmış yazı */
+.wm10 { justify-content: center; gap: 4px; }
+.wm-engr {
+  font: 400 30px var(--f-label, inherit);
+  letter-spacing: 0.12em;
+  color: color-mix(in srgb, var(--alu-2, #ccc) 70%, black);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6), 0 -1px 0 rgba(0, 0, 0, 0.25);
+}
+.wm-ln { width: 50px; height: 2px; margin: 4px 0; background: color-mix(in srgb, var(--alu-2, #ccc) 70%, black); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); }
+.wm-engr-s { font: 700 9px var(--f-ui, sans-serif); letter-spacing: 0.25em; color: var(--ink-dim, var(--text-dim)); }
+.wm-led-row { display: flex; align-items: center; gap: 6px; margin: 8px 0 6px; }
+.wm-led { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--ink, #333) 30%, transparent); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.4); }
+.wm-led.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.wm-led.blink { animation: wm-blink 1.4s ease-in-out infinite; }
+@keyframes wm-blink { 50% { opacity: 0.35; } }
+.wm-led-row .wm-num { font-size: 11px; }
+.no-motion .wm *, .no-motion .wm { animation: none !important; }
