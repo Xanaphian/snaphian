@@ -3,8 +3,9 @@
 // kapattı; bu yüzden açık kalan uçlardan aday topluyoruz:
 //  - tohum sanatçının ve şarkıdaki diğer sanatçıların popüler şarkıları
 //  - bu şarkılarda düet yaptıkları sanatçılar ("benzer sanatçı" yerine)
-//  - sanatçının türleri varsa tür araması (genre:"...")
-//  - dinleyicinin kendi en çok dinledikleri / son çaldıkları (aynı sanatçılar ya da türler öne)
+//  - sanatçının türleri varsa, türü en çok örtüşen sanatçılar
+//  - dinleyicinin en çok dinlediklerinden yalnızca bu sanatçılara ait olanlar
+// Asıl yol Spotify'ın kendi otomatik oynatması (player.ts); bu liste yalnız o gelmezse kurulur.
 // Sonra sırayı dizer: aynı albümden iki şarkı art arda gelmez, aynı sanatçı art arda gelmez,
 // tohum sanatçı sıraya yayılır.
 import { sp } from "./spotify";
@@ -31,15 +32,6 @@ const songKey = (t: Track) => `${norm(t.name)}|${t.artists[0]?.id ?? ""}`;
 const albumKey = (t: Track) => t.album?.id || t.album?.name || `?${t.id}`;
 const artistKey = (t: Track) => t.artists[0]?.id || t.artists[0]?.name || "?";
 
-function shuffle<T>(a: T[]): T[] {
-  const r = a.slice();
-  for (let i = r.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [r[i], r[j]] = [r[j], r[i]];
-  }
-  return r;
-}
-
 async function safe<T>(p: Promise<T>, fallback: T): Promise<T> {
   try {
     return await p;
@@ -59,11 +51,28 @@ async function artistTracks(id: string, name: string, deep: boolean): Promise<Tr
   return [...top, ...more];
 }
 
-async function genreTracks(genre: string): Promise<Track[]> {
-  const q = `genre:"${genre.replace(/"/g, "")}"`;
-  const offs = shuffle([0, 10, 20, 30, 40]).slice(0, 2);
-  const pages = await Promise.all(offs.map((off) => safe(sp.search(q, ["track"], off, 10), null as any)));
-  return pages.flatMap((p) => (p?.tracks?.items ?? []) as (Track | null)[]).filter((t): t is Track => !!t);
+/**
+ * Türü örtüşen sanatçılar: tür aramasından gelen sanatçılardan tohumla en çok türü paylaşanlar.
+ * (Rastgele tür şarkıları alakasız çıkıyordu; sanatçı üzerinden gitmek daha isabetli.)
+ */
+async function genreArtists(genres: string[], skip: Set<string>): Promise<Artist[]> {
+  if (!genres.length) return [];
+  const set = new Set(genres);
+  const pages = await Promise.all(
+    genres.slice(0, 2).flatMap((g) => [0, 10].map((off) => safe(sp.search(`genre:"${g.replace(/"/g, "")}"`, ["artist"], off, 10), null as any))),
+  );
+  const seen = new Set<string>();
+  const out: { a: Artist; score: number }[] = [];
+  pages.forEach((p, pi) =>
+    ((p?.artists?.items ?? []) as (Artist | null)[]).forEach((a, i) => {
+      if (!a || skip.has(a.id) || seen.has(a.id)) return;
+      seen.add(a.id);
+      const shared = (a.genres ?? []).filter((g) => set.has(g)).length;
+      if (shared === 0 || (genres.length > 1 && shared < 2 && (a.genres?.length ?? 0) > 2)) return;
+      out.push({ a, score: shared * 10 - (pi % 2) * 3 - i * 0.3 });
+    }),
+  );
+  return out.sort((x, y) => y.score - x.score).map((x) => x.a);
 }
 
 /** Tohum şarkıdan aday havuzu toplar. */
@@ -98,24 +107,24 @@ async function collect(seed: Track): Promise<Cand[]> {
   }
   // Dinleyicinin sevdiği, türü örtüşen sanatçılar.
   const genreFriends = topArtists.filter((a) => !seedIds.has(a.id) && a.genres?.some((g) => genreSet.has(g)));
+  const collabTop = [...collab.values()].sort((a, b) => b.n - a.n).slice(0, 6);
+  const skip = new Set([...seedIds, ...collab.keys()]);
+  const gArtists = await safe(genreArtists(genres, skip), [] as Artist[]);
   const relatedArtists = [
-    ...[...collab.values()].sort((a, b) => b.n - a.n).slice(0, 6),
-    ...shuffle(genreFriends).slice(0, 4).map((a) => ({ id: a.id, name: a.name, n: 0 })),
+    ...collabTop,
+    ...genreFriends.map((a) => ({ id: a.id, name: a.name, n: 0 })),
+    ...gArtists.slice(0, 6).map((a) => ({ id: a.id, name: a.name, n: 0 })),
   ];
   const seenRel = new Set<string>();
-  const rel = relatedArtists.filter((a) => (seenRel.has(a.id) ? false : (seenRel.add(a.id), true))).slice(0, 8);
+  const rel = relatedArtists.filter((a) => (seenRel.has(a.id) ? false : (seenRel.add(a.id), true))).slice(0, 10);
 
-  const [relTracks, gTracks] = await Promise.all([
-    Promise.all(rel.map((a) => artistTracks(a.id, a.name, false).then((ts) => ts.slice(0, 8)))).then((x) => x.flat()),
-    Promise.all(genres.map(genreTracks)).then((x) => x.flat()),
-  ]);
+  const relTracks = await Promise.all(rel.map((a) => artistTracks(a.id, a.name, false).then((ts) => ts.slice(0, 6)))).then((x) => x.flat());
 
   const relIds = new Set(rel.map((a) => a.id));
   const friendIds = new Set(genreFriends.map((a) => a.id));
   const personal = [...topShort, ...topMid, ...recent];
+  // Kişisel listelerden yalnızca tohuma yakın sanatçıların şarkıları; rastgele doldurma yok.
   const personalNear = personal.filter((t) => t.artists.some((a) => seedIds.has(a.id) || relIds.has(a.id) || friendIds.has(a.id)));
-  // Hiç yakın aday çıkmazsa (tür bilgisi yok, düet yok) kişisel listelerden karışık doldur.
-  const personalFill = shuffle(personal).slice(0, 40);
 
   const out: Cand[] = [];
   const add = (list: Track[], w: number) => {
@@ -125,8 +134,6 @@ async function collect(seed: Track): Promise<Cand[]> {
   add(coTracks, 0.9);
   add(relTracks, 0.8);
   add(personalNear, 0.75);
-  add(gTracks, 0.6);
-  add(personalFill, 0.3);
   return out;
 }
 
@@ -146,7 +153,7 @@ export function arrange(seed: Track, cands: Cand[], size = RADIO_SIZE): Track[] 
     const k = songKey(c.t);
     if (seen.has(k) || seen.has(c.t.id)) continue;
     const ak = artistKey(c.t);
-    const cap = ak === seedArtist ? 14 : 4;
+    const cap = ak === seedArtist ? 20 : 5;
     const n = perArtist.get(ak) ?? 0;
     if (n >= cap) continue;
     perArtist.set(ak, n + 1);
