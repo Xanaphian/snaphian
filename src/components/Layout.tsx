@@ -373,7 +373,7 @@ function WindowControls() {
     })().catch(() => {});
     return () => un?.();
   }, []);
-  if (!isTauri) return null;
+  if (!isTauri && !location.search.includes("wc")) return null; // ?wc: tarayıcı önizlemesinde de göster
   const act = (fn: "minimize" | "toggleMaximize" | "close") => async () => {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
     await getCurrentWindow()[fn]();
@@ -479,6 +479,9 @@ export function TopBar() {
         <button class={`icon-btn round dark home-left ${s.route.page === "home" ? "on" : ""}`} onClick={() => go({ page: "home" })} title="Ana sayfa">
           <Icon name="home" size={18} />
         </button>
+        <span class="tb-brand" data-tauri-drag-region>
+          NAPHIAN<small data-tauri-drag-region>CONTROL UNIT</small>
+        </span>
       </div>
       <div class="tb-center" data-tauri-drag-region>
         <form class="search-pill" onSubmit={submit}>
