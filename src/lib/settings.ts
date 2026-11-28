@@ -37,6 +37,8 @@ export interface Settings {
   wheelFinish: "plain" | "alu" | "gloss";
   /** Kaplama rengi (WHEEL_COLORS id) */
   wheelColor: string;
+  /** Çarktan açılan mini oynatıcının tasarımı (1..10) */
+  wheelMiniStyle: number;
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
   motion: boolean;
@@ -83,6 +85,7 @@ export const defaults: Settings = {
   wheelMode: false,
   wheelFinish: "alu",
   wheelColor: "gumus",
+  wheelMiniStyle: 1,
 };
 
 export const settings = createStore<Settings>({ ...defaults });

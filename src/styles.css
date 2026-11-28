@@ -10082,3 +10082,259 @@ html.wheel-mode .ctx-menu {
 .wv-mode-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .wv-mode-t b { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
 .wv-mode-t small { font-size: 10.5px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* ===== Çarktan açılan mini oynatıcı (10 tasarım, kaplamayı taşır) ===== */
+.wmp-root { position: fixed; inset: 0; display: grid; place-items: center; background: transparent; }
+.wmp { display: flex; align-items: center; color: var(--sk-ink, var(--ink)); font-family: var(--f-ui, system-ui, sans-serif); user-select: none; }
+.wmp button { font: inherit; min-width: 0; }
+.wmp-dev {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 24px;
+  background: linear-gradient(180deg, var(--alu-1, #e9e9e9), var(--alu-2, #cfcfcf) 45%, var(--alu-3, #a9a9a9));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 color-mix(in srgb, white 45%, transparent);
+}
+.wmp.fin-alu .wmp-dev {
+  background: var(--dv-brush), linear-gradient(180deg, var(--sk-hi), var(--sk) 40%, var(--sk-lo));
+  box-shadow: 0 0 0 1px var(--sk-edge), 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 color-mix(in srgb, white 40%, transparent);
+}
+.wmp.fin-gloss .wmp-dev {
+  background:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.18) 0 18%, rgba(255, 255, 255, 0.05) 18.4% 36%, transparent 48%),
+    linear-gradient(180deg, var(--sk-hi), var(--sk) 60%, var(--sk-lo));
+  box-shadow: 0 0 0 1.5px #a9adb4, 0 0 0 3px var(--sk-edge), 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+/* cam ekran */
+.wmp-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 9px;
+  overflow: hidden;
+  color: var(--vfd);
+  background: var(--vfd-bg, #0c0d10);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.85), 0 1px 0 color-mix(in srgb, white 30%, transparent), 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.wmp-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.08) 0 30%, transparent 30.5%);
+}
+.wmp-side { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; align-self: stretch; justify-content: center; position: relative; z-index: 1; }
+.wmp-grow { flex: 1; }
+.wmp-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wmp-title { font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; min-width: 0; flex: 1; }
+.wmp-artist { font-size: 11px; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wmp-screen .wmp-title, .wmp-screen .wmp-artist { color: var(--vfd); }
+.wmp-bar { position: relative; height: 4px; min-width: 30px; flex: none; border-radius: 2px; background: color-mix(in srgb, var(--vfd, #9cf) 20%, transparent); overflow: hidden; }
+.wmp-row .wmp-bar { flex: 1; }
+.wmp-bar > span { position: absolute; inset: 0 auto 0 0; background: var(--vfd, #9cf); border-radius: 2px; }
+.wmp-times { display: flex; justify-content: space-between; font: 10px "Share Tech Mono", ui-monospace, monospace; opacity: 0.85; }
+.wmp-t2 { flex: none; font: 10.5px "Share Tech Mono", ui-monospace, monospace; opacity: 0.85; }
+.wmp-cover { position: relative; z-index: 1; flex: none; display: block; line-height: 0; }
+.wmp-cover .cover { border-radius: 5px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+@keyframes wmp-rot { to { transform: rotate(360deg); } }
+.rot.wmp-disc, .rot.wmp-round { animation: wmp-rot 8s linear infinite; }
+.no-motion .rot.wmp-disc, .no-motion .rot.wmp-round { animation: none; }
+/* tıklanabilir çark */
+.wmp-wheel {
+  position: relative;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, color-mix(in srgb, var(--sk-wheel, #eee), white 60%), var(--sk-wheel, #ddd) 70%, color-mix(in srgb, var(--sk-wheel, #ddd), black 8%));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), inset 0 1px 2px rgba(255, 255, 255, 0.5), 0 2px 5px rgba(0, 0, 0, 0.25);
+}
+.wmp.fin-alu .wmp-wheel { background: repeating-conic-gradient(rgba(255, 255, 255, 0.08) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg), radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--sk-wheel), white 65%), var(--sk-wheel) 70%, color-mix(in srgb, var(--sk-wheel), black 7%)); }
+.wmp.fin-gloss .wmp-wheel { background: radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.16), transparent 55%), radial-gradient(circle, var(--sk-wheel), var(--sk-wheel-lo) 75%); }
+.wmp-z {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30%;
+  height: 26%;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--sk-wlabel, #555);
+  font: 700 var(--wz, 8.5px)/1 "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+.wmp-z.t { top: 3%; left: 35%; }
+.wmp-z.b { bottom: 3%; left: 35%; display: flex; justify-content: center; align-items: center; gap: 1px; }
+.wmp-z.l { left: 2%; top: 37%; width: 26%; }
+.wmp-z.r { right: 2%; top: 37%; width: 26%; }
+.wmp-z:hover { color: var(--sk-pct, var(--accent)); }
+.wmp-c {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40%;
+  height: 40%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--sk-wlabel, #555);
+  background: conic-gradient(var(--sk-c2, #bbb), var(--sk-c1, #eee) 12%, var(--sk-c3, #999) 25%, var(--sk-c1, #eee) 38%, var(--sk-c2, #bbb) 50%, var(--sk-c1, #eee) 62%, var(--sk-c3, #999) 75%, var(--sk-c1, #eee) 88%, var(--sk-c2, #bbb));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  overflow: hidden;
+}
+.wmp.fin-gloss .wmp-c { background: conic-gradient(#8e939a, #f2f3f5 12%, #737880 25%, #e4e6e9 38%, #858a91 50%, #f4f5f6 62%, #6d727a 75%, #dfe1e4 88%, #8e939a); color: #333; }
+.wmp-c:active { filter: brightness(0.9); }
+/* metal tuşlar */
+.wmp-keys { display: flex; align-items: center; gap: 6px; }
+.wmp-key {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--knob-ink, #ddd);
+  background: radial-gradient(circle at 40% 30%, var(--metal-hi, #6a6e74), var(--metal-lo, #2a2c30) 70%);
+  box-shadow: 0 0 0 1.5px var(--metal-ring, #1a1b1e), 0 2px 4px rgba(0, 0, 0, 0.4), inset 0 1px 0 var(--metal-shine, rgba(255, 255, 255, 0.25));
+  cursor: pointer;
+}
+.wmp-key.main { width: 38px; height: 38px; color: var(--accent-ink, #111); background: radial-gradient(circle at 40% 30%, var(--acc-hi, #ffb060), var(--acc-lo, #c8642a) 75%); box-shadow: 0 0 0 1.5px var(--acc-deep, #6a2c0c), 0 2px 5px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+.wmp-key.on { color: var(--acc-led, var(--accent)); }
+.wmp-key:active { transform: translateY(1px); }
+.wmp-tools { display: flex; gap: 4px; }
+.wmp-tool, .wmp-ic {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: color-mix(in srgb, var(--sk-hink, var(--ink)) 70%, transparent);
+  cursor: pointer;
+}
+.wmp-tool:hover { color: var(--sk-hink, var(--ink)); background: color-mix(in srgb, var(--sk-hink, var(--ink)) 10%, transparent); }
+.wmp-tool.on { color: var(--sk-pct, var(--accent)); }
+.wmp-screen .wmp-tool, .wmp-screen .wmp-ic { color: color-mix(in srgb, var(--vfd) 75%, transparent); }
+.wmp-screen .wmp-ic:hover, .wmp-screen .wmp-tool:hover { color: var(--vfd-bg); background: var(--vfd); }
+
+/* 1 yatay çalar */
+.wmp1 .wmp-dev { width: 460px; height: 156px; padding: 12px 14px 12px 12px; border-radius: 28px; }
+.wmp1 .wmp-screen { flex-direction: row; align-items: stretch; gap: 10px; width: 272px; height: 132px; padding: 10px; }
+.wmp1 .wmp-tools { flex-direction: column; position: absolute; right: 10px; top: 10px; }
+.wmp1 .wmp-wheel { margin-left: 4px; }
+/* 2 ince şerit */
+.wmp2 .wmp-dev { width: 460px; height: 84px; padding: 0 12px 0 10px; border-radius: 42px; }
+.wmp2 .wmp-screen { flex: 1; height: 60px; padding: 6px 12px; border-radius: 10px; gap: 2px; }
+.wmp2 .wmp-screen .wmp-bar { flex: none; width: 100%; }
+/* 3 kart */
+.wmp3 .wmp-dev { width: 380px; height: 156px; padding: 14px; border-radius: 22px; gap: 14px; }
+.wmp3 .wmp-screen { width: 128px; height: 128px; padding: 8px; align-items: center; }
+.wmp3 .wmp-side { gap: 4px; }
+.wmp3 .wmp-title { color: var(--sk-hink); font-size: 15px; flex: none; }
+.wmp3 .wmp-artist, .wmp3 .wmp-times { color: var(--sk-hink); }
+.wmp3 .wmp-bar { background: color-mix(in srgb, var(--sk-hink, #333) 18%, transparent); }
+.wmp3 .wmp-bar > span { background: var(--sk-pct, var(--accent)); }
+.wmp3 .wmp-tools { margin-left: auto; }
+/* 4 disk */
+.wmp4 .wmp-dev { width: 168px; height: 168px; padding: 6px; border-radius: 50%; justify-content: center; z-index: 2; }
+.wmp4 .wmp-c { width: 46%; height: 46%; }
+.wmp4 .wmp-disc { display: block; border-radius: 50%; overflow: hidden; line-height: 0; }
+.wmp4 .wmp-disc .cover { border-radius: 50% !important; box-shadow: none; }
+.wmp4 .wmp-tag {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 280px;
+  height: 116px;
+  box-sizing: border-box;
+  margin-left: -26px;
+  padding: 12px 14px 12px 38px;
+  border-radius: 0 20px 20px 0;
+  color: var(--vfd);
+  background: var(--vfd-bg, #0c0d10);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.wmp4 .wmp-tag .wmp-title, .wmp4 .wmp-tag .wmp-artist { color: var(--vfd); flex: none; }
+.wmp4 .wmp-tag .wmp-times { flex: 1; gap: 8px; justify-content: flex-start; }
+.wmp4 .wmp-tag .wmp-tool { color: color-mix(in srgb, var(--vfd) 75%, transparent); }
+/* 5 kapsül */
+.wmp5 .wmp-dev { width: 460px; height: 92px; padding: 0 12px; border-radius: 46px; gap: 10px; }
+.wmp5 .wmp-round { display: block; width: 68px; height: 68px; border-radius: 50%; overflow: hidden; line-height: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sk-lo, #888) 80%, black), 0 2px 6px rgba(0, 0, 0, 0.45); }
+.wmp5 .wmp-round .cover { border-radius: 50% !important; }
+.wmp5 .wmp-screen { flex: 1; height: 62px; padding: 6px 12px; border-radius: 12px; }
+.wmp5 .wmp-screen .wmp-bar { width: 100%; }
+.wmp5 .wmp-tools { flex-direction: column; gap: 0; }
+/* 6 küçük kare */
+.wmp6 .wmp-dev { width: 150px; height: 170px; padding: 10px; flex-direction: column; gap: 8px; border-radius: 24px; }
+.wmp6 .wmp-screen { width: 100%; height: 46px; padding: 6px 8px; gap: 5px; }
+.wmp6 .wmp-title { font-size: 12px; flex: none; }
+.wmp6 .wmp-bar { width: 100%; }
+/* 7 büyük ekran */
+.wmp7 .wmp-dev { width: 460px; height: 160px; padding: 7px; border-radius: 20px; }
+.wmp7 .wmp-screen { flex-direction: row; align-items: stretch; gap: 12px; width: 100%; height: 100%; padding: 12px; border-radius: 14px; }
+.wmp7 .wmp-blur { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(18px) saturate(1.2); opacity: 0.35; }
+.wmp7 .wmp-title { font-size: 16px; flex: none; }
+.wmp7 .wmp-row { margin-top: 4px; }
+.wmp7 .wmp-tools { margin-left: auto; }
+.wmp7 .wmp-key { width: 28px; height: 28px; }
+.wmp7 .wmp-key.main { width: 34px; height: 34px; }
+/* 8 kumanda */
+.wmp8 .wmp-dev { width: 400px; height: 124px; padding: 12px 16px; flex-direction: column; align-items: stretch; gap: 10px; border-radius: 22px; }
+.wmp8 .wmp-screen { height: 46px; padding: 6px 12px; gap: 5px; }
+.wmp8 .wmp-pad { justify-content: space-between; padding: 0 6px; }
+.wmp8 .wmp-key { width: 34px; height: 34px; }
+.wmp8 .wmp-key.main { width: 40px; height: 40px; }
+/* 9 iki parça */
+.wmp9 .wmp-dev.a { width: 152px; height: 152px; padding: 7px; border-radius: 50%; justify-content: center; }
+.wmp9 .wmp-hinge { width: 16px; height: 44px; flex: none; margin: 0 -3px; background: linear-gradient(90deg, var(--sk-lo, #888), var(--sk-hi, #ddd) 50%, var(--sk-lo, #888)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.wmp9 .wmp-dev.b { width: 290px; height: 120px; padding: 8px; gap: 6px; border-radius: 20px; flex-direction: column; align-items: stretch; }
+.wmp9 .wmp-dev.b .wmp-screen { flex: 1; flex-direction: row; align-items: stretch; gap: 10px; padding: 8px; }
+.wmp9 .wmp-dev.b .wmp-tools { position: absolute; right: 14px; top: 12px; z-index: 2; }
+.wmp9 .wmp-dev.b .wmp-tool { color: color-mix(in srgb, var(--vfd) 70%, transparent); }
+/* 10 yalın cam */
+.wmp10 .wmp-dev { width: 460px; height: 112px; padding: 3px; border-radius: 18px; }
+.wmp10 .wmp-screen { flex-direction: row; align-items: stretch; gap: 12px; width: 100%; height: 100%; padding: 10px; border-radius: 15px; }
+.wmp10 .wmp-title { font-size: 15px; flex: none; }
+.wmp10 .wmp-row { gap: 4px; }
+.wmp10 .wmp-bar { margin: 0 6px; }
+
+/* Sözler ekranı: kapağa dönüş düğmesi */
+.wly-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wly-back {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 10px 0 7px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--vfd) 45%, transparent);
+  background: color-mix(in srgb, var(--vfd-bg, #000) 85%, transparent);
+  color: var(--vfd);
+  font: 700 11px var(--f-ui, inherit);
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+.wly-back:hover { background: var(--vfd); color: var(--vfd-bg); }
+.wmp .wmp-z { font: 700 var(--wz, 8.5px)/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: 0.1em; }

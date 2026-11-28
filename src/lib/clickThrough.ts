@@ -6,7 +6,7 @@ import { isTauri } from "./tauri";
 import { ui } from "./ui";
 
 /** Bu öğeler saydam zemindir: üstlerindeki tıklama arkaya geçer. */
-const EMPTY = ".wheel-app, .wh-stage, .wh-rig, .wh-top, .wh-top-r";
+const EMPTY = ".wheel-app, .wh-stage, .wh-rig, .wh-top, .wh-top-r, .wmp-root, .wmp";
 
 function isEmpty(el: Element | null): boolean {
   if (!el || el === document.documentElement || el === document.body) return true;

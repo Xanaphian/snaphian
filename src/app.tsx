@@ -26,6 +26,7 @@ import { mockInvoke } from "./lib/mockInvoke";
 import { DeckView, MiniPlayer } from "./pages/Deck";
 import { enterMini } from "./lib/window";
 import { WheelView } from "./pages/Wheel";
+import { WheelMiniPlayer } from "./pages/WheelMiniPlayer";
 
 if (!isTauri) setMock(mockInvoke);
 
@@ -280,7 +281,7 @@ export function App() {
   if (view === "mini") {
     return (
       <>
-        <MiniPlayer />
+        {wheel ? <WheelMiniPlayer /> : <MiniPlayer />}
         <Toasts />
       </>
     );
