@@ -17,7 +17,7 @@ import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
-import { type CableCheck, apo, checkCable, installApo, musicOnlyBroken, openWindowsPanel, refreshApo, setApoCable, setApoEq, setupMusicOnly } from "../lib/apo";
+import { type CableCheck, apo, cancelMusicOnly, checkCable, reopenSelector, installApo, musicOnlyBroken, openWindowsPanel, refreshApo, setApoCable, setApoEq, setupMusicOnly } from "../lib/apo";
 import type { FxMode } from "../lib/settings";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
@@ -199,7 +199,16 @@ function CableWizard() {
                 : "Tek tuş: eksik olanı kurar (ücretsiz sanal kablo VB-CABLE ve Equalizer APO), Spotify'ı kabloya yönlendirir, kablonun sesini hoparlörüne verir. Windows bir iki kez izin ister, sonunda bir kez yeniden başlatırsın.")
         }
       >
-        {ready && !a.wizBusy ? (
+        {a.wizWaiting ? (
+          <span style={{ display: "flex", gap: "6px" }}>
+            <button class="btn" onClick={() => reopenSelector()}>
+              Listeyi aç
+            </button>
+            <button class="btn" onClick={() => cancelMusicOnly()}>
+              Vazgeç
+            </button>
+          </span>
+        ) : ready && !a.wizBusy ? (
           <Switch value={cableOn} label="Efekt yalnız şarkıda" onChange={(v) => setApoCable(v)} />
         ) : (
           <button class="btn primary" disabled={a.wizBusy} onClick={() => setupMusicOnly()}>

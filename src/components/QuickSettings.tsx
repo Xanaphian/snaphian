@@ -21,11 +21,11 @@ const winAct = async (fn: "minimize" | "close") => {
   await getCurrentWindow()[fn]();
 };
 import { soloist } from "../lib/soloist";
-import { apo, installApo, musicOnlyBroken, refreshApo, setApoCable, setApoEq, setupMusicOnly } from "../lib/apo";
+import { apo, cancelMusicOnly, installApo, musicOnlyBroken, refreshApo, reopenSelector, setApoCable, setApoEq, setupMusicOnly } from "../lib/apo";
 
 /** Spotify şarkılarında efekt (Equalizer APO): kuruluysa aç/kapa, değilse tek tuşla kur. */
 function ApoQuick({ wheel }: { wheel: boolean }) {
-  const a = useStore(apo, (x) => ({ status: x.status, phase: x.phase, pct: x.pct, wizBusy: x.wizBusy, wiz: x.wiz, check: x.check }));
+  const a = useStore(apo, (x) => ({ status: x.status, phase: x.phase, pct: x.pct, wizBusy: x.wizBusy, wiz: x.wiz, check: x.check, wizWaiting: x.wizWaiting }));
   const on = useStore(settings, (s) => s.apoEq);
   const cableOn = useStore(settings, (s) => s.apoCable);
   useEffect(() => {
@@ -34,8 +34,17 @@ function ApoQuick({ wheel }: { wheel: boolean }) {
   if (!a.status?.supported) return null;
   const label = <div class="qs-label">Spotify efekti</div>;
   const hint = "Ses efektleri Spotify şarkılarında da duyulsun (Equalizer APO ile, yalnız EQ)";
-  const musicOnly =
-    a.status.cable && cableOn && (a.wizBusy || musicOnlyBroken(a.check)) ? (
+  const key = wheel ? "wset-key" : "btn sm";
+  const musicOnly = a.wizWaiting ? (
+    <>
+      <button class={key} onClick={() => reopenSelector()} title={a.wiz ?? ""}>
+        Listeyi aç
+      </button>
+      <button class={key} onClick={() => cancelMusicOnly()} title="Beklemeyi bırak">
+        Vazgeç
+      </button>
+    </>
+  ) : a.status.cable && cableOn && (a.wizBusy || musicOnlyBroken(a.check)) ? (
       <button class={wheel ? "wset-key" : "btn sm"} disabled={a.wizBusy} onClick={() => setupMusicOnly()} title={a.wiz ?? "Efekt şarkıya ulaşmıyor: bulup düzeltir"}>
         {a.wizBusy ? "Düzeltiliyor…" : "Düzelt ⚠"}
       </button>
