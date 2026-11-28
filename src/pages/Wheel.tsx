@@ -807,7 +807,7 @@ export function WheelView() {
   }));
 
   return (
-    <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""}`} style={{ ...skinRackVars(skin.finish, skin.color), ...skinVars(skin.finish, skin.color) }}>
+    <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color), ...skinVars(skin.finish, skin.color) }}>
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-top-sp" data-tauri-drag-region />
         <div class="wh-top-r" data-tauri-drag-region>

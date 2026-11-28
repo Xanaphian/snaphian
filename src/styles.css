@@ -10013,3 +10013,13 @@ html.wheel-mode .ctx-menu {
 .wset .qs-label { font-weight: 700; letter-spacing: 0.06em; }
 :root.wheel-mode .qset.wset { width: max-content; max-width: calc(100vw - 32px); }
 .wset-end { flex-direction: row-reverse; align-items: center; justify-content: flex-start; gap: 12px; margin-left: 0; padding-right: 0; }
+/* ayarlar açıkken cihaz biraz küçülüp aşağı iner; şerit üstünde, aralarında boşluk kalır */
+:root .wheel-app.qs-on .wh-stage {
+  --dh: clamp(380px, calc(100vh - 80px - 150px), 700px);
+  padding-top: 150px;
+}
+:root.wheel-mode .qset.wset {
+  top: auto;
+  bottom: calc(100vh - var(--wd-y, 200px) + 16px);
+  border-radius: 16px;
+}
