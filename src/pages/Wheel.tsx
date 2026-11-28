@@ -14,6 +14,7 @@ import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { WingShape } from "./WheelWing";
 import { WheelLibrary, type WOpt } from "./WheelLibrary";
 import { changePlaylistCover } from "../lib/playlistCover";
+import { useFilled } from "../lib/fillMeta";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { isTauri, openUrl } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
@@ -130,7 +131,7 @@ export function WheelView() {
   const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me, loaded: s.loaded }));
   const tapes = useStore(kaset, (s) => s.library);
   const kq = useStore(kaset, (s) => ({ queue: s.queue, index: s.index }));
-  const upcoming = useStore(soloist, (s) => s.upcoming);
+  const upcoming = useFilled(useStore(soloist, (s) => s.upcoming));
   const mode = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat }));
   const kmode = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat }));
   const sleepOn = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
@@ -574,7 +575,7 @@ export function WheelView() {
       })
     : upcoming.map((u, i) => ({
         key: `${u.uid}:${i}`,
-        label: u.item.name,
+        label: u.item.name || "Yükleniyor…",
         sub: names(u.item.artists),
         cover: u.item.cover,
         qi: i,

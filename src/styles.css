@@ -10409,3 +10409,14 @@ html.wheel-mode .ctx-menu {
 /* Şimdi çalıyor (3): dar yükseklikte sanatçı satırı ezilip kaybolmasın; gerekirse albüm satırı küçülsün */
 .wv-3 .wv-col > :not(.wv-grow):not(.wv-album) { flex-shrink: 0; }
 .wv-3 .wv-artist { font-size: 12.5px; font-weight: 600; }
+
+/* Sıra numaraları: ekran yazı tipinde 0 ile 8 karışıyordu; düz, eşit genişlikli rakam */
+.q-row .lcd.n,
+:root .wheel-app .wh-rig .w-r .q-scroll .lcd.n {
+  font-family: var(--f-ui, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-shadow: none;
+}
