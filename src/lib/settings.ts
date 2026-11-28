@@ -38,7 +38,7 @@ export interface Settings {
   /** Deneysel "Çark" görünümü: çarkla sürülen taşınabilir çalar */
   wheelMode: boolean;
   /** Çark cihaz kaplaması: sade (paletten), fırçalanmış metal ya da parlak cila */
-  wheelFinish: "plain" | "alu" | "gloss";
+  wheelFinish: "plain" | "alu" | "gloss" | "mat" | "karbon" | "buzlu" | "ahsap";
   /** Kaplama rengi (WHEEL_COLORS id) */
   wheelColor: string;
   /** Çarktan açılan mini oynatıcının tasarımı (1..10) */
@@ -117,6 +117,8 @@ export async function loadSettings() {
   if (settings.get().deviceName === "Dalga") setSetting("deviceName", "Naphian");
   // 0.8.26: tema seçimi kalktı, herkes Hi-Fi Raf'ı (raf rengiyle) kullanır.
   if (settings.get().theme !== "hifi") setSetting("theme", "hifi");
+  // 0.8.36: "Sade" kaplama kalktı
+  if (settings.get().wheelFinish === "plain") setSetting("wheelFinish", "alu");
 }
 
 /** Ayarı hemen uygula, diske 400 ms sonra toplu yaz. */

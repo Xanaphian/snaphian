@@ -10,7 +10,10 @@ import { WHEEL_COLORS, swatchBg, type WheelFinish } from "../lib/wheelSkin";
 const FIN_OPTS = [
   ["alu", "Metal"],
   ["gloss", "Cila"],
-  ["plain", "Sade"],
+  ["mat", "Mat"],
+  ["karbon", "Karbon"],
+  ["buzlu", "Buzlu"],
+  ["ahsap", "Ahşap"],
 ] as const satisfies readonly (readonly [WheelFinish, string])[];
 import { setFx } from "../lib/kaset";
 import { isTauri } from "../lib/tauri";
