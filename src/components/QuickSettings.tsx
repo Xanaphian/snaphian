@@ -3,7 +3,6 @@ import { Icon } from "./Icon";
 import { useStore } from "../lib/store";
 import { go, ui } from "../lib/ui";
 import { settings, setSetting, type FxMode } from "../lib/settings";
-import { THEMES, themeById } from "../lib/themes";
 import { RackPalettePicker } from "./RackPalette";
 import { WheelSkinPicker } from "./WheelSkinPicker";
 import { WHEEL_COLORS, swatchBg, type WheelFinish } from "../lib/wheelSkin";
@@ -22,7 +21,7 @@ const winAct = async (fn: "minimize" | "close") => {
   await getCurrentWindow()[fn]();
 };
 import { soloist } from "../lib/soloist";
-import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint, themeLabel } from "./SettingBits";
+import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint } from "./SettingBits";
 
 /** Sağ üstteki dişliden açılan hızlı ayarlar paneli. */
 export function QuickSettings() {
@@ -127,25 +126,9 @@ export function QuickSettings() {
       </div>
 
       <div class="qs-sec">
-        <div class="qs-label">Tema</div>
-        <div class="qs-themes">
-          {THEMES.map((t) => (
-            <button key={t.id} class={`qs-theme ${st.theme === t.id ? "on" : ""}`} onClick={() => setSetting("theme", t.id)} title={themeLabel(t.name)}>
-              <span class="sw" data-theme={t.id}>
-                <span class="sw-vfd">88</span>
-              </span>
-              <span class="qs-tname">{themeLabel(t.name)}</span>
-            </button>
-          ))}
-        </div>
+        <div class="qs-label">Raf rengi</div>
+        <RackPalettePicker small value={st.rackPal} />
       </div>
-
-      {themeById(st.theme).rack && (
-        <div class="qs-sec">
-          <div class="qs-label">Raf rengi</div>
-          <RackPalettePicker small value={st.rackPal} />
-        </div>
-      )}
 
       {st.wheel && (
         <div class="qs-sec">
