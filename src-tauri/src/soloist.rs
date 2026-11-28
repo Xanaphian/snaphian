@@ -371,6 +371,11 @@ impl Soloist {
         });
     }
 
+    /// Çalışan Soloist sürecinin kimliği (uygulama başına ses çıkışı ayarı için).
+    pub fn pid(&self) -> Option<u32> {
+        self.running.lock().unwrap().as_ref().map(|r| r.child.id())
+    }
+
     pub fn stop(&self) {
         if let Some(mut r) = self.running.lock().unwrap().take() {
             let _ = r.child.kill();
