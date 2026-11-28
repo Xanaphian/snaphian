@@ -9,6 +9,7 @@ import { useStore } from "../lib/store";
 import { library } from "../lib/library";
 import { greeting, sentence } from "../lib/format";
 import { kaset, playKaset, coverSrc } from "../lib/kaset";
+import { HomeV } from "./HomeV";
 
 interface HomeData {
   recent: Track[];
@@ -70,6 +71,14 @@ export function HomePage() {
     .map((c) => lib.playlists.find((p) => p.uri === c.uri))
     .filter((p): p is Playlist => !!p);
 
+  const hv = Number(new URLSearchParams(location.search).get("homeV") || 0);
+  if (hv)
+    return (
+      <HomeV
+        n={hv}
+        d={{ recent: data?.recent ?? [], topTracks: data?.topTracks ?? [], topArtists: data?.topArtists ?? [], playlists: lib.playlists, albums: data?.albums ?? [], name: lib.me?.display_name ?? "", greet: sentence(greeting()) + (lib.me?.display_name ? `, ${lib.me.display_name}` : "") }}
+      />
+    );
   return (
     <div class="page home">
       <div class="home-chips">

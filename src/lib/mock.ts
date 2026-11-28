@@ -12,7 +12,10 @@ const palette = [
   ["#ff6a5c", "#3d0d0d"],
 ];
 
+const CV=["now","p0","p1","p2","p3","p4","p5","r0","r1","r2","r3","r4","r5","r6","t0","t1","t2","t3","t4","t5","t6"];
+let cvi = 0;
 export function fakeCover(seed: number, label = ""): string {
+  if (location.search.includes("homeV")) return `/c/${CV[cvi++ % CV.length]}.jpg`;
   const [a, b] = palette[seed % palette.length];
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='200' height='200' fill='url(#g)'/><circle cx='${60 + (seed * 37) % 80}' cy='${70 + (seed * 53) % 60}' r='${30 + (seed * 11) % 40}' fill='rgba(255,255,255,.18)'/><text x='14' y='186' font-family='monospace' font-size='22' fill='rgba(255,255,255,.85)'>${label}</text></svg>`;
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
