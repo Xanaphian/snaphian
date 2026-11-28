@@ -5,6 +5,7 @@ import { isTauri } from "./tauri";
 import { toast } from "./ui";
 import { createStore } from "./store";
 import { invoke, listen } from "./tauri";
+import { settings } from "./settings";
 
 const FIRST_CHECK_MS = 15_000;
 const EVERY_MS = 10 * 60 * 1000;
@@ -37,12 +38,11 @@ export async function installUpdate() {
       // çalan şarkının saniyesi: yeni sürüm açılınca buradan sürer
       (await import("./player")).saveResume();
       const { soloist, stopSoloist } = await import("./soloist");
-      if (soloist.get().loggedIn) await invoke("soloist_save_session");
+      if (soloist.get().loggedIn && settings.get().engine === "soloist") await invoke("soloist_save_session");
       await stopSoloist();
     } catch {
       /* motor yoksa sorun değil */
     }
-    await invoke("apo_apply", { text: null }).catch(() => {});
     await u.install();
     const { relaunch } = await import("@tauri-apps/plugin-process");
     await relaunch();

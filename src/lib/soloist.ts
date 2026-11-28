@@ -1,4 +1,7 @@
-// Spotify Soloist WebSocket istemcisi.
+// Spotify ses motoru WebSocket istemcisi (Soloist ya da gömülü librespot).
+// İki motor da aynı dili konuşur; librespot ayrıca sesi ikili çerçeveler olarak
+// gönderir (44,1 kHz stereo f32) ve bu ses kasetlerin ses yoluna (efekt, EQ,
+// görselleştirici) girer.
 // Belge: developer.spotify.com/documentation/soloist/reference/websocket-api
 // Komut: {"type":"command","command":"play","uri":"..."}
 // Olaylar: auth_state, playback_state, track_changed, playback_changed,
@@ -7,6 +10,13 @@
 import { createStore } from "./store";
 import { invoke, isTauri, listen, logLine } from "./tauri";
 import { settings } from "./settings";
+import { flushPcm, pushPcm, setPcmLive, setPcmVolume } from "./kaset";
+
+export type Engine = "librespot" | "soloist";
+/** Şu an seçili motor (ayar değişince motor yeniden başlatılana kadar çalışan motor geçerli). */
+let runningEngine: Engine | null = null;
+export const engineName = (): Engine => runningEngine ?? settings.get().engine ?? "librespot";
+export const isLibrespot = () => engineName() === "librespot";
 
 export interface Entity {
   uri: string;
@@ -90,6 +100,16 @@ export const soloist = createStore<SoloistState>({
   actions: {},
   previous: [],
   upcoming: [],
+});
+
+// Librespot sesi Naphian'dan geçer: ses düzeyi burada uygulanır (motor tam seviyede gönderir).
+let lastVol = -1;
+soloist.sub(() => {
+  const v = soloist.get().volume;
+  if (v !== lastVol) {
+    lastVol = v;
+    setPcmVolume(v);
+  }
 });
 
 function pickCover(e?: Entity): string | undefined {
@@ -188,7 +208,7 @@ function scheduleAuthPoll() {
 // son çalışan oturumun yedeğini bir kez geri koyup motoru yeniden başlat.
 let restoreTried = false;
 function tryRestoreSession() {
-  if (restoreTried || !isTauri) return;
+  if (restoreTried || !isTauri || isLibrespot()) return;
   restoreTried = true;
   invoke<boolean>("soloist_restore_session")
     .then((restored) => {
@@ -207,7 +227,7 @@ function tryRestoreSession() {
 
 let lastSnapshot = 0;
 function snapshotSession() {
-  if (!isTauri || Date.now() - lastSnapshot < 60000) return;
+  if (!isTauri || isLibrespot() || Date.now() - lastSnapshot < 60000) return;
   lastSnapshot = Date.now();
   // Motor oturumu diske yazsın diye biraz bekle.
   window.setTimeout(() => invoke("soloist_save_session").catch(() => {}), 5000);
@@ -300,8 +320,12 @@ function handle(ev: any) {
       markLoggedIn();
       soloist.set({ previous: queueEntries(ev.previous), upcoming: queueEntries(ev.upcoming) });
       break;
+    case "pcm_flush":
+      flushPcm();
+      break;
     case "error":
-      logLine(`soloist error: ${ev.message}`);
+      logLine(`${engineName()} error: ${ev.message}`);
+      if (String(ev.message ?? "").startsWith("librespot_")) soloist.set({ error: String(ev.message) });
       break;
   }
   eventListeners.forEach((f) => f(ev));
@@ -314,6 +338,7 @@ function connect(port: number) {
     ws.close();
   }
   const sock = new WebSocket(`ws://127.0.0.1:${port}`);
+  sock.binaryType = "arraybuffer";
   ws = sock;
   sock.onopen = () => {
     soloist.set({ connected: true, loggedIn: false, restoring: true });
@@ -322,6 +347,10 @@ function connect(port: number) {
     send("get_auth_state");
   };
   sock.onmessage = (m) => {
+    if (m.data instanceof ArrayBuffer) {
+      pushPcm(m.data);
+      return;
+    }
     try {
       handle(JSON.parse(String(m.data)));
     } catch (e) {
@@ -332,6 +361,7 @@ function connect(port: number) {
     if (ws !== sock) return;
     ws = null;
     soloist.set({ connected: false });
+    setPcmLive(false);
     if (!wanted) return;
     // Motor art arda çöküyorsa sonsuza kadar yeniden başlatma: 1 dakikada 4 denemeden sonra dur.
     const now = Date.now();
@@ -349,11 +379,48 @@ function connect(port: number) {
 
 export function send(command: string, args: Record<string, unknown> = {}): boolean {
   if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  // Librespot sırayı dışarı vermez: sıra Web API'den okunur ve sıraya ekleme Web API ile yapılır.
+  if (isLibrespot() && (command === "get_queue" || command === "add_to_queue")) {
+    webQueue(command, args).catch((e) => logLine(`librespot queue: ${e}`));
+    return true;
+  }
   ws.send(JSON.stringify({ type: "command", command, ...args }));
   return true;
 }
 
+async function webQueue(command: string, args: Record<string, unknown>) {
+  const { api, sp } = await import("./spotify");
+  if (command === "add_to_queue") {
+    await api("/me/player/queue", { method: "POST", query: { uri: String(args.uri ?? "") } });
+    window.setTimeout(() => send("get_queue"), 400);
+    return;
+  }
+  const q = await sp.queue();
+  const upcoming: QueueEntry[] = q.queue.map((t, i) => ({
+    uid: `${t.uri}#${i}`,
+    source: "context",
+    item: {
+      uri: t.uri,
+      name: t.name,
+      artists: t.artists.map((a) => ({ name: a.name, uri: a.uri })),
+      album: t.album ? { name: t.album.name, uri: t.album.uri } : undefined,
+      cover: t.album?.images?.[0]?.url ?? t.images?.[0]?.url,
+      durationMs: t.duration_ms,
+      type: t.type,
+    },
+  }));
+  handle({ type: "queue_changed", previous: soloist.get().previous, upcoming });
+}
+
+/** Librespot: tarayıcıda Spotify ile giriş (telefondan eşleştirmeye alternatif). */
+export function loginBrowser(): boolean {
+  return send("login_browser");
+}
+
 export const soloistErrors: Record<string, string> = {
+  librespot_login: "SPOTIFY GİRİŞİ KABUL ETMEDİ, YENİDEN EŞLEŞTİR",
+  librespot_oauth: "TARAYICIYLA GİRİŞ TAMAMLANAMADI",
+  librespot_spawn: "SES MOTORU (LIBRESPOT) BAŞLATILAMADI",
   soloist_missing: "SES MOTORU (SOLOIST) KURULU DEĞİL",
   soloist_key_missing: "SOLOIST API ANAHTARI GİRİLMEMİŞ",
   soloist_expired: "SOLOIST SÜRÜMÜNÜN SÜRESİ DOLMUŞ, GÜNCELLE",
@@ -373,7 +440,7 @@ export function soloistErrorText(e: unknown): string {
 
 let starting: Promise<void> | null = null;
 
-/** Soloist'i başlat (gerekirse) ve WebSocket'e bağlan. */
+/** Seçili motoru başlat (gerekirse) ve WebSocket'e bağlan. */
 export async function ensureSoloist(): Promise<void> {
   if (!isTauri) {
     mockSoloist();
@@ -385,7 +452,9 @@ export async function ensureSoloist(): Promise<void> {
   starting = (async () => {
     soloist.set({ phase: "starting", error: null });
     try {
-      const port = await invoke<number>("soloist_start", { deviceName: settings.get().deviceName || "Naphian", volume: Math.round(settings.get().volume) });
+      const engine: Engine = settings.get().engine ?? "librespot";
+      runningEngine = engine;
+      const port = await invoke<number>(`${engine}_start`, { deviceName: settings.get().deviceName || "Naphian", volume: Math.round(settings.get().volume) });
       soloist.set({ port });
       connect(port);
     } catch (e) {
@@ -418,7 +487,9 @@ export async function stopSoloist() {
     ws.close();
     ws = null;
   }
-  if (isTauri) await invoke("soloist_stop").catch(() => {});
+  setPcmLive(false);
+  if (isTauri) await invoke(`${engineName()}_stop`).catch(() => {});
+  runningEngine = null;
   soloist.set({ phase: "off", connected: false, loggedIn: false, status: "idle", port: null });
 }
 

@@ -8,7 +8,6 @@ import { invoke, isTauri, setMock } from "./lib/tauri";
 import { loadLibrary } from "./lib/library";
 import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
 import { loadKaset } from "./lib/kaset";
-import { initApo } from "./lib/apo";
 import { initPlayer, next, prev, setLiked, setVolume, togglePlay, useNow, player } from "./lib/player";
 import { initHistory } from "./lib/history";
 import { applyVars, paletteVars } from "./lib/rackPalette";
@@ -191,7 +190,6 @@ export function App() {
       initHistory();
       startEnergyLoop();
       loadKaset();
-      initApo();
       startAutoUpdate();
       {
         // X düğmesi tepsiye mi gizlesin, kapatsın mı: Rust tarafına bildir.
@@ -221,8 +219,12 @@ export function App() {
         if (loggedIn) {
           loadLibrary();
           try {
-            const sol = await invoke<{ installed: boolean; has_key: boolean }>("soloist_status");
-            if (sol.installed && sol.has_key) ensureSoloist().catch(() => {});
+            // Librespot kurulum istemez; Soloist için indirilmiş motor ve anahtar gerekir.
+            if (settings.get().engine === "librespot") ensureSoloist().catch(() => {});
+            else {
+              const sol = await invoke<{ installed: boolean; has_key: boolean }>("soloist_status");
+              if (sol.installed && sol.has_key) ensureSoloist().catch(() => {});
+            }
           } catch {}
         }
       }

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
-import { getAnalyser } from "../lib/kaset";
+import { getAnalyser, pcmLive } from "../lib/kaset";
 import { player } from "../lib/player";
 import { soloist } from "../lib/soloist";
 import { kaset } from "../lib/kaset";
@@ -46,14 +46,15 @@ export function themeColor(name: string, fallback: string): string {
 let fftBuf: Uint8Array<ArrayBuffer> | null = null;
 
 /**
- * Kaset çalarken gerçek ses analizi kullanılır. Spotify sesi ayrı bir süreçte
- * (Soloist) çaldığı için ona erişim yok; o zaman tempoya benzeyen yumuşak bir
+ * Kaset çalarken ve Spotify librespot motoruyla çalarken gerçek ses analizi
+ * kullanılır (ses Naphian'dan geçer). Soloist motorunda Spotify sesi ayrı bir
+ * süreçte çaldığı için ona erişim yok; o zaman tempoya benzeyen yumuşak bir
  * sahte hareket üretilir (ekranda "SİMÜLE" olarak belirtilir).
  */
 function tick(t: number) {
   const src = player.get().source;
   const playing = src === "kaset" ? kaset.get().playing : soloist.get().status === "playing";
-  const an = src === "kaset" ? getAnalyser() : null;
+  const an = src === "kaset" || pcmLive() ? getAnalyser() : null;
   const bands = energy.bands;
   if (an && playing) {
     if (!fftBuf || fftBuf.length !== an.frequencyBinCount) fftBuf = new Uint8Array(new ArrayBuffer(an.frequencyBinCount));
@@ -275,7 +276,7 @@ export function VuMeters({ big = false, class: cls = "" }: { big?: boolean; clas
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} class={`vu ${big ? "vu-big" : ""} ${cls}`} title={energy.real ? "Gerçek ses seviyesi" : "Spotify sesi ayrı süreçte çaldığı için temsili"} />;
+  return <canvas ref={ref} class={`vu ${big ? "vu-big" : ""} ${cls}`} title={energy.real ? "Gerçek ses seviyesi" : "Soloist motorunda Spotify sesi ayrı süreçte çaldığı için temsili"} />;
 }
 
 /** #rrggbb rengini koyulaştır (k<1). Başka biçimler olduğu gibi döner. */

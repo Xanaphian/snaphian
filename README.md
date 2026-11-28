@@ -2,15 +2,20 @@
 
 Retro hi-fi görünümlü bir masaüstü müzik çalar. Spotify hesabınla çalışır, bilgisayarındaki ses dosyalarını da "kaset" olarak çalar.
 
-Naphian'ın Spotify ile resmi bir bağı yoktur. Yalnızca Spotify'ın herkese açık geliştirici araçlarını kullanır: **Web API** (kitaplık, arama, listeler) ve **Soloist** (sesin çalındığı resmi Spotify Connect motoru). Resmi olmayan hiçbir API, ses yakalayıcı ya da YouTube aracı içermez.
+Naphian'ın Spotify ile resmi bir bağı yoktur. Kitaplık, arama ve listeler için Spotify'ın **Web API**'sini kullanır. Sesi iki motordan biri çalar:
+
+- **Librespot (varsayılan):** Naphian'ın içine gömülü, açık kaynak Spotify Connect motoru ([librespot](https://github.com/librespot-org/librespot)). İndirme ya da anahtar istemez. Ses Naphian'dan geçtiği için efektler, EQ ve gerçek görselleştirici Spotify şarkılarında da çalışır. Spotify'ın resmi aracı değildir; Spotify'ın kullanım koşullarına uymayabilir.
+- **Soloist:** Spotify'ın resmi Spotify Connect motoru. Ayrı indirilir, anahtar ister, sesi doğrudan hoparlöre verir.
+
+Ses yakalayıcı ya da YouTube aracı içermez.
 
 ## Neler var
 
 - **Spotify:** ana sayfa, arama (şarkı, sanatçı, albüm, liste, podcast), kitaplık, beğenilenler, çalma listeleri (oluştur, düzenle, şarkı ekle/çıkar, sürükleyerek sırala), albüm, sanatçı ve podcast sayfaları, sıra, karışık ve tekrar, ses, ileri sarma.
 - **Kasetler:** MP3, M4A, AAC, FLAC, WAV, OGG, OPUS ve WMA dosyalarını içe aktar (dosya, klasör ya da sürükle bırak). Etiketler ve kapaklar okunur. Kendi kasetlerini (listelerini) oluştur.
-- **Kaset ses efektleri:** PLAK, KASET, RADYO, SALON, BAS+, LO-FI.
+- **Ses efektleri:** PLAK, KASET, RADYO, SALON, BAS+, LO-FI. Kasetlerde ve librespot motoruyla Spotify şarkılarında. Yalnız Naphian'ın sesi değişir; Discord ve diğer sesler temiz kalır (sanal kablo ya da Equalizer APO gerekmez).
 - **Senkron şarkı sözleri** (LRCLIB), tıklayınca o satıra gider.
-- **Görselleştirici:** VU ibreleri ve spektrum. Kasetlerde gerçek sese göre çalışır. Spotify sesi Naphian'a ulaşmadığı için orada temsili hareket eder.
+- **Görselleştirici:** VU ibreleri ve spektrum. Kasetlerde ve librespot motoruyla Spotify'da gerçek sese göre çalışır. Soloist motorunda Spotify sesi Naphian'a ulaşmadığı için orada temsili hareket eder.
 - **8 tema:** Ceviz Hi-Fi, Gece Mavisi, Fosfor, Krom, Gün Batımı, Kâğıt, Dalga (hareketli), Derin Deniz (hareketli). CRT tarama çizgileri ve arayüz boyutu ayarı da var.
 - **Hi-Fi görünümü (Ctrl+D):** tam ekran rack: geniş VFD ekran, büyük VU ibreleri, tepe noktalı spektrum, dönen pikap (Spotify) ya da bandı akan kaset, mekanik sayaç, piyano tuşları ve döner ses düğmesi.
 - **Mini oynatıcı (Ctrl+Shift+M):** küçük, her zaman üstte duran pencere.
@@ -44,7 +49,9 @@ Gömülü değer yoksa sihirbaz aşağıdaki adımları sorar.
 3. "Which API/SDKs are you planning to use?" bölümünde **Web API**'yi işaretle ve kaydet.
 4. Uygulamanın **Settings** sayfasındaki **Client ID**'yi kopyalayıp Naphian'a yapıştır, sonra **KAYDET VE GİRİŞ YAP** de. Tarayıcıda izin verdiğinde Naphian girişi kendisi tamamlar.
 
-### 2. Ses motoru (Soloist)
+### 2. Ses motoru
+
+Varsayılan motor **librespot**'tur ve hiçbir şey indirmez ya da anahtar istemez; bu adımı geçebilirsin. Soloist'i seçersen:
 
 1. Naphian'da **İNDİR VE KUR** de. Spotify'ın resmi Soloist dosyası Spotify'ın sunucusundan indirilir. Naphian bu dosyayı kendi içinde dağıtmaz, Spotify'ın kuralı böyle.
 2. https://developer.spotify.com/dashboard/soloist adresinden bir **Soloist anahtarı** oluştur ve Naphian'a yapıştır.
@@ -61,12 +68,14 @@ Telefonundaki ya da bilgisayarındaki Spotify uygulamasında bir şarkı çal, *
 - **Soloist sürümleri 90 günde bir eskir.** Süresi dolunca Naphian bunu fark eder ve **Ayarlar > Ses Motoru > GÜNCELLE / YENİDEN İNDİR** ile yenisini indirmeni ister.
 - **Başkasının çalma listesi:** Spotify Şubat 2026'dan beri yalnızca senin oluşturduğun ya da ortak çalıştığın listelerin şarkılarını gösteriyor. Başkasının listesini yine çalabilirsin ama şarkı listesi görünmez.
 - **Sanatçı sayfası:** Spotify "popüler şarkılar" verisini kaldırdı. Sanatçı sayfası albüm, tekli ve yer aldığı albümleri gösterir.
-- **Efektler ve gerçek görselleştirici** yalnızca kasetlerde çalışır, çünkü Spotify sesi doğrudan hoparlöre gider.
+- **Efektler ve gerçek görselleştirici** Soloist motorunda yalnızca kasetlerde çalışır, çünkü Soloist sesi doğrudan hoparlöre verir. Librespot motorunda Spotify'da da çalışır.
+- **Librespot eşleştirmesi:** telefondaki Spotify'dan cihaz olarak "Naphian"ı bir kez seçmek ya da Ayarlar > Ses Motoru > **Tarayıcıyla giriş yap** yeterli. Giriş `%APPDATA%\com.dalga.player\librespot` içine kaydedilir, sonra kendiliğinden bağlanır.
 - **Discord durumu** için https://discord.com/developers/applications adresinden bir uygulama oluşturup **Application ID**'sini Ayarlar > Discord bölümüne yapıştırman gerekir.
 
 ## Ses kalitesi ve sistem kullanımı
 
-- **Spotify:** sesi Spotify'ın kendi motoru Soloist çalar ve doğrudan Windows'un ses sistemine (WASAPI) verir. Kaliteyi Spotify belirler; Soloist'in kalite ayarı yoktur ve Naphian sese hiç dokunmaz.
+- **Spotify (librespot):** ses 320 kbps olarak çözülür ve kasetlerle aynı ses yoluna girer (efekt → görselleştirici → hoparlör). Efekt KAPALI iken ses olduğu gibi çalar, yalnız çıkış aygıtının örnekleme hızına çevrilir.
+- **Spotify (Soloist):** sesi Spotify'ın kendi motoru Soloist çalar ve doğrudan Windows'un ses sistemine (WASAPI) verir. Kaliteyi Spotify belirler; Soloist'in kalite ayarı yoktur ve Naphian sese hiç dokunmaz.
 - **Kasetler:** efekt KAPALI iken dosya hiçbir işlemden geçmeden, çıkış aygıtının örnekleme hızında çalınır. Duraklatınca ses motoru birkaç saniye sonra uyur.
 - **Ayarlar > Görünüm > Performans:** TASARRUF (15 kare, hareket yok), DENGELİ (30 kare, varsayılan) ve AKICI (60 kare). Göstergeler ses yokken çizim yapmaz. Bu ayar sesi etkilemez.
 
@@ -122,7 +131,7 @@ src/                 Preact arayüzü
   lib/               Spotify API, Soloist bağlantısı, kaset ses yolu, ayarlar
   components/        düzen, şarkı listesi, görselleştirici, pencereler
   pages/             sayfalar
-src-tauri/src/       Rust: giriş (PKCE), Soloist süreci, kaset kitaplığı, Discord, medya tuşları
+src-tauri/src/       Rust: giriş (PKCE), gömülü librespot motoru, Soloist süreci, kaset kitaplığı, Discord, medya tuşları
 ```
 
 ## Sürüm çıkarma ve otomatik güncelleme

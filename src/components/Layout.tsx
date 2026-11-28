@@ -547,19 +547,13 @@ const FX: { id: FxMode; label: string }[] = [
 export function openFxMenu(e: MouseEvent, isK: boolean) {
   const { fxMode: fx, fxAmount: amount } = settings.get();
   openMenu(e, [
-    ...(isK
+    ...(isK || settings.get().engine === "librespot"
       ? []
-      : settings.get().apoEq
-        ? [
-            { label: "SPOTIFY: EQUALIZER APO İLE (YALNIZ EQ)", disabled: true },
-            { label: "TÜM BİLGİSAYAR SESİNİ ETKİLER", disabled: true },
-            { label: "", sep: true },
-          ]
-        : [
-            { label: "SPOTIFY'DA DUYULMAZ (SES UYGULAMADAN GEÇMİYOR)", disabled: true },
-            { label: "SPOTIFY'DA DA AÇ: EQUALIZER APO…", run: () => go({ page: "settings", tab: "ses" }) },
-            { label: "", sep: true },
-          ]),
+      : [
+          { label: "SPOTIFY'DA DUYULMAZ (SOLOIST SESİ UYGULAMADAN GEÇMİYOR)", disabled: true },
+          { label: "LIBRESPOT MOTORUNA GEÇ…", run: () => go({ page: "settings", tab: "motor" }) },
+          { label: "", sep: true },
+        ]),
     ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
     { label: "", sep: true },
     ...[
@@ -699,7 +693,7 @@ export function PlayerBar() {
   const now = useNow();
   const route = useStore(ui, (s) => s.route);
   const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, phase: s.phase, active: s.isActive }));
-  const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel, apo: s.apoEq }));
+  const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel, lsFx: s.engine === "librespot" }));
   const liked = useStore(player, (s) => (now.item ? s.liked[now.item.uri] : false));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
@@ -726,7 +720,7 @@ export function PlayerBar() {
           <button key="t3" class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
             <Icon name="moon" />
           </button>,
-          <button key="t4" class={`tbtn ${kSet.fx !== "off" && (isK || kSet.apo) ? "lit" : ""} ${isK || kSet.apo ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : kSet.apo ? `Efekt (Equalizer APO): ${FX.find((f) => f.id === kSet.fx)?.label}` : "Spotify'da efekt için Ayarlar > Ses > Equalizer APO"}>
+          <button key="t4" class={`tbtn ${kSet.fx !== "off" && (isK || kSet.lsFx) ? "lit" : ""} ${isK || kSet.lsFx ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={isK || kSet.lsFx ? `Efekt: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Spotify'da efekt için Ayarlar > Ses motoru > Librespot"}>
             <Icon name="fx" />
           </button>,
           <button key="t5"

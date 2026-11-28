@@ -21,69 +21,7 @@ const winAct = async (fn: "minimize" | "close") => {
   await getCurrentWindow()[fn]();
 };
 import { soloist } from "../lib/soloist";
-import { apo, cancelMusicOnly, installApo, musicOnlyBroken, refreshApo, reopenSelector, setApoCable, setApoEq, setupMusicOnly } from "../lib/apo";
 
-/** Spotify şarkılarında efekt (Equalizer APO): kuruluysa aç/kapa, değilse tek tuşla kur. */
-function ApoQuick({ wheel }: { wheel: boolean }) {
-  const a = useStore(apo, (x) => ({ status: x.status, phase: x.phase, pct: x.pct, wizBusy: x.wizBusy, wiz: x.wiz, check: x.check, wizWaiting: x.wizWaiting }));
-  const on = useStore(settings, (s) => s.apoEq);
-  const cableOn = useStore(settings, (s) => s.apoCable);
-  useEffect(() => {
-    refreshApo();
-  }, []);
-  if (!a.status?.supported) return null;
-  const label = <div class="qs-label">Spotify efekti</div>;
-  const hint = "Ses efektleri Spotify şarkılarında da duyulsun (Equalizer APO ile, yalnız EQ)";
-  const key = wheel ? "wset-key" : "btn sm";
-  const musicOnly = a.wizWaiting ? (
-    <>
-      <button class={key} onClick={() => reopenSelector()} title={a.wiz ?? ""}>
-        Listeyi aç
-      </button>
-      <button class={key} onClick={() => cancelMusicOnly()} title="Beklemeyi bırak">
-        Vazgeç
-      </button>
-    </>
-  ) : a.status.cable && cableOn && (a.wizBusy || musicOnlyBroken(a.check)) ? (
-      <button class={wheel ? "wset-key" : "btn sm"} disabled={a.wizBusy} onClick={() => setupMusicOnly()} title={a.wiz ?? "Efekt şarkıya ulaşmıyor: bulup düzeltir"}>
-        {a.wizBusy ? "Düzeltiliyor…" : "Düzelt ⚠"}
-      </button>
-    ) : a.status.cable && cableOn ? (
-      <button class={wheel ? "wset-key on" : "btn sm"} onClick={() => setApoCable(false)} title="Efekt yalnız şarkıda; Discord, oyun ve diğer tüm sesler temiz. Kapatmak için tıkla.">
-        Yalnız şarkı ✓
-      </button>
-    ) : (
-      <button class={wheel ? "wset-key" : "btn sm"} disabled={a.wizBusy} onClick={() => (a.status?.cable ? setApoCable(true) : setupMusicOnly())} title="Efekt yalnız şarkıya gitsin, diğer tüm sesler temiz kalsın: sanal kabloyu kurar ve ayarlar">
-        {a.wizBusy ? "Kuruluyor…" : "Yalnız şarkı"}
-      </button>
-    );
-  const body = a.status.installed ? (
-    <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-      <Segmented
-        small={!wheel}
-        value={on ? "on" : "off"}
-        options={[["off", "Kapalı"], ["on", "Açık"]] as const}
-        onChange={(v) => setApoEq(v === "on")}
-      />
-      {musicOnly}
-    </div>
-  ) : (
-    <button class={wheel ? "wset-key" : "btn sm"} disabled={a.phase === "downloading"} onClick={() => installApo()} title="Equalizer APO indirilir, doğrulanır ve kurulumu açılır">
-      {a.phase === "downloading" ? `İndiriliyor %${a.pct}` : a.phase === "waiting" ? "Kurulum açık" : a.phase === "error" ? "Tekrar dene" : "Kur"}
-    </button>
-  );
-  return wheel ? (
-    <div class="wset-sec" title={hint}>
-      {label}
-      {body}
-    </div>
-  ) : (
-    <div class="qs-sec" title={hint}>
-      {label}
-      {body}
-    </div>
-  );
-}
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint } from "./SettingBits";
 
 /** Sağ üstteki dişliden açılan hızlı ayarlar paneli. */
@@ -153,7 +91,6 @@ export function QuickSettings() {
           <div class="qs-label">Arayüz boyutu</div>
           <Segmented value={st.scale} options={SCALE_OPTS} onChange={(v) => setSetting("uiScale", v)} />
         </div>
-        <ApoQuick wheel />
         <div class="wset-sec wset-end">
           <button
             class="wset-key"
@@ -208,10 +145,9 @@ export function QuickSettings() {
       </div>
 
       <div class="qs-sec">
-        <div class="qs-label">Kaset ses efekti</div>
+        <div class="qs-label">Ses efekti</div>
         <Segmented small value={st.fx} options={FX_OPTS} onChange={(v) => setFx(v as FxMode)} />
       </div>
-      <ApoQuick wheel={false} />
 
       <div class="qs-sec">
         <div class="qs-label">Arayüz boyutu</div>
