@@ -4,14 +4,15 @@ import { Icon } from "../components/Icon";
 import { bestImage } from "../lib/spotify";
 import type { Artist, Playlist, Track } from "../lib/types";
 import "./homev.css";
+import { V2s } from "./HomeV2";
 
-type D = { recent: Track[]; topTracks: Track[]; topArtists: Artist[]; playlists: Playlist[]; albums: any[]; name: string; greet: string };
+export type D = { recent: Track[]; topTracks: Track[]; topArtists: Artist[]; playlists: Playlist[]; albums: any[]; name: string; greet: string };
 
-const CHIPS = ["Tümü", "Müzik", "Podcastler", "Kasetler"];
-const artistsOf = (t: Track) => t.artists.map((a) => a.name).join(", ");
-const n2 = (i: number) => String(i + 1).padStart(2, "0");
+export const CHIPS = ["Tümü", "Müzik", "Podcastler", "Kasetler"];
+export const artistsOf = (t: Track) => t.artists.map((a) => a.name).join(", ");
+export const n2 = (i: number) => String(i + 1).padStart(2, "0");
 
-function Chips({ cls = "" }: { cls?: string }) {
+export function Chips({ cls = "" }: { cls?: string }) {
   return (
     <div class={`home-chips ${cls}`}>
       {CHIPS.map((c, i) => (
@@ -21,7 +22,7 @@ function Chips({ cls = "" }: { cls?: string }) {
   );
 }
 
-function Head({ t, more = true }: { t: string; more?: boolean }) {
+export function Head({ t, more = true }: { t: string; more?: boolean }) {
   return (
     <div class="hv-head">
       <h2>{t}</h2>
@@ -37,7 +38,7 @@ function Head({ t, more = true }: { t: string; more?: boolean }) {
   );
 }
 
-function Disc({ img, title, sub, i, round }: { img?: string; title: string; sub?: string; i: number; round?: boolean }) {
+export function Disc({ img, title, sub, i, round }: { img?: string; title: string; sub?: string; i: number; round?: boolean }) {
   return (
     <div class="hv-disc">
       <div class="hv-art">
@@ -55,7 +56,7 @@ function Disc({ img, title, sub, i, round }: { img?: string; title: string; sub?
   );
 }
 
-function Row({ items, cls = "" }: { items: { img?: string; title: string; sub?: string; round?: boolean }[]; cls?: string }) {
+export function Row({ items, cls = "" }: { items: { img?: string; title: string; sub?: string; round?: boolean }[]; cls?: string }) {
   return (
     <div class={`hv-row ${cls}`}>
       {items.map((x, i) => (
@@ -65,9 +66,9 @@ function Row({ items, cls = "" }: { items: { img?: string; title: string; sub?: 
   );
 }
 
-const tr = (ts: Track[]) => ts.map((t) => ({ img: bestImage(t.album?.images), title: t.name, sub: artistsOf(t) }));
-const ar = (as: Artist[]) => as.map((a) => ({ img: bestImage(a.images), title: a.name, sub: "Sanatçı", round: true }));
-const pl = (ps: Playlist[]) => ps.map((p) => ({ img: bestImage(p.images), title: p.name, sub: p.owner.display_name ?? "" }));
+export const tr = (ts: Track[]) => ts.map((t) => ({ img: bestImage(t.album?.images), title: t.name, sub: artistsOf(t) }));
+export const ar = (as: Artist[]) => as.map((a) => ({ img: bestImage(a.images), title: a.name, sub: "Sanatçı", round: true }));
+export const pl = (ps: Playlist[]) => ps.map((p) => ({ img: bestImage(p.images), title: p.name, sub: p.owner.display_name ?? "" }));
 
 /* 1 — Kaldığın yerden: büyük ön panel + tek sıra raflar */
 function V1(d: D) {
@@ -349,5 +350,5 @@ function V5(d: D) {
 
 export function HomeV({ n, d }: { n: number; d: D }) {
   if (!d.recent.length) return <div class="page" />;
-  return <div class="page home">{[V1, V2, V3, V4, V5][n - 1](d)}</div>;
+  return <div class="page home">{[V1, V2, V3, V4, V5, ...V2s][n - 1](d)}</div>;
 }
