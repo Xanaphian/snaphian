@@ -6391,3 +6391,172 @@ input[type="range"]::-webkit-slider-thumb {
 :root.rack .col-actions > .btn.primary.big .ico { width: 18px; height: 18px; }
 :root.rack .col-actions > .btn:active,
 :root.rack .col-actions > .icon-btn:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 #8a8e93; }
+
+/* ==== Hi-Fi Raf · birleşik simetrik kaset deck (0.7.0) ==== */
+.app.rack,
+.app.rack.with-right { --deck-base: 1; grid-template-rows: 52px minmax(0, 1fr) calc(196px * var(--deck-z, 1) * var(--deck-base)); }
+.app.rack { grid-template-areas: "top top" "side main" "deck deck"; }
+.app.rack.with-right { grid-template-areas: "top top top" "side main right" "deck deck deck"; }
+@media (max-height: 760px) {
+  .app.rack,
+  .app.rack.with-right { --deck-base: 0.82; }
+}
+@media (min-width: 1181px) {
+  .app.wide-right.with-right { grid-template-columns: var(--side-w, 232px) minmax(0, 1fr) var(--right-w, 280px) !important; }
+}
+.right { position: relative; }
+.right-resizer { position: absolute; top: 0; bottom: 0; left: 0; width: 7px; cursor: ew-resize; z-index: 6; }
+.right-resizer:hover { background: linear-gradient(90deg, transparent 3px, color-mix(in srgb, var(--accent) 60%, transparent) 3px 5px, transparent 5px); }
+
+:root.rack .deck.hdeck { display: flex; padding: 0; gap: 0; position: relative; min-width: 0; overflow: hidden; }
+.hd-resizer { position: absolute; top: 0; left: 0; right: 0; height: 7px; cursor: ns-resize; z-index: 5; }
+.hd-resizer::after { content: ""; position: absolute; top: 2px; left: 50%; width: 56px; margin-left: -28px; height: 3px; border-radius: 2px; background: repeating-linear-gradient(90deg, #6a6e74 0 2px, transparent 2px 5px); opacity: 0.6; }
+.hd-resizer:hover::after { background: repeating-linear-gradient(90deg, var(--vfd) 0 2px, transparent 2px 5px); opacity: 1; }
+.hd-in {
+  flex: 1;
+  padding-top: 4px !important;
+  min-width: 0;
+  zoom: calc(var(--deck-z, 1) * var(--deck-base, 1));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 44px;
+}
+.hd-brand { text-align: center; font: 800 13px var(--f-label); letter-spacing: 6px; color: #eef0f2; text-shadow: 0 1px 0 #000; white-space: nowrap; }
+.hd-brand small { font-weight: 500; font-size: 8px; letter-spacing: 3px; color: #8d949b; margin-left: 12px; }
+.hd-grid { display: grid; grid-template-columns: 140px 112px minmax(0, 1fr) 112px 140px; gap: 20px; align-items: center; }
+.hd-end { display: grid; place-items: center; }
+.hd-art { position: relative; line-height: 0; }
+.hd-cover { padding: 0; border: 3px solid #111; border-radius: 2px; background: none; cursor: pointer; box-shadow: 0 2px 8px #000; line-height: 0; }
+.hd-like {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: radial-gradient(circle at 40% 30%, #6a6e74, #2a2c30 70%);
+  box-shadow: 0 0 0 2px #141516, 0 2px 5px #000;
+  color: #d8dcdf;
+  cursor: pointer;
+}
+.hd-like.on { color: #ff8a2a; box-shadow: 0 0 0 2px #141516, 0 0 10px rgba(255, 138, 42, 0.5); }
+
+.hd-tools { display: flex; flex-direction: column; gap: 10px; }
+.hd-tools.l { align-items: flex-end; }
+.hd-tools.r { align-items: flex-start; }
+:root.rack .hd-tools .tbtn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #6a6e74, #2a2c30 70%);
+  box-shadow: 0 0 0 3px #141516, 0 3px 6px #000, inset 0 1px 0 #8a8e94;
+  color: #d8dcdf;
+  display: grid;
+  place-items: center;
+  text-shadow: none;
+  opacity: 1;
+}
+:root.rack .hd-tools .tbtn svg { width: 15px; height: 15px; }
+:root.rack .hd-tools .tbtn::after {
+  content: attr(data-l);
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 500 8px var(--f-label);
+  letter-spacing: 1.5px;
+  color: #8d949b;
+  white-space: nowrap;
+  pointer-events: none;
+}
+:root.rack .hd-tools.l .tbtn::after { right: calc(100% + 10px); }
+:root.rack .hd-tools.r .tbtn::after { left: calc(100% + 10px); }
+:root.rack .hd-tools .tbtn:active { transform: translateY(1px); }
+:root.rack .hd-tools .tbtn.lit { color: #ff8a2a; box-shadow: 0 0 0 3px #141516, 0 0 12px rgba(255, 138, 42, 0.5), inset 0 1px 0 #8a8e94; }
+:root.rack .hd-tools .tbtn.lit::after { content: attr(data-l); color: #ff9a3c; width: auto; height: auto; margin: 0; bottom: auto; left: auto; background: none; border-radius: 0; box-shadow: none; }
+:root.rack .hd-tools.r .tbtn.lit::after { left: calc(100% + 10px); }
+:root.rack .hd-tools .tbtn.dim { color: #7d8287; }
+
+.hd-center { min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+@container (max-width: 600px) { .hd-key span { display: none; } }
+@container (max-width: 420px) { .hd-title { font-size: 26px; } }
+.hd-vfd { padding: 10px 20px 9px; border-radius: 4px 4px 0 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; overflow: hidden; }
+.hd-title { font-size: 34px; line-height: 1.05; letter-spacing: 3px; max-width: 100%; white-space: nowrap; text-align: center; }
+.hd-artist { font-size: 14px; letter-spacing: 3px; opacity: 0.8; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hd-seek { width: 100%; display: flex; align-items: center; gap: 12px; font-size: 14px; margin-top: 3px; }
+.hd-t { white-space: nowrap; min-width: 38px; text-align: center; }
+.hd-seg { flex: 1; display: flex; gap: 2px; height: 14px; align-items: center; cursor: pointer; touch-action: none; }
+.hd-seg i { flex: 1; height: 8px; background: var(--vfd-dim); pointer-events: none; }
+.hd-seg i.on { background: var(--vfd); box-shadow: 0 0 5px var(--vfd-glow); }
+.hd-keys { display: flex; gap: 3px; padding: 3px; background: #111; border-radius: 0 0 4px 4px; }
+.hd-key {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  border-radius: 0 0 5px 5px;
+  background: linear-gradient(#d6d8db, #8f9297);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 #fff;
+  color: #2a2c30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 700 11px var(--f-label);
+  letter-spacing: 1px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.hd-key.play { flex: 1.6; background: linear-gradient(#ff9a3e, #d9650f); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 #ffd2a8, 0 0 14px rgba(255, 140, 40, 0.35); color: #2a1000; }
+.hd-key.lit { color: #c85a08; }
+.hd-key.lit::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #ff8a2a; box-shadow: 0 0 6px #ff8a2a; flex: none; }
+.hd-key:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.3); }
+.hd-key svg { flex: none; }
+
+/* halkalı ses düğmesi: yüzde halkanın alt boşluğunda */
+.vknob-wrap.ring { grid-template-columns: var(--vk); grid-template-rows: var(--vk); column-gap: 0; }
+.vknob-wrap.ring .vknob { width: var(--vk); height: var(--vk); }
+.vknob-wrap.ring .vk-body { inset: calc(var(--vk) * 0.17); }
+.vknob-wrap.ring .vk-ring line { stroke-width: 3; }
+.vknob-wrap.ring .vk-min,
+.vknob-wrap.ring .vk-max { bottom: 6px; font-size: 7px; }
+.vknob-wrap.ring .vk-min { left: 2px; }
+.vknob-wrap.ring .vk-max { left: auto; right: 0; }
+.vk-pct {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  font: 20px var(--f-vfd);
+  color: #ffb070;
+  text-shadow: 0 0 6px #ff8a2a, 0 0 14px #c25a00;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.vk-pct small { font-size: 11px; margin-left: 1px; }
+.vk-pct.mute { font-size: 12px; letter-spacing: 2px; }
+
+/* sağ panel: şarkı bilgisi */
+:root.rack .rp-info .info-lcd { height: auto; min-height: 92px; gap: 4px; }
+
+/* dar pencerede sadeleşir */
+@media (max-width: 1250px) {
+  .hd-grid { grid-template-columns: 128px 40px minmax(0, 1fr) 40px 128px; gap: 16px; }
+  :root.rack .hd-tools .tbtn::after { display: none; }
+  .hd-cover .cover { width: 110px !important; height: 110px !important; }
+  .hd-key span { display: none; }
+}
+@media (max-width: 900px) {
+  .hd-grid { grid-template-columns: 0 40px minmax(0, 1fr) 40px 110px; gap: 12px; }
+  .hd-grid > .hd-end:first-child { visibility: hidden; overflow: hidden; }
+  .hd-brand small { display: none; }
+}

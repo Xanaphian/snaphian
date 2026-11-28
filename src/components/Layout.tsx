@@ -17,6 +17,8 @@ import { enterMini } from "../lib/window";
 import { invoke, isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
 import { VolumeKnob } from "./VolumeKnob";
+import { HifiDeck } from "./HifiDeck";
+import { InfoLcd } from "./InfoLcd";
 import { themeById } from "../lib/themes";
 
 
@@ -331,6 +333,32 @@ export function SideResizer() {
   return <div class="side-resizer" onPointerDown={start} onDblClick={() => setSetting("sideWidth", 0)} title="Sürükleyerek genişlet, çift tıklayınca eski haline döner" />;
 }
 
+/** Sağ panelin sol kenarı: sürükleyerek genişlet, çift tıkla eski haline. */
+function RightResizer() {
+  const start = (e: PointerEvent) => {
+    e.preventDefault();
+    const right = document.querySelector(".right") as HTMLElement | null;
+    if (!right) return;
+    const x0 = e.clientX;
+    const w0 = right.getBoundingClientRect().width;
+    let cur = w0;
+    const app = document.querySelector(".app") as HTMLElement | null;
+    app?.classList.add("wide-right");
+    const move = (ev: PointerEvent) => {
+      cur = Math.max(240, Math.min(Math.round(window.innerWidth * 0.4), w0 - (ev.clientX - x0)));
+      app?.style.setProperty("--right-w", `${cur}px`);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setSetting("rightWidth", Math.round(cur));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return <div class="right-resizer" onPointerDown={start} onDblClick={() => setSetting("rightWidth", 0)} title="Sürükleyerek genişlet, çift tıklayınca eski haline döner" />;
+}
+
 /** Çerçevesiz pencere için küçült / büyüt / kapat (Spotify gibi sağ üstte). */
 function WindowControls() {
   const [max, setMax] = useState(false);
@@ -573,8 +601,8 @@ function StairVolume({ vol }: { vol: number }) {
 function Volume() {
   const vol = useStore(settings, (s) => s.volume);
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
-  if (rack) return <VolumeKnob vol={vol} />;
   const [before, setBefore] = useState(70);
+  if (rack) return <VolumeKnob vol={vol} />;
   return (
     <div class="volume" onWheel={(e) => setVolume(vol + (e.deltaY < 0 ? 5 : -5))}>
       <button
@@ -603,6 +631,7 @@ export function PlayerBar() {
   const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel }));
   const liked = useStore(player, (s) => (now.item ? s.liked[now.item.uri] : false));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
+  const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
   const isK = now.source === "kaset";
   const shuffle = isK ? kSet.shuffle : sol.shuffle;
   const repeat = isK ? (kSet.repeat === "all" ? "context" : kSet.repeat === "one" ? "track" : "off") : sol.repeat;
@@ -628,6 +657,41 @@ export function PlayerBar() {
         ["ÇOK", 1],
       ].map(([l, v]) => ({ label: (Math.abs(kSet.amount - (v as number)) < 0.05 ? "● " : "  ") + "ETKİ: " + l, run: () => setFx(kSet.fx, v as number) })),
     ]);
+
+  const tools = [
+          <button key="t0" class={`tbtn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Şimdi çalıyor paneli" data-l="PANEL">
+            <Icon name="panel" />
+          </button>,
+          <button key="t1" class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => go({ page: "lyrics" })} title="Sözler" data-l="SÖZ">
+            <Icon name="mic" />
+          </button>,
+          <button key="t2" class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra" data-l="SIRA">
+            <Icon name="queue" />
+          </button>,
+          <button key="t3" class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
+            <Icon name="moon" />
+          </button>,
+          <button key="t4" class={`tbtn ${kSet.fx !== "off" && isK ? "lit" : ""} ${isK ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Kaset efekti (yalnız kasetlerde)"}>
+            <Icon name="fx" />
+          </button>,
+          <button key="t5"
+            class="tbtn"
+            title="Daha fazla"
+            data-l="DAHA"
+            onClick={(e) =>
+              openMenu(e, [
+                { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
+                { label: "HI-FI GÖRÜNÜMÜ  (CTRL+D)", run: () => ui.set({ view: "deck" }) },
+                { label: "SÖZLER SAYFASI", run: () => go({ page: "lyrics" }) },
+                { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
+              ])
+            }
+          >
+            <Icon name="more" />
+          </button>,
+  ];
+
+  if (rack) return <HifiDeck shuffle={shuffle} repeat={repeat} liked={!!liked} isK={isK} tools={tools} />;
 
   return (
     <footer class="deck">
@@ -688,36 +752,7 @@ export function PlayerBar() {
 
       <div class="deck-right">
         <div class="deck-tools">
-          <button class={`tbtn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Şimdi çalıyor paneli" data-l="PANEL">
-            <Icon name="panel" />
-          </button>
-          <button class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => go({ page: "lyrics" })} title="Sözler" data-l="SÖZ">
-            <Icon name="mic" />
-          </button>
-          <button class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra" data-l="SIRA">
-            <Icon name="queue" />
-          </button>
-          <button class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
-            <Icon name="moon" />
-          </button>
-          <button class={`tbtn ${kSet.fx !== "off" && isK ? "lit" : ""} ${isK ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={isK ? `Kaset efekti: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Kaset efekti (yalnız kasetlerde)"}>
-            <Icon name="fx" />
-          </button>
-          <button
-            class="tbtn"
-            title="Daha fazla"
-            data-l="DAHA"
-            onClick={(e) =>
-              openMenu(e, [
-                { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
-                { label: "HI-FI GÖRÜNÜMÜ  (CTRL+D)", run: () => ui.set({ view: "deck" }) },
-                { label: "SÖZLER SAYFASI", run: () => go({ page: "lyrics" }) },
-                { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
-              ])
-            }
-          >
-            <Icon name="more" />
-          </button>
+          {tools}
         </div>
         <Volume />
       </div>
@@ -773,6 +808,7 @@ export function RightPanel() {
   const k = useStore(kaset, (s) => ({ queue: s.queue, index: s.index, lib: s.library }));
   const ctxName = useStore(soloist, (s) => s.contextName);
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
+  const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
   const isK = now.source === "kaset";
   const nextItems = isK
     ? k.queue.slice(k.index + 1, k.index + 5).map((id) => {
@@ -782,6 +818,7 @@ export function RightPanel() {
     : up.map((q) => ({ key: q.uid, name: q.item.name, artist: q.item.artists.map((a) => a.name).join(", "), cover: q.item.cover }));
   return (
     <aside class="right">
+      <RightResizer />
       <header class="rp-top">
         <span class="rp-ctxname">{isK ? "Kasetler" : ctxName ?? "Şimdi çalıyor"}</span>
         <button class="icon-btn" title="Paneli kapat" onClick={() => setSetting("rightPanel", false)}>
@@ -814,14 +851,23 @@ export function RightPanel() {
           <MiniLyrics />
         </section>
 
-        <section class="rp-card">
-          <header class="rp-card-head">
-            <span>Seviye</span>
-            <span class="dim small">{isK ? "gerçek ses" : "temsili"}</span>
-          </header>
-          <VuMeters class="rp-vu" />
-          <Spectrum bars={24} height={30} />
-        </section>
+        {rack ? (
+          <section class="rp-card rp-info">
+            <header class="rp-card-head">
+              <span>Şarkı bilgisi</span>
+            </header>
+            <InfoLcd item={now.item} source={now.source} />
+          </section>
+        ) : (
+          <section class="rp-card">
+            <header class="rp-card-head">
+              <span>Seviye</span>
+              <span class="dim small">{isK ? "gerçek ses" : "temsili"}</span>
+            </header>
+            <VuMeters class="rp-vu" />
+            <Spectrum bars={24} height={30} />
+          </section>
+        )}
 
         <section class="rp-card">
           <header class="rp-card-head">

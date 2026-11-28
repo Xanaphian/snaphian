@@ -1,7 +1,7 @@
 import { useRef, useState } from "preact/hooks";
 import { setVolume } from "../lib/player";
 
-const TICKS = 25;
+const TICKS_STD = 25;
 const START = -135;
 const SWEEP = 270;
 
@@ -9,17 +9,17 @@ const SWEEP = 270;
  * Hi-Fi Raf: büyük döner ses düğmesi. Sürükle (yukarı/sağa = artır), tekerlekle çevir,
  * tek tıkla sessize al / geri aç. Etrafındaki halkada sesle orantılı turuncu çentikler yanar.
  */
-export function VolumeKnob({ vol }: { vol: number }) {
+export function VolumeKnob({ vol, size = 104, ring = false }: { vol: number; size?: number; ring?: boolean }) {
   const [before, setBefore] = useState(70);
   const drag = useRef<{ x: number; y: number; v: number; moved: boolean } | null>(null);
-  const size = 104;
   const c = size / 2;
+  const TICKS = ring ? 31 : TICKS_STD;
   const lit = Math.round((vol / 100) * (TICKS - 1));
   const angle = START + (SWEEP * vol) / 100;
   const ticks = Array.from({ length: TICKS }, (_, i) => {
     const a = ((START + (SWEEP * i) / (TICKS - 1)) * Math.PI) / 180;
     const r1 = c - 3;
-    const r2 = c - (i % 6 === 0 ? 10 : 7);
+    const r2 = c - (ring ? (i % 5 === 0 ? 13 : 9) : i % 6 === 0 ? 10 : 7);
     return (
       <line
         key={i}
@@ -38,8 +38,8 @@ export function VolumeKnob({ vol }: { vol: number }) {
     } else setVolume(before || 50);
   };
   return (
-    <div class="vknob-wrap">
-      <span class="vk-cap">VOLUME</span>
+    <div class={`vknob-wrap ${ring ? "ring" : ""}`} style={ring ? { "--vk": `${size}px` } : undefined}>
+      {ring ? null : <span class="vk-cap">VOLUME</span>}
       <div
         class="vknob"
         role="slider"
@@ -88,10 +88,23 @@ export function VolumeKnob({ vol }: { vol: number }) {
       </div>
       <span class="vk-min">MIN</span>
       <span class="vk-max">MAX</span>
-      <div class={`vk-vfd ${vol ? "" : "mute"}`}>
-        <b>{vol ? String(vol).padStart(2, "0") : "--"}</b>
-        <small>{vol ? "%" : "SESSİZ"}</small>
-      </div>
+      {ring ? (
+        <div class={`vk-pct ${vol ? "" : "mute"}`} aria-hidden="true">
+          {vol ? (
+            <>
+              {vol}
+              <small>%</small>
+            </>
+          ) : (
+            "SESSİZ"
+          )}
+        </div>
+      ) : (
+        <div class={`vk-vfd ${vol ? "" : "mute"}`}>
+          <b>{vol ? String(vol).padStart(2, "0") : "--"}</b>
+          <small>{vol ? "%" : "SESSİZ"}</small>
+        </div>
+      )}
     </div>
   );
 }

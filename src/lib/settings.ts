@@ -21,6 +21,10 @@ export interface Settings {
   sideCoverSize: number;
   /** sol sütun genişliği (0 = varsayılan) */
   sideWidth: number;
+  /** sağ panel genişliği (0 = varsayılan) */
+  rightWidth: number;
+  /** Hi-Fi Raf alt deck ölçeği (1 = varsayılan) */
+  deckScale: number;
   /** sol alt kapak düzeni: stack = kapak üstte, altında ad + saat; side = kapak solda, bilgi sağda */
   sideCoverLayout: "stack" | "side";
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
@@ -51,6 +55,8 @@ export const defaults: Settings = {
   sideCover: true,
   sideCoverSize: 170,
   sideWidth: 0,
+  rightWidth: 0,
+  deckScale: 1,
   sideCoverLayout: "side",
   motion: true,
   lastRoute: "home",

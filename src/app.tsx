@@ -1,4 +1,3 @@
-import { HifiTuner } from "./components/HifiTuner";
 import { startAutoUpdate } from "./lib/updater";
 import { ProfilePage } from "./pages/Profile";
 import { useEffect, useState } from "preact/hooks";
@@ -168,6 +167,8 @@ export function App() {
   const view = useStore(ui, (s) => s.view);
   const st = useStore(settings, (s) => ({ theme: s.theme, panel: s.rightPanel, crt: s.crtLines, scale: s.uiScale, motion: s.motion, perf: s.perf }));
   const sideW = useStore(settings, (s) => s.sideWidth);
+  const rightW = useStore(settings, (s) => s.rightWidth);
+  const deckZ = useStore(settings, (s) => s.deckScale || 1);
   useShortcuts();
 
   useEffect(() => {
@@ -286,7 +287,10 @@ export function App() {
   }
 
   return (
-    <div class={`app ${theme.rack ? "rack" : ""} ${st.panel ? "with-right" : ""} ${sideW ? "wide-side" : ""}`} style={sideW ? { "--side-w": `${sideW}px` } : undefined}>
+    <div
+      class={`app ${theme.rack ? "rack" : ""} ${st.panel ? "with-right" : ""} ${sideW ? "wide-side" : ""} ${rightW ? "wide-right" : ""}`}
+      style={{ ...(sideW ? { "--side-w": `${sideW}px` } : {}), ...(rightW ? { "--right-w": `${rightW}px` } : {}), "--deck-z": String(deckZ) }}
+    >
       {theme.animated && st.perf !== "eco" ? <WaveBackground /> : null}
       {theme.pixel && st.perf !== "eco" && st.motion ? (
         <>
@@ -297,7 +301,6 @@ export function App() {
       <NowUriBridge />
       <Sidebar />
       <TopBar />
-      {theme.rack ? <HifiTuner /> : null}
       <main class="main panel">
         <div class="main-scroll" key={route.page === "search" ? "search" : routeKey(route)}>
           <div class="page-anim">
