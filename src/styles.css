@@ -6030,20 +6030,11 @@ input[type="range"]::-webkit-slider-thumb {
   :root.rack .kaset-list .tl-head,
   :root.rack .kaset-list .tl-row { grid-template-columns: 44px minmax(0, 1fr) 84px !important; }
 }
-/* albüm + eklenme tarihi aynı sütunda alt alta */
-@media (min-width: 1001px) {
-  :root.rack .cols-num-title-album-added-like-dur .tl-head .c-added { display: none; }
-  :root.rack .cols-num-title-album-added-like-dur .tl-row {
-    grid-template-areas: "num title album like dur" "num title added like dur";
-  }
-  :root.rack .cols-num-title-album-added-like-dur .tl-row > .c-num { grid-area: num; }
-  :root.rack .cols-num-title-album-added-like-dur .tl-row > .c-title { grid-area: title; }
-  :root.rack .cols-num-title-album-added-like-dur .tl-row > .c-album { grid-area: album; align-self: end; }
-  :root.rack .cols-num-title-album-added-like-dur .tl-row > .c-added { grid-area: added; align-self: start; font-size: 11.5px; }
-  :root.rack .cols-num-title-album-added-like-dur .tl-row > .c-added::before { content: "+ "; color: var(--vfd); }
-  :root.rack .cols-num-title-album-added-like-dur .tl-row > .c-like { grid-area: like; }
-  :root.rack .cols-num-title-album-added-like-dur .tl-row > .c-dur { grid-area: dur; }
-}
+/* albüm + eklenme tarihi: ayrı sütunlar */
+:root.rack .tracklist.cols-num-title-album-added-like-dur .tl-head,
+:root.rack .tracklist.cols-num-title-album-added-like-dur .tl-row { grid-template-columns: 54px minmax(0, 5fr) minmax(0, 3.2fr) 168px 34px 84px; }
+:root.rack .tl-row .c-added { font-size: 13px; color: #c9ccd0; }
+:root.rack .tl-head .c-added { letter-spacing: 2px !important; }
 
 /* ---- ayar kartları, sağ panel, açılır pencereler ---- */
 :root.rack .scard,
