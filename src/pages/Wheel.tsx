@@ -191,6 +191,19 @@ function saveOpen(key: string, v: boolean) {
   } catch {}
 }
 
+/** Yalnız uygulamanın ilk açılışında: son dinlenen bir şarkı varsa "Şimdi çalıyor" açılır. */
+let launchShown = false;
+function openNowOnLaunch(): boolean {
+  if (launchShown) return false;
+  launchShown = true;
+  if (soloist.get().item || kaset.get().current) return true;
+  try {
+    return !!localStorage.getItem("naphian.resume");
+  } catch {
+    return false;
+  }
+}
+
 export function WheelView() {
   const now = useNow();
   const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me, loaded: s.loaded }));
@@ -280,8 +293,9 @@ export function WheelView() {
     window.addEventListener("pointerup", up);
   };
 
-  const [stack, setStack] = useState<Screen[]>([{ kind: "menu" }]);
-  const [sel, setSel] = useState<number[]>([0]);
+  // uygulama açılınca son dinlenen şarkı ekranda olsun (Menü ile ana menüye dönülür)
+  const [stack, setStack] = useState<Screen[]>(() => (openNowOnLaunch() ? [{ kind: "menu" }, { kind: "now" }] : [{ kind: "menu" }]));
+  const [sel, setSel] = useState<number[]>(() => stack.map(() => 0));
   const [fwd, setFwd] = useState<{ s: Screen; sel: number }[]>([]);
   const stackRef = useRef(stack);
   stackRef.current = stack;
