@@ -10057,3 +10057,28 @@ html.wheel-mode .ctx-menu {
   position: relative;
   z-index: 2;
 }
+
+/* Şimdi çalıyor: karışık ve tekrar anahtarları */
+.wv-modes { display: flex; flex-direction: column; gap: 6px; }
+.wv-mode {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 6px 9px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--vfd) 35%, transparent);
+  background: transparent;
+  color: var(--vfd);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+}
+.wv-mode:hover { border-color: color-mix(in srgb, var(--vfd) 70%, transparent); }
+.wv-mode.on { background: var(--vfd); color: var(--vfd-bg); border-color: var(--vfd); }
+.wv-mode-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.wv-mode-t b { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; }
+.wv-mode-t small { font-size: 10.5px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.08em; }
