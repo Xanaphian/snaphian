@@ -14,6 +14,13 @@ const FIN_OPTS = [
   ["plain", "Sade"],
 ] as const satisfies readonly (readonly [WheelFinish, string])[];
 import { setFx } from "../lib/kaset";
+import { isTauri } from "../lib/tauri";
+
+const winAct = async (fn: "minimize" | "close") => {
+  if (!isTauri) return;
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  await getCurrentWindow()[fn]();
+};
 import { soloist } from "../lib/soloist";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint, themeLabel } from "./SettingBits";
 
@@ -79,9 +86,16 @@ export function QuickSettings() {
             }}
             title="Normal görünüme dön (Ctrl+J)"
           >
-            <Icon name="panel" size={13} /> Normal görünüm
+            <Icon name="panel" size={13} /> Normal
           </button>
-          <button class="icon-btn wset-x" title="Kapat (Esc)" onClick={() => ui.set({ quick: false })}>
+          {/* pencere tuşları çarkta yok; küçültme ve kapatma buradan */}
+          <button class="wset-key wset-ic" onClick={() => winAct("minimize")} title="Pencereyi küçült">
+            <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1.4" /></svg>
+          </button>
+          <button class="wset-key wset-ic" onClick={() => winAct("close")} title="Uygulamayı kapat">
+            <Icon name="power" size={12} />
+          </button>
+          <button class="icon-btn wset-x" title="Ayarları kapat (Esc)" onClick={() => ui.set({ quick: false })}>
             <Icon name="close" size={14} />
           </button>
         </div>

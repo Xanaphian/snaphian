@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
 import { Cover } from "../components/common";
 import { Spectrum } from "../components/Visualizer";
-import { WindowControls, openFxMenu, fxLabel } from "../components/Layout";
+import { openFxMenu, fxLabel } from "../components/Layout";
 import { InfoLcd } from "../components/InfoLcd";
 import { enterMini } from "../lib/window";
 import { WheelVolume } from "./WheelVolume";
@@ -827,18 +827,7 @@ export function WheelView() {
     { l: "SIRA", icon: "queue", title: "Sıra", lit: !searching && screen.kind === "queue", run: () => (screen.kind === "queue" ? back() : push({ kind: "queue" })) },
     { l: "UYKU", icon: "moon", title: "Uyku zamanlayıcısı", lit: sleepOn, run: () => ui.set({ dialog: { kind: "sleep" } }) },
     { l: "EQ", icon: "fx", title: isK ? `Kaset efekti: ${fxLabel()}` : "Kaset efekti (yalnız kasetlerde)", lit: fxOn && isK, dim: !isK, run: (e) => openFxMenu(e, isK) },
-    {
-      l: "DAHA",
-      icon: "more",
-      title: "Daha fazla",
-      run: (e) =>
-        openMenu(e, [
-          { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
-          { label: "KAPLAMA VE RENK…", run: () => ui.set({ quick: true }) },
-          { label: "AYARLAR", run: () => ui.set({ quick: true }) },
-          { label: "NORMAL GÖRÜNÜME DÖN  (CTRL+J)", run: () => setSetting("wheelMode", false) },
-        ]),
-    },
+    { l: "MİNİ", icon: "mini", title: "Mini oynatıcı (Ctrl+Shift+M)", run: () => enterMini() },
   ];
 
   const activePl = screen.kind === "list" ? screen.id : "";
@@ -858,9 +847,6 @@ export function WheelView() {
     <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color), ...skinVars(skin.finish, skin.color) }}>
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-top-sp" data-tauri-drag-region />
-        <div class="wh-top-r" data-tauri-drag-region>
-          <WindowControls />
-        </div>
         <QuickSettings />
       </header>
 

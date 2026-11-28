@@ -10059,16 +10059,15 @@ html.wheel-mode .ctx-menu {
 }
 
 /* Şimdi çalıyor: karışık ve tekrar anahtarları */
-.wv-modes { display: flex; flex-direction: row; gap: 5px; flex: none; }
+.wv-modes { display: flex; flex-direction: column; gap: 4px; flex: none; }
 .wv-mode {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  flex: 1 1 0;
+  gap: 7px;
+  width: 100%;
   min-width: 0;
-  height: 24px;
-  padding: 0 6px;
+  height: 22px;
+  padding: 0 8px;
   border-radius: 5px;
   border: 1px solid color-mix(in srgb, var(--vfd) 35%, transparent);
   background: transparent;
@@ -10080,12 +10079,10 @@ html.wheel-mode .ctx-menu {
 }
 .wv-mode:hover { border-color: color-mix(in srgb, var(--vfd) 70%, transparent); }
 .wv-mode.on { background: var(--vfd); color: var(--vfd-bg); border-color: var(--vfd); }
-.wv-mode-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+/* tek satır: solda ad, sağda durum (yarı boy) */
+.wv-mode-t { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex: 1; min-width: 0; line-height: 1; }
 .wv-mode-t b { font-size: 11px; font-weight: 700; letter-spacing: 0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wv-mode-t small { display: none; }
-/* dar sütunda yalnız simge: başlığa yer kalsın */
-.wv-modes .wv-mode { flex: none; width: 30px; height: 24px; padding: 0; }
-.wv-modes .wv-mode-t { display: none; }
+.wv-mode-t small { font-size: 9px; opacity: 0.75; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; }
 .wv-mode svg { flex: none; }
 
 /* ===== Çarktan açılan mini oynatıcı (10 tasarım, kaplamayı taşır) ===== */
@@ -10346,3 +10343,4 @@ html.wheel-mode .ctx-menu {
 /* saydam pencerede gölge pencere kenarında kesilip siyah şerit bırakmasın: kısa, yakın gölgeler */
 :root.wheel-mode .wheel-app .wh-device:not(.skin) { box-shadow: 0 1px 0 color-mix(in srgb, white 30%, transparent) inset, 0 -2px 0 rgba(0, 0, 0, 0.35) inset, 0 0 0 1px rgba(0, 0, 0, 0.45), 0 8px 16px rgba(0, 0, 0, 0.35); }
 :root.wheel-mode .wheel-app:not(.skinned) .wh-wing:not(.ws-on) { box-shadow: 0 1px 0 color-mix(in srgb, white 6%, transparent) inset, 0 8px 16px rgba(0, 0, 0, 0.3); }
+.wset-key.wset-ic { width: 26px; padding: 0; justify-content: center; }
