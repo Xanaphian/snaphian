@@ -14,6 +14,8 @@ export interface Settings {
   discordAppId: string;
   discordEnabled: boolean;
   notifySong: boolean;
+  /** Tek şarkı açılınca ~60 şarkılık önerilen sıra (radyo) kur */
+  radioOnPlay: boolean;
   /** X düğmesi uygulamayı kapatmak yerine sağ alttaki simgeye gizlesin */
   closeToTray: boolean;
   /** sol alttaki büyük kapak + saat paneli */
@@ -67,6 +69,7 @@ export const defaults: Settings = {
   discordAppId: "",
   discordEnabled: false,
   notifySong: false,
+  radioOnPlay: true,
   closeToTray: true,
   sideCover: true,
   sideCoverSize: 170,

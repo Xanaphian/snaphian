@@ -14,6 +14,8 @@ import {
 } from "./kaset";
 import { settings, setSetting } from "./settings";
 import { sp, SpotifyError } from "./spotify";
+import { buildRadio } from "./radio";
+import type { Track } from "./types";
 import { invoke, isTauri, listen, logLine } from "./tauri";
 import { toast } from "./ui";
 
@@ -182,13 +184,50 @@ export interface PlayRequest {
   /** Bağlam içinde başlanacak sıra (startUri yoksa). */
   startIndex?: number;
   positionMs?: number;
+  /** Bu şarkıyla önerilen sıra (radyo) kurulsun: önce şarkı çalar, ardından ~60 öneri eklenir. */
+  radio?: Track;
+}
+
+let radioSeq = 0;
+
+/** Şarkıyı hemen çalar, ardından önerilen sırayı kurup şarkının kaldığı yerden sırayla sürdürür. */
+export async function startRadio(seed: Track, opts: { quiet?: boolean } = {}) {
+  const seq = ++radioSeq;
+  const built = buildRadio(seed).catch((e) => {
+    logLine(`radio build failed: ${e}`);
+    return [] as Track[];
+  });
+  await playSpotify({ uris: [seed.uri], startIndex: 0 }, true);
+  const recs = await built;
+  if (seq !== radioSeq) return; // bu arada başka bir şey çalındı
+  if (!recs.length) {
+    if (!opts.quiet) toast("ÖNERİ BULUNAMADI", "info");
+    return;
+  }
+  const s = soloist.get();
+  if (isTauri && s.item && s.item.uri !== seed.uri) return; // kullanıcı şarkı değiştirdi
+  const uris = [seed.uri, ...recs.map((t) => t.uri)];
+  await playSpotify({ uris, startIndex: 0, positionMs: isTauri ? Math.round(currentPosition()) : 0 }, true);
+  if (!isTauri) {
+    soloist.set({
+      upcoming: recs.map((t, i) => ({
+        uid: `r${i}`,
+        source: "autoplay",
+        item: { uri: t.uri, name: t.name, artists: t.artists, album: t.album ? { name: t.album.name, uri: t.album.uri } : undefined, cover: t.album?.images?.[0]?.url, durationMs: t.duration_ms, type: "track" },
+      })),
+    });
+  }
+  toast(`${recs.length} ŞARKILIK ÖNERİLEN SIRA HAZIR`, "ok");
+  window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
 }
 
 /**
  * Spotify'da çal. Önce Web API ile (bağlam + başlangıç şarkısı birlikte),
  * olmazsa Soloist'in kendi "play" komutuyla dener.
  */
-export async function playSpotify(req: PlayRequest) {
+export async function playSpotify(req: PlayRequest, internal = false) {
+  if (!internal) radioSeq++; // yeni bir çalma, yarım kalan öneri kurulumunu iptal eder
+  if (req.radio && settings.get().radioOnPlay !== false) return startRadio(req.radio);
   if (!isTauri) {
     useSpotify();
     soloist.set({ status: "playing", positionAt: performance.now() });

@@ -371,7 +371,7 @@ export function WheelView() {
         cover: bestImage(t.album?.images, 64),
         track: trackRef(t),
         run: () => {
-          playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri });
+          playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri, radio: t });
           goNow();
         },
       }));
