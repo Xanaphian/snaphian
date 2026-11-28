@@ -34,6 +34,8 @@ export async function installUpdate() {
     // Kurulumdan önce oturumun yedeğini al ve motoru kendimiz kapat: yeni sürüm açılınca
     // kayıtlı oturumla doğrudan bağlansın, cihazı Spotify'dan yeniden seçmek gerekmesin.
     try {
+      // çalan şarkının saniyesi: yeni sürüm açılınca buradan sürer
+      (await import("./player")).saveResume();
       const { soloist, stopSoloist } = await import("./soloist");
       if (soloist.get().loggedIn) await invoke("soloist_save_session");
       await stopSoloist();

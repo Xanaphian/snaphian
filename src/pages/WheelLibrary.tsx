@@ -322,7 +322,7 @@ export function WheelLibrary(a: LibActions) {
             <span class="wlb-t">
               <span class="wlb-name">
                 {r.opt.kind === "playlist" && pins.includes(r.opt.p.id) ? (
-                  <span class="wlb-pin" title="Ana ekrana sabitli">
+                  <span class="wlb-pin" title="Sabitli">
                     <Icon name="pin" size={11} />
                   </span>
                 ) : null}

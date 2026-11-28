@@ -704,7 +704,7 @@ export function WheelView() {
     const cur = settings.get().wheelPins ?? [];
     const on = cur.includes(p.id);
     setSetting("wheelPins", on ? cur.filter((x) => x !== p.id) : [p.id, ...cur]);
-    toast(on ? "SABİTLEME KALDIRILDI" : "ANA EKRANA SABİTLENDİ", "ok");
+    toast(on ? "SABİTLEME KALDIRILDI" : "SABİTLENDİ", "ok");
   };
   function openOptions(o: WOpt) {
     const me = library.get().me;
@@ -730,7 +730,7 @@ export function WheelView() {
         { key: "shuf", label: "Karıştırarak çal", run: () => shufflePlay(p.uri) },
         {
           key: "pin",
-          label: (settings.get().wheelPins ?? []).includes(p.id) ? "Ana ekrandan kaldır" : "Ana ekrana sabitle",
+          label: (settings.get().wheelPins ?? []).includes(p.id) ? "Sabitlemeyi kaldır" : "Sabitle",
           run: () => {
             togglePin(p);
             openOptions(o); // seçenekler yerinde yenilenir
@@ -866,13 +866,8 @@ export function WheelView() {
   // ---- Menü ----
   const shuffleOn = isK ? kmode.shuffle : mode.shuffle;
   const repeat = isK ? (kmode.repeat === "all" ? "context" : kmode.repeat === "one" ? "track" : "off") : mode.repeat;
-  const pinRows: Row[] = pins
-    .map((id) => lib.playlists.find((p) => p.id === id))
-    .filter((p): p is Playlist => !!p)
-    .map((p) => ({ key: `pin:${p.id}`, label: p.name, sub: "Sabitlendi", cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
   const menuRows: Row[] = [
     { key: "now", label: "Şimdi çalıyor", more: true, run: goNow },
-    ...pinRows,
     { key: "pl", label: "Çalma listeleri", more: true, run: () => push({ kind: "playlists" }) },
     { key: "liked", label: "Beğenilenler", more: true, run: openLiked },
     { key: "albums", label: "Albümler", more: true, run: openAlbums },
@@ -965,7 +960,7 @@ export function WheelView() {
     }
     if (r.pl) {
       const p = r.pl;
-      items.push({ label: pins.includes(p.id) ? "ANA EKRANDAN KALDIR" : "ANA EKRANA SABİTLE", run: () => togglePin(p) });
+      items.push({ label: pins.includes(p.id) ? "SABİTLEMEYİ KALDIR" : "SABİTLE", run: () => togglePin(p) });
     }
     openMenu(e, items);
   };
