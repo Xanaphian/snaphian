@@ -32,6 +32,14 @@ function readTab(): WTab {
 }
 
 const ORDER_KEY = (t: WTab) => `wheel.order.${t}`;
+/** Çalma listeleri: sabitliler en üstte (son sabitlenen en başta), kalanlar panelde elle verilen sırayla. */
+export function orderPlaylists<T extends { id: string }>(list: T[], pins: string[]): T[] {
+  const pos = new Map(readOrder("lists").map((k, i) => [k, i]));
+  const base = new Map(list.map((p, i) => [p.id, i]));
+  const rank = (p: T) => (pos.has(p.id) ? pos.get(p.id)! : pos.size + base.get(p.id)!);
+  const pinned = pins.map((id) => list.find((p) => p.id === id)).filter((p): p is T => !!p);
+  return [...pinned, ...list.filter((p) => !pins.includes(p.id)).sort((x, y) => rank(x) - rank(y))];
+}
 function readOrder(t: WTab): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(ORDER_KEY(t)) ?? "[]");
@@ -92,7 +100,7 @@ export function WheelLibrary(a: LibActions) {
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const dragRef = useRef(drag);
   dragRef.current = drag;
-  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const hold = useRef<{ timer: number; x: number; y: number; move: (e: PointerEvent) => void } | null>(null);
   const dragged = useRef(0);
   const listEl = useRef<HTMLDivElement>(null);
   const restRef = useRef<Row[]>([]);
@@ -146,24 +154,31 @@ export function WheelLibrary(a: LibActions) {
       window.removeEventListener("pointercancel", up);
     };
   }, [!!drag]);
+  // basılı tutunca ya da basılıyken yukarı/aşağı çekince sürükleme başlar
   const down = (e: PointerEvent, i: number) => {
     if (e.button !== 0) return;
-    const timer = window.setTimeout(() => {
-      hold.current = null;
+    const start = () => {
+      cancelHold();
       setDrag({ from: i, to: i });
       document.body.classList.add("q-dragging");
-    }, HOLD_MS);
-    hold.current = { timer, x: e.clientX, y: e.clientY };
-  };
-  const moveEarly = (e: PointerEvent) => {
-    const h = hold.current;
-    if (h && (Math.abs(e.clientX - h.x) > 6 || Math.abs(e.clientY - h.y) > 6)) {
-      clearTimeout(h.timer);
-      hold.current = null;
-    }
+    };
+    const x = e.clientX,
+      y = e.clientY;
+    const move = (ev: PointerEvent) => {
+      if (Math.abs(ev.clientY - y) > 8 && Math.abs(ev.clientY - y) > Math.abs(ev.clientX - x)) start();
+      else if (Math.abs(ev.clientX - x) > 14) cancelHold();
+    };
+    const timer = window.setTimeout(start, HOLD_MS);
+    hold.current = { timer, x, y, move };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", cancelHold, { once: true });
   };
   const cancelHold = () => {
-    if (hold.current) clearTimeout(hold.current.timer);
+    const h = hold.current;
+    if (!h) return;
+    clearTimeout(h.timer);
+    window.removeEventListener("pointermove", h.move);
+    window.removeEventListener("pointerup", cancelHold);
     hold.current = null;
   };
 
@@ -183,7 +198,11 @@ export function WheelLibrary(a: LibActions) {
   if (tab === "lists") {
     rows = [
       { key: "liked", active: "liked", name: "Beğenilen Şarkılar", sub: "Çalma listesi", icon: "heart", run: a.openLiked, pin: true, opt: { kind: "liked" } },
-      ...lib.playlists.map((p) => ({ key: p.id, active: `pl:${p.id}`, name: p.name, sub: p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), run: () => a.openPlaylist(p), opt: { kind: "playlist", p } as WOpt })),
+      ...pins
+        .map((id) => lib.playlists.find((p) => p.id === id))
+        .filter((p): p is Playlist => !!p)
+        .map((p) => ({ key: p.id, active: `pl:${p.id}`, name: p.name, sub: p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), run: () => a.openPlaylist(p), pin: true, opt: { kind: "playlist", p } as WOpt })),
+      ...lib.playlists.filter((p) => !pins.includes(p.id)).map((p) => ({ key: p.id, active: `pl:${p.id}`, name: p.name, sub: p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), run: () => a.openPlaylist(p), opt: { kind: "playlist", p } as WOpt })),
     ];
   } else if (tab === "tapes") {
     rows = [
@@ -283,9 +302,7 @@ export function WheelLibrary(a: LibActions) {
               r.run();
             }}
             onPointerDown={dr ? (e) => down(e, ri) : undefined}
-            onPointerMove={dr ? moveEarly : undefined}
-            onPointerUp={dr ? cancelHold : undefined}
-            onPointerLeave={dr ? cancelHold : undefined}
+            onDragStart={(e) => e.preventDefault()}
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();

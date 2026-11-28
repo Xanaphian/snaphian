@@ -60,7 +60,7 @@ export interface Settings {
 }
 
 export const defaults: Settings = {
-  theme: "ceviz",
+  theme: "hifi",
   deviceName: "Naphian",
   volume: 70,
   fxMode: "off",
@@ -86,7 +86,7 @@ export const defaults: Settings = {
   kasetRepeat: "off",
   kasetShuffle: false,
   perf: "normal",
-  hifiTried: false,
+  hifiTried: true,
   rackPalette: "raf",
   rackCustom: null,
   wheelMode: false,
@@ -112,11 +112,8 @@ export async function loadSettings() {
   loaded = true;
   // Uygulamanın eski adı: Spotify'daki cihaz adı da yeni adla görünsün.
   if (settings.get().deviceName === "Dalga") setSetting("deviceName", "Naphian");
-  // 0.6.0: yeni Hi-Fi Raf teması güncellemeden sonra bir kez kendiliğinden açılır.
-  if (!settings.get().hifiTried && settings.get().setupDone) {
-    setSetting("hifiTried", true);
-    setSetting("theme", "hifi");
-  }
+  // 0.8.26: tema seçimi kalktı, herkes Hi-Fi Raf'ı (raf rengiyle) kullanır.
+  if (settings.get().theme !== "hifi") setSetting("theme", "hifi");
 }
 
 /** Ayarı hemen uygula, diske 400 ms sonra toplu yaz. */

@@ -12,7 +12,7 @@ import { WheelVolume } from "./WheelVolume";
 import { JamMiniView, PlMiniView } from "./WheelMini";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { WingShape } from "./WheelWing";
-import { WheelLibrary, type WOpt } from "./WheelLibrary";
+import { WheelLibrary, orderPlaylists, type WOpt } from "./WheelLibrary";
 import { changePlaylistCover } from "../lib/playlistCover";
 import { useFilled } from "../lib/fillMeta";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
@@ -706,7 +706,7 @@ export function WheelView() {
   const togglePin = (p: Playlist) => {
     const cur = settings.get().wheelPins ?? [];
     const on = cur.includes(p.id);
-    setSetting("wheelPins", on ? cur.filter((x) => x !== p.id) : [...cur, p.id]);
+    setSetting("wheelPins", on ? cur.filter((x) => x !== p.id) : [p.id, ...cur]);
     toast(on ? "SABİTLEME KALDIRILDI" : "ANA EKRANA SABİTLENDİ", "ok");
   };
   function openOptions(o: WOpt) {
@@ -733,10 +733,10 @@ export function WheelView() {
         { key: "shuf", label: "Karıştırarak çal", run: () => shufflePlay(p.uri) },
         {
           key: "pin",
-          label: pins.includes(p.id) ? "Ana ekrandan kaldır" : "Ana ekrana sabitle",
+          label: (settings.get().wheelPins ?? []).includes(p.id) ? "Ana ekrandan kaldır" : "Ana ekrana sabitle",
           run: () => {
             togglePin(p);
-            back();
+            openOptions(o); // seçenekler yerinde yenilenir
           },
         },
         ...(mine
@@ -892,7 +892,7 @@ export function WheelView() {
     { key: "exit", label: "Normal görünüme dön", run: () => setSetting("wheelMode", false) },
   ];
 
-  const playlistRows: Row[] = lib.playlists.map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
+  const playlistRows: Row[] = orderPlaylists(lib.playlists, pins).map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
 
   const tapeRows: Row[] = [
     { key: "all", label: "Bütün dosyalar", sub: `${tapes.tracks.length} şarkı`, more: true, run: () => openTape(null, "Bütün dosyalar") },
