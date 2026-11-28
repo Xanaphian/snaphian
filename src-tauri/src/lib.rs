@@ -57,6 +57,11 @@ fn apo_status() -> apo::ApoStatus {
 }
 
 #[tauri::command]
+fn apo_take_pending() -> bool {
+    apo::take_pending_install()
+}
+
+#[tauri::command]
 async fn apo_install(app: AppHandle) -> Result<(), String> {
     apo::install(&app).await
 }
@@ -424,6 +429,7 @@ pub fn run() {
             apo_status,
             apo_apply,
             apo_install,
+            apo_take_pending,
         ])
         .build(tauri::generate_context!())
         .expect("Naphian başlatılamadı");

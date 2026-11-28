@@ -151,19 +151,14 @@ function SpotifyEq() {
               : a.phase === "waiting"
                 ? "Kurulum açıldı. Windows izin isterse Evet de. Son adımdaki listede hoparlörünü/kulaklığını işaretle. Bitince burada kendiliğinden açılır."
                 : a.phase === "error"
-                  ? `Olmadı: ${a.installError}. İstersen indirme sayfasından elle kur.`
+                  ? `Olmadı: ${a.installError}. Tekrar dene.`
                   : "Ücretsiz, açık kaynak. Resmi kurulum indirilir ve doğrulanır; Windows bir kez izin ister, sonra hoparlörünü seçersin."
           }
         >
           <div style={{ display: "flex", gap: "8px" }}>
             <button class="btn primary" disabled={a.phase === "downloading"} onClick={() => installApo()}>
-              {a.phase === "downloading" ? "İndiriliyor…" : a.phase === "waiting" ? "Kurulumu yeniden aç" : "Kur"}
+              {a.phase === "downloading" ? "İndiriliyor…" : a.phase === "waiting" ? "Kurulumu yeniden aç" : a.phase === "error" ? "Tekrar dene" : "Kur"}
             </button>
-            {a.phase === "error" ? (
-              <button class="btn" onClick={() => openUrl(st?.download_page ?? "https://sourceforge.net/projects/equalizerapo/")}>
-                İndirme sayfası
-              </button>
-            ) : null}
           </div>
         </SetRow>
       ) : a.phase === "done" ? (

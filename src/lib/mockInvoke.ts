@@ -20,6 +20,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
     case "apo_apply":
     case "apo_install":
       return null;
+    case "apo_take_pending":
+      return false;
     case "soloist_status":
       return {
         supported: true,

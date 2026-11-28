@@ -182,3 +182,31 @@ pub async fn install(app: &tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| format!("kurulum başlatılamadı: {e}"))?;
     Ok(())
 }
+
+/// Naphian kurulumunda "Equalizer APO da kurulsun mu?" sorusuna Evet denmişse
+/// kurulum programı HKCU\Software\Naphian\ApoInstall=1 bırakır. Bir kez okunup silinir.
+pub fn take_pending_install() -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let out = std::process::Command::new("reg")
+            .args(["query", r"HKCU\Software\Naphian", "/v", "ApoInstall"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        let pending = out
+            .map(|o| String::from_utf8_lossy(&o.stdout).lines().any(|l| l.contains("ApoInstall") && l.trim_end().ends_with('1')))
+            .unwrap_or(false);
+        if pending {
+            let _ = std::process::Command::new("reg")
+                .args(["delete", r"HKCU\Software\Naphian", "/v", "ApoInstall", "/f"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .status();
+        }
+        pending
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}

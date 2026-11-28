@@ -71,7 +71,6 @@ export function apoConfig(mode: FxMode, a: number): string | null {
 }
 
 export async function refreshApo(): Promise<ApoStatus | null> {
-  if (!isTauri) return null;
   try {
     const status = await invoke<ApoStatus>("apo_status");
     apo.set({ status });
@@ -115,6 +114,12 @@ export async function initApo() {
   player.sub(sync);
   soloist.sub(sync);
   sync();
+  // Naphian kurulurken "Equalizer APO da kurulsun" denildiyse şimdi başlat.
+  if (!st.installed && (await invoke<boolean>("apo_take_pending").catch(() => false))) {
+    const { toast } = await import("./ui");
+    toast("Equalizer APO kuruluyor: Windows izin isterse Evet de, sonra hoparlörünü işaretle.", "info", undefined, 12000);
+    installApo();
+  }
 }
 
 /** Ayarı aç/kapa: açarken APO yoksa false döner. */
