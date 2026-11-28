@@ -10456,3 +10456,19 @@ html.wheel-mode .ctx-menu {
 /* liste satırında sanatçı adları: tıklayınca profil */
 .wl-row .wl-ar { cursor: pointer; }
 .wl-row .wl-ar:hover { text-decoration: underline; text-underline-offset: 2px; opacity: 1; }
+
+/* Sözler: Kapak tuşu yalnız ok, yuvarlak baloncuk; sözler iki yandan boşluk bırakır, üstüne binmez */
+.wly-back {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--vfd) 70%, transparent);
+  background: color-mix(in srgb, var(--vfd) 16%, var(--vfd-bg, #000));
+  left: 6px;
+  top: 6px;
+}
+.wheel-app .wly-wrap .wly.wly-scroll,
+.wheel-app .wly-wrap .wly { padding-left: 40px; padding-right: 40px; }
