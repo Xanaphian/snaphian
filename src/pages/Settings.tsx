@@ -31,7 +31,7 @@ const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
 ];
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, radio: s.radioOnPlay }));
   return (
     <>
       <SetCard title="Tema" hint="Naphian'ın rengi ve havası. Seçtiğin anda uygulanır.">
@@ -80,6 +80,11 @@ function Appearance() {
         </SetRow>
         <SetRow title="Kapatınca arkada çalmaya devam et" hint="Açıkken X düğmesi Naphian'ı sağ alttaki simgeye gizler, müzik sürer. Tamamen kapatmak için simgeye sağ tıklayıp Tamamen kapat'ı seç.">
           <Switch label="Kapatınca arkada çalmaya devam et" value={st.tray} onChange={(v) => setSetting("closeToTray", v)} />
+        </SetRow>
+      </SetCard>
+      <SetCard title="Çalma">
+        <SetRow title="Önerilen sıra" hint="Aramadan ya da bir listeden tek şarkı açınca Spotify'daki gibi 60 şarkılık karışık bir sıra kurulur. Aynı albümden şarkılar art arda gelmez. Albüm ve çalma listeleri kendi sırasıyla çalar.">
+          <Switch label="Önerilen sıra" value={st.radio} onChange={(v) => setSetting("radioOnPlay", v)} />
         </SetRow>
       </SetCard>
       <SetCard title="Performans" hint="Ses kalitesi bu ayardan etkilenmez.">

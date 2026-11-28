@@ -208,7 +208,7 @@ export function HomeRack() {
                 title={t.name}
                 sub={names(t)}
                 right={<span class="rk-ago">{ago(data?.playedAt[t.uri])}</span>}
-                onPlay={() => playSpotify({ uris: recent.map((x) => x.uri), startUri: t.uri })}
+                onPlay={() => playSpotify({ uris: recent.map((x) => x.uri), startUri: t.uri, radio: t })}
                 onOpen={t.album ? () => go({ page: "album", id: t.album!.id }) : undefined}
               />
             ))}
@@ -228,7 +228,7 @@ export function HomeRack() {
                     <span style={{ width: `${Math.max(12, 100 - i * (88 / Math.max(1, Math.min(top.length, moreTop ? 20 : 6) - 1)))}%` }} />
                   </span>
                 }
-                onPlay={() => playSpotify({ uris: top.map((x) => x.uri), startUri: t.uri })}
+                onPlay={() => playSpotify({ uris: top.map((x) => x.uri), startUri: t.uri, radio: t })}
                 onOpen={t.album ? () => go({ page: "album", id: t.album!.id }) : undefined}
               />
             ))}

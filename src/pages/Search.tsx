@@ -184,7 +184,7 @@ export function SearchPage({ q }: { q?: string }) {
       {(tab === "all" || tab === "track") && res.tracks.length ? (
         <section>
           <h2 class="sub-title">ŞARKILAR</h2>
-          <TrackList tracks={tab === "all" ? res.tracks.slice(0, 6) : res.tracks} onPlay={(t) => playSpotify({ uris: res.tracks.map((x) => x.uri), startUri: t.uri })} />
+          <TrackList tracks={tab === "all" ? res.tracks.slice(0, 6) : res.tracks} onPlay={(t) => playSpotify({ uris: res.tracks.map((x) => x.uri), startUri: t.uri, radio: t })} />
           <More type="track" />
         </section>
       ) : null}

@@ -77,7 +77,7 @@ export function ProfilePage() {
           <div class="shelf-head">
             <h2>En çok dinlediğin şarkılar</h2>
           </div>
-          <TrackList tracks={tracks.items.slice(0, 10)} numbered showAlbum onPlay={(t) => playSpotify({ uris: tracks.items.map((x: any) => x.uri), startUri: t.uri })} />
+          <TrackList tracks={tracks.items.slice(0, 10)} numbered showAlbum onPlay={(t) => playSpotify({ uris: tracks.items.map((x: any) => x.uri), startUri: t.uri, radio: t })} />
         </section>
       ) : null}
       {!top.loading && !artists.items.length && !tracks.items.length ? <Empty title="Henüz yeterli dinleme yok">Spotify'da biraz daha dinledikçe burada en sevdiklerin çıkacak.</Empty> : null}
@@ -95,7 +95,7 @@ export function ProfilePage() {
           <div class="shelf-head">
             <h2>Son dinlediklerin</h2>
           </div>
-          <TrackList tracks={recentTracks} showAlbum onPlay={(t) => playSpotify({ uris: recentTracks.map((x: any) => x.uri), startUri: t.uri })} />
+          <TrackList tracks={recentTracks} showAlbum onPlay={(t) => playSpotify({ uris: recentTracks.map((x: any) => x.uri), startUri: t.uri, radio: t })} />
         </section>
       ) : null}
     </div>

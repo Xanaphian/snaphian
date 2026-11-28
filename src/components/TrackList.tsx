@@ -5,7 +5,7 @@ import { Icon } from "./Icon";
 import { fmtDate, fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { soloist } from "../lib/soloist";
-import { player, refreshLiked, setLiked, addToSpotifyQueue } from "../lib/player";
+import { player, refreshLiked, setLiked, addToSpotifyQueue, startRadio } from "../lib/player";
 import { bestImage, idFromUri, openLink } from "../lib/spotify";
 import { go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
 
@@ -88,6 +88,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
     const allLiked = list.every((t) => liked[t.uri]);
     const items: MenuItem[] = [
       { label: one ? "ÇAL" : `${list.length} ŞARKIYI ÇAL`, run: () => onPlay(list[0], tracks.indexOf(list[0])) },
+      ...(one?.type === "track" ? [{ label: "ÖNERİLEN SIRA BAŞLAT", run: () => startRadio(one) }] : []),
       { label: "SIRAYA EKLE", run: () => addToSpotifyQueue(uris) },
       { label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris } }) },
       { label: allLiked ? "BEĞENİLENLERDEN ÇIKAR" : "BEĞEN", run: () => setLiked(uris, !allLiked) },
