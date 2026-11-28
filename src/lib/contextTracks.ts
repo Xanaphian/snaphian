@@ -57,7 +57,8 @@ export function isPlayingContext(contextUri: string) {
 }
 
 /** Soloist'ten tüm sırayı iste ve bu listeye ait şarkıları çıkar. */
-export function learnFromQueue(contextUri: string, timeoutMs = 5000): Promise<Learned | null> {
+/** ordered: karışığı biz kapattık; durum olayı gecikse bile sıra gerçek sıradır. */
+export function learnFromQueue(contextUri: string, timeoutMs = 5000, ordered = false): Promise<Learned | null> {
   return new Promise((resolve) => {
     let best: any = null;
     let done = false;
@@ -87,9 +88,10 @@ export function learnFromQueue(contextUri: string, timeoutMs = 5000): Promise<Le
         if (!push(q.uid, q.item)) break; // tekrar modunda başa dönünce dur
       }
       if (!list.length) return resolve(null);
-      const learned: Learned = { tracks: list.map(toTrack), shuffled: st.shuffle, at: Date.now() };
+      const shuffled = ordered ? false : st.shuffle;
+      const learned: Learned = { tracks: list.map(toTrack), shuffled, at: Date.now() };
       // Karışık sıra listenin gerçek sırası değil; saklama.
-      if (!st.shuffle) save(contextUri, learned);
+      if (!shuffled) save(contextUri, learned);
       resolve(learned);
     };
     const off = onSoloistEvent((ev) => {
@@ -144,22 +146,25 @@ export async function silentLearn(contextUri: string): Promise<Learned | null> {
     source: player.get().source,
   };
   const vol = Math.round(settings.get().volume);
+  const t0 = performance.now();
   let learned: Learned | null = null;
   try {
     send("set_volume", { volume: 0 });
     if (prev.shuffle) send("set_shuffle", { enabled: false });
     await playSpotify({ contextUri });
-    if (await waitForContext(contextUri, 6000)) learned = await learnFromQueue(contextUri, 3000);
+    if (await waitForContext(contextUri, 6000)) learned = await learnFromQueue(contextUri, 3000, true);
   } finally {
     try {
       if (prev.item) {
         await playSpotify(prev.ctx ? { contextUri: prev.ctx, startUri: prev.item, positionMs: prev.pos } : { uris: [prev.item], positionMs: prev.pos });
         await waitFor(() => soloist.get().item?.uri === prev.item, 4000);
         // Bazı durumlarda başlangıç konumu yok sayılıyor ve şarkı baştan başlıyor; kaldığı saniyeye açıkça sar.
-        if (prev.pos > 1000) {
-          send("seek", { position_ms: Math.round(prev.pos) });
-          soloist.set({ positionMs: prev.pos, positionAt: performance.now() });
-          await waitFor(() => Math.abs(currentPosition() - prev.pos) < 4000, 1500);
+        // Çalıyorduysa geçen süreyi de ekle: şarkı geri sarılmış gibi değil, kısa bir sessizlik gibi hissettirsin.
+        const target = Math.round(prev.pos + (prev.playing ? performance.now() - t0 : 0));
+        if (target > 1000) {
+          send("seek", { position_ms: target });
+          soloist.set({ positionMs: target, positionAt: performance.now() });
+          await waitFor(() => Math.abs(currentPosition() - target) < 4000, 1500);
         }
       }
       if (prev.shuffle) send("set_shuffle", { enabled: true });
@@ -168,6 +173,11 @@ export async function silentLearn(contextUri: string): Promise<Learned | null> {
         await waitFor(() => soloist.get().status !== "playing", 2000);
       }
     } finally {
+      // Sesi yumuşakça geri aç.
+      for (const f of [0.35, 0.7]) {
+        send("set_volume", { volume: Math.round(vol * f) });
+        await new Promise((r) => window.setTimeout(r, 90));
+      }
       send("set_volume", { volume: vol });
       player.set({ source: prev.source });
       busy = false;
