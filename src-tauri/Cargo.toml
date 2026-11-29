@@ -1,6 +1,6 @@
 [package]
 name = "dalga"
-version = "0.8.52"
+version = "0.8.61"
 description = "Naphian - retro hi-fi Spotify istemcisi"
 edition = "2021"
 license = "MIT"
@@ -34,12 +34,24 @@ base64 = "0.22"
 rand = "0.8"
 url = "2"
 discord-rich-presence = "0.2"
+# Gömülü Spotify Connect motoru (librespot). Ses çıkışını kendimiz yazdığımız için
+# librespot'un ses kartı arka uçları (rodio/cpal) kapalı.
+librespot-core = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-connect = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-playback = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-metadata = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+librespot-discovery = { version = "0.8", default-features = false, features = ["with-libmdns", "rustls-tls-webpki-roots"] }
+librespot-oauth = { version = "0.8", default-features = false, features = ["rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.28", default-features = false, features = ["handshake", "connect"] }
+log = { version = "0.4", features = ["std"] }
 
 [target.'cfg(windows)'.dependencies]
 souvlaki = { version = "0.8", default-features = false }
 windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 windows-link = "0.2"
 windows-core = "0.62"
+# Soloist'in sesini yakalama (process loopback) ve ses düzeyini kısma: soloist_fx.rs, wincap.rs
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_Threading", "Win32_Security"] }
 
 [profile.release]
 codegen-units = 1

@@ -55,7 +55,7 @@ function useDeckState() {
   const now = useNow();
   const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, status: s.status, ctx: s.contextName, phase: s.phase }));
   const k = useStore(kaset, (s) => ({ index: s.index, queue: s.queue.length, tapeId: s.tapeId, tapes: s.library.tapes }));
-  const set = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, volume: s.volume, apo: s.apoEq }));
+  const set = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, volume: s.volume, lsFx: true }));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
   const isK = now.source === "kaset";
@@ -286,7 +286,7 @@ export function DeckView() {
           </div>
           <div class="fx-col">
             <div class="fx-title">
-              KASET EFEKTİ{!isK ? <span class="dim">{d.set.apo ? " · Spotify: Equalizer APO ile (yalnız EQ)" : " · Spotify için Ayarlar > Ses > Equalizer APO"}</span> : null}
+              {isK || d.set.lsFx ? "SES EFEKTİ" : "KASET EFEKTİ"}{!isK && !d.set.lsFx ? <span class="dim"> · Spotify için Ayarlar &gt; Ses motoru &gt; Librespot</span> : null}
             </div>
             <div class="fx-grid">
               {FX_MODES.map((f) => (

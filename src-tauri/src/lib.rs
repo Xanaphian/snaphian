@@ -1,18 +1,22 @@
 //! Dalga: retro hi-fi görünümlü Spotify istemcisi.
 //!
-//! Rust tarafı yalnızca arayüzün yapamadığı işleri yapar: Soloist sürecini
-//! yönetmek, Spotify girişi (yerel geri dönüş sunucusu), yerel ses dosyalarının
+//! Rust tarafı yalnızca arayüzün yapamadığı işleri yapar: Spotify ses motorunu
+//! (gömülü librespot ya da Soloist süreci) yönetmek, Spotify girişi (yerel geri dönüş sunucusu), yerel ses dosyalarının
 //! etiketlerini okumak, Discord ve Windows medya kontrolleri.
 
-mod apo;
 mod auth;
 mod discord;
 mod fetch;
 mod tray;
+#[cfg(windows)]
+mod wincap;
 mod kaset;
+mod legacy;
+mod librespot;
 mod media;
 mod settings;
 mod soloist;
+mod soloist_fx;
 mod store;
 
 use serde::Serialize;
@@ -25,6 +29,8 @@ pub struct App {
     settings: settings::Settings,
     auth: auth::Auth,
     soloist: soloist::Soloist,
+    librespot: librespot::Librespot,
+    soloist_fx: soloist_fx::SoloistFx,
     kaset: kaset::Kaset,
     discord: discord::Discord,
     media: media::Media,
@@ -49,47 +55,6 @@ fn app_info(app: AppHandle, s: S) -> AppInfo {
         logs: s.dirs.logs.display().to_string(),
         data: s.dirs.data.display().to_string(),
     }
-}
-
-#[tauri::command]
-async fn apo_status() -> apo::ApoStatus {
-    tokio::task::spawn_blocking(apo::status).await.map_err(|e| e.to_string()).unwrap_or_else(|_| apo::status())
-}
-
-#[tauri::command]
-async fn cable_install(app: AppHandle) -> Result<(), String> {
-    apo::install_cable(&app).await
-}
-
-#[tauri::command]
-fn apo_open_configurator(app: AppHandle) -> Result<(), String> {
-    apo::open_configurator(&app)
-}
-
-#[tauri::command]
-fn open_windows_panel(which: String) -> Result<(), String> {
-    apo::open_windows_panel(&which)
-}
-
-#[tauri::command]
-async fn cable_route(s: S<'_>, on: bool) -> Result<apo::RouteResult, String> {
-    let pid = s.soloist.pid();
-    tokio::task::spawn_blocking(move || apo::route_cable(pid, on)).await.map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-fn apo_take_pending() -> bool {
-    apo::take_pending_install()
-}
-
-#[tauri::command]
-async fn apo_install(app: AppHandle) -> Result<(), String> {
-    apo::install(&app).await
-}
-
-#[tauri::command]
-fn apo_apply(text: Option<String>) -> Result<(), String> {
-    apo::apply(text.as_deref())
 }
 
 #[tauri::command]
@@ -178,6 +143,7 @@ async fn soloist_start(app: AppHandle, s: S<'_>, device_name: String, volume: Op
 
 #[tauri::command]
 fn soloist_stop(s: S) {
+    s.soloist_fx.stop();
     s.soloist.stop();
 }
 
@@ -204,6 +170,51 @@ fn soloist_rollback(s: S) -> Result<(), String> {
 #[tauri::command]
 fn soloist_log_tail(s: S) -> String {
     s.soloist.log_tail()
+}
+
+// ---- Soloist sesinde efekt (uygulama sesi yakalama) ----
+
+#[tauri::command]
+async fn fx_capture_start(s: S<'_>) -> Result<u16, String> {
+    let pid = s.soloist.pid().ok_or("fx_capture: soloist çalışmıyor")?;
+    let port = s.soloist_fx.start(pid).await;
+    match &port {
+        Ok(p) => store::log_line(&s.dirs, &format!("fx: Soloist sesi yakalanıyor (pid {pid}, port {p})")),
+        Err(e) => store::log_line(&s.dirs, &format!("fx: yakalama açılamadı: {e}")),
+    }
+    port
+}
+
+#[tauri::command]
+fn fx_capture_stop(s: S) {
+    s.soloist_fx.stop();
+}
+
+// ---- Librespot (gömülü motor) ----
+
+#[tauri::command]
+fn librespot_status(s: S) -> librespot::LibrespotStatus {
+    s.librespot.status()
+}
+
+#[tauri::command]
+async fn librespot_start(s: S<'_>, device_name: String, volume: Option<u8>) -> Result<u16, String> {
+    s.librespot.start(&device_name, volume).await
+}
+
+#[tauri::command]
+fn librespot_stop(s: S) {
+    s.librespot.stop();
+}
+
+#[tauri::command]
+fn librespot_forget(s: S) -> Result<(), String> {
+    s.librespot.forget()
+}
+
+#[tauri::command]
+fn librespot_log_tail(s: S) -> String {
+    s.librespot.log_tail()
 }
 
 /// Çark görünümünde saydam alanlara tıklama arkadaki pencereye geçsin.
@@ -257,14 +268,41 @@ fn open_folder(app: AppHandle, s: S, which: String) -> Result<(), String> {
 
 // ---- Jam: Spotify uygulaması ve pano ----
 
-/// Spotify web oynatıcısını tarayıcıda açar. Jam'i yalnızca Spotify başlatabilir.
+/// Spotify masaüstü uygulamasını açar (Jam yalnızca orada başlar).
 #[tauri::command]
 fn open_spotify_app(app: AppHandle) -> Result<String, String> {
-    // Masaüstü uygulaması değil, doğrudan Spotify web oynatıcısı (tarayıcıda).
+    // Jam yalnızca masaüstü uygulamasında başlar: web'e düşmeyiz, uygulama yoksa hata döneriz.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        // 1) Klasik kurulum: %APPDATA%\Spotify\Spotify.exe (açıksa pencereyi öne getirir).
+        if let Some(appdata) = std::env::var_os("APPDATA") {
+            let exe = std::path::Path::new(&appdata).join("Spotify").join("Spotify.exe");
+            if exe.exists() && std::process::Command::new(&exe).spawn().is_ok() {
+                return Ok("exe".into());
+            }
+        }
+        // 2) Microsoft Store sürümü.
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            let pkgs = std::path::Path::new(&local).join("Packages");
+            let store = std::fs::read_dir(&pkgs)
+                .ok()
+                .and_then(|rd| rd.flatten().find(|e| e.file_name().to_string_lossy().starts_with("SpotifyAB.SpotifyMusic_")))
+                .map(|e| e.file_name().to_string_lossy().to_string());
+            if let Some(pkg) = store {
+                let target = format!("shell:AppsFolder\\{pkg}!Spotify");
+                if std::process::Command::new("explorer.exe").arg(target).creation_flags(CREATE_NO_WINDOW).spawn().is_ok() {
+                    return Ok("store".into());
+                }
+            }
+        }
+    }
+    // 3) Son çare: spotify: protokolü (başka bir kurulum türü bunu kaydetmiş olabilir). Web'e düşmeyiz.
     app.opener()
-        .open_url("https://open.spotify.com/", None::<&str>)
-        .map(|_| "web".to_string())
-        .map_err(|e| e.to_string())
+        .open_url("spotify:", None::<&str>)
+        .map(|_| "uri".to_string())
+        .map_err(|_| "spotify_not_installed".to_string())
 }
 
 /// Panodaki metin (Spotify'dan kopyalanan Jam davet bağlantısını almak için).
@@ -364,6 +402,15 @@ fn app_quit(app: AppHandle) {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Yardımcı süreç girişleri (`naphian.exe --fx-…`).
+pub fn fx_helper(mode: &str, args: &[String]) -> i32 {
+    match mode {
+        "--fx-restore" => soloist_fx::restore_cli(args),
+        "--fx-capture" => soloist_fx::capture_cli(args),
+        _ => 2,
+    }
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -377,6 +424,24 @@ pub fn run() {
             let handle = app.handle().clone();
             let dirs = store::Dirs::new(&handle)?;
             store::log_line(&dirs, &format!("dalga {} starting", handle.package_info().version));
+            {
+                // Çökme olursa sebebi günlükte kalsın (sürüm derlemesi panic=abort).
+                let dirs = dirs.clone();
+                let prev = std::panic::take_hook();
+                std::panic::set_hook(Box::new(move |info| {
+                    store::log_line(&dirs, &format!("PANIC: {info}"));
+                    prev(info);
+                }));
+            }
+            // Eski sürümün Equalizer APO ayarı tüm sistem sesinde takılı kalmasın.
+            {
+                let dirs = dirs.clone();
+                std::thread::spawn(move || {
+                    if let Err(e) = legacy::cleanup_apo() {
+                        store::log_line(&dirs, &format!("apo cleanup: {e}"));
+                    }
+                });
+            }
 
             #[cfg(windows)]
             let hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as usize);
@@ -387,6 +452,8 @@ pub fn run() {
                 settings: settings::Settings::load(&dirs),
                 auth: auth::Auth::load(&dirs),
                 soloist: soloist::Soloist::new(&dirs),
+                librespot: librespot::Librespot::new(&dirs),
+                soloist_fx: soloist_fx::SoloistFx::new(&dirs),
                 kaset: kaset::Kaset::load(&dirs),
                 discord: discord::Discord::new(),
                 media: media::Media::new(handle.clone(), hwnd),
@@ -437,6 +504,13 @@ pub fn run() {
             soloist_restore_session,
             soloist_rollback,
             soloist_log_tail,
+            fx_capture_start,
+            fx_capture_stop,
+            librespot_status,
+            librespot_start,
+            librespot_stop,
+            librespot_forget,
+            librespot_log_tail,
             open_folder,
             window_click_through,
             kaset_list,
@@ -451,14 +525,6 @@ pub fn run() {
             tray_set_update,
             set_close_to_tray,
             app_quit,
-            apo_status,
-            apo_apply,
-            apo_install,
-            apo_take_pending,
-            cable_route,
-            cable_install,
-            apo_open_configurator,
-            open_windows_panel,
         ])
         .build(tauri::generate_context!())
         .expect("Naphian başlatılamadı");
@@ -468,10 +534,11 @@ pub fn run() {
             // Soloist arkada çalışmaya devam etmesin.
             if let Some(state) = handle.try_state::<App>() {
                 state.soloist.stop();
+                state.librespot.stop();
+                // Soloist'in kısılan sesi geri gelsin.
+                state.soloist_fx.shutdown();
                 state.discord.set(String::new(), None);
             }
-            // Sistem EQ'su uygulama kapanınca açık kalmasın.
-            let _ = apo::apply(None);
         }
     });
 }

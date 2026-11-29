@@ -5,7 +5,7 @@ import { settings, setSetting } from "../lib/settings";
 import { WheelSkinPicker } from "../components/WheelSkinPicker";
 import { RackPalettePicker } from "../components/RackPalette";
 import { invoke, isTauri, openUrl } from "../lib/tauri";
-import { ensureSoloist, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
+import { ensureSoloist, loginBrowser, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
 import { askConfirm, go, toast, toastError } from "../lib/ui";
 import { library, loadLibrary } from "../lib/library";
 import { clearApiCache } from "../lib/spotify";
@@ -17,13 +17,12 @@ import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
-import { apo, installApo, openConfigurator, openWindowsPanel, refreshApo, setApoCable, setApoEq, setupMusicOnly } from "../lib/apo";
 import type { FxMode } from "../lib/settings";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
 const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
   { id: "gorunum", title: "Görünüm", hint: "Çark, raf rengi, boyut", icon: "star" },
-  { id: "ses", title: "Ses", hint: "Kalite ve kaset efektleri", icon: "volume" },
+  { id: "ses", title: "Ses", hint: "Kalite ve ses efektleri", icon: "volume" },
   { id: "motor", title: "Ses motoru", hint: "Spotify Connect bağlantısı", icon: "power" },
   { id: "hesap", title: "Hesap", hint: "Spotify girişi ve önbellek", icon: "heart" },
   { id: "baglantilar", title: "Discord ve bildirimler", hint: "Dinliyor durumu, uyarılar", icon: "mic" },
@@ -83,15 +82,30 @@ function Appearance() {
 }
 
 function Sound() {
-  const st = useStore(settings, (s) => ({ fx: s.fxMode, amount: s.fxAmount }));
+  const st = useStore(settings, (s) => ({ fx: s.fxMode, amount: s.fxAmount, engine: s.engine }));
+  const ls = st.engine === "librespot";
   return (
     <>
-      <SetCard title="Ses kalitesi" hint="Spotify sesi Soloist ile, Spotify'ın bu cihaza verdiği kalitede ve hiçbir işlemden geçmeden çalınır.">
-        <SetRow title="Spotify akışı" hint="Naphian'da ayrı bir kalite ayarı yok. Kaliteyi Spotify belirler, Naphian sesi değiştirmez.">
-          <span class="pill-note">İşlemsiz</span>
+      <SetCard
+        title="Ses kalitesi"
+        hint={
+          ls
+            ? "Spotify sesi Naphian'ın içindeki librespot motoruyla en yüksek kalitede (320 kbps) çözülür ve kasetlerle aynı ses yolundan geçer."
+            : "Spotify sesi Soloist ile, Spotify'ın bu cihaza verdiği kalitede çalınır. Efekt kapalıyken ses hiçbir işlemden geçmez."
+        }
+      >
+        <SetRow title="Spotify akışı" hint={ls ? "Efekt kapalıyken ses olduğu gibi çalar; yalnız çıkış aygıtının örnekleme hızına çevrilir." : "Naphian'da ayrı bir kalite ayarı yok. Kaliteyi Spotify belirler."}>
+          <span class="pill-note">{ls ? "320 kbps" : "İşlemsiz"}</span>
         </SetRow>
       </SetCard>
-      <SetCard title="Ses efekti" hint="Kasetlerde efektin tamamı çalışır, ses düzeyi kendiliğinden eşitlenir.">
+      <SetCard
+        title="Ses efekti"
+        hint={
+          ls
+            ? "Kasetlerde ve Spotify şarkılarında efektin tamamı çalışır, ses düzeyi kendiliğinden eşitlenir. Yalnız Naphian'ın sesi değişir; Discord ve diğer sesler temiz kalır."
+            : "Kasetlerde ve Spotify şarkılarında efektin tamamı çalışır. Efekt açıkken Naphian, Soloist'in sesini Windows'un uygulama sesi yakalama özelliğiyle alıp efektten geçirir (Windows 10 2004 ve sonrası; sanal kablo gerekmez). Discord ve diğer sesler temiz kalır."
+        }
+      >
         <SetRow title="Efekt" stack>
           <Segmented value={st.fx} options={FX_OPTS} onChange={(v) => setFx(v as FxMode)} />
         </SetRow>
@@ -99,143 +113,36 @@ function Sound() {
           <input type="range" min={0} max={100} disabled={st.fx === "off"} value={Math.round(st.amount * 100)} onChange={(e) => setFx(st.fx, Number((e.target as HTMLInputElement).value) / 100)} />
         </SetRow>
       </SetCard>
-      <SpotifyEq />
-      <CableWizard />
     </>
   );
 }
 
-function SpotifyEq() {
-  const on = useStore(settings, (s) => s.apoEq);
-  const a = useStore(apo, (x) => x);
-  useEffect(() => {
-    refreshApo();
-    // Kullanıcı kurulumu bitirip geri dönünce yeniden bak.
-    const f = () => refreshApo();
-    window.addEventListener("focus", f);
-    return () => window.removeEventListener("focus", f);
-  }, []);
-  const st = a.status;
-  if (st && !st.supported) return null;
-  const installed = !!st?.installed;
-  return (
-    <SetCard title="Spotify şarkılarında efekt" hint="Equalizer APO ile, yalnız EQ.">
-      <SetRow
-        title="Spotify'da da uygula"
-        hint={
-          !installed
-            ? "Spotify sesi Naphian'dan geçmez. Aşağıdaki Kur tuşuyla Equalizer APO'yu kur, bu ayar kendiliğinden açılır."
-            : a.error
-              ? `Yazılamadı: ${a.error}`
-              : on
-                ? a.active
-                  ? "Açık: şu an Spotify'da çalışıyor."
-                  : "Açık: Spotify çalarken ve bir efekt seçiliyken devreye girer."
-                : "Seçtiğin efektin EQ kısmı (bas, tiz, bant) Equalizer APO'ya yazılır. Çıtırtı, titreme ve yankı EQ ile yapılamaz. Spotify çalarken bilgisayarın tüm sesini etkiler; duraklayınca, kaset çalarken ve Naphian kapanınca kalkar."
-        }
-      >
-        <Switch
-          value={on && installed}
-          label="Spotify'da da uygula"
-          onChange={async (v) => {
-            const ok = await setApoEq(v);
-            if (!ok) toast("Önce Equalizer APO'yu kur");
-          }}
-        />
-      </SetRow>
-      {!installed ? (
-        <SetRow
-          title="Equalizer APO'yu kur"
-          hint={
-            a.phase === "downloading"
-              ? `İndiriliyor… %${a.pct}`
-              : a.phase === "waiting"
-                ? "Kurulum açıldı. Windows izin isterse Evet de. Son adımdaki listede hoparlörünü/kulaklığını işaretle. Bitince burada kendiliğinden açılır."
-                : a.phase === "error"
-                  ? `Olmadı: ${a.installError}. Tekrar dene.`
-                  : "Ücretsiz, açık kaynak. Resmi kurulum indirilir ve doğrulanır; Windows bir kez izin ister, sonra hoparlörünü seçersin."
-          }
-        >
-          <div style={{ display: "flex", gap: "8px" }}>
-            <button class="btn primary" disabled={a.phase === "downloading"} onClick={() => installApo()}>
-              {a.phase === "downloading" ? "İndiriliyor…" : a.phase === "waiting" ? "Kurulumu yeniden aç" : a.phase === "error" ? "Tekrar dene" : "Kur"}
-            </button>
-          </div>
-        </SetRow>
-      ) : a.phase === "done" ? (
-        <SetRow title="Kuruldu" hint="Hoparlörünü seçtiysen bilgisayarı bir kez yeniden başlat; sonra efektler Spotify'da da duyulur.">
-          <span class="pill-note">Hazır</span>
-        </SetRow>
-      ) : null}
-    </SetCard>
-  );
-}
-
-/** Discord'u temiz tut: Spotify sanal kabloya (VB-CABLE) gider, efekt yalnız orada çalışır. */
-function CableWizard() {
-  const a = useStore(apo, (x) => x);
-  const cableOn = useStore(settings, (s) => s.apoCable);
-  const st = a.status;
-  if (!st?.supported) return null;
-  const ready = st.cable && st.installed && cableOn;
-  const err = (e: unknown) => toastError(String(e));
-  const manual = a.route && a.route.errors.length > 0;
-  return (
-    <SetCard title="Yalnız şarkı efektli" hint="Efekt yalnız şarkıda; diğer tüm sesler temiz.">
-      <SetRow
-        title="Efekt yalnız şarkıda"
-        hint={
-          a.wizError
-            ? `Olmadı: ${a.wizError}. Tekrar dene.`
-            : a.wiz ??
-              (ready
-                ? "Açık: Spotify sesi sanal kablodan geçer, efekt yalnız orada çalışır. Discord, oyunlar, tarayıcı ve diğer tüm sesler temiz kalır."
-                : "Tek tuş: eksik olanı kurar (ücretsiz sanal kablo VB-CABLE ve Equalizer APO), Spotify'ı kabloya yönlendirir, kablonun sesini hoparlörüne verir. Windows bir iki kez izin ister, sonunda bir kez yeniden başlatırsın.")
-        }
-      >
-        {ready && !a.wizBusy ? (
-          <Switch value={cableOn} label="Efekt yalnız şarkıda" onChange={(v) => setApoCable(v)} />
-        ) : (
-          <button class="btn primary" disabled={a.wizBusy} onClick={() => setupMusicOnly()}>
-            {a.wizBusy ? "Kuruluyor…" : a.wizError ? "Tekrar dene" : "Kur ve ayarla"}
-          </button>
-        )}
-      </SetRow>
-      {manual && a.route && !a.route.app_output ? (
-        <SetRow title="Elle: Spotify'ı kabloya gönder" hint={'Naphian\'da bir şarkı çalarken aç. "Soloist"in Çıkış ayarını "CABLE Input" yap.'}>
-          <button class="btn" onClick={() => openWindowsPanel("apps-volume").catch(err)}>
-            Aç
-          </button>
-        </SetRow>
-      ) : null}
-      {manual && a.route && !a.route.listen ? (
-        <SetRow title="Elle: kablonun sesini hoparlöre ver" hint={'"CABLE Output"a çift tıkla > Dinle > "Bu aygıtı dinle" > Tamam.'}>
-          <button class="btn" onClick={() => openWindowsPanel("recording").catch(err)}>
-            Aç
-          </button>
-        </SetRow>
-      ) : null}
-      {st.cable && st.installed ? (
-        <SetRow title="APO'yu kabloya bağla" hint={'Efekt duyulmuyorsa: açılan pencerede "CABLE Input"u işaretle, Tamam de, bilgisayarı yeniden başlat.'}>
-          <button class="btn" onClick={() => openConfigurator().catch(err)}>
-            Aç
-          </button>
-        </SetRow>
-      ) : null}
-      <SetRow title="VB-CABLE" hint="VB-Audio'nun bağış destekli ücretsiz programı (vb-cable.com).">
-        <span class="pill-note">{st.cable ? "Kurulu" : "Kurulu değil"}</span>
-      </SetRow>
-    </SetCard>
-  );
-}
+const ENGINE_OPTS = [
+  ["soloist", "Soloist"],
+  ["librespot", "Librespot (deneysel)"],
+] as const;
 
 function Engine() {
   const [status, setStatus] = useState<SoloistStatus | null>(null);
+  const engine = useStore(settings, (x) => x.engine);
+  const ls = engine === "librespot";
   const link = useStore(engineLink, (x) => x);
   const s = useStore(soloist, (x) => ({ phase: x.phase, error: x.error, deviceName: x.deviceName, loggedIn: x.loggedIn, isActive: x.isActive, port: x.port, restoring: x.restoring }));
   const name = useStore(settings, (x) => x.deviceName);
   const [log, setLog] = useState("");
   const refresh = () => invoke<SoloistStatus>("soloist_status").then(setStatus).catch(() => {});
+  const switchEngine = async (v: "librespot" | "soloist") => {
+    if (v === engine) return;
+    await stopSoloist();
+    setSetting("engine", v);
+    try {
+      await ensureSoloist();
+      toast(v === "librespot" ? "LIBRESPOT MOTORU AÇILDI" : "SOLOIST MOTORU AÇILDI", "ok");
+    } catch (e) {
+      toast(soloistErrorText(e), "error");
+    }
+    refresh();
+  };
   useEffect(() => {
     refresh();
   }, [s.phase]);
@@ -252,7 +159,19 @@ function Engine() {
   const phase = s.phase === "waiting_pair" && s.restoring ? "Oturum yükleniyor" : { off: "Kapalı", starting: "Başlıyor", waiting_pair: "Eşleşme bekliyor", ready: "Hazır", error: "Hata" }[s.phase];
   return (
     <>
-      <SetCard title="Durum" hint="Soloist, Spotify sesini çalan resmi Spotify Connect motorudur.">
+      <SetCard
+        title="Motor"
+        hint={
+          ls
+            ? "Librespot Naphian'ın içinde çalışan açık kaynak Spotify Connect motorudur. Anahtar ya da indirme istemez, ses Naphian'dan geçer: efektler ve gerçek görselleştirici Spotify'da da çalışır. Spotify'ın resmi aracı değildir. Spotify bazı hesaplarda librespot'a şarkı vermiyor; o zaman Naphian kendiliğinden Soloist'e geçer."
+            : "Soloist, Spotify'ın resmi Spotify Connect motorudur. Ayrı indirilir, anahtar ister ve sesi doğrudan hoparlöre verir. Efekt açıkken Naphian Soloist'in sesini yakalayıp efektten geçirir."
+        }
+      >
+        <SetRow title="Ses motoru" hint="Değiştirince motor yeniden başlar. İki motorda da Spotify Premium gerekir.">
+          <Segmented value={engine} options={ENGINE_OPTS} onChange={(v) => switchEngine(v as "librespot" | "soloist")} />
+        </SetRow>
+      </SetCard>
+      <SetCard title="Durum" hint={ls ? "Librespot, Spotify'da bu bilgisayarı bir hoparlör gibi gösterir." : "Soloist, Spotify sesini çalan resmi Spotify Connect motorudur."}>
         <div class="engine-state">
           <span class={`led big ${s.phase}`} />
           <div>
@@ -282,7 +201,15 @@ function Engine() {
             <Icon name="disc" size={28} class="spin" />
             <div>
               <b>Tek seferlik eşleştirme:</b> Telefonunda Spotify'ı aç (bilgisayarla aynı Wi-Fi), bir şarkı başlat, alttaki <b>cihazlar</b> simgesine bas ve listeden <b>"{name}"</b> cihazını seç. Naphian bunu görünce kendiliğinden "Hazır" olur. Listede yoksa Windows güvenlik duvarında Naphian'a izin ver ve Yeniden başlat'a bas.
+              {ls ? " Ya da aşağıdaki Tarayıcıyla giriş tuşuyla Spotify hesabınla bir kez giriş yap." : ""}
             </div>
+          </div>
+        ) : null}
+        {ls && s.phase === "waiting_pair" && !s.restoring ? (
+          <div class="row gap wrap">
+            <button class="btn primary" onClick={() => (loginBrowser() ? toast("TARAYICIDA SPOTIFY GİRİŞİ AÇILDI", "info") : toast("SES MOTORUNA ULAŞILAMADI", "error"))}>
+              Tarayıcıyla giriş yap
+            </button>
           </div>
         ) : null}
         <div class="row gap wrap">
@@ -297,7 +224,7 @@ function Engine() {
             onClick={async () => {
               if (!(await askConfirm("Kayıtlı Spotify Connect oturumu silinecek. Cihazı Spotify'dan yeniden seçmen gerekecek. Devam edilsin mi?", "SIFIRLA", true))) return;
               await stopSoloist();
-              await invoke("soloist_forget_session").catch(toastError);
+              await invoke(ls ? "librespot_forget" : "soloist_forget_session").catch(toastError);
               ensureSoloist().catch(() => {});
             }}
           >
@@ -315,17 +242,19 @@ function Engine() {
           </div>
         </SetRow>
       </SetCard>
-      <SetCard title="Kurulum ve anahtar">
-        <SoloistStep status={status} onChange={setStatus} />
-        {status?.installed_at ? (
-          <p class="note">
-            Soloist derlemeleri 90 gün geçerli. Bu derleme {new Date(status.installed_at * 1000).toLocaleDateString("tr-TR")} tarihinde indirildi; süresi dolunca Naphian sana güncellemeyi önerir.
-          </p>
-        ) : null}
-      </SetCard>
+      {!ls ? (
+        <SetCard title="Kurulum ve anahtar">
+          <SoloistStep status={status} onChange={setStatus} />
+          {status?.installed_at ? (
+            <p class="note">
+              Soloist derlemeleri 90 gün geçerli. Bu derleme {new Date(status.installed_at * 1000).toLocaleDateString("tr-TR")} tarihinde indirildi; süresi dolunca Naphian sana güncellemeyi önerir.
+            </p>
+          ) : null}
+        </SetCard>
+      ) : null}
       <SetCard title="Sorun giderme">
         <div class="row gap wrap">
-          <button class="btn" onClick={() => invoke<string>("soloist_log_tail").then(setLog)}>
+          <button class="btn" onClick={() => invoke<string>(ls ? "librespot_log_tail" : "soloist_log_tail").then(setLog)}>
             Son günlük satırlarını göster
           </button>
           {isTauri ? (

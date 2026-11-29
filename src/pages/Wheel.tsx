@@ -221,30 +221,51 @@ export function WheelView() {
   const fxOn = useStore(settings, (s) => s.fxMode !== "off");
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus" }));
   const isK = now.source === "kaset";
-  const apoOn = useStore(settings, (s) => s.apoEq);
+  const lsFx = true;
   // kaplama: açılır pencereler ve menüler de çalarla aynı renklerde olsun
   useEffect(() => applySkinToPage(skin.finish, skin.color), [skin.finish, skin.color]);
-  // Ayarlar şeridi açıkken cihaz küçülmez; şeride değmeyecek kadar aşağı kayar
+  // Ayarlar şeridi açıkken cihaz şeride değmeyecek kadar aşağı kayar; pencerede aşağıda yer
+  // kalmıyorsa altı kesilmesin diye orantılı küçülür (üst kenarı şeridin hemen altında kalır).
   useEffect(() => {
     const app = document.querySelector(".wheel-app") as HTMLElement | null;
     if (!app) return;
-    if (!quick) {
+    const reset = () => {
       app.style.removeProperty("--qs-shift");
-      return;
-    }
+      app.style.removeProperty("--qs-scale");
+    };
+    if (!quick) return reset();
     const fit = () => {
       const strip = document.querySelector(".qset.wset") as HTMLElement | null;
-      let el = document.querySelector(".wheel-app .wh-device") as HTMLElement | null;
-      if (!strip || !el) return;
-      let y = 0;
-      for (; el; el = el.offsetParent as HTMLElement | null) y += el.offsetTop;
-      const need = 8 + strip.offsetHeight + 14;
-      app.style.setProperty("--qs-shift", `${Math.max(0, Math.ceil(need - y))}px`);
+      const stage = app.querySelector(".wh-stage") as HTMLElement | null;
+      const dev = app.querySelector(".wh-device") as HTMLElement | null;
+      if (!strip || !stage || !dev) return;
+      // yerleşimi kaydırmasız ölç (geçiş animasyonu ölçümü bozmasın)
+      stage.style.transition = "none";
+      reset();
+      const sr = stage.getBoundingClientRect();
+      const dr = dev.getBoundingClientRect();
+      const top = strip.getBoundingClientRect().bottom + 8;
+      const bottom = window.innerHeight - 8;
+      let shift = 0,
+        scale = 1;
+      if (dr.top < top) {
+        scale = Math.max(0.5, Math.min(1, (bottom - top) / dr.height));
+        // ölçek sahnenin üst ortasından: cihazın üstü tam şeridin altına gelsin
+        shift = top - sr.top - (dr.top - sr.top) * scale;
+      }
+      stage.style.transition = "";
+      // translate, sahnenin kendi (yakınlaştırılmış) birimindedir
+      const z = parseFloat(stage.style.zoom || "1") || 1;
+      app.style.setProperty("--qs-shift", `${Math.ceil(shift / z)}px`);
+      app.style.setProperty("--qs-scale", scale.toFixed(4));
     };
-    const t = setTimeout(fit, 20);
+    // şerit açılırken kayarak gelir: bir kez hemen, bir kez de yerine oturunca ölç
+    const t = setTimeout(fit, 20),
+      t2 = setTimeout(fit, 320);
     window.addEventListener("resize", fit);
     return () => {
       clearTimeout(t);
+      clearTimeout(t2);
       window.removeEventListener("resize", fit);
     };
   }, [quick]);
@@ -352,10 +373,10 @@ export function WheelView() {
   // BAŞLAT'tan sonra davet bağlantısı gelene kadar etikette ince bir ipucu kalır (talimat bildirimi yok).
   const [jamWait, setJamWait] = useState(false);
   const startJam = async () => {
-    const how = isTauri ? await invoke<string>("open_spotify_app").catch((e) => (logLineSafe(`open_spotify_app: ${e}`), "")) : "web";
-    if (!isTauri) window.open("https://open.spotify.com/", "_blank", "noopener");
-    if (!how) return toast("SPOTIFY AÇILAMADI", "info");
-    toast("SPOTIFY WEB AÇILDI", "ok");
+    if (!isTauri) return toast("SPOTIFY UYGULAMASI BULUNAMADI", "info");
+    const how = await invoke<string>("open_spotify_app").catch((e) => (logLineSafe(`open_spotify_app: ${e}`), ""));
+    if (!how) return toast("SPOTIFY UYGULAMASI BULUNAMADI", "info");
+    toast("SPOTIFY AÇILDI", "ok");
     setJamWait(true);
   };
   const copyInvite = async () => {
@@ -1202,7 +1223,7 @@ export function WheelView() {
     { l: "SÖZ", icon: "mic", title: "Sözler", lit: !searching && screen.kind === "lyrics", run: () => (screen.kind === "lyrics" ? back() : push({ kind: "lyrics" })) },
     { l: "SIRA", icon: "queue", title: "Sıra", lit: !searching && screen.kind === "queue", run: () => (screen.kind === "queue" ? back() : push({ kind: "queue" })) },
     { l: "UYKU", icon: "moon", title: "Uyku zamanlayıcısı", lit: sleepOn, run: () => ui.set({ dialog: { kind: "sleep" } }) },
-    { l: "EQ", icon: "fx", title: isK ? `Kaset efekti: ${fxLabel()}` : apoOn ? `Efekt (Equalizer APO): ${fxLabel()}` : "Spotify'da efekt için Ayarlar > Ses > Equalizer APO", lit: fxOn && (isK || apoOn), dim: !isK && !apoOn, run: (e) => openFxMenu(e, isK) },
+    { l: "EQ", icon: "fx", title: `Efekt: ${fxLabel()}`, lit: fxOn && (isK || lsFx), dim: !isK && !lsFx, run: (e) => openFxMenu(e, isK) },
     { l: "MİNİ", icon: "mini", title: "Mini oynatıcı (Ctrl+Shift+M)", run: () => enterMini() },
   ];
 

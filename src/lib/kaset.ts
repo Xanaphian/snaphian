@@ -4,6 +4,7 @@ import { createStore } from "./store";
 import { fileSrc, invoke, isTauri, logLine } from "./tauri";
 import { settings, setSetting, type FxMode } from "./settings";
 import fxUrl from "./fx-worklet.js?url";
+import pcmUrl from "./pcm-worklet.js?url";
 
 export interface KasetTrack {
   id: string;
@@ -165,6 +166,12 @@ function el(): HTMLAudioElement {
 
 let srcNode: MediaElementAudioSourceNode | null = null;
 let bus: GainNode | null = null;
+/** Librespot'un Spotify sesi (WebSocket'ten gelen PCM) ve onun ses düzeyi. */
+let pcmNode: AudioWorkletNode | null = null;
+let pcmGain: GainNode | null = null;
+/** Son birkaç saniyede librespot'tan ses geldi mi (motor uyumasın, görselleştirici gerçek sesi göstersin). */
+let pcmLiveUntil = 0;
+let pcmVolume = settings.get().volume / 100;
 let wiredFx: boolean | null = null;
 let sleepTimer: number | undefined;
 
@@ -193,7 +200,23 @@ async function ensureGraph() {
     } catch (e) {
       logLine(`fx worklet failed: ${e}`);
     }
+    try {
+      await ctx.audioWorklet.addModule(pcmUrl);
+      pcmNode = new AudioWorkletNode(ctx, "dalga-pcm", { numberOfInputs: 0, outputChannelCount: [2] });
+      pcmGain = ctx.createGain();
+      pcmGain.gain.value = pcmVolume;
+      pcmNode.connect(pcmGain);
+    } catch (e) {
+      logLine(`pcm worklet failed: ${e}`);
+    }
     wire(settings.get().fxMode !== "off");
+    // Spotify çalmayı telefondan başlatınca tarayıcı motoru sesi kullanıcı dokunuşu olmadan
+    // açmayabilir: ilk tıklamada ses motorunu uyandır.
+    const wake = () => {
+      if (ctx?.state === "suspended" && (pcmLive() || kaset.get().playing)) ctx.resume().catch(() => {});
+    };
+    window.addEventListener("pointerdown", wake, true);
+    window.addEventListener("keydown", wake, true);
   })();
   return graphReady;
 }
@@ -205,12 +228,16 @@ function wire(fx: boolean) {
   if (wiredFx === useFx) return;
   const apply = () => {
     srcNode!.disconnect();
+    pcmGain?.disconnect();
     fxNode?.disconnect();
-    if (useFx) srcNode!.connect(fxNode!).connect(bus!);
-    else srcNode!.connect(bus!);
+    // Kaset ve Spotify (librespot) aynı yoldan geçer: efekt → analyser → hoparlör.
+    const target: AudioNode = useFx ? fxNode! : bus!;
+    srcNode!.connect(target);
+    pcmGain?.connect(target);
+    if (useFx) fxNode!.connect(bus!);
     wiredFx = useFx;
   };
-  if (wiredFx === null || !kaset.get().playing) {
+  if (wiredFx === null || (!kaset.get().playing && !pcmLive())) {
     apply();
     return;
   }
@@ -236,8 +263,53 @@ function scheduleSleep(paused: boolean) {
     return;
   }
   sleepTimer = window.setTimeout(() => {
-    if (ctx && !kaset.get().playing && ctx.state === "running") ctx.suspend().catch(() => {});
+    if (ctx && !kaset.get().playing && !pcmLive() && ctx.state === "running") ctx.suspend().catch(() => {});
   }, 4000);
+}
+
+// ---- Librespot sesi ----
+
+export function pcmLive(): boolean {
+  return performance.now() < pcmLiveUntil;
+}
+
+let pcmStarting = false;
+/** Librespot'tan gelen bir ses parçası (44,1 kHz stereo Float32, iç içe). */
+export function pushPcm(buf: ArrayBuffer) {
+  const wasLive = pcmLive();
+  pcmLiveUntil = performance.now() + 3000;
+  if (!pcmNode) {
+    if (!pcmStarting) {
+      pcmStarting = true;
+      ensureGraph().finally(() => (pcmStarting = false));
+    }
+    return;
+  }
+  if (!wasLive) scheduleSleep(false);
+  else if (ctx?.state === "suspended") ctx.resume().catch(() => {});
+  const pcm = new Float32Array(buf);
+  pcmNode.port.postMessage({ pcm }, [pcm.buffer]);
+}
+
+/** Bekleyen sesi at (duraklatma, sarma, şarkı değişimi). */
+export function flushPcm() {
+  pcmNode?.port.postMessage({ flush: true });
+  // Duraklatıldıysa ses gelmez olur: motor birkaç saniye sonra uyusun.
+  if (!kaset.get().playing) scheduleSleep(true);
+}
+
+/** Motor kapandı ya da bağlantı koptu. */
+export function setPcmLive(on: boolean) {
+  if (on) return;
+  pcmLiveUntil = 0;
+  flushPcm();
+  scheduleSleep(!kaset.get().playing);
+}
+
+/** Spotify (librespot) ses düzeyi: düğme anında duyulsun diye motorda değil burada uygulanır. */
+export function setPcmVolume(v: number) {
+  pcmVolume = Math.max(0, Math.min(1, v / 100));
+  if (pcmGain && ctx) pcmGain.gain.setTargetAtTime(pcmVolume, ctx.currentTime, 0.015);
 }
 
 export function getAnalyser(): AnalyserNode | null {
