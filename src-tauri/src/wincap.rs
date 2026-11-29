@@ -26,7 +26,12 @@ use windows::Win32::System::Threading::{CreateEventW, SetEvent, WaitForSingleObj
 use windows::Win32::System::Variant::VT_BLOB;
 
 /// Soloist'in kısıldığı uygulama ses düzeyi (0..1). Yakalanan ses 1/LEVEL ile yükseltilir.
-pub const LEVEL: f32 = 0.002;
+pub const LEVEL_DEFAULT: f32 = 0.002;
+
+/// Kısma düzeyi (testte NAPHIAN_FX_LEVEL ile değiştirilebilir).
+pub fn level() -> f32 {
+    std::env::var("NAPHIAN_FX_LEVEL").ok().and_then(|v| v.parse().ok()).filter(|v: &f32| *v > 0.0 && *v <= 1.0).unwrap_or(LEVEL_DEFAULT)
+}
 pub const SAMPLE_RATE: u32 = 44_100;
 
 const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
@@ -146,7 +151,7 @@ pub fn capture(pid: u32, stop: Arc<AtomicBool>, on_ready: impl FnOnce(), mut on_
         let cap: IAudioCaptureClient = client.GetService().map_err(|e| format!("GetService: {e}"))?;
         client.Start().map_err(|e| format!("Start: {e}"))?;
         on_ready();
-        let gain = 1.0 / LEVEL;
+        let gain = 1.0 / level();
         let mut buf: Vec<f32> = Vec::with_capacity(8192);
         let result = loop {
             if stop.load(Ordering::Relaxed) {

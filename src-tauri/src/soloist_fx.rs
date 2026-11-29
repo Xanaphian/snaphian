@@ -346,19 +346,20 @@ pub fn capture_cli(args: &[String]) -> i32 {
 /// oturumu çalmaya başlayınca oluşur ve Windows düzeyi değiştirebilir: düzenli bakılır.
 #[cfg(windows)]
 fn keep_quiet(pid: u32, path: &Path, stop: &AtomicBool) {
-    use crate::wincap::{session_level, set_session_level, LEVEL};
+    use crate::wincap::{session_level, set_session_level};
+    let lv = crate::wincap::level();
     let mut said = false;
     while !stop.load(Ordering::Relaxed) {
         if let Some(now) = session_level(pid) {
             // Önce eski düzeyi kaydet, sonra kıs: arada çöksek bile geri konabilsin.
-            if now > LEVEL * 1.5 && !path.exists() {
+            if now > lv * 1.5 && !path.exists() {
                 let _ = std::fs::write(path, format!("{now}"));
             }
-            if (now - LEVEL).abs() > LEVEL * 0.1 {
-                set_session_level(pid, LEVEL);
+            if (now - lv).abs() > lv * 0.1 {
+                set_session_level(pid, lv);
                 if !said {
                     said = true;
-                    eprintln!("soloist level {now} -> {LEVEL}");
+                    eprintln!("soloist level {now} -> {lv}");
                 }
             }
         }
@@ -394,13 +395,14 @@ pub fn restore_cli(args: &[String]) -> i32 {
 /// %100'e çeker (kullanıcının kendi ayarına dokunmaz). Bir oturum bulunduysa true.
 #[cfg(windows)]
 fn restore(path: &Path) -> bool {
-    use crate::wincap::{session_level, set_session_level, LEVEL};
+    use crate::wincap::{session_level, set_session_level};
+    let lv = crate::wincap::level();
     let saved = std::fs::read_to_string(path).ok().and_then(|s| s.trim().parse::<f32>().ok());
     let Some(now) = session_level(0) else { return false };
-    let target = saved.filter(|l| *l > LEVEL * 1.5).map(|l| l.clamp(0.0, 1.0));
+    let target = saved.filter(|l| *l > lv * 1.5).map(|l| l.clamp(0.0, 1.0));
     match target {
         Some(l) => set_session_level(0, l),
-        None if now <= LEVEL * 1.5 => set_session_level(0, 1.0),
+        None if now <= lv * 1.5 => set_session_level(0, 1.0),
         None => {}
     }
     let _ = std::fs::remove_file(path);

@@ -80,15 +80,52 @@ fn captures_a_process_and_restores_its_volume() {
         let mut peak = 0f32;
         let mut bytes = 0usize;
         let mut buf = [0u8; 3528];
+        let mut all: Vec<f32> = Vec::new();
         while start.elapsed() < Duration::from_secs(5) {
             if out.read_exact(&mut buf).is_err() {
                 break;
             }
             bytes += buf.len();
             for c in buf.chunks_exact(4) {
-                peak = peak.max(f32::from_le_bytes([c[0], c[1], c[2], c[3]]).abs());
+                let v = f32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+                peak = peak.max(v.abs());
+                all.push(v);
             }
         }
+        // İnceleme için kaydet (f32 stereo wav).
+        if let Ok(p) = std::env::var("NAPHIAN_FX_OUT") {
+            let mut f = std::fs::File::create(&p).unwrap();
+            let len = (all.len() * 4) as u32;
+            f.write_all(b"RIFF").unwrap();
+            f.write_all(&(36 + len).to_le_bytes()).unwrap();
+            f.write_all(b"WAVEfmt ").unwrap();
+            f.write_all(&16u32.to_le_bytes()).unwrap();
+            f.write_all(&3u16.to_le_bytes()).unwrap();
+            f.write_all(&2u16.to_le_bytes()).unwrap();
+            f.write_all(&44_100u32.to_le_bytes()).unwrap();
+            f.write_all(&(44_100u32 * 8).to_le_bytes()).unwrap();
+            f.write_all(&8u16.to_le_bytes()).unwrap();
+            f.write_all(&32u16.to_le_bytes()).unwrap();
+            f.write_all(b"data").unwrap();
+            f.write_all(&len.to_le_bytes()).unwrap();
+            for v in &all {
+                f.write_all(&v.to_le_bytes()).unwrap();
+            }
+        }
+        // Kalite: 440 Hz sinüste ikinci farkın enerjisi sinyalin ~%0,4'ü olmalı;
+        // nicemleme gürültüsü ya da kopukluk (cızırtı) bunu büyütür.
+        let left: Vec<f32> = all.iter().step_by(2).copied().skip(44_100).collect();
+        let rms = |v: &mut dyn Iterator<Item = f32>| {
+            let (mut s, mut n) = (0f64, 0usize);
+            for x in v {
+                s += (x as f64) * (x as f64);
+                n += 1;
+            }
+            (s / n.max(1) as f64).sqrt()
+        };
+        let sig = rms(&mut left.iter().copied());
+        let d2 = rms(&mut left.windows(3).map(|w| w[0] - 2.0 * w[1] + w[2]));
+        println!("quality: rms {sig:.4}, d2/rms {:.5}", d2 / sig.max(1e-9));
         (peak, bytes, out)
     });
     let (peak, bytes, out) = reader.join().unwrap();
@@ -99,7 +136,10 @@ fn captures_a_process_and_restores_its_volume() {
         println!("helper lines: {:?}", lines.lock().unwrap());
     }
     // Hâlâ çalışıyor olmalı; kısılmış düzeyi kaydetmiş olmalı.
-    assert!(saved.exists(), "eski düzey kaydedilmedi");
+    let lowered = std::env::var("NAPHIAN_FX_LEVEL").map(|v| v != "1").unwrap_or(true);
+    if lowered {
+        assert!(saved.exists(), "eski düzey kaydedilmedi");
+    }
     drop(stdin);
     // stdout'u boşalt ki yardımcı süreç yazarken takılmasın.
     let drain = std::thread::spawn(move || {
@@ -121,7 +161,9 @@ fn captures_a_process_and_restores_its_volume() {
     let log = lines.lock().unwrap().join("\n");
     assert!(status.success(), "yardımcı süreç hata ile çıktı: {status}\n{log}");
     assert!(log.contains("ready"), "{log}");
-    assert!(log.contains("level"), "oturum kısılmadı:\n{log}");
+    if lowered {
+        assert!(log.contains("level"), "oturum kısılmadı:\n{log}");
+    }
     assert!(log.contains("restored=true"), "düzey geri konmadı:\n{log}");
     assert!(!saved.exists(), "kayıt dosyası silinmedi");
     assert!(bytes > 44_100 * 8, "yeterli ses gelmedi: {bytes} bayt");
