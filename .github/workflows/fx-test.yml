@@ -29,12 +29,12 @@ jobs:
       - name: Yakalama testi (sürüm derlemesi, panic=abort)
         shell: pwsh
         run: |
-          $env:NAPHIAN_EXE = (Resolve-Path src-tauri/target/release/dalga.exe).Path
+          $env:NAPHIAN_EXE = (Resolve-Path src-tauri/target/release/Naphian.exe).Path
           cargo test --manifest-path src-tauri/Cargo.toml --test fx_capture -- --include-ignored --nocapture
       - name: Uygulama açılıp açık kalıyor mu
         shell: pwsh
         run: |
-          $p = Start-Process -PassThru src-tauri/target/release/dalga.exe
+          $p = Start-Process -PassThru src-tauri/target/release/Naphian.exe
           Start-Sleep 25
           $log = Get-ChildItem -Recurse "$env:APPDATA","$env:LOCALAPPDATA" -Filter dalga.log -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($log) { Get-Content $log.FullName -Tail 40 }
