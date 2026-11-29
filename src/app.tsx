@@ -187,7 +187,8 @@ export function App() {
       const t0 = performance.now();
       await loadSettings();
       initSoloistEvents();
-      initSoloistFx();
+      // Geçici: Soloist sesi yakalama 0.8.58'de uygulamayı çökertti; ayrı süreçte yeniden geliyor.
+      void initSoloistFx;
       initPlayer();
       initHistory();
       startEnergyLoop();
