@@ -1,6 +1,6 @@
 [package]
 name = "dalga"
-version = "0.8.68"
+version = "0.8.69"
 description = "Naphian - retro hi-fi Spotify istemcisi"
 edition = "2021"
 license = "MIT"
@@ -47,7 +47,7 @@ log = { version = "0.4", features = ["std"] }
 
 [target.'cfg(windows)'.dependencies]
 souvlaki = { version = "0.8", default-features = false }
-windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.52", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm", "Win32_UI_Controls"] }
 windows-link = "0.2"
 windows-core = "0.62"
 # Görev çubuğu önizleme tuşları: thumbbar.rs
