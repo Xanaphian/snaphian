@@ -225,6 +225,68 @@ fn librespot_log_tail(s: S) -> String {
     s.librespot.log_tail()
 }
 
+/// Çark görünümünde pencere "çıplak" olur: Windows'un çerçevesiz pencereye çizdiği ince
+/// kenarlık, gölge, yuvarlak köşe ve cam zemini kapatılır; yalnızca sayfanın kendisi görünür.
+/// Bu ayarlar pencere stili değişince (fare geçirgenliği) yeniden uygulanır.
+#[cfg(windows)]
+static WINDOW_BARE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(windows)]
+fn apply_window_bare(hwnd: isize, bare: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{DwmExtendFrameIntoClientArea, DwmSetWindowAttribute};
+    use windows_sys::Win32::UI::Controls::MARGINS;
+    // DWMWINDOWATTRIBUTE değerleri (eski Windows'ta tanınmayanlar sessizce yok sayılır)
+    const NCRENDERING_POLICY: u32 = 2; // 0 = pencere stiline göre, 1 = kapalı
+    const CORNER_PREFERENCE: u32 = 33; // 0 = varsayılan, 1 = yuvarlama
+    const BORDER_COLOR: u32 = 34; // 0xFFFFFFFE = kenarlık yok, 0xFFFFFFFF = varsayılan
+    const SYSTEMBACKDROP_TYPE: u32 = 38; // 0 = otomatik, 1 = yok
+    let set = |attr: u32, val: u32| unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            attr as _,
+            &val as *const u32 as *const core::ffi::c_void,
+            std::mem::size_of::<u32>() as u32,
+        );
+    };
+    if bare {
+        set(SYSTEMBACKDROP_TYPE, 1);
+        set(BORDER_COLOR, 0xFFFF_FFFE);
+        set(CORNER_PREFERENCE, 1);
+        set(NCRENDERING_POLICY, 1);
+        let m = MARGINS { cxLeftWidth: 0, cxRightWidth: 0, cyTopHeight: 0, cyBottomHeight: 0 };
+        unsafe {
+            DwmExtendFrameIntoClientArea(hwnd, &m);
+        }
+    } else {
+        set(NCRENDERING_POLICY, 0);
+        set(CORNER_PREFERENCE, 0);
+        set(BORDER_COLOR, 0xFFFF_FFFF);
+        set(SYSTEMBACKDROP_TYPE, 0);
+    }
+}
+
+#[tauri::command]
+fn window_bare(window: tauri::WebviewWindow, bare: bool) -> Result<(), String> {
+    // Gölge Tauri'den de kapatılır; açarken önce DWM ayarları geri alınır ki gölge yeniden çizilsin
+    #[cfg(windows)]
+    {
+        let hwnd = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+        WINDOW_BARE.store(bare, std::sync::atomic::Ordering::Relaxed);
+        if bare {
+            window.set_shadow(false).map_err(|e| e.to_string())?;
+            apply_window_bare(hwnd, true);
+        } else {
+            apply_window_bare(hwnd, false);
+            window.set_shadow(true).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        window.set_shadow(!bare).map_err(|e| e.to_string())
+    }
+}
+
 /// Çark görünümünde saydam alanlara tıklama arkadaki pencereye geçsin.
 /// Tauri'nin setIgnoreCursorEvents'i her değişimde pencereyi yeniden gösterip (ShowWindow)
 /// öne getiriyor; burada yalnız stil bitleri değişir, pencerenin sırası ve odağı değişmez.
@@ -252,6 +314,10 @@ fn window_click_through(window: tauri::WebviewWindow, ignore: bool) -> Result<()
                     0,
                     SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
                 );
+                // Çerçeve yeniden hesaplandı: kenarlık/gölge geri gelmesin
+                if WINDOW_BARE.load(std::sync::atomic::Ordering::Relaxed) {
+                    apply_window_bare(hwnd, true);
+                }
             }
         }
         Ok(())
@@ -527,6 +593,7 @@ pub fn run() {
             librespot_log_tail,
             open_folder,
             window_click_through,
+            window_bare,
             kaset_list,
             kaset_import,
             kaset_import_url,

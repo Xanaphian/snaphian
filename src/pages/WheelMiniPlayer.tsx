@@ -12,7 +12,7 @@ import { fmtTime } from "../lib/format";
 import { exitMini, setPinned } from "../lib/window";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
-import { isTauri } from "../lib/tauri";
+import { invoke, isTauri } from "../lib/tauri";
 
 export const WHEEL_MINI_STYLES = ["Yatay çalar", "İnce şerit", "Kart", "Disk", "Kapsül", "Küçük kare", "Büyük ekran", "Kumanda", "İki parça", "Yalın cam"];
 
@@ -33,10 +33,8 @@ export function WheelMiniPlayer() {
     const root = document.documentElement;
     root.classList.add("wheel-mode");
     const shadow = (on: boolean) =>
-      isTauri &&
-      import("@tauri-apps/api/window")
-        .then(({ getCurrentWindow }) => getCurrentWindow().setShadow(on))
-        .catch(() => {});
+      // Gölge açık/kapalı; kapalıyken Windows'un kenarlık, köşe ve cam zemini de kalkar
+      isTauri && invoke("window_bare", { bare: !on }).catch(() => {});
     shadow(false);
     const stop = startClickThrough();
     const onKey = (e: KeyboardEvent) => {

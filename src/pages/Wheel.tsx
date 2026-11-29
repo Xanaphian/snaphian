@@ -394,10 +394,8 @@ export function WheelView() {
     // Arka plan yok: pencere saydam, yalnızca cihaz ve pencereler görünür.
     document.documentElement.classList.add("wheel-mode");
     const shadow = (on: boolean) =>
-      isTauri &&
-      import("@tauri-apps/api/window")
-        .then(({ getCurrentWindow }) => getCurrentWindow().setShadow(on))
-        .catch(() => {});
+      // Gölge açık/kapalı; kapalıyken Windows'un kenarlık, köşe ve cam zemini de kalkar
+      isTauri && invoke("window_bare", { bare: !on }).catch(() => {});
     shadow(false);
     // Boş (saydam) yere tıklayınca tıklama arkadaki pencereye geçsin
     const stopThrough = startClickThrough();
