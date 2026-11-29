@@ -165,6 +165,11 @@ class DalgaFx extends AudioWorkletProcessor {
     this.comp = new Comp(sampleRate, 5, 150, -24, 1);
     this.fade = 1;
     this.fadeTo = 1;
+    // Gürültü kapısı: şarkı duraklayınca (giriş sessizken) hışırtı, çıtırtı ve parazit de susar.
+    this.sigEnv = 0;
+    this.sigRel = Math.exp(-1 / (sampleRate * 0.04));
+    this.ngate = 0;
+    this.kGate = 1 / (sampleRate * 0.08);
     this.port.onmessage = (e) => {
       const { mode, amount } = e.data || {};
       if (typeof amount === "number") this.amount = Math.max(0, Math.min(1, amount));
@@ -296,6 +301,11 @@ class DalgaFx extends AudioWorkletProcessor {
       const l = inL[i], r = inR[i];
       const pin = l * l + r * r;
       let yl = l, yr = r;
+      const lvl = Math.max(Math.abs(l), Math.abs(r));
+      this.sigEnv = lvl > this.sigEnv ? lvl : this.sigEnv * this.sigRel;
+      const gateTo = Math.min(1, Math.max(0, (this.sigEnv - 2e-4) / 8e-4));
+      this.ngate += (gateTo - this.ngate) * this.kGate;
+      const ng = this.ngate;
       switch (this.mode) {
         case "plak": {
           // Alt frekanslar mono (plak kesiminde böyledir).
@@ -310,7 +320,7 @@ class DalgaFx extends AudioWorkletProcessor {
             const ch = this.ch[c];
             let y = ch.delay.run(ins[c], 0.003 * sr + wow);
             for (let k = 0; k < 5; k++) y = ch.f[k].run(y);
-            out[c] = y + ch.hiss(Math.random() * 2 - 1) * (0.004 + 0.006 * s) + crack;
+            out[c] = y + (ch.hiss(Math.random() * 2 - 1) * (0.004 + 0.006 * s) + crack) * ng;
           }
           yl = out[0]; yr = out[1];
           break;
@@ -331,7 +341,7 @@ class DalgaFx extends AudioWorkletProcessor {
             y = ch.f[2].run(y);
             y = ch.f[3].run(y);
             y = ch.f[4].run(y);
-            out[c] = y + ch.hiss(Math.random() * 2 - 1) * (0.006 + 0.01 * s);
+            out[c] = y + ch.hiss(Math.random() * 2 - 1) * (0.006 + 0.01 * s) * ng;
           }
           const x = 0.04 * s; // hafif kanal geçişi
           yl = out[0] * (1 - x) + out[1] * x;
@@ -349,7 +359,7 @@ class DalgaFx extends AudioWorkletProcessor {
           y *= this.comp.gain(Math.abs(y));
           const drive = 1.3 + 1.4 * s;
           y = Math.tanh(y * drive) / Math.tanh(drive);
-          y += ch.hiss(Math.random() * 2 - 1) * (0.006 + 0.012 * s) * this.fade;
+          y += ch.hiss(Math.random() * 2 - 1) * (0.006 + 0.012 * s) * this.fade * ng;
           yl = y; yr = y;
           break;
         }
@@ -398,7 +408,7 @@ class DalgaFx extends AudioWorkletProcessor {
             y = ch.f[0].run(y);
             y = Math.tanh(y * drive) / Math.tanh(drive);
             for (let k = 1; k < 5; k++) y = ch.f[k].run(y);
-            out[c] = y + ch.hiss(Math.random() * 2 - 1) * (0.004 + 0.005 * s) + crack;
+            out[c] = y + (ch.hiss(Math.random() * 2 - 1) * (0.004 + 0.005 * s) + crack) * ng;
           }
           const g = this.comp.gain(Math.max(Math.abs(out[0]), Math.abs(out[1])));
           yl = out[0] * g; yr = out[1] * g;
