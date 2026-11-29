@@ -83,9 +83,9 @@ export function QuickSettings() {
             )}
           </div>
         </div>
-        <div class="wset-sec" title={perfHint(st.perf)}>
+        <div class="wset-sec">
           <div class="qs-label">Performans</div>
-          <Segmented value={st.perf} options={PERF_OPTS} onChange={(v) => setSetting("perf", v)} />
+          <Segmented value={st.perf} options={PERF_OPTS} hint={perfHint} onChange={(v) => setSetting("perf", v)} />
         </div>
         <div class="wset-sec">
           <div class="qs-label">Arayüz boyutu</div>
@@ -140,7 +140,7 @@ export function QuickSettings() {
 
       <div class="qs-sec">
         <div class="qs-label">Performans</div>
-        <Segmented value={st.perf} options={PERF_OPTS} onChange={(v) => setSetting("perf", v)} />
+        <Segmented value={st.perf} options={PERF_OPTS} hint={perfHint} onChange={(v) => setSetting("perf", v)} />
         <div class="qs-hint">{perfHint(st.perf)}</div>
       </div>
 

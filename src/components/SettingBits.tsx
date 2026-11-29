@@ -27,11 +27,11 @@ export function SetCard({ title, hint, children }: { title: string; hint?: strin
 }
 
 /** Bölmeli seçici (radyo düğmesi gibi tek seçim). */
-export function Segmented<T extends string | number>({ value, options, onChange, small = false }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; small?: boolean }) {
+export function Segmented<T extends string | number>({ value, options, onChange, small = false, hint }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; small?: boolean; hint?: (v: T) => string }) {
   return (
     <div class={`seg ${small ? "sm" : ""}`} role="radiogroup">
       {options.map(([v, l]) => (
-        <button key={String(v)} type="button" role="radio" aria-checked={value === v} class={value === v ? "on" : ""} onClick={() => onChange(v)}>
+        <button key={String(v)} type="button" role="radio" aria-checked={value === v} class={value === v ? "on" : ""} title={hint?.(v)} onClick={() => onChange(v)}>
           {l}
         </button>
       ))}
@@ -73,10 +73,10 @@ export const FX_OPTS = [
 
 export function perfHint(p: string) {
   return p === "eco"
-    ? "Göstergeler saniyede 15 kare, hareketler kapalı. En az işlemci ve pil."
+    ? "Tasarruf: göstergeler saniyede 15 kare ve düşük çözünürlükte, dalga arka planı, kayan yazılar, geçiş animasyonları ve cam bulanıklığı kapalı, çalma çubuğu saniyede bir ilerler. En az işlemci ve pil."
     : p === "full"
-      ? "Göstergeler saniyede 60 kare. Daha fazla işlemci harcar."
-      : "Göstergeler saniyede 30 kare. Çoğu bilgisayar için önerilen.";
+      ? "Akıcı: göstergeler ekranın yenileme hızında (60 Hz ve üstü) ve tam keskinlikte, pencere arkadayken de saniyede 30 kare, çalma çubuğu saniyede 10 kez ilerler. En çok işlemci ve ekran kartı harcar."
+      : "Dengeli: göstergeler saniyede 30 kare, tüm animasyonlar açık. Pencere arkadayken göstergeler yavaşlar. Çoğu bilgisayar için önerilen.";
 }
 
 /** Tema adını cümle düzenine çevirir: "GECE MAVİSİ" -> "Gece mavisi". */

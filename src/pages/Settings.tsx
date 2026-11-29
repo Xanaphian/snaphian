@@ -74,7 +74,7 @@ function Appearance() {
       </SetCard>
       <SetCard title="Performans" hint="Ses kalitesi bu ayardan etkilenmez.">
         <SetRow title="Görsel yük" hint={perfHint(st.perf)}>
-          <Segmented value={st.perf} options={PERF_OPTS} onChange={(v) => setSetting("perf", v)} />
+          <Segmented value={st.perf} options={PERF_OPTS} hint={perfHint} onChange={(v) => setSetting("perf", v)} />
         </SetRow>
       </SetCard>
     </>

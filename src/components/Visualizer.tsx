@@ -10,10 +10,34 @@ export const energy = { level: 0, bass: 0, bands: new Float32Array(32), real: fa
 
 let rafStarted = false;
 
-/** Ayara göre saniyedeki en çok kare sayısı. */
-export function fpsCap(): number {
+/**
+ * Performans modunun gerçek etkileri tek yerde:
+ * - fps: pencere öndeyken göstergelerin saniyedeki kare sayısı (0 = ekranın yenileme hızı)
+ * - bgFps: pencere arkadayken (odak başkasında) kare sayısı
+ * - dpr: tuvallerin çizim çözünürlüğü üst sınırı (keskinlik / GPU yükü)
+ */
+export function perfProfile(): { fps: number; bgFps: number; dpr: number } {
   const p = settings.get().perf;
-  return p === "eco" ? 15 : p === "full" ? 60 : 30;
+  if (p === "eco") return { fps: 15, bgFps: 4, dpr: 1 };
+  if (p === "full") return { fps: 0, bgFps: 30, dpr: 3 };
+  return { fps: 30, bgFps: 8, dpr: 1.5 };
+}
+
+/** Ayara ve pencerenin odağına göre iki kare arasında beklenecek en kısa süre (ms). */
+export function frameGap(): number {
+  const pr = perfProfile();
+  const fps = document.hasFocus() ? pr.fps : pr.bgFps;
+  return fps > 0 ? 1000 / fps - 2 : 0;
+}
+
+/** Çalma çubuğu ve süre yazısının yenilenme aralığı (ms). */
+export function posTickMs(perf: string): number {
+  return perf === "eco" ? 1000 : perf === "full" ? 100 : 250;
+}
+
+/** Tuval çizim çözünürlüğü: ekranınki, moda göre sınırlanmış. */
+export function canvasDpr(): number {
+  return Math.min(perfProfile().dpr, window.devicePixelRatio || 1);
 }
 
 /** Ses yoksa ve çubuklar sönmüşse çizim gereksiz. */
@@ -51,7 +75,14 @@ let fftBuf: Uint8Array<ArrayBuffer> | null = null;
  * süreçte çaldığı için ona erişim yok; o zaman tempoya benzeyen yumuşak bir
  * sahte hareket üretilir (ekranda "SİMÜLE" olarak belirtilir).
  */
+let lastTick = 0;
 function tick(t: number) {
+  // Analiz de göstergelerle aynı hızda: Tasarruf'ta saniyede 15 kez yeter.
+  if (t - lastTick < frameGap()) {
+    requestAnimationFrame(tick);
+    return;
+  }
+  lastTick = t;
   const src = player.get().source;
   const playing = src === "kaset" ? kaset.get().playing : soloist.get().status === "playing";
   const an = src === "kaset" || pcmLive() ? getAnalyser() : null;
@@ -112,13 +143,13 @@ export function Spectrum({ bars = 24, height = 36, segs = 10, peaks = false, cla
       raf = requestAnimationFrame(draw);
       const c = ref.current;
       if (!c || document.hidden) return;
-      if (t - last < 1000 / fpsCap() - 2) return;
+      if (t - last < frameGap()) return;
       last = t;
       // Sessizken bir kez boş çiz, sonra dur (tepe çizgileri de inene kadar devam).
       const quiet = idle() && !peak.some((p) => p > 0);
       if (quiet && settled) return;
       settled = quiet;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = canvasDpr();
       const w = c.clientWidth * dpr,
         h = c.clientHeight * dpr;
       if (c.width !== w || c.height !== h) {
@@ -181,14 +212,14 @@ export function VuMeters({ big = false, class: cls = "" }: { big?: boolean; clas
       raf = requestAnimationFrame(draw);
       const c = ref.current;
       if (!c || document.hidden) return;
-      if (t - last < 1000 / fpsCap() - 2) return;
+      if (t - last < frameGap()) return;
       last = t;
       // İbreler sıfırda durduysa yeniden çizme
       const quiet = idle() && needle[0] < 0.002 && needle[1] < 0.002;
-      if (quiet && settled && gen === themeGen && c.width === Math.round(c.clientWidth * (window.devicePixelRatio || 1))) return;
+      if (quiet && settled && gen === themeGen && c.width === Math.round(c.clientWidth * canvasDpr())) return;
       settled = quiet;
       gen = themeGen;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = canvasDpr();
       const w = c.clientWidth * dpr,
         h = c.clientHeight * dpr;
       if (c.width !== w || c.height !== h) {
@@ -300,12 +331,12 @@ export function WaveBackground() {
       raf = requestAnimationFrame(draw);
       const c = ref.current;
       if (!c || document.hidden) return;
-      // Hareket kapalıysa ya da pencere arkadaysa 4 fps'e düş.
-      const slow = !settings.get().motion || !document.hasFocus() || settings.get().perf === "eco";
-      if (t - last < (slow ? 250 : 1000 / fpsCap() - 2)) return;
+      // Hareket kapalıysa 4 fps; değilse moda ve pencerenin odağına göre.
+      const slow = !settings.get().motion;
+      if (t - last < (slow ? 250 : frameGap())) return;
       const dt = Math.min(slow ? 250 : 64, t - last);
       last = t;
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const dpr = Math.min(1.5, canvasDpr());
       const w = Math.floor(c.clientWidth * dpr),
         h = Math.floor(c.clientHeight * dpr);
       if (c.width !== w || c.height !== h) {
