@@ -397,8 +397,18 @@ impl Soloist {
         }
         let tmp = self.root.join("data-saved.tmp");
         let _ = std::fs::remove_dir_all(&tmp);
-        copy_dir(&data, &tmp).map_err(|e| e.to_string())?;
         let dst = self.backup_dir();
+        // Motor çalışırken bazı dosyaları kilitli tutar ve copy_dir onları atlar. Yeni yedeği
+        // eskisinin üstüne kur: atlanan dosyanın son iyi kopyası yedekte kalsın. (Eskiden yedek
+        // her açılışta bu dosyalar eksik olarak yeniden yazılıyordu; güncellemeden sonra oturum
+        // kaybolunca geri konan yedekte giriş bilgisi olmuyor, cihaz yeniden seçilmek zorunda kalıyordu.)
+        if dst.exists() {
+            if let Err(e) = copy_dir(&dst, &tmp) {
+                log_line(&self.dirs, &format!("soloist: old backup unreadable: {e}"));
+                let _ = std::fs::remove_dir_all(&tmp);
+            }
+        }
+        copy_dir(&data, &tmp).map_err(|e| e.to_string())?;
         let _ = std::fs::remove_dir_all(&dst);
         std::fs::rename(&tmp, &dst).map_err(|e| e.to_string())?;
         log_line(&self.dirs, "soloist: session saved");
