@@ -277,27 +277,32 @@ impl Fx {
         (x >> 8) as f32 / (1u32 << 24) as f32
     }
 
+    /// Etki: AZ bile duyulsun diye 0..1 miktar 0,35..1 aralığına çekilir.
+    fn strength(&self) -> f32 {
+        0.35 + 0.65 * self.amount
+    }
+
     fn configure(&mut self) {
-        let (a, sr, mode) = (self.amount, self.sr, self.mode);
+        let (a, sr, mode) = (self.strength(), self.sr, self.mode);
         for c in self.ch.iter_mut() {
             let f = &mut c.f;
             use Kind::*;
             match mode {
                 Mode::Plak => {
                     f[0].set(Highpass, 35.0, 0.7, 0.0, sr);
-                    f[1].set(Lowpass, 12500.0 - 6000.0 * a, 0.7, 0.0, sr);
-                    f[2].set(Peaking, 180.0, 0.9, 1.5 + 2.0 * a, sr);
+                    f[1].set(Lowpass, 9500.0 - 5500.0 * a, 0.7, 0.0, sr);
+                    f[2].set(Peaking, 180.0, 0.9, 3.0 + 3.0 * a, sr);
                     f[3].set(None, 0.0, 1.0, 0.0, sr);
                 }
                 Mode::Kaset => {
                     f[0].set(Highpass, 45.0, 0.7, 0.0, sr);
-                    f[1].set(Lowpass, 11000.0 - 5000.0 * a, 0.6, 0.0, sr);
-                    f[2].set(Peaking, 120.0, 0.8, 2.0 + 2.0 * a, sr);
+                    f[1].set(Lowpass, 8500.0 - 4500.0 * a, 0.6, 0.0, sr);
+                    f[2].set(Peaking, 120.0, 0.8, 3.0 + 3.0 * a, sr);
                     f[3].set(Highpass, 5000.0, 0.7, 0.0, sr);
                 }
                 Mode::Radyo => {
-                    f[0].set(Highpass, 320.0 + 200.0 * a, 0.8, 0.0, sr);
-                    f[1].set(Lowpass, 3600.0 - 900.0 * a, 0.9, 0.0, sr);
+                    f[0].set(Highpass, 400.0 + 300.0 * a, 0.8, 0.0, sr);
+                    f[1].set(Lowpass, 3400.0 - 1000.0 * a, 0.9, 0.0, sr);
                     f[2].set(Peaking, 1600.0, 1.2, 4.0 + 3.0 * a, sr);
                     f[3].set(Highpass, 2000.0, 0.7, 0.0, sr);
                 }
@@ -307,19 +312,19 @@ impl Fx {
                     f[2].set(None, 0.0, 1.0, 0.0, sr);
                     f[3].set(None, 0.0, 1.0, 0.0, sr);
                     for cb in c.combs.iter_mut() {
-                        cb.fb = 0.72 + 0.12 * a;
+                        cb.fb = 0.76 + 0.14 * a;
                         cb.damp = 0.3;
                     }
                 }
                 Mode::Bas => {
-                    f[0].set(Lowshelf, 95.0, 0.8, 4.0 + 8.0 * a, sr);
-                    f[1].set(Peaking, 55.0, 1.0, 2.0 + 4.0 * a, sr);
+                    f[0].set(Lowshelf, 100.0, 0.8, 6.0 + 9.0 * a, sr);
+                    f[1].set(Peaking, 55.0, 1.0, 3.0 + 5.0 * a, sr);
                     f[2].set(Peaking, 350.0, 1.0, -1.0 - 2.0 * a, sr);
                     f[3].set(None, 0.0, 1.0, 0.0, sr);
                 }
                 Mode::Lofi => {
                     f[0].set(Highpass, 90.0, 0.7, 0.0, sr);
-                    f[1].set(Lowpass, 5200.0 - 2200.0 * a, 0.7, 0.0, sr);
+                    f[1].set(Lowpass, 4400.0 - 2000.0 * a, 0.7, 0.0, sr);
                     f[2].set(Peaking, 900.0, 0.8, 2.0, sr);
                     f[3].set(Highpass, 4000.0, 0.7, 0.0, sr);
                 }
@@ -334,7 +339,7 @@ impl Fx {
 
     /// İç içe stereo örnekleri yerinde işler.
     pub fn process(&mut self, buf: &mut [f32]) {
-        let (sr, a) = (self.sr, self.amount);
+        let (sr, a) = (self.sr, self.strength());
         for frame in buf.chunks_exact_mut(2) {
             self.gain += (self.target - self.gain) * 0.0025;
             if self.target == 0.0 && self.gain < 0.002 {
@@ -358,21 +363,21 @@ impl Fx {
                         let wow = (0.8 + 0.9 * a) * 0.001 * sr * (0.5 + 0.5 * (TAU * 0.55 * t).sin());
                         y = ch.delay.run(y, 0.004 * sr + wow);
                         y = chain3(&mut ch.f, y);
-                        if r1 < 0.00006 + 0.00025 * a {
-                            ch.crackle = (r2 - 0.5) * (0.15 + 0.35 * a);
+                        if r1 < 0.00012 + 0.0005 * a {
+                            ch.crackle = (r2 - 0.5) * (0.2 + 0.4 * a);
                         }
                         ch.crackle *= 0.86;
-                        y += ch.crackle + (r3 - 0.5) * 0.002 * a;
+                        y += ch.crackle + (r3 - 0.5) * 0.006 * a;
                     }
                     Mode::Kaset => {
                         let r = self.random();
                         let ch = &mut self.ch[c];
-                        let wow = 0.0012 * sr * (0.6 + a) * (0.5 + 0.5 * (TAU * 0.7 * t).sin()) + 0.00012 * sr * a * (TAU * 7.3 * t).sin();
+                        let wow = 0.0018 * sr * (0.6 + a) * (0.5 + 0.5 * (TAU * 0.7 * t).sin()) + 0.00012 * sr * a * (TAU * 7.3 * t).sin();
                         y = ch.delay.run(y, 0.005 * sr + wow);
-                        let drive = 0.9 + 1.3 * a;
+                        let drive = 1.2 + 2.0 * a;
                         y = (y * drive).tanh() / drive.tanh();
                         y = chain3(&mut ch.f, y);
-                        y += ch.f[3].run((r - 0.5) * 0.02 * a);
+                        y += ch.f[3].run((r - 0.5) * 0.04 * a);
                     }
                     Mode::Radyo => {
                         let r = self.random();
@@ -394,7 +399,7 @@ impl Fx {
                         for ap in ch.aps.iter_mut() {
                             wet = ap.run(wet);
                         }
-                        let mix = 0.18 + 0.3 * a;
+                        let mix = 0.25 + 0.4 * a;
                         y = y * (1.0 - mix * 0.5) + wet * mix;
                     }
                     Mode::Bas => {

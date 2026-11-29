@@ -439,10 +439,11 @@ async function webQueue(command: string, args: Record<string, unknown>) {
  * Spotify bu hesapta librespot'a şarkı anahtarı vermiyor (hiçbir şarkı açılmıyor):
  * resmi motora geç ve kullanıcıya söyle. Soloist kurulu değilse Ayarlar'a yönlendir.
  */
-let fellBack = false;
+let fellBack = 0;
 async function fallbackToSoloist() {
-  if (fellBack || !isLibrespot()) return;
-  fellBack = true;
+  // Kullanıcı librespot'u yeniden seçerse yine geçilsin; yalnız art arda tetiklenmesin.
+  if (Date.now() - fellBack < 15000 || !isLibrespot()) return;
+  fellBack = Date.now();
   logLine("librespot: şarkılar açılmıyor, Soloist'e geçiliyor");
   const { setSetting } = await import("./settings");
   const { toast } = await import("./ui");
