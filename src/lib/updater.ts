@@ -38,8 +38,14 @@ export async function installUpdate() {
       // çalan şarkının saniyesi: yeni sürüm açılınca buradan sürer
       (await import("./player")).saveResume();
       const { soloist, stopSoloist } = await import("./soloist");
-      if (soloist.get().loggedIn && settings.get().engine === "soloist") await invoke("soloist_save_session");
+      const wasLoggedIn = soloist.get().loggedIn;
+      // Önce motoru kapat, sonra yedekle: çalışırken kilitli tuttuğu dosyalar da yedeğe girsin.
       await stopSoloist();
+      if (wasLoggedIn && settings.get().engine === "soloist") await invoke("soloist_save_session").catch(() => {});
+      // Yeni sürüm açılınca oturum gecikirse yedeği beklemeden geri koysun.
+      try {
+        localStorage.setItem("naphian.updatedAt", String(Date.now()));
+      } catch {}
     } catch {
       /* motor yoksa sorun değil */
     }
