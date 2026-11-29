@@ -127,26 +127,31 @@ class DalgaFx extends AudioWorkletProcessor {
     this.configure();
   }
 
+  // Etki: AZ bile duyulsun diye 0..1 miktar 0,35..1 aralığına çekilir.
+  strength() {
+    return 0.35 + 0.65 * this.amount;
+  }
+
   configure() {
-    const a = this.amount, sr = sampleRate;
+    const a = this.strength(), sr = sampleRate;
     for (const c of this.ch) {
       const [f0, f1, f2, f3] = c.f;
       switch (this.mode) {
         case "plak":
           f0.set("highpass", 35, 0.7, 0, sr);
-          f1.set("lowpass", 12500 - 6000 * a, 0.7, 0, sr);
-          f2.set("peaking", 180, 0.9, 1.5 + 2 * a, sr);
+          f1.set("lowpass", 9500 - 5500 * a, 0.7, 0, sr);
+          f2.set("peaking", 180, 0.9, 3 + 3 * a, sr);
           f3.set("none", 0, 1, 0, sr);
           break;
         case "kaset":
           f0.set("highpass", 45, 0.7, 0, sr);
-          f1.set("lowpass", 11000 - 5000 * a, 0.6, 0, sr);
-          f2.set("peaking", 120, 0.8, 2 + 2 * a, sr);
+          f1.set("lowpass", 8500 - 4500 * a, 0.6, 0, sr);
+          f2.set("peaking", 120, 0.8, 3 + 3 * a, sr);
           f3.set("highpass", 5000, 0.7, 0, sr); // hışırtı süzgeci
           break;
         case "radyo":
-          f0.set("highpass", 320 + 200 * a, 0.8, 0, sr);
-          f1.set("lowpass", 3600 - 900 * a, 0.9, 0, sr);
+          f0.set("highpass", 400 + 300 * a, 0.8, 0, sr);
+          f1.set("lowpass", 3400 - 1000 * a, 0.9, 0, sr);
           f2.set("peaking", 1600, 1.2, 4 + 3 * a, sr);
           f3.set("highpass", 2000, 0.7, 0, sr);
           break;
@@ -155,17 +160,17 @@ class DalgaFx extends AudioWorkletProcessor {
           f1.set("lowpass", 7000, 0.7, 0, sr);
           f2.set("none", 0, 1, 0, sr);
           f3.set("none", 0, 1, 0, sr);
-          for (const cb of c.combs) { cb.fb = 0.72 + 0.12 * a; cb.damp = 0.3; }
+          for (const cb of c.combs) { cb.fb = 0.76 + 0.14 * a; cb.damp = 0.3; }
           break;
         case "bas":
-          f0.set("lowshelf", 95, 0.8, 4 + 8 * a, sr);
-          f1.set("peaking", 55, 1.0, 2 + 4 * a, sr);
+          f0.set("lowshelf", 100, 0.8, 6 + 9 * a, sr);
+          f1.set("peaking", 55, 1.0, 3 + 5 * a, sr);
           f2.set("peaking", 350, 1.0, -1 - 2 * a, sr);
           f3.set("none", 0, 1, 0, sr);
           break;
         case "lofi":
           f0.set("highpass", 90, 0.7, 0, sr);
-          f1.set("lowpass", 5200 - 2200 * a, 0.7, 0, sr);
+          f1.set("lowpass", 4400 - 2000 * a, 0.7, 0, sr);
           f2.set("peaking", 900, 0.8, 2, sr);
           f3.set("highpass", 4000, 0.7, 0, sr);
           break;
@@ -183,7 +188,7 @@ class DalgaFx extends AudioWorkletProcessor {
       for (const o of output) o.fill(0);
       return true;
     }
-    const a = this.amount, sr = sampleRate;
+    const a = this.strength(), sr = sampleRate;
     const nc = output.length;
     for (let i = 0; i < n; i++) {
       // Geçiş kazancı (~20 ms)
@@ -207,18 +212,18 @@ class DalgaFx extends AudioWorkletProcessor {
             y = ch.delay.run(y, 0.004 * sr + wow);
             y = ch.f[2].run(ch.f[1].run(ch.f[0].run(y)));
             // Çıtırtı: seyrek, hızla sönen tıkırtılar
-            if (Math.random() < 0.00006 + 0.00025 * a) ch.crackle = (Math.random() - 0.5) * (0.15 + 0.35 * a);
+            if (Math.random() < 0.00012 + 0.0005 * a) ch.crackle = (Math.random() - 0.5) * (0.2 + 0.4 * a);
             ch.crackle *= 0.86;
-            y += ch.crackle + (Math.random() - 0.5) * 0.002 * a;
+            y += ch.crackle + (Math.random() - 0.5) * 0.006 * a;
             break;
           }
           case "kaset": {
-            const wow = 0.0012 * sr * (0.6 + a) * (0.5 + 0.5 * Math.sin(TAU * 0.7 * t)) + 0.00012 * sr * a * Math.sin(TAU * 7.3 * t);
+            const wow = 0.0018 * sr * (0.6 + a) * (0.5 + 0.5 * Math.sin(TAU * 0.7 * t)) + 0.00012 * sr * a * Math.sin(TAU * 7.3 * t);
             y = ch.delay.run(y, 0.005 * sr + wow);
-            const drive = 0.9 + 1.3 * a;
+            const drive = 1.2 + 2.0 * a;
             y = Math.tanh(y * drive) / Math.tanh(drive);
             y = ch.f[2].run(ch.f[1].run(ch.f[0].run(y)));
-            y += ch.f[3].run((Math.random() - 0.5) * 0.02 * a);
+            y += ch.f[3].run((Math.random() - 0.5) * 0.04 * a);
             break;
           }
           case "radyo": {
@@ -234,7 +239,7 @@ class DalgaFx extends AudioWorkletProcessor {
             let wet = 0;
             for (const cb of ch.combs) wet += cb.run(pre);
             for (const ap of ch.aps) wet = ap.run(wet);
-            const mix = 0.18 + 0.3 * a;
+            const mix = 0.25 + 0.4 * a;
             y = y * (1 - mix * 0.5) + wet * mix;
             break;
           }

@@ -6,5 +6,12 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   envPrefix: ["VITE_", "TAURI_"],
-  build: { target: "es2022", sourcemap: false, chunkSizeWarningLimit: 900 },
+  build: {
+    target: "es2022",
+    sourcemap: false,
+    chunkSizeWarningLimit: 900,
+    // AudioWorklet modülleri data: adresinden yüklenemez (CSP script-src 'self'):
+    // küçük de olsalar ayrı dosya olarak kalsınlar.
+    assetsInlineLimit: (file: string) => (/worklet/.test(file) ? false : undefined),
+  },
 });
