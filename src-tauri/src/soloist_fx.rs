@@ -197,20 +197,51 @@ impl SoloistFx {
             if !self.saved_path.exists() {
                 return;
             }
-            let path = self.saved_path.clone();
-            let running = self.running.clone();
-            std::thread::spawn(move || {
-                for _ in 0..200 {
-                    if running.lock().unwrap().is_some() || !path.exists() {
-                        return;
-                    }
-                    if restore(&path) {
-                        return;
-                    }
-                    std::thread::sleep(std::time::Duration::from_secs(3));
-                }
-            });
+            // Ses oturumlarına ayrı bir süreçte dokun: orada bir sorun çıkarsa Naphian kapanmasın.
+            spawn_restore(&self.saved_path, 200);
         }
+    }
+}
+
+/// `naphian.exe --fx-restore <dosya> <deneme>` olarak kendini arka planda çalıştırır.
+#[cfg(windows)]
+fn spawn_restore(path: &PathBuf, tries: u32) -> Option<std::process::Child> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let exe = std::env::current_exe().ok()?;
+    std::process::Command::new(exe)
+        .arg("--fx-restore")
+        .arg(path)
+        .arg(tries.to_string())
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .ok()
+}
+
+/// Yardımcı süreç girişi: kayıtlı Soloist düzeyini geri koyar (Soloist'in oturumu
+/// çalmaya başlayınca oluştuğu için aralıklarla dener).
+pub fn restore_cli(args: &[String]) -> i32 {
+    #[cfg(windows)]
+    {
+        let Some(path) = args.first().map(PathBuf::from) else { return 2 };
+        let tries: u32 = args.get(1).and_then(|t| t.parse().ok()).unwrap_or(1);
+        for i in 0..tries.max(1) {
+            if !path.exists() || restore(&path) {
+                return 0;
+            }
+            if i + 1 < tries {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+            }
+        }
+        1
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = args;
+        0
     }
 }
 

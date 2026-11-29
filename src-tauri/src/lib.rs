@@ -402,6 +402,14 @@ fn app_quit(app: AppHandle) {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// Yardımcı süreç girişleri (`naphian.exe --fx-…`).
+pub fn fx_helper(mode: &str, args: &[String]) -> i32 {
+    match mode {
+        "--fx-restore" => soloist_fx::restore_cli(args),
+        _ => 2,
+    }
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -415,6 +423,15 @@ pub fn run() {
             let handle = app.handle().clone();
             let dirs = store::Dirs::new(&handle)?;
             store::log_line(&dirs, &format!("dalga {} starting", handle.package_info().version));
+            {
+                // Çökme olursa sebebi günlükte kalsın (sürüm derlemesi panic=abort).
+                let dirs = dirs.clone();
+                let prev = std::panic::take_hook();
+                std::panic::set_hook(Box::new(move |info| {
+                    store::log_line(&dirs, &format!("PANIC: {info}"));
+                    prev(info);
+                }));
+            }
             // Eski sürümün Equalizer APO ayarı tüm sistem sesinde takılı kalmasın.
             {
                 let dirs = dirs.clone();
