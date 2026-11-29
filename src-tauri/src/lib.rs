@@ -406,6 +406,7 @@ fn app_quit(app: AppHandle) {
 pub fn fx_helper(mode: &str, args: &[String]) -> i32 {
     match mode {
         "--fx-restore" => soloist_fx::restore_cli(args),
+        "--fx-capture" => soloist_fx::capture_cli(args),
         _ => 2,
     }
 }

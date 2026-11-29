@@ -16,9 +16,7 @@
 #![cfg(windows)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::channel;
 use std::sync::Arc;
-use std::time::Duration;
 use windows::core::{implement, Interface, Ref, Result as WinResult, HRESULT, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::Media::Audio::*;
@@ -174,9 +172,16 @@ pub fn capture(pid: u32, stop: Arc<AtomicBool>, on_ready: impl FnOnce(), mut on_
 
 // ---- Soloist'in uygulama ses düzeyi ----
 
-/// Tüm etkin çıkış aygıtlarında adı "soloist" geçen süreçlerin ses oturumları.
-fn soloist_sessions() -> Vec<ISimpleAudioVolume> {
+/// Ses oturumu bu adı taşıyan süreçler hedeflenir (testte başka bir süreç seçilebilir).
+fn target_name() -> String {
+    std::env::var("NAPHIAN_FX_TARGET").unwrap_or_else(|_| "soloist".into()).to_ascii_lowercase()
+}
+
+/// Tüm etkin çıkış aygıtlarında Soloist'in ses oturumları: süreç kimliği `pid` olan
+/// (0 değilse) ya da oturum kimliğinde (exe yolu) Soloist'in adı geçen oturumlar.
+fn soloist_sessions(pid: u32) -> Vec<ISimpleAudioVolume> {
     let mut out = vec![];
+    let name = target_name();
     unsafe {
         let Ok(en) = CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL) else { return out };
         let Ok(devices) = en.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else { return out };
@@ -189,12 +194,19 @@ fn soloist_sessions() -> Vec<ISimpleAudioVolume> {
             for j in 0..n {
                 let Ok(ctl) = list.GetSession(j) else { continue };
                 let Ok(ctl2) = ctl.cast::<IAudioSessionControl2>() else { continue };
-                let id = ctl2.GetSessionIdentifier().ok().and_then(|p| {
-                    let s = p.to_string().ok();
-                    windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as _));
-                    s
-                });
-                if id.map(|s| s.to_ascii_lowercase().contains("soloist")).unwrap_or(false) {
+                let by_pid = pid != 0 && ctl2.GetProcessId().map(|p| p == pid).unwrap_or(false);
+                let by_name = !by_pid && {
+                    let id = match ctl2.GetSessionIdentifier() {
+                        Ok(p) if !p.is_null() => {
+                            let s = p.to_string().ok();
+                            windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as _));
+                            s
+                        }
+                        _ => None,
+                    };
+                    id.map(|s| s.to_ascii_lowercase().contains(&name)).unwrap_or(false)
+                };
+                if by_pid || by_name {
                     if let Ok(v) = ctl.cast::<ISimpleAudioVolume>() {
                         out.push(v);
                     }
@@ -205,33 +217,21 @@ fn soloist_sessions() -> Vec<ISimpleAudioVolume> {
     out
 }
 
-/// Soloist'in oturumlarını `level`'a çeker; ilk bulunan oturumun eski düzeyini döndürür.
-pub fn set_soloist_level(level: f32) -> Option<f32> {
+/// Soloist'in oturumlarını `level`'a çeker.
+pub fn set_session_level(pid: u32, level: f32) {
     let _com = Com::init();
-    let mut before = None;
-    for v in soloist_sessions() {
+    for v in soloist_sessions(pid) {
         unsafe {
-            if before.is_none() {
-                before = v.GetMasterVolume().ok();
-            }
             let _ = v.SetMasterVolume(level, std::ptr::null());
         }
     }
-    before
 }
 
-/// Soloist'in (ilk bulunan) oturumunun şu anki düzeyi.
-pub fn soloist_level() -> Option<f32> {
+/// Soloist'in (ilk bulunan) oturumunun şu anki düzeyi; oturum yoksa None.
+pub fn session_level(pid: u32) -> Option<f32> {
     let _com = Com::init();
-    soloist_sessions().first().and_then(|v| unsafe { v.GetMasterVolume().ok() })
-}
-
-/// Ayrı bir iş parçacığında COM çağrısı yapıp sonucunu bekler (Tauri iş parçacıklarında
-/// COM başka bir modda açılmış olabilir).
-pub fn on_com_thread<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
-    let (tx, rx) = channel();
-    let _ = std::thread::spawn(move || {
-        let _ = tx.send(f());
-    });
-    rx.recv_timeout(Duration::from_secs(5)).ok()
+    let sessions = soloist_sessions(pid);
+    let level = sessions.first().and_then(|v| unsafe { v.GetMasterVolume().ok() });
+    drop(sessions);
+    level
 }
