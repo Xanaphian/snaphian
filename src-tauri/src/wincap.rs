@@ -75,7 +75,9 @@ fn activate_process_loopback(pid: u32) -> std::result::Result<IAudioClient, Stri
                 },
             },
         };
-        let prop = PROPVARIANT {
+        // PROPVARIANT'ın Drop'u PropVariantClear çağırır ve blob'u serbest bırakmaya çalışır;
+        // blob yığında duran `params`'ı gösteriyor. Bırakılmamalı (yoksa yığın bozulur, süreç çöker).
+        let prop = std::mem::ManuallyDrop::new(PROPVARIANT {
             Anonymous: PROPVARIANT_0 {
                 Anonymous: std::mem::ManuallyDrop::new(PROPVARIANT_0_0 {
                     vt: VT_BLOB,
@@ -90,11 +92,11 @@ fn activate_process_loopback(pid: u32) -> std::result::Result<IAudioClient, Stri
                     },
                 }),
             },
-        };
+        });
         let event = CreateEventW(None, false, false, PCWSTR::null()).map_err(|e| format!("event: {e}"))?;
         let handler: IActivateAudioInterfaceCompletionHandler = Completion { event }.into();
         trace("handler");
-        let op = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, &IAudioClient::IID, Some(&prop), &handler)
+        let op = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, &IAudioClient::IID, Some(&*prop), &handler)
             .map_err(|e| format!("ActivateAudioInterfaceAsync: {e}"))?;
         trace("async started");
         let waited = WaitForSingleObject(event, 5000);
