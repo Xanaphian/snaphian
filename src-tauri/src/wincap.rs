@@ -32,6 +32,11 @@ pub const SAMPLE_RATE: u32 = 44_100;
 const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
 const REFTIMES_PER_MS: i64 = 10_000;
 
+/// Yardımcı süreçte adım adım iz (stderr'e "trace: …"; günlüğe düşer).
+fn trace(step: &str) {
+    eprintln!("trace: {step}");
+}
+
 struct Com;
 impl Com {
     fn init() -> Self {
@@ -88,9 +93,12 @@ fn activate_process_loopback(pid: u32) -> std::result::Result<IAudioClient, Stri
         };
         let event = CreateEventW(None, false, false, PCWSTR::null()).map_err(|e| format!("event: {e}"))?;
         let handler: IActivateAudioInterfaceCompletionHandler = Completion { event }.into();
+        trace("handler");
         let op = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, &IAudioClient::IID, Some(&prop), &handler)
             .map_err(|e| format!("ActivateAudioInterfaceAsync: {e}"))?;
+        trace("async started");
         let waited = WaitForSingleObject(event, 5000);
+        trace("async done");
         let _ = CloseHandle(event);
         if waited != WAIT_OBJECT_0 {
             return Err("ses yakalama açılamadı (zaman aşımı)".into());
@@ -108,7 +116,9 @@ fn activate_process_loopback(pid: u32) -> std::result::Result<IAudioClient, Stri
 pub fn capture(pid: u32, stop: Arc<AtomicBool>, on_ready: impl FnOnce(), mut on_pcm: impl FnMut(&[f32])) -> std::result::Result<(), String> {
     let _com = Com::init();
     unsafe {
+        trace("activate");
         let client = activate_process_loopback(pid)?;
+        trace("activated");
         let format = WAVEFORMATEX {
             wFormatTag: WAVE_FORMAT_IEEE_FLOAT,
             nChannels: 2,
@@ -128,6 +138,7 @@ pub fn capture(pid: u32, stop: Arc<AtomicBool>, on_ready: impl FnOnce(), mut on_
                 None,
             )
             .map_err(|e| format!("Initialize: {e}"))?;
+        trace("initialized");
         let event = CreateEventW(None, false, false, PCWSTR::null()).map_err(|e| format!("event: {e}"))?;
         client.SetEventHandle(event).map_err(|e| format!("SetEventHandle: {e}"))?;
         let cap: IAudioCaptureClient = client.GetService().map_err(|e| format!("GetService: {e}"))?;

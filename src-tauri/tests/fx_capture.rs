@@ -93,6 +93,11 @@ fn captures_a_process_and_restores_its_volume() {
     });
     let (peak, bytes, out) = reader.join().unwrap();
     println!("captured {bytes} bytes, peak {peak}");
+    if bytes == 0 {
+        std::thread::sleep(Duration::from_millis(500));
+        println!("helper exit: {:?}", cap.try_wait());
+        println!("helper lines: {:?}", lines.lock().unwrap());
+    }
     // Hâlâ çalışıyor olmalı; kısılmış düzeyi kaydetmiş olmalı.
     assert!(saved.exists(), "eski düzey kaydedilmedi");
     drop(stdin);
