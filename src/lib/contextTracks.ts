@@ -246,3 +246,57 @@ export async function learnOrPlay(contextUri: string): Promise<{ learned: Learne
   learned = (await waitForContext(contextUri)) ? await learnFromQueue(contextUri) : null;
   return { learned, aborted: false };
 }
+
+// ---- Çalan şarkıyı hiç kesmeden okuma ----
+// Müzik çalarken tıklamada okumayız (yoksa şarkı ~1 sn donar). Okuma, çalan şarkı bitip
+// yenisi başlarken ya da müzik durduğunda yapılır; o an zaten şarkılar arası geçiş vardır.
+const waiting = new Map<string, ((l: Learned | null) => void)[]>();
+let hooked = false;
+let flushing = false;
+
+/** Bekleyen liste var mı (arayüzde "şarkı bitince gelecek" yazmak için). */
+export function isWaiting(contextUri: string) {
+  return waiting.has(contextUri);
+}
+
+async function flush() {
+  if (flushing || !waiting.size) return;
+  flushing = true;
+  try {
+    for (const [uri, cbs] of [...waiting]) {
+      const l = cachedTracks(uri) ?? (await silentLearn(uri));
+      if (!l && soloist.get().status === "playing") continue; // olmadıysa bir sonraki geçişte tekrar dene
+      waiting.delete(uri);
+      cbs.forEach((f) => f(l));
+    }
+  } finally {
+    flushing = false;
+  }
+}
+
+function hook() {
+  if (hooked) return;
+  hooked = true;
+  onSoloistEvent((ev) => {
+    if (flushing || busy) return; // kendi okumamızın olayları
+    if (ev.type === "track_changed" || (ev.type === "playback_changed" && (ev.status === "paused" || ev.status === "idle"))) {
+      window.setTimeout(flush, ev.type === "track_changed" ? 150 : 0);
+    }
+  });
+}
+
+/**
+ * Saklanan liste varsa hemen döner. Müzik çalmıyorsa hemen (duyulmadan) okur.
+ * Çalıyorsa çalan şarkıyı kesmez: okuma şarkı değişince ya da müzik durunca yapılır.
+ */
+export function learnWhenQuiet(contextUri: string): Promise<Learned | null> {
+  const c = cachedTracks(contextUri);
+  if (c) return Promise.resolve(c);
+  const s = soloist.get();
+  if (s.contextUri === contextUri) return learnFromQueue(contextUri);
+  if (s.status !== "playing" && !kaset.get().playing) return silentLearn(contextUri);
+  hook();
+  return new Promise((res) => {
+    waiting.set(contextUri, [...(waiting.get(contextUri) ?? []), res]);
+  });
+}

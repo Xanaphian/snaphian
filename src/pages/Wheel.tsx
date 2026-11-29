@@ -62,7 +62,7 @@ import {
   useNow,
 } from "../lib/player";
 import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
-import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
+import { cachedTracks, learnOrPlay, learnWhenQuiet, type Learned } from "../lib/contextTracks";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { openMenu, toast, ui, type MenuItem } from "../lib/ui";
 import type { Playlist, Track } from "../lib/types";
@@ -552,11 +552,15 @@ export function WheelView() {
 
   // Başkasının listesi: Spotify şarkıları vermiyor (Şubat 2026 kuralı). Liste çalarken
   // ses motorunun sırasından (Soloist get_queue) okuyup gösteriyoruz.
-  const restrictedRows = (p: Playlist, known: Learned | null): Row[] => {
+  const restrictedRows = (p: Playlist, known: Learned | null, waiting = false): Row[] => {
     const learn: Row = {
       key: "learn",
-      label: known ? "Listeyi yenile" : "Çal ve şarkıları göster",
-      sub: known ? "Listede değişiklik varsa tekrar okur" : "Spotify bu listenin şarkılarını vermiyor; çalınca okunur",
+      label: known ? "Listeyi yenile" : waiting ? "Şarkılar bu şarkı bitince gelecek" : "Çal ve şarkıları göster",
+      sub: known
+        ? "Listede değişiklik varsa tekrar okur"
+        : waiting
+          ? "Çalan şarkı kesilmesin diye bekliyor. Hemen görmek için bas (1 sn sessizlik olur)"
+          : "Spotify bu listenin şarkılarını vermiyor; çalınca okunur",
       run: () => learnPlaylist(p),
     };
     return known ? [...trackRows(known.tracks, (t) => playSpotify({ contextUri: p.uri, startUri: t.uri })), learn] : [learn];
@@ -583,9 +587,16 @@ export function WheelView() {
       } catch (e) {
         const st = (e as { status?: number })?.status;
         if (st !== 403 && st !== 404) throw e;
-        // Önce saklanan liste; yoksa sesi kısıp arka planda okur, çalan şarkıya geri döner.
-        const known = cachedTracks(p.uri) ?? (await silentLearn(p.uri));
-        return restrictedRows(p, known);
+        // Önce saklanan liste. Yoksa: müzik çalmıyorsa hemen (duyulmadan) okur; çalıyorsa
+        // çalan şarkıyı kesmemek için okumayı şarkı değişince ya da müzik durunca yapar.
+        const cached = cachedTracks(p.uri);
+        if (cached) return restrictedRows(p, cached);
+        if (soloist.get().status !== "playing" || soloist.get().contextUri === p.uri) return restrictedRows(p, await learnWhenQuiet(p.uri));
+        const id = `pl:${p.id}`;
+        learnWhenQuiet(p.uri).then((l) => {
+          if (l) setLists((m) => ({ ...m, [id]: { title: p.name, rows: restrictedRows(p, l), loading: false } }));
+        });
+        return restrictedRows(p, null, true);
       }
     });
 
