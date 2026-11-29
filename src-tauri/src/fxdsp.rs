@@ -1,8 +1,23 @@
 //! Ses efektleri (PLAK, KASET, RADYO, SALON, BAS+, LO-FI), Rust'ta.
 //!
-//! `src/lib/fx-worklet.js` ile aynı işlemi yapar; Soloist sesi arayüzden değil,
-//! doğrudan yardımcı süreçte işlenip hoparlöre verildiği için burada da gerekir.
-//! Her efekt otomatik ses düzeyi eşitlemeyle çalışır. Giriş/çıkış iç içe stereo f32.
+//! `src/lib/fx-worklet.js` ile aynı işlemi yapar (ikisi birlikte değiştirilmeli):
+//! Soloist sesi yardımcı süreçte işlenip doğrudan hoparlöre verilir, kasetler
+//! arayüzde işlenir. Giriş/çıkış iç içe stereo f32.
+//!
+//! Efektler gerçek cihazların ses zincirini taklit eder; karakter ton
+//! şekillendirmeden gelir, gürültü ve çıtırtı yalnız arkada, gerçekçi düzeydedir:
+//! - PLAK: sıcak alt-orta, yumuşak tiz düşüşü, alt frekanslar mono, çok hafif
+//!   dönüş salınımı, filtrelenmiş yüzey sesi, seyrek ve kısa çıtırtılar.
+//! - KASET: kafa tümseği, tizde dik düşüş, asimetrik bant doygunluğu (2. harmonik
+//!   sıcaklık), wow ve flutter, tize kaymış bant hışırtısı, hafif kanal geçişi.
+//! - RADYO (AM): mono, 200 Hz–4 kHz bant, hoparlör rezonansı, güçlü sıkıştırma,
+//!   hafif doygunluk ve dalgalanan, banda sınırlı parazit.
+//! - SALON: oda yankısı.
+//! - BAS+: temiz alt yükseltme, çamur kesme, küçük hoparlörlerde de duyulsun diye
+//!   hafif bas harmonikleri; bozulma yok.
+//! - LO-FI: dar bant, yumuşak doygunluk, yavaş salınım, sıkıştırma, daraltılmış
+//!   stereo ve arkada hafif plak dokusu.
+//! Her efekt otomatik ses düzeyi eşitlemeyle çalışır: yükseklik değişmez.
 
 use std::f32::consts::TAU;
 
@@ -36,8 +51,10 @@ enum Kind {
     None,
     Lowpass,
     Highpass,
+    Bandpass,
     Peaking,
     Lowshelf,
+    Highshelf,
 }
 
 #[derive(Clone, Copy)]
@@ -57,6 +74,11 @@ impl Biquad {
     fn new() -> Self {
         Self { b0: 1.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0, x1: 0.0, x2: 0.0, y1: 0.0, y2: 0.0 }
     }
+    fn of(kind: Kind, freq: f32, q: f32, gain_db: f32, sr: f32) -> Self {
+        let mut b = Self::new();
+        b.set(kind, freq, q, gain_db, sr);
+        b
+    }
     // RBJ Audio EQ Cookbook
     fn set(&mut self, kind: Kind, freq: f32, q: f32, gain_db: f32, sr: f32) {
         let w = TAU * freq.min(sr * 0.45) / sr;
@@ -66,6 +88,7 @@ impl Biquad {
         let (b0, b1, b2, a0, a1, a2) = match kind {
             Kind::Lowpass => ((1.0 - cs) / 2.0, 1.0 - cs, (1.0 - cs) / 2.0, 1.0 + alpha, -2.0 * cs, 1.0 - alpha),
             Kind::Highpass => ((1.0 + cs) / 2.0, -(1.0 + cs), (1.0 + cs) / 2.0, 1.0 + alpha, -2.0 * cs, 1.0 - alpha),
+            Kind::Bandpass => (alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * cs, 1.0 - alpha),
             Kind::Peaking => (1.0 + alpha * a, -2.0 * cs, 1.0 - alpha * a, 1.0 + alpha / a, -2.0 * cs, 1.0 - alpha / a),
             Kind::Lowshelf => {
                 let s = 2.0 * a.sqrt() * alpha;
@@ -76,6 +99,17 @@ impl Biquad {
                     (a + 1.0) + (a - 1.0) * cs + s,
                     -2.0 * ((a - 1.0) + (a + 1.0) * cs),
                     (a + 1.0) + (a - 1.0) * cs - s,
+                )
+            }
+            Kind::Highshelf => {
+                let s = 2.0 * a.sqrt() * alpha;
+                (
+                    a * ((a + 1.0) + (a - 1.0) * cs + s),
+                    -2.0 * a * ((a - 1.0) + (a + 1.0) * cs),
+                    a * ((a + 1.0) + (a - 1.0) * cs - s),
+                    (a + 1.0) - (a - 1.0) * cs + s,
+                    2.0 * ((a - 1.0) - (a + 1.0) * cs),
+                    (a + 1.0) - (a - 1.0) * cs - s,
                 )
             }
             Kind::None => (1.0, 0.0, 0.0, 1.0, 0.0, 0.0),
@@ -151,22 +185,6 @@ impl Allpass {
     }
 }
 
-fn chain3(f: &mut [Biquad; 4], x: f32) -> f32 {
-    let y = f[0].run(x);
-    let y = f[1].run(y);
-    f[2].run(y)
-}
-
-fn soft_clip(x: f32) -> f32 {
-    if x > 1.5 {
-        1.0
-    } else if x < -1.5 {
-        -1.0
-    } else {
-        x - x * x * x / 6.75
-    }
-}
-
 fn limit(x: f32) -> f32 {
     if x.abs() <= 0.95 {
         x
@@ -175,31 +193,105 @@ fn limit(x: f32) -> f32 {
     }
 }
 
+/// Pembe gürültü (Paul Kellet'in hızlı yaklaşımı): beyaz gürültüden daha doğal.
+#[derive(Default)]
+struct Pink {
+    b: [f32; 7],
+}
+
+impl Pink {
+    fn run(&mut self, white: f32) -> f32 {
+        let b = &mut self.b;
+        b[0] = 0.99886 * b[0] + white * 0.0555179;
+        b[1] = 0.99332 * b[1] + white * 0.0750759;
+        b[2] = 0.96900 * b[2] + white * 0.1538520;
+        b[3] = 0.86650 * b[3] + white * 0.3104856;
+        b[4] = 0.55000 * b[4] + white * 0.5329522;
+        b[5] = -0.7616 * b[5] - white * 0.0168980;
+        let y = b[0] + b[1] + b[2] + b[3] + b[4] + b[5] + b[6] + white * 0.5362;
+        b[6] = white * 0.115926;
+        y * 0.11
+    }
+}
+
+/// Plak çıtırtısı: seyrek, kısa, tizde bir tık; nadiren daha boğuk bir "pat".
+struct Crackle {
+    env: f32,
+    sign: f32,
+    pop: f32,
+    pop_sign: f32,
+    tick: Biquad,
+    thump: Biquad,
+}
+
+impl Crackle {
+    fn new(sr: f32) -> Self {
+        Self { env: 0.0, sign: 1.0, pop: 0.0, pop_sign: 1.0, tick: Biquad::of(Kind::Bandpass, 3200.0, 0.9, 0.0, sr), thump: Biquad::of(Kind::Lowpass, 900.0, 0.7, 0.0, sr) }
+    }
+}
+
+/// Basit sıkıştırıcı (tepe izleyen, dB cinsinden yumuşak diz yok).
+struct Comp {
+    env: f32,
+    att: f32,
+    rel: f32,
+    thresh: f32,
+    ratio: f32,
+}
+
+impl Comp {
+    fn new(sr: f32, attack_ms: f32, release_ms: f32, thresh_db: f32, ratio: f32) -> Self {
+        Self {
+            env: 0.0,
+            att: (-1.0 / (sr * attack_ms / 1000.0)).exp(),
+            rel: (-1.0 / (sr * release_ms / 1000.0)).exp(),
+            thresh: 10f32.powf(thresh_db / 20.0),
+            ratio,
+        }
+    }
+    fn gain(&mut self, level: f32) -> f32 {
+        let k = if level > self.env { self.att } else { self.rel };
+        self.env = level + (self.env - level) * k;
+        if self.env <= self.thresh {
+            1.0
+        } else {
+            (self.env / self.thresh).powf(1.0 / self.ratio - 1.0)
+        }
+    }
+}
+
 struct Channel {
-    f: [Biquad; 4],
+    f: [Biquad; 8],
+    noise_f: [Biquad; 2],
     delay: ModDelay,
     combs: Vec<Comb>,
     aps: Vec<Allpass>,
-    crackle: f32,
-    hold: u32,
-    held: f32,
+    pink: Pink,
+    crackle: Crackle,
 }
 
 impl Channel {
+    /// Pembe gürültüyü efektin gürültü süzgeçlerinden geçirir.
+    fn hiss(&mut self, white: f32) -> f32 {
+        let p = self.pink.run(white);
+        let a = self.noise_f[0].run(p);
+        self.noise_f[1].run(a)
+    }
+
     fn new(sr: f32, seed: usize) -> Self {
         let s = sr / 44100.0;
         let spread = seed * 23;
         Self {
-            f: [Biquad::new(); 4],
+            f: [Biquad::new(); 8],
+            noise_f: [Biquad::new(); 2],
             delay: ModDelay { buf: vec![0.0; (sr * 0.05).ceil() as usize], w: 0 },
             combs: [1116usize, 1188, 1277, 1356]
                 .iter()
                 .map(|l| Comb { buf: vec![0.0; (((l + spread) as f32) * s) as usize], i: 0, fb: 0.8, damp: 0.25, lp: 0.0 })
                 .collect(),
             aps: [556usize, 441].iter().map(|l| Allpass { buf: vec![0.0; (((l + spread) as f32) * s) as usize], i: 0 }).collect(),
-            crackle: 0.0,
-            hold: 0,
-            held: 0.0,
+            pink: Pink::default(),
+            crackle: Crackle::new(sr),
         }
     }
 }
@@ -218,6 +310,12 @@ pub struct Fx {
     k_env: f32,
     k_gain: f32,
     ch: [Channel; 2],
+    /// Plakta alt frekansları tek kanala toplamak için (iki kanal ortak).
+    bass_lp: [Biquad; 2],
+    comp: Comp,
+    /// Radyo parazitinin yavaş dalgalanması.
+    fade: f32,
+    fade_to: f32,
     rng: u32,
 }
 
@@ -237,6 +335,10 @@ impl Fx {
             k_env: 1.0 / (sr * 0.35),
             k_gain: 1.0 / (sr * 0.12),
             ch: [Channel::new(sr, 0), Channel::new(sr, 1)],
+            bass_lp: [Biquad::new(); 2],
+            comp: Comp::new(sr, 5.0, 150.0, -24.0, 4.0),
+            fade: 1.0,
+            fade_to: 1.0,
             rng: 0x1234_5678,
         };
         fx.configure();
@@ -267,8 +369,8 @@ impl Fx {
         self.configure();
     }
 
+    /// 0..1 rastgele (xorshift32).
     fn random(&mut self) -> f32 {
-        // xorshift32, 0..1
         let mut x = self.rng;
         x ^= x << 13;
         x ^= x >> 17;
@@ -277,69 +379,128 @@ impl Fx {
         (x >> 8) as f32 / (1u32 << 24) as f32
     }
 
+    /// -1..1 rastgele.
+    fn white(&mut self) -> f32 {
+        self.random() * 2.0 - 1.0
+    }
+
     /// Etki: AZ bile duyulsun diye 0..1 miktar 0,35..1 aralığına çekilir.
     fn strength(&self) -> f32 {
         0.35 + 0.65 * self.amount
     }
 
     fn configure(&mut self) {
-        let (a, sr, mode) = (self.strength(), self.sr, self.mode);
+        let (s, sr, mode) = (self.strength(), self.sr, self.mode);
+        use Kind::*;
         for c in self.ch.iter_mut() {
             let f = &mut c.f;
-            use Kind::*;
+            for b in f.iter_mut() {
+                b.set(None, 0.0, 1.0, 0.0, sr);
+            }
+            for b in c.noise_f.iter_mut() {
+                b.set(None, 0.0, 1.0, 0.0, sr);
+            }
             match mode {
                 Mode::Plak => {
-                    f[0].set(Highpass, 35.0, 0.7, 0.0, sr);
-                    f[1].set(Lowpass, 9500.0 - 5500.0 * a, 0.7, 0.0, sr);
-                    f[2].set(Peaking, 180.0, 0.9, 3.0 + 3.0 * a, sr);
-                    f[3].set(None, 0.0, 1.0, 0.0, sr);
+                    f[0].set(Highpass, 22.0, 0.7, 0.0, sr);
+                    f[1].set(Lowshelf, 140.0, 0.7, 1.5 + 2.5 * s, sr); // sıcak alt
+                    f[2].set(Peaking, 2800.0, 0.8, -1.0 - 1.5 * s, sr); // yumuşak orta-tiz
+                    f[3].set(Lowpass, 15500.0 - 5000.0 * s, 0.6, 0.0, sr);
+                    f[4].set(Highshelf, 9000.0, 0.7, -1.0 - 2.0 * s, sr);
+                    // Yüzey sesi: orta-tizde, çok kısık
+                    c.noise_f[0].set(Highpass, 700.0, 0.7, 0.0, sr);
+                    c.noise_f[1].set(Lowpass, 7000.0, 0.7, 0.0, sr);
                 }
                 Mode::Kaset => {
-                    f[0].set(Highpass, 45.0, 0.7, 0.0, sr);
-                    f[1].set(Lowpass, 8500.0 - 4500.0 * a, 0.6, 0.0, sr);
-                    f[2].set(Peaking, 120.0, 0.8, 3.0 + 3.0 * a, sr);
-                    f[3].set(Highpass, 5000.0, 0.7, 0.0, sr);
+                    f[0].set(Highpass, 32.0, 0.7, 0.0, sr);
+                    f[1].set(Peaking, 75.0, 1.1, 1.5 + 2.0 * s, sr); // kafa tümseği
+                    f[2].set(Lowpass, 14000.0 - 5500.0 * s, 0.7, 0.0, sr);
+                    f[3].set(Lowpass, 14000.0 - 5500.0 * s, 0.55, 0.0, sr); // dik tiz düşüşü
+                    f[4].set(Peaking, 3500.0, 0.9, -1.0 * s, sr);
+                    c.noise_f[0].set(Highpass, 2500.0, 0.7, 0.0, sr);
+                    c.noise_f[1].set(Lowpass, 11000.0 - 3000.0 * s, 0.7, 0.0, sr);
                 }
                 Mode::Radyo => {
-                    f[0].set(Highpass, 400.0 + 300.0 * a, 0.8, 0.0, sr);
-                    f[1].set(Lowpass, 3400.0 - 1000.0 * a, 0.9, 0.0, sr);
-                    f[2].set(Peaking, 1600.0, 1.2, 4.0 + 3.0 * a, sr);
-                    f[3].set(Highpass, 2000.0, 0.7, 0.0, sr);
+                    f[0].set(Highpass, 170.0 + 130.0 * s, 0.75, 0.0, sr);
+                    f[1].set(Highpass, 170.0 + 130.0 * s, 0.75, 0.0, sr);
+                    f[2].set(Lowpass, 4800.0 - 1600.0 * s, 0.75, 0.0, sr);
+                    f[3].set(Lowpass, 4800.0 - 1600.0 * s, 0.75, 0.0, sr);
+                    f[4].set(Peaking, 1700.0, 1.0, 2.0 + 2.5 * s, sr); // küçük hoparlör
+                    f[5].set(Peaking, 450.0, 1.2, 1.5, sr);
+                    c.noise_f[0].set(Highpass, 300.0, 0.7, 0.0, sr);
+                    c.noise_f[1].set(Lowpass, 4000.0, 0.7, 0.0, sr);
                 }
                 Mode::Salon => {
                     f[0].set(Highpass, 120.0, 0.7, 0.0, sr);
                     f[1].set(Lowpass, 7000.0, 0.7, 0.0, sr);
-                    f[2].set(None, 0.0, 1.0, 0.0, sr);
-                    f[3].set(None, 0.0, 1.0, 0.0, sr);
                     for cb in c.combs.iter_mut() {
-                        cb.fb = 0.76 + 0.14 * a;
+                        cb.fb = 0.76 + 0.14 * s;
                         cb.damp = 0.3;
                     }
                 }
                 Mode::Bas => {
-                    f[0].set(Lowshelf, 100.0, 0.8, 6.0 + 9.0 * a, sr);
-                    f[1].set(Peaking, 55.0, 1.0, 3.0 + 5.0 * a, sr);
-                    f[2].set(Peaking, 350.0, 1.0, -1.0 - 2.0 * a, sr);
-                    f[3].set(None, 0.0, 1.0, 0.0, sr);
+                    f[0].set(Lowshelf, 105.0, 0.7, 3.0 + 6.0 * s, sr);
+                    f[1].set(Peaking, 260.0, 1.0, -1.0 - 2.0 * s, sr); // çamuru kes
+                    f[2].set(Highpass, 24.0, 0.7, 0.0, sr); // duyulmayan alt-bas yük yapmasın
+                    f[3].set(Highshelf, 7000.0, 0.7, 1.0, sr); // netlik
+                    // Bas harmonikleri için: önce alt bandı ayır, sonra harmonikleri süz.
+                    f[4].set(Lowpass, 120.0, 0.7, 0.0, sr);
+                    f[5].set(Highpass, 90.0, 0.7, 0.0, sr);
+                    f[6].set(Lowpass, 450.0, 0.7, 0.0, sr);
                 }
                 Mode::Lofi => {
-                    f[0].set(Highpass, 90.0, 0.7, 0.0, sr);
-                    f[1].set(Lowpass, 4400.0 - 2000.0 * a, 0.7, 0.0, sr);
-                    f[2].set(Peaking, 900.0, 0.8, 2.0, sr);
-                    f[3].set(Highpass, 4000.0, 0.7, 0.0, sr);
+                    f[0].set(Highpass, 110.0, 0.7, 0.0, sr);
+                    f[1].set(Lowpass, 5600.0 - 2400.0 * s, 0.7, 0.0, sr);
+                    f[2].set(Lowpass, 5600.0 - 2400.0 * s, 0.6, 0.0, sr);
+                    f[3].set(Peaking, 900.0, 0.8, 1.5 + 1.0 * s, sr);
+                    f[4].set(Lowshelf, 180.0, 0.7, 1.5, sr);
+                    c.noise_f[0].set(Highpass, 900.0, 0.7, 0.0, sr);
+                    c.noise_f[1].set(Lowpass, 5000.0, 0.7, 0.0, sr);
                 }
-                Mode::Off => {
-                    for b in f.iter_mut() {
-                        b.set(None, 0.0, 1.0, 0.0, sr);
-                    }
-                }
+                Mode::Off => {}
             }
+            c.crackle.tick.set(Bandpass, if mode == Mode::Lofi { 2200.0 } else { 3200.0 }, 0.9, 0.0, sr);
         }
+        for b in self.bass_lp.iter_mut() {
+            b.set(Lowpass, 160.0, 0.7, 0.0, sr);
+        }
+        self.comp = match mode {
+            Mode::Radyo => Comp::new(sr, 3.0, 180.0, -26.0, 5.0),
+            Mode::Lofi => Comp::new(sr, 10.0, 220.0, -22.0, 2.5),
+            _ => Comp::new(sr, 5.0, 150.0, -24.0, 1.0),
+        };
+    }
+
+    /// Plak/lo-fi çıtırtısı: saniyede `rate` olay, en çok `level` yükseklikte.
+    fn crackle(&mut self, c: usize, rate: f32, level: f32, pops: f32) -> f32 {
+        let p = rate / self.sr;
+        if self.random() < p {
+            let r = self.random();
+            let amp = level * (0.15 + 0.85 * r * r * r); // çoğu küçük, arada bir belirgin
+            let sign = if self.random() < 0.5 { -1.0 } else { 1.0 };
+            let ch = &mut self.ch[c].crackle;
+            ch.env = amp;
+            ch.sign = sign;
+        }
+        if pops > 0.0 && self.random() < pops / self.sr {
+            let amp = level * (0.6 + 0.6 * self.random());
+            let sign = if self.random() < 0.5 { -1.0 } else { 1.0 };
+            let ch = &mut self.ch[c].crackle;
+            ch.pop = amp;
+            ch.pop_sign = sign;
+        }
+        let ch = &mut self.ch[c].crackle;
+        let tick = ch.tick.run(ch.env * ch.sign);
+        ch.env *= 0.55; // ~0,1 ms
+        ch.sign = -ch.sign;
+        let thump = ch.thump.run(ch.pop * ch.pop_sign);
+        ch.pop *= 0.93; // ~0,3 ms
+        tick * 3.0 + thump
     }
 
     /// İç içe stereo örnekleri yerinde işler.
     pub fn process(&mut self, buf: &mut [f32]) {
-        let (sr, a) = (self.sr, self.strength());
+        let sr = self.sr;
         for frame in buf.chunks_exact_mut(2) {
             self.gain += (self.target - self.gain) * 0.0025;
             if self.target == 0.0 && self.gain < 0.002 {
@@ -349,48 +510,91 @@ impl Fx {
             }
             self.t += 1.0 / sr as f64;
             let t = self.t as f32;
-            let (mut pin, mut pout) = (0f32, 0f32);
-            for c in 0..2 {
-                let x = frame[c];
-                pin += x * x;
-                let mut y = x;
-                match self.mode {
-                    Mode::Plak => {
-                        let r1 = self.random();
-                        let r2 = self.random();
-                        let r3 = self.random();
+            let s = self.strength();
+            let (l, r) = (frame[0], frame[1]);
+            let pin = l * l + r * r;
+            let (mut yl, mut yr) = (l, r);
+            match self.mode {
+                Mode::Plak => {
+                    // Alt frekanslar mono (plak kesiminde böyledir).
+                    let bl = self.bass_lp[0].run(l);
+                    let br = self.bass_lp[1].run(r);
+                    let bm = (bl + br) * 0.5;
+                    let ins = [l - bl + bm, r - br + bm];
+                    // Dönüş salınımı: ~%0,05–0,1 perde, fark edilmeyecek kadar ince.
+                    let wow = (0.00015 + 0.0002 * s) * sr * (TAU * 0.55 * t).sin();
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let white = self.white();
+                        let crack = self.crackle(c, 1.5 + 7.0 * s, 0.05 + 0.1 * s, 0.08 + 0.25 * s);
                         let ch = &mut self.ch[c];
-                        let wow = (0.8 + 0.9 * a) * 0.001 * sr * (0.5 + 0.5 * (TAU * 0.55 * t).sin());
-                        y = ch.delay.run(y, 0.004 * sr + wow);
-                        y = chain3(&mut ch.f, y);
-                        if r1 < 0.00012 + 0.0005 * a {
-                            ch.crackle = (r2 - 0.5) * (0.2 + 0.4 * a);
+                        let mut y = ch.delay.run(ins[c], 0.003 * sr + wow);
+                        for b in ch.f[..5].iter_mut() {
+                            y = b.run(y);
                         }
-                        ch.crackle *= 0.86;
-                        y += ch.crackle + (r3 - 0.5) * 0.006 * a;
+                        let hiss = ch.hiss(white);
+                        out[c] = y + hiss * (0.004 + 0.006 * s) + crack;
                     }
-                    Mode::Kaset => {
-                        let r = self.random();
+                    yl = out[0];
+                    yr = out[1];
+                }
+                Mode::Kaset => {
+                    // Wow (0,5 Hz) + flutter (6,5 Hz), gerçek bir kasetçalar ölçüsünde.
+                    let wow = (0.00012 + 0.00022 * s) * sr * (TAU * 0.5 * t).sin() + (0.00002 + 0.00003 * s) * sr * (TAU * 6.5 * t).sin();
+                    let drive = 1.1 + 1.6 * s;
+                    let bias = 0.12;
+                    let norm = 1.0 / ((drive + bias).tanh() - bias.tanh());
+                    let mut out = [0.0; 2];
+                    let ins = [l, r];
+                    for c in 0..2 {
+                        let white = self.white();
                         let ch = &mut self.ch[c];
-                        let wow = 0.0018 * sr * (0.6 + a) * (0.5 + 0.5 * (TAU * 0.7 * t).sin()) + 0.00012 * sr * a * (TAU * 7.3 * t).sin();
-                        y = ch.delay.run(y, 0.005 * sr + wow);
-                        let drive = 1.2 + 2.0 * a;
-                        y = (y * drive).tanh() / drive.tanh();
-                        y = chain3(&mut ch.f, y);
-                        y += ch.f[3].run((r - 0.5) * 0.04 * a);
+                        let mut y = ch.delay.run(ins[c], 0.004 * sr + wow);
+                        y = ch.f[0].run(y);
+                        y = ch.f[1].run(y);
+                        // Bant doygunluğu: asimetrik, yumuşak (2. harmonik sıcaklık).
+                        y = ((y * drive + bias).tanh() - bias.tanh()) * norm;
+                        y = ch.f[2].run(y);
+                        y = ch.f[3].run(y);
+                        y = ch.f[4].run(y);
+                        let hiss = ch.hiss(white);
+                        out[c] = y + hiss * (0.006 + 0.01 * s);
                     }
-                    Mode::Radyo => {
-                        let r = self.random();
-                        let ch = &mut self.ch[c];
-                        y = chain3(&mut ch.f, y);
-                        let drive = 1.5 + 2.5 * a;
-                        y = (y * drive).tanh() / drive.tanh();
-                        y *= 1.0 - 0.08 * a * (0.5 + 0.5 * (TAU * 0.3 * t).sin());
-                        y += ch.f[3].run((r - 0.5) * 0.03 * a);
+                    // Hafif kanal geçişi (kafa ayarı)
+                    let x = 0.04 * s;
+                    yl = out[0] * (1.0 - x) + out[1] * x;
+                    yr = out[1] * (1.0 - x) + out[0] * x;
+                }
+                Mode::Radyo => {
+                    let m = (l + r) * 0.5;
+                    // Parazit yavaşça dalgalanır (sinyal gücü değişir gibi).
+                    if self.random() < 2.0 / sr {
+                        self.fade_to = 0.4 + 0.6 * self.random();
                     }
-                    Mode::Salon => {
+                    self.fade += (self.fade_to - self.fade) * (1.0 / (sr * 0.4));
+                    let white = self.white();
+                    let fade = self.fade;
+                    let ch = &mut self.ch[0];
+                    let mut y = m;
+                    for b in ch.f[..6].iter_mut() {
+                        y = b.run(y);
+                    }
+                    let g = self.comp.gain(y.abs());
+                    y *= g;
+                    let drive = 1.3 + 1.4 * s;
+                    y = (y * drive).tanh() / drive.tanh();
+                    let ch = &mut self.ch[0];
+                    let st = ch.hiss(white);
+                    y += st * (0.006 + 0.012 * s) * fade;
+                    yl = y;
+                    yr = y;
+                }
+                Mode::Salon => {
+                    let ins = [l, r];
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
                         let ch = &mut self.ch[c];
-                        let p0 = ch.f[0].run(y);
+                        let p0 = ch.f[0].run(ins[c]);
                         let pre = ch.f[1].run(p0) * 0.2;
                         let mut wet = 0.0;
                         for cb in ch.combs.iter_mut() {
@@ -399,46 +603,74 @@ impl Fx {
                         for ap in ch.aps.iter_mut() {
                             wet = ap.run(wet);
                         }
-                        let mix = 0.25 + 0.4 * a;
-                        y = y * (1.0 - mix * 0.5) + wet * mix;
+                        let mix = 0.25 + 0.4 * s;
+                        out[c] = ins[c] * (1.0 - mix * 0.5) + wet * mix;
                     }
-                    Mode::Bas => {
-                        let ch = &mut self.ch[c];
-                        y = chain3(&mut ch.f, y * (0.55 - 0.2 * a));
-                        y = soft_clip(y);
-                    }
-                    Mode::Lofi => {
-                        let r = self.random();
-                        let ch = &mut self.ch[c];
-                        let wow = 0.0018 * sr * (0.5 + 0.5 * (TAU * 0.45 * t).sin());
-                        y = ch.delay.run(y, 0.006 * sr + wow);
-                        let hold = (1.0 + 3.0 * a).round().max(1.0) as u32;
-                        if ch.hold % hold == 0 {
-                            ch.held = y;
-                        }
-                        ch.hold = ch.hold.wrapping_add(1);
-                        y = ch.held;
-                        let steps = 2f32.powi(12 - (4.0 * a).round() as i32);
-                        y = (y * steps).round() / steps;
-                        y = chain3(&mut ch.f, y);
-                        y += ch.f[3].run((r - 0.5) * 0.02 * a);
-                    }
-                    Mode::Off => {}
+                    yl = out[0];
+                    yr = out[1];
                 }
-                pout += y * y;
-                frame[c] = y;
+                Mode::Bas => {
+                    let ins = [l, r];
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let ch = &mut self.ch[c];
+                        let x = ins[c] * 0.7; // yükseltmeden önce pay bırak
+                        // Alt banttan hafif harmonikler: küçük hoparlörde de bas "duyulur".
+                        let sub = ch.f[4].run(x);
+                        let raw = (sub * 4.0).tanh() * 0.25 - sub + 0.5 * sub.abs();
+                        let h5 = ch.f[5].run(raw);
+                        let harm = ch.f[6].run(h5);
+                        let mut y = ch.f[0].run(x);
+                        y = ch.f[1].run(y);
+                        y = ch.f[2].run(y);
+                        y = ch.f[3].run(y);
+                        out[c] = y + harm * (0.4 + 0.6 * s);
+                    }
+                    yl = out[0];
+                    yr = out[1];
+                }
+                Mode::Lofi => {
+                    // Daraltılmış stereo
+                    let (mid, side) = ((l + r) * 0.5, (l - r) * 0.5 * (0.75 - 0.35 * s));
+                    let ins = [mid + side, mid - side];
+                    let wow = (0.0003 + 0.0004 * s) * sr * (TAU * 0.4 * t).sin();
+                    let drive = 1.3 + 1.2 * s;
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let white = self.white();
+                        let crack = self.crackle(c, 1.0 + 3.0 * s, 0.03 + 0.05 * s, 0.0);
+                        let ch = &mut self.ch[c];
+                        let mut y = ch.delay.run(ins[c], 0.004 * sr + wow);
+                        y = ch.f[0].run(y);
+                        y = (y * drive).tanh() / drive.tanh();
+                        for b in ch.f[1..5].iter_mut() {
+                            y = b.run(y);
+                        }
+                        let hiss = ch.hiss(white);
+                        out[c] = y + hiss * (0.004 + 0.005 * s) + crack;
+                    }
+                    let g = self.comp.gain(out[0].abs().max(out[1].abs()));
+                    yl = out[0] * g;
+                    yr = out[1] * g;
+                }
+                Mode::Off => {}
             }
+            let pout = yl * yl + yr * yr;
             self.e_in += (pin - self.e_in) * self.k_env;
             self.e_out += (pout - self.e_out) * self.k_env;
             if self.mode != Mode::Off && self.e_in > 1e-7 && self.e_out > 1e-9 {
-                let want = (self.e_in / self.e_out).sqrt().clamp(0.3, 3.0);
+                let want = (self.e_in / self.e_out).sqrt().clamp(0.3, 4.0);
                 self.makeup += (want - self.makeup) * self.k_gain;
             } else if self.mode == Mode::Off {
                 self.makeup += (1.0 - self.makeup) * self.k_gain;
             }
             let g = self.gain * self.makeup;
-            for s in frame.iter_mut() {
-                *s = if self.mode == Mode::Off { *s * g } else { limit(*s * g) };
+            if self.mode == Mode::Off {
+                frame[0] = yl * g;
+                frame[1] = yr * g;
+            } else {
+                frame[0] = limit(yl * g);
+                frame[1] = limit(yr * g);
             }
         }
     }
@@ -448,17 +680,23 @@ impl Fx {
 mod tests {
     use super::*;
 
-    fn sine(n: usize) -> Vec<f32> {
-        (0..n).flat_map(|i| {
-            let v = (i as f32 / 44100.0 * 440.0 * TAU).sin() * 0.5;
-            [v, v]
-        }).collect()
+    fn sine(n: usize, hz: f32) -> Vec<f32> {
+        (0..n)
+            .flat_map(|i| {
+                let v = (i as f32 / 44100.0 * hz * TAU).sin() * 0.5;
+                [v, v]
+            })
+            .collect()
+    }
+
+    fn rms(v: &[f32]) -> f32 {
+        (v.iter().map(|s| s * s).sum::<f32>() / v.len() as f32).sqrt()
     }
 
     #[test]
     fn off_is_transparent() {
         let mut fx = Fx::new(44100.0);
-        let src = sine(4410);
+        let src = sine(4410, 440.0);
         let mut b = src.clone();
         fx.process(&mut b);
         for (a, b) in src.iter().zip(&b) {
@@ -469,15 +707,54 @@ mod tests {
     #[test]
     fn every_mode_stays_finite_and_level_matched() {
         for m in ["plak", "kaset", "radyo", "salon", "bas", "lofi"] {
+            for amount in [0.0, 0.5, 1.0] {
+                let mut fx = Fx::new(44100.0);
+                fx.set_now(Mode::parse(m), amount);
+                let mut b = sine(44100 * 3, 440.0);
+                fx.process(&mut b);
+                assert!(b.iter().all(|s| s.is_finite() && s.abs() <= 1.0), "{m}");
+                let tail = &b[b.len() - 44100..];
+                let r = rms(tail);
+                // Giriş rms ~0,354; eşitleme sonrası yakın olmalı.
+                assert!(r > 0.2 && r < 0.6, "{m} {amount}: rms {r}");
+            }
+        }
+    }
+
+    #[test]
+    fn noise_stays_in_the_background() {
+        // Sessizlikte efektin kendi gürültüsü (hışırtı, çıtırtı) kısık kalmalı.
+        for m in ["plak", "kaset", "radyo", "lofi"] {
             let mut fx = Fx::new(44100.0);
-            fx.set_now(Mode::parse(m), 0.5);
-            let mut b = sine(44100 * 3);
+            fx.set_now(Mode::parse(m), 1.0);
+            let mut b = vec![0f32; 44100 * 2 * 2];
             fx.process(&mut b);
-            assert!(b.iter().all(|s| s.is_finite() && s.abs() <= 1.0), "{m}");
-            let tail = &b[b.len() - 44100..];
-            let rms = (tail.iter().map(|s| s * s).sum::<f32>() / tail.len() as f32).sqrt();
-            // Giriş rms ~0,354; eşitleme sonrası yakın olmalı.
-            assert!(rms > 0.15 && rms < 0.7, "{m}: rms {rms}");
+            let r = rms(&b[44100..]);
+            assert!(r < 0.02, "{m}: sessizlikte gürültü rms {r}");
+        }
+    }
+
+    #[test]
+    fn radyo_is_band_limited_and_mono() {
+        let mut fx = Fx::new(44100.0);
+        fx.set_now(Mode::Radyo, 0.5);
+        // Yüksek bir ton (10 kHz) büyük ölçüde kesilmeli; çıkış mono.
+        let mut hi = sine(44100, 10000.0);
+        let mut lo = sine(44100, 1000.0);
+        fx.process(&mut lo);
+        let mut fx2 = Fx::new(44100.0);
+        fx2.set_now(Mode::Radyo, 0.5);
+        fx2.makeup = 1.0;
+        fx2.k_gain = 0.0;
+        let mut fx3 = Fx::new(44100.0);
+        fx3.set_now(Mode::Radyo, 0.5);
+        fx3.k_gain = 0.0;
+        fx2.process(&mut hi);
+        let mut lo2 = sine(44100, 1000.0);
+        fx3.process(&mut lo2);
+        assert!(rms(&hi[22050..]) < rms(&lo2[22050..]) * 0.2);
+        for f in lo.chunks_exact(2) {
+            assert_eq!(f[0], f[1]);
         }
     }
 
@@ -485,8 +762,46 @@ mod tests {
     fn mode_change_fades() {
         let mut fx = Fx::new(44100.0);
         fx.set(Mode::Radyo, 0.5);
-        let mut b = sine(44100);
+        let mut b = sine(44100, 440.0);
         fx.process(&mut b);
         assert_eq!(fx.mode(), Mode::Radyo);
+    }
+}
+
+#[cfg(test)]
+mod report {
+    use super::*;
+    /// cargo test fxdsp::report -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn print_character() {
+        let sr = 44100.0;
+        for m in ["plak", "kaset", "radyo", "bas", "lofi"] {
+            let mut fx = Fx::new(sr);
+            fx.set_now(Mode::parse(m), 0.55);
+            // 440 Hz ton 3 sn, sonra 1 sn sessizlik
+            let n = 44100 * 4;
+            let mut b: Vec<f32> = (0..n).flat_map(|i| { let v = if i < 44100 * 3 { (i as f32 / sr * 440.0 * TAU).sin() * 0.3 } else { 0.0 }; [v, v] }).collect();
+            fx.process(&mut b);
+            let l: Vec<f32> = b.iter().step_by(2).copied().collect();
+            let seg = &l[44100..44100 * 3];
+            // 440 Hz bileşenini kısa bloklarda çıkar (salınım perdeyi kaydırdığı için)
+            let blk = 2205; // 50 ms = 22 tam periyot
+            let (mut fe, mut te) = (0f64, 0f64);
+            for b0 in (0..seg.len() - blk).step_by(blk) {
+                let w = &seg[b0..b0 + blk];
+                let (mut sc, mut cc) = (0f64, 0f64);
+                for (i, x) in w.iter().enumerate() { let t = i as f64 / 44100.0; sc += *x as f64 * (std::f64::consts::TAU * 440.0 * t).sin(); cc += *x as f64 * (std::f64::consts::TAU * 440.0 * t).cos(); }
+                let k = 2.0 / blk as f64;
+                fe += ((sc * k).powi(2) + (cc * k).powi(2)) / 2.0;
+                te += w.iter().map(|x| (*x as f64).powi(2)).sum::<f64>() / blk as f64;
+            }
+            let fund = fe.sqrt();
+            let total = te.sqrt();
+            let resid = (te - fe).max(0.0).sqrt();
+            let sil = &l[44100 * 3 + 4410..];
+            let noise = (sil.iter().map(|x| (*x as f64).powi(2)).sum::<f64>() / sil.len() as f64).sqrt();
+            println!("{m:6} out rms {total:.3}  non-fundamental {:.1} dB  noise floor {:.1} dBFS", 20.0 * (resid / fund).log10(), 20.0 * noise.max(1e-9).log10());
+        }
     }
 }
