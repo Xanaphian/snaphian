@@ -233,6 +233,8 @@ enum Cmd {
 impl Engine {
     async fn run(self, listener: TcpListener, mut stop: oneshot::Receiver<()>) {
         let (out, _) = broadcast::channel::<Out>(1024);
+        *KEY_DENIED_OUT.lock().unwrap() = Some(out.clone());
+        KEY_DENIED_SENT.store(false, std::sync::atomic::Ordering::Relaxed);
         let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel::<Cmd>();
         let state = Arc::new(Mutex::new(State {
             device_name: self.name.clone(),
@@ -769,6 +771,16 @@ fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
+/// Spotify şarkı anahtarını kesin olarak reddedince ("error audio key 0 1") arayüze
+/// hemen haber vermek için: bu hata kalıcıdır (Spotify'ın sunucu tarafı, librespot
+/// #1649), tekrar denemek işe yaramaz. Kaydedici bu satırı görünce bir kez yollar.
+static KEY_DENIED_OUT: Mutex<Option<broadcast::Sender<Out>>> = Mutex::new(None);
+static KEY_DENIED_SENT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn is_key_denied(target: &str, msg: &str) -> bool {
+    target.contains("audio_key") && msg.contains("audio key 0 1")
+}
+
 /// Librespot'un günlük satırlarını dosyaya yazan küçük kaydedici. Yalnız
 /// librespot ve Naphian'ın motor satırları yazılır; dosya 1 MB'ı geçince baştan başlar.
 struct FileLogger {
@@ -784,6 +796,13 @@ impl log::Log for FileLogger {
     fn log(&self, r: &log::Record) {
         if !self.enabled(r.metadata()) {
             return;
+        }
+        let msg = r.args().to_string();
+        if is_key_denied(r.target(), &msg) && !KEY_DENIED_SENT.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            if let Some(out) = KEY_DENIED_OUT.lock().unwrap().as_ref() {
+                let v = json!({ "type": "error", "message": "librespot_blocked" });
+                let _ = out.send(Out::Text(Arc::from(v.to_string())));
+            }
         }
         let _g = self.lock.lock().unwrap();
         if std::fs::metadata(&self.path).map(|m| m.len() > 1_000_000).unwrap_or(false) {
@@ -814,6 +833,13 @@ fn redact(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detects_permanent_key_denial() {
+        assert!(is_key_denied("librespot_core::audio_key", "error audio key 0 1"));
+        assert!(!is_key_denied("librespot_core::audio_key", "error audio key 0 2"));
+        assert!(!is_key_denied("librespot_playback", "error audio key 0 1"));
+    }
 
     #[test]
     fn volume_roundtrip() {

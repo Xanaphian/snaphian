@@ -1,13 +1,13 @@
 // Soloist ile çalan Spotify şarkılarında efekt ve gerçek görselleştirici.
-// Soloist sesi kendisi hoparlöre verir. Efekt açıkken Rust tarafı Soloist'in
-// sesini Windows'un uygulama sesi yakalama özelliğiyle alır, Soloist'i duyulmayacak
-// kadar kısar ve sesi bir WebSocket'ten buraya yollar (librespot ile aynı biçim:
-// 44,1 kHz stereo f32). Ses buradan kasetlerin yoluna (efekt, görselleştirici) girer.
+// Efekt açıkken Rust'taki yardımcı süreç Soloist'in sesini Windows'un uygulama sesi
+// yakalama özelliğiyle alır, Soloist'i duyulmayacak kadar kısar, efekti uygular ve
+// sesi doğrudan hoparlöre çalar (Retrofy'nin yolu: ses WebView'den geçmez). Çalınan
+// sesin bir kopyası WebSocket'ten buraya gelir, yalnız görselleştirici için.
 // Efekt kapanınca yakalama durur, Soloist kendi sesine döner.
 import { invoke, isTauri, logLine } from "./tauri";
 import { settings } from "./settings";
 import { engineName, soloist } from "./soloist";
-import { pushPcm, setPcmLive } from "./kaset";
+import { pushVizPcm, stopVizPcm } from "./kaset";
 import { toast } from "./ui";
 
 let ws: WebSocket | null = null;
@@ -16,6 +16,8 @@ let busy = false;
 /** Yakalama bu Soloist çalıştırmasında açılamadıysa tekrar deneme (efekt ya da motor değişene kadar). */
 let failedFor: string | null = null;
 let warned = false;
+/** Yardımcı sürece en son bildirilen efekt ("mod:miktar"). */
+let sentFx = "";
 /** Son duyulur ses parçasının zamanı; Soloist çalarken uzun süre sessizlik gelirse yakalama bozuk demektir. */
 let lastLoud = 0;
 let playingSince = 0;
@@ -50,7 +52,9 @@ async function start() {
   busy = true;
   const key = wantKey();
   try {
-    const port = await invoke<number>("fx_capture_start");
+    const { fxMode, fxAmount } = settings.get();
+    const port = await invoke<number>("fx_capture_start", { mode: fxMode, amount: fxAmount });
+    sentFx = `${fxMode}:${fxAmount}`;
     if (!wanted()) {
       await invoke("fx_capture_stop").catch(() => {});
       return;
@@ -64,7 +68,7 @@ async function start() {
     sock.onmessage = (m) => {
       if (ws !== sock || !(m.data instanceof ArrayBuffer)) return;
       if (loud(m.data)) lastLoud = performance.now();
-      pushPcm(m.data);
+      pushVizPcm(m.data);
     };
     // Güvenlik: Soloist 6 saniyedir çalıyor ama hiç ses gelmiyorsa yakalamayı bırak
     // (Soloist kendi sesine döner, kullanıcı sessiz kalmaz).
@@ -87,7 +91,7 @@ async function start() {
       // Yakalama beklenmedik biçimde durdu (Soloist yeniden başladı vb.): bir sonraki değişiklikte yeniden açılır.
       ws = null;
       active = false;
-      setPcmLive(false);
+      stopVizPcm();
       setTimeout(sync, 1500);
     };
   } catch (e) {
@@ -107,7 +111,7 @@ function stop() {
     sock.onclose = null;
     sock.close();
   }
-  setPcmLive(false);
+  stopVizPcm();
   if (isTauri) invoke("fx_capture_stop").catch(() => {});
 }
 
@@ -122,7 +126,16 @@ function sync() {
     if (active || ws) stop();
     return;
   }
-  if (active) return;
+  if (active) {
+    // Efekt değişti: ses yardımcı süreçte işlendiği için ona bildir.
+    const { fxMode, fxAmount } = settings.get();
+    const k = `${fxMode}:${fxAmount}`;
+    if (k !== sentFx) {
+      sentFx = k;
+      invoke("fx_capture_set", { mode: fxMode, amount: fxAmount }).catch(() => {});
+    }
+    return;
+  }
   if (failedFor === wantKey()) return;
   start();
 }
