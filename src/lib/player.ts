@@ -566,7 +566,17 @@ function presenceKey(): string {
   const dur = src === "kaset" ? Math.round(k.durationMs / 1000) : s.item?.durationMs;
   // Konum ileri/geri atlarsa (sarma) da güncelle: beklenen konumdan 3 sn'den fazla sapma
   const drift = Math.round((positionNow() - (playing ? performance.now() : 0)) / 3000);
-  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${st.discordEnabled}|${st.discordAppId}|${drift}`;
+  const liked = src === "kaset" || !s.item ? "" : player.get().liked[s.item.uri];
+  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${st.discordEnabled}|${st.discordAppId}|${drift}|${liked}`;
+}
+
+/** Çalan şarkı beğenilmiş mi (görev çubuğu önizlemesindeki beğen tuşu için); null: beğenilemez. */
+function likedNow(): boolean | null {
+  if (player.get().source === "kaset") return null;
+  const uri = soloist.get().item?.uri;
+  if (!uri?.startsWith("spotify:")) return null;
+  const v = player.get().liked[uri];
+  return v === undefined ? false : v;
 }
 
 function pushPresence() {
@@ -591,7 +601,7 @@ function pushPresence() {
 
     if (!isTauri) return;
     invoke("media_update", {
-      info: item ? { title: item.name, artist, album: item.album?.name ?? null, cover_url: item.cover ?? null, duration_ms: item.durationMs || null, position_ms: Math.round(pos), playing } : null,
+      info: item ? { title: item.name, artist, album: item.album?.name ?? null, cover_url: item.cover ?? null, duration_ms: item.durationMs || null, position_ms: Math.round(pos), playing, liked: likedNow() } : null,
     }).catch(() => {});
 
     if (!st.discordEnabled || !st.discordAppId) {
@@ -732,6 +742,10 @@ export function initPlayer() {
       else if (k === "pause") stopAll();
       else if (k === "next") next();
       else if (k === "prev") prev();
+      else if (k === "like" && player.get().source !== "kaset") {
+        const uri = soloist.get().item?.uri;
+        if (uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+      }
     });
   }
 }

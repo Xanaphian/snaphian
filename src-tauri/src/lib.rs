@@ -7,6 +7,7 @@
 mod auth;
 mod discord;
 mod fetch;
+mod thumbbar;
 mod tray;
 #[cfg(windows)]
 mod wincap;
@@ -382,10 +383,11 @@ fn discord_set(s: S, app_id: String, presence: Option<discord::Presence>) {
 }
 
 #[tauri::command]
-fn media_update(s: S, info: Option<media::MediaInfo>) {
+fn media_update(app: AppHandle, s: S, info: Option<media::MediaInfo>) {
     if let Some(t) = &s.tray {
         t.now_playing(info.as_ref().map(|i| (i.title.as_str(), i.artist.as_str())), info.as_ref().map_or(false, |i| i.playing));
     }
+    thumbbar::update(&app, thumbbar::ThumbState { playing: info.as_ref().map_or(false, |i| i.playing), liked: info.as_ref().and_then(|i| i.liked) });
     s.media.update(info);
 }
 
@@ -473,6 +475,10 @@ pub fn run() {
                 },
                 dirs,
             });
+            #[cfg(windows)]
+            if let Some(h) = hwnd {
+                thumbbar::install(&handle, h);
+            }
             Ok(())
         })
         .on_window_event(|w, ev| {
