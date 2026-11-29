@@ -15,7 +15,7 @@ import { flushPcm, pushPcm, setPcmLive, setPcmVolume } from "./kaset";
 export type Engine = "librespot" | "soloist";
 /** Şu an seçili motor (ayar değişince motor yeniden başlatılana kadar çalışan motor geçerli). */
 let runningEngine: Engine | null = null;
-export const engineName = (): Engine => runningEngine ?? settings.get().engine ?? "librespot";
+export const engineName = (): Engine => runningEngine ?? settings.get().engine ?? "soloist";
 export const isLibrespot = () => engineName() === "librespot";
 
 export interface Entity {
@@ -326,6 +326,7 @@ function handle(ev: any) {
     case "error":
       logLine(`${engineName()} error: ${ev.message}`);
       if (String(ev.message ?? "").startsWith("librespot_")) soloist.set({ error: String(ev.message) });
+      if (ev.message === "librespot_blocked") fallbackToSoloist();
       break;
   }
   eventListeners.forEach((f) => f(ev));
@@ -412,6 +413,28 @@ async function webQueue(command: string, args: Record<string, unknown>) {
   handle({ type: "queue_changed", previous: soloist.get().previous, upcoming });
 }
 
+/**
+ * Spotify bu hesapta librespot'a şarkı anahtarı vermiyor (hiçbir şarkı açılmıyor):
+ * resmi motora geç ve kullanıcıya söyle. Soloist kurulu değilse Ayarlar'a yönlendir.
+ */
+let fellBack = false;
+async function fallbackToSoloist() {
+  if (fellBack || !isLibrespot()) return;
+  fellBack = true;
+  logLine("librespot: şarkılar açılmıyor, Soloist'e geçiliyor");
+  const { setSetting } = await import("./settings");
+  const { toast } = await import("./ui");
+  await stopSoloist();
+  setSetting("engine", "soloist");
+  const st = await invoke<{ installed: boolean; has_key: boolean }>("soloist_status").catch(() => null);
+  if (st?.installed && st.has_key) {
+    toast("SPOTIFY BU HESAPTA LIBRESPOT'A İZİN VERMİYOR, SOLOIST'E GEÇİLDİ", "info");
+    ensureSoloist().catch(() => {});
+  } else {
+    toast("SPOTIFY BU HESAPTA LIBRESPOT'A İZİN VERMİYOR. AYARLAR > SES MOTORU'NDAN SOLOIST'İ KUR", "error");
+  }
+}
+
 /** Librespot: tarayıcıda Spotify ile giriş (telefondan eşleştirmeye alternatif). */
 export function loginBrowser(): boolean {
   return send("login_browser");
@@ -421,6 +444,7 @@ export const soloistErrors: Record<string, string> = {
   librespot_login: "SPOTIFY GİRİŞİ KABUL ETMEDİ, YENİDEN EŞLEŞTİR",
   librespot_oauth: "TARAYICIYLA GİRİŞ TAMAMLANAMADI",
   librespot_spawn: "SES MOTORU (LIBRESPOT) BAŞLATILAMADI",
+  librespot_blocked: "SPOTIFY BU HESAPTA LIBRESPOT'A ŞARKI VERMİYOR, SOLOIST KULLAN",
   soloist_missing: "SES MOTORU (SOLOIST) KURULU DEĞİL",
   soloist_key_missing: "SOLOIST API ANAHTARI GİRİLMEMİŞ",
   soloist_expired: "SOLOIST SÜRÜMÜNÜN SÜRESİ DOLMUŞ, GÜNCELLE",
@@ -452,7 +476,7 @@ export async function ensureSoloist(): Promise<void> {
   starting = (async () => {
     soloist.set({ phase: "starting", error: null });
     try {
-      const engine: Engine = settings.get().engine ?? "librespot";
+      const engine: Engine = settings.get().engine ?? "soloist";
       runningEngine = engine;
       const port = await invoke<number>(`${engine}_start`, { deviceName: settings.get().deviceName || "Naphian", volume: Math.round(settings.get().volume) });
       soloist.set({ port });

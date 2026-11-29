@@ -4,8 +4,8 @@ Retro hi-fi görünümlü bir masaüstü müzik çalar. Spotify hesabınla çal�
 
 Naphian'ın Spotify ile resmi bir bağı yoktur. Kitaplık, arama ve listeler için Spotify'ın **Web API**'sini kullanır. Sesi iki motordan biri çalar:
 
-- **Librespot (varsayılan):** Naphian'ın içine gömülü, açık kaynak Spotify Connect motoru ([librespot](https://github.com/librespot-org/librespot)). İndirme ya da anahtar istemez. Ses Naphian'dan geçtiği için efektler, EQ ve gerçek görselleştirici Spotify şarkılarında da çalışır. Spotify'ın resmi aracı değildir; Spotify'ın kullanım koşullarına uymayabilir.
-- **Soloist:** Spotify'ın resmi Spotify Connect motoru. Ayrı indirilir, anahtar ister, sesi doğrudan hoparlöre verir.
+- **Soloist (varsayılan):** Spotify'ın resmi Spotify Connect motoru. Ayrı indirilir, anahtar ister, sesi doğrudan hoparlöre verir.
+- **Librespot (deneysel, Ayarlar > Ses motoru):** Naphian'ın içine gömülü, açık kaynak Spotify Connect motoru ([librespot](https://github.com/librespot-org/librespot)). İndirme ya da anahtar istemez. Ses Naphian'dan geçtiği için efektler, EQ ve gerçek görselleştirici Spotify şarkılarında da çalışır. Spotify'ın resmi aracı değildir; Spotify'ın kullanım koşullarına uymayabilir. Spotify bazı hesaplarda (çoğunlukla yeni açılmış olanlarda) librespot'a şarkı anahtarı vermiyor ("audio key error", [librespot #1649](https://github.com/librespot-org/librespot/issues/1649)); o zaman art arda 3 şarkı açılamayınca Naphian kendiliğinden Soloist'e geçer.
 
 Ses yakalayıcı ya da YouTube aracı içermez.
 
@@ -51,7 +51,7 @@ Gömülü değer yoksa sihirbaz aşağıdaki adımları sorar.
 
 ### 2. Ses motoru
 
-Varsayılan motor **librespot**'tur ve hiçbir şey indirmez ya da anahtar istemez; bu adımı geçebilirsin. Soloist'i seçersen:
+Varsayılan motor Soloist'tir. Deneysel **librespot** motorunu seçersen hiçbir şey indirmen ya da anahtar girmen gerekmez; bu adımı geçebilirsin. Soloist için:
 
 1. Naphian'da **İNDİR VE KUR** de. Spotify'ın resmi Soloist dosyası Spotify'ın sunucusundan indirilir. Naphian bu dosyayı kendi içinde dağıtmaz, Spotify'ın kuralı böyle.
 2. https://developer.spotify.com/dashboard/soloist adresinden bir **Soloist anahtarı** oluştur ve Naphian'a yapıştır.

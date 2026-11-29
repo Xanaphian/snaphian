@@ -71,7 +71,8 @@ export const defaults: Settings = {
   volume: 70,
   fxMode: "off",
   fxAmount: 0.5,
-  engine: "librespot",
+  // Spotify bazı hesaplarda librespot'a şarkı anahtarı vermiyor; varsayılan resmi motor.
+  engine: "soloist",
   rightPanel: true,
   discordAppId: "",
   discordEnabled: false,

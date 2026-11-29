@@ -118,8 +118,8 @@ function Sound() {
 }
 
 const ENGINE_OPTS = [
-  ["librespot", "Librespot"],
   ["soloist", "Soloist"],
+  ["librespot", "Librespot (deneysel)"],
 ] as const;
 
 function Engine() {
@@ -163,7 +163,7 @@ function Engine() {
         title="Motor"
         hint={
           ls
-            ? "Librespot Naphian'ın içinde çalışan açık kaynak Spotify Connect motorudur. Anahtar ya da indirme istemez, ses Naphian'dan geçer: efektler ve gerçek görselleştirici Spotify'da da çalışır. Spotify'ın resmi aracı değildir."
+            ? "Librespot Naphian'ın içinde çalışan açık kaynak Spotify Connect motorudur. Anahtar ya da indirme istemez, ses Naphian'dan geçer: efektler ve gerçek görselleştirici Spotify'da da çalışır. Spotify'ın resmi aracı değildir. Spotify bazı hesaplarda librespot'a şarkı vermiyor; o zaman Naphian kendiliğinden Soloist'e geçer."
             : "Soloist, Spotify'ın resmi Spotify Connect motorudur. Ayrı indirilir, anahtar ister ve sesi doğrudan hoparlöre verir (efektler Spotify'da çalışmaz)."
         }
       >

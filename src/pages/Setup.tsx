@@ -243,16 +243,16 @@ export function EngineStep({ status, onChange }: { status: SoloistStatus | null;
   return (
     <div class="step-body">
       <div class="row gap wrap">
-        <button class={`btn ${engine === "librespot" ? "primary" : ""}`} onClick={() => setSetting("engine", "librespot")}>
-          LIBRESPOT (ÖNERİLEN)
-        </button>
         <button class={`btn ${engine === "soloist" ? "primary" : ""}`} onClick={() => setSetting("engine", "soloist")}>
-          SOLOIST (RESMİ)
+          SOLOIST (ÖNERİLEN)
+        </button>
+        <button class={`btn ${engine === "librespot" ? "primary" : ""}`} onClick={() => setSetting("engine", "librespot")}>
+          LIBRESPOT (DENEYSEL)
         </button>
       </div>
       {engine === "librespot" ? (
         <p class="lead">
-          Müziği Naphian'ın içindeki <b>librespot</b> motoru çalar. İndirme ya da anahtar gerekmez. Ses Naphian'dan geçtiği için efektler ve gerçek görselleştirici Spotify şarkılarında da çalışır. Librespot açık kaynaklıdır, Spotify'ın resmi aracı değildir.
+          Müziği Naphian'ın içindeki <b>librespot</b> motoru çalar. İndirme ya da anahtar gerekmez. Ses Naphian'dan geçtiği için efektler ve gerçek görselleştirici Spotify şarkılarında da çalışır. Librespot açık kaynaklıdır, Spotify'ın resmi aracı değildir. Spotify bazı hesaplarda (özellikle yeni açılmış olanlarda) librespot'a şarkı vermiyor; öyleyse Naphian kendiliğinden Soloist'e geçer.
         </p>
       ) : (
         <SoloistStep status={status} onChange={onChange} />
