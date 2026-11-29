@@ -13,6 +13,9 @@ pub struct MediaInfo {
     pub duration_ms: Option<u64>,
     pub position_ms: Option<u64>,
     pub playing: bool,
+    /// Görev çubuğu önizlemesindeki beğen tuşu için; None: beğenilemez
+    #[serde(default)]
+    pub liked: Option<bool>,
 }
 
 #[cfg(windows)]
