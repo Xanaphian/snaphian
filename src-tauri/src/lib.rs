@@ -16,6 +16,8 @@ mod librespot;
 mod media;
 mod settings;
 mod soloist;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod fxdsp;
 mod soloist_fx;
 mod store;
 
@@ -175,14 +177,19 @@ fn soloist_log_tail(s: S) -> String {
 // ---- Soloist sesinde efekt (uygulama sesi yakalama) ----
 
 #[tauri::command]
-async fn fx_capture_start(s: S<'_>) -> Result<u16, String> {
+async fn fx_capture_start(s: S<'_>, mode: String, amount: f32) -> Result<u16, String> {
     let pid = s.soloist.pid().ok_or("fx_capture: soloist çalışmıyor")?;
-    let port = s.soloist_fx.start(pid).await;
+    let port = s.soloist_fx.start(pid, &mode, amount).await;
     match &port {
         Ok(p) => store::log_line(&s.dirs, &format!("fx: Soloist sesi yakalanıyor (pid {pid}, port {p})")),
         Err(e) => store::log_line(&s.dirs, &format!("fx: yakalama açılamadı: {e}")),
     }
     port
+}
+
+#[tauri::command]
+fn fx_capture_set(s: S, mode: String, amount: f32) {
+    s.soloist_fx.set_fx(&mode, amount);
 }
 
 #[tauri::command]
@@ -505,6 +512,7 @@ pub fn run() {
             soloist_rollback,
             soloist_log_tail,
             fx_capture_start,
+            fx_capture_set,
             fx_capture_stop,
             librespot_status,
             librespot_start,

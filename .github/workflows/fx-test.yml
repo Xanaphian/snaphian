@@ -23,7 +23,26 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Yakalama testi (debug)
-        run: cargo test --manifest-path src-tauri/Cargo.toml --test fx_capture -- --include-ignored --nocapture
+        shell: pwsh
+        run: |
+          $env:NAPHIAN_FX_OUT = "$env:RUNNER_TEMP/cap-low.wav"
+          cargo test --manifest-path src-tauri/Cargo.toml --test fx_capture -- --include-ignored --nocapture
+      - name: Yakalama testi (kısmadan, karşılaştırma)
+        shell: pwsh
+        run: |
+          $env:NAPHIAN_FX_OUT = "$env:RUNNER_TEMP/cap-full.wav"
+          $env:NAPHIAN_FX_LEVEL = "1"
+          cargo test --manifest-path src-tauri/Cargo.toml --test fx_capture -- --include-ignored --nocapture
+      - name: Yakalama testi (RADYO efektiyle)
+        shell: pwsh
+        run: |
+          $env:NAPHIAN_FX_MODE = "radyo"
+          cargo test --manifest-path src-tauri/Cargo.toml --test fx_capture -- --include-ignored --nocapture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: ${{ runner.temp }}/cap-*.wav
       - name: Sürüm derlemesi
         run: npx tauri build --no-bundle
       - name: Yakalama testi (sürüm derlemesi, panic=abort)

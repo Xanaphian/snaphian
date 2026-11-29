@@ -171,6 +171,10 @@ let pcmNode: AudioWorkletNode | null = null;
 let pcmGain: GainNode | null = null;
 /** Son birkaç saniyede librespot'tan ses geldi mi (motor uyumasın, görselleştirici gerçek sesi göstersin). */
 let pcmLiveUntil = 0;
+/** Soloist sesi (efekt yardımcı süreçte, hoparlöre oradan gider): yalnız görselleştirici için. */
+let vizNode: AudioWorkletNode | null = null;
+let vizAnalyser: AnalyserNode | null = null;
+let vizLiveUntil = 0;
 let pcmVolume = settings.get().volume / 100;
 let wiredFx: boolean | null = null;
 let sleepTimer: number | undefined;
@@ -206,6 +210,12 @@ async function ensureGraph() {
       pcmGain = ctx.createGain();
       pcmGain.gain.value = pcmVolume;
       pcmNode.connect(pcmGain);
+      // Görselleştirici kolu: hoparlöre bağlanmaz (analyser kendiliğinden işlenir).
+      vizNode = new AudioWorkletNode(ctx, "dalga-pcm", { numberOfInputs: 0, outputChannelCount: [2] });
+      vizAnalyser = ctx.createAnalyser();
+      vizAnalyser.fftSize = 1024;
+      vizAnalyser.smoothingTimeConstant = 0.72;
+      vizNode.connect(vizAnalyser);
     } catch (e) {
       logLine(`pcm worklet failed: ${e}`);
     }
@@ -270,7 +280,31 @@ function scheduleSleep(paused: boolean) {
 // ---- Librespot sesi ----
 
 export function pcmLive(): boolean {
-  return performance.now() < pcmLiveUntil;
+  const now = performance.now();
+  return now < pcmLiveUntil || now < vizLiveUntil;
+}
+
+/** Soloist'in efektli sesinin bir kopyası (44,1 kHz stereo Float32): yalnız görselleştirici. */
+export function pushVizPcm(buf: ArrayBuffer) {
+  const wasLive = pcmLive();
+  vizLiveUntil = performance.now() + 3000;
+  if (!vizNode) {
+    if (!pcmStarting) {
+      pcmStarting = true;
+      ensureGraph().finally(() => (pcmStarting = false));
+    }
+    return;
+  }
+  if (!wasLive) scheduleSleep(false);
+  else if (ctx?.state === "suspended") ctx.resume().catch(() => {});
+  const pcm = new Float32Array(buf);
+  vizNode.port.postMessage({ pcm }, [pcm.buffer]);
+}
+
+export function stopVizPcm() {
+  vizLiveUntil = 0;
+  vizNode?.port.postMessage({ flush: true });
+  scheduleSleep(!kaset.get().playing);
 }
 
 let pcmStarting = false;
@@ -313,6 +347,7 @@ export function setPcmVolume(v: number) {
 }
 
 export function getAnalyser(): AnalyserNode | null {
+  if (vizAnalyser && performance.now() < vizLiveUntil && !kaset.get().playing) return vizAnalyser;
   return analyser;
 }
 
