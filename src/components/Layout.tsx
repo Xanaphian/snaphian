@@ -2,7 +2,7 @@ import { installUpdate, updates } from "../lib/updater";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./Icon";
 import { Cover, Marquee } from "./common";
-import { Spectrum, VuMeters } from "./Visualizer";
+import { Spectrum, VuMeters, posTickMs } from "./Visualizer";
 import { useStore } from "../lib/store";
 import { go, goBack, goForward, openMenu, ui, type Route } from "../lib/ui";
 import { library, loadLibrary } from "../lib/library";
@@ -565,11 +565,12 @@ function SeekBar({ durationMs }: { durationMs: number }) {
   const [pos, setPos] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
   const bar = useRef<HTMLDivElement>(null);
+  const perf = useStore(settings, (s) => s.perf);
   useEffect(() => {
-    // 4 kez/sn yeterli
-    const t = setInterval(() => setPos(positionNow()), 250);
+    // Performans moduna göre: Tasarruf 1/sn, Dengeli 4/sn, Akıcı 10/sn
+    const t = setInterval(() => setPos(positionNow()), posTickMs(perf));
     return () => clearInterval(t);
-  }, []);
+  }, [perf]);
   const shown = drag ?? pos;
   const pct = durationMs ? Math.min(100, (shown / durationMs) * 100) : 0;
   const at = (e: PointerEvent) => {

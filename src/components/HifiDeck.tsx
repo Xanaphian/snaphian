@@ -8,6 +8,7 @@ import { fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
 import { ui } from "../lib/ui";
+import { posTickMs } from "./Visualizer";
 
 const SEGS = 64;
 export const DECK_H = 196;
@@ -17,10 +18,11 @@ function SegSeek({ durationMs }: { durationMs: number }) {
   const [pos, setPos] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
   const bar = useRef<HTMLDivElement>(null);
+  const perf = useStore(settings, (s) => s.perf);
   useEffect(() => {
-    const t = setInterval(() => setPos(positionNow()), 250);
+    const t = setInterval(() => setPos(positionNow()), posTickMs(perf));
     return () => clearInterval(t);
-  }, []);
+  }, [perf]);
   const shown = drag ?? pos;
   const frac = durationMs ? Math.min(1, shown / durationMs) : 0;
   const lit = Math.round(frac * SEGS);

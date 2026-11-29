@@ -3503,6 +3503,13 @@ input[type="range"]::-webkit-slider-thumb {
 .eco .lyr-line {
   transition: none;
 }
+/* Tasarruf: buzlu cam bulanıklığı GPU'yu en çok yoran efekt, kapat */
+.eco *,
+.eco *::before,
+.eco *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 /* Ekran dışındaki uzun listeler çizilmesin */
 .tl-row,
 .card,
