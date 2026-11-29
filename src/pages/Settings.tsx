@@ -91,10 +91,10 @@ function Sound() {
         hint={
           ls
             ? "Spotify sesi Naphian'ın içindeki librespot motoruyla en yüksek kalitede (320 kbps) çözülür ve kasetlerle aynı ses yolundan geçer."
-            : "Spotify sesi Soloist ile, Spotify'ın bu cihaza verdiği kalitede ve hiçbir işlemden geçmeden çalınır."
+            : "Spotify sesi Soloist ile, Spotify'ın bu cihaza verdiği kalitede çalınır. Efekt kapalıyken ses hiçbir işlemden geçmez."
         }
       >
-        <SetRow title="Spotify akışı" hint={ls ? "Efekt kapalıyken ses olduğu gibi çalar; yalnız çıkış aygıtının örnekleme hızına çevrilir." : "Naphian'da ayrı bir kalite ayarı yok. Kaliteyi Spotify belirler, Naphian sesi değiştirmez."}>
+        <SetRow title="Spotify akışı" hint={ls ? "Efekt kapalıyken ses olduğu gibi çalar; yalnız çıkış aygıtının örnekleme hızına çevrilir." : "Naphian'da ayrı bir kalite ayarı yok. Kaliteyi Spotify belirler."}>
           <span class="pill-note">{ls ? "320 kbps" : "İşlemsiz"}</span>
         </SetRow>
       </SetCard>
@@ -103,7 +103,7 @@ function Sound() {
         hint={
           ls
             ? "Kasetlerde ve Spotify şarkılarında efektin tamamı çalışır, ses düzeyi kendiliğinden eşitlenir. Yalnız Naphian'ın sesi değişir; Discord ve diğer sesler temiz kalır."
-            : "Kasetlerde efektin tamamı çalışır. Soloist motorunda Spotify sesi Naphian'dan geçmez; Spotify'da da efekt için Ses motoru bölümünden Librespot'a geç."
+            : "Kasetlerde ve Spotify şarkılarında efektin tamamı çalışır. Efekt açıkken Naphian, Soloist'in sesini Windows'un uygulama sesi yakalama özelliğiyle alıp efektten geçirir (Windows 10 2004 ve sonrası; sanal kablo gerekmez). Discord ve diğer sesler temiz kalır."
         }
       >
         <SetRow title="Efekt" stack>
@@ -118,8 +118,8 @@ function Sound() {
 }
 
 const ENGINE_OPTS = [
-  ["librespot", "Librespot"],
   ["soloist", "Soloist"],
+  ["librespot", "Librespot (deneysel)"],
 ] as const;
 
 function Engine() {
@@ -163,8 +163,8 @@ function Engine() {
         title="Motor"
         hint={
           ls
-            ? "Librespot Naphian'ın içinde çalışan açık kaynak Spotify Connect motorudur. Anahtar ya da indirme istemez, ses Naphian'dan geçer: efektler ve gerçek görselleştirici Spotify'da da çalışır. Spotify'ın resmi aracı değildir."
-            : "Soloist, Spotify'ın resmi Spotify Connect motorudur. Ayrı indirilir, anahtar ister ve sesi doğrudan hoparlöre verir (efektler Spotify'da çalışmaz)."
+            ? "Librespot Naphian'ın içinde çalışan açık kaynak Spotify Connect motorudur. Anahtar ya da indirme istemez, ses Naphian'dan geçer: efektler ve gerçek görselleştirici Spotify'da da çalışır. Spotify'ın resmi aracı değildir. Spotify bazı hesaplarda librespot'a şarkı vermiyor; o zaman Naphian kendiliğinden Soloist'e geçer."
+            : "Soloist, Spotify'ın resmi Spotify Connect motorudur. Ayrı indirilir, anahtar ister ve sesi doğrudan hoparlöre verir. Efekt açıkken Naphian Soloist'in sesini yakalayıp efektten geçirir."
         }
       >
         <SetRow title="Ses motoru" hint="Değiştirince motor yeniden başlar. İki motorda da Spotify Premium gerekir.">

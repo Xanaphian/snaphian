@@ -71,6 +71,8 @@ enum Out {
 /// Arayüzün `get_state` ile istediği anlık durum.
 #[derive(Default)]
 struct State {
+    /// Art arda açılamayan şarkı sayısı (arada çalan olmadan).
+    failed_loads: u8,
     logged_in: bool,
     is_active: bool,
     device_name: String,
@@ -546,6 +548,7 @@ async fn on_player_event(ev: PlayerEvent, state: &Arc<Mutex<State>>, session: &S
         PlayerEvent::Playing { position_ms, .. } => {
             let pos = {
                 let mut st = state.lock().unwrap();
+                st.failed_loads = 0;
                 st.status = "playing";
                 st.is_active = true;
                 st.set_position(position_ms);
@@ -628,7 +631,18 @@ async fn on_player_event(ev: PlayerEvent, state: &Arc<Mutex<State>>, session: &S
             emit(json!({ "type": "device_changed", "is_active": false }));
         }
         PlayerEvent::Unavailable { track_id, .. } => {
+            let n = {
+                let mut st = state.lock().unwrap();
+                st.failed_loads = st.failed_loads.saturating_add(1);
+                st.failed_loads
+            };
             emit(json!({ "type": "error", "message": format!("çalınamıyor: {}", track_id.to_uri().unwrap_or_default()) }));
+            // Spotify bazı hesaplarda librespot'a şarkı anahtarı vermiyor ("audio key error"):
+            // o zaman hiçbir şarkı açılmaz. Art arda birkaçı açılmazsa arayüz Soloist'e geçer.
+            if n == 3 {
+                log::warn!(target: "naphian", "art arda 3 şarkı açılamadı, Spotify bu hesapta librespot'u engelliyor olabilir");
+                emit(json!({ "type": "error", "message": "librespot_blocked" }));
+            }
         }
         _ => {}
     }
