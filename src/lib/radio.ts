@@ -5,6 +5,8 @@
 //  - bu şarkılarda düet yaptıkları sanatçılar ("benzer sanatçı" yerine)
 //  - sanatçının türleri varsa, türü en çok örtüşen sanatçılar
 //  - dinleyicinin en çok dinlediklerinden yalnızca bu sanatçılara ait olanlar
+//  - aday azsa bir halka dış: yakın sanatçıların düet yaptığı sanatçılar
+// Bağlantısız şarkıyla doldurma yapılmaz (tür kayması olmasın).
 // Asıl yol Spotify'ın kendi otomatik oynatması (player.ts); bu liste yalnız o gelmezse kurulur.
 // Sonra sırayı dizer: aynı albümden iki şarkı art arda gelmez, aynı sanatçı art arda gelmez,
 // tohum sanatçı sıraya yayılır.
@@ -47,7 +49,10 @@ async function artistTracks(id: string, name: string, deep: boolean): Promise<Tr
   if (!deep && top.length >= 5) return top;
   const q = `artist:"${name.replace(/"/g, "")}"`;
   const pages = await Promise.all((deep ? [0, 10, 20] : [10]).map((off) => safe(sp.search(q, ["track"], off, 10), null as any)));
-  const more = pages.flatMap((p) => (p?.tracks?.items ?? []) as (Track | null)[]).filter((t): t is Track => !!t);
+  // Arama ada göre eşleştirir: "artist:Ece" başka Ece'leri de getirir. Yalnız bu sanatçının şarkıları kalsın.
+  const more = pages
+    .flatMap((p) => (p?.tracks?.items ?? []) as (Track | null)[])
+    .filter((t): t is Track => !!t && t.artists.some((a) => a.id === id));
   return [...top, ...more];
 }
 
@@ -126,9 +131,32 @@ async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
 
   const relIds = new Set(rel.map((a) => a.id));
   const friendIds = new Set(genreFriends.map((a) => a.id));
+
+  // Aday az kaldıysa (ör. klasik müzik: az düet, tür bilgisi yok) bir halka daha dış:
+  // yakın sanatçıların şarkılarında geçen sanatçılar. Yine yalnız bağlantılı sanatçılar.
+  let ring2: Track[] = [];
+  const near = new Set([...seedIds, ...relIds]);
+  const roughCount = spotifyPicks.length + mainTracks.length + coTracks.length + relTracks.length;
+  if (roughCount < RADIO_SIZE * 1.5) {
+    const c2 = new Map<string, { id: string; name: string; n: number }>();
+    for (const t of relTracks)
+      for (const a of t.artists) {
+        if (!a.id || near.has(a.id)) continue;
+        const c = c2.get(a.id) ?? { id: a.id, name: a.name, n: 0 };
+        c.n++;
+        c2.set(a.id, c);
+      }
+    const ring = [...c2.values()].sort((a, b) => b.n - a.n).slice(0, 8);
+    ring2 = await Promise.all(ring.map((a) => artistTracks(a.id, a.name, false).then((ts) => ts.slice(0, 4)))).then((x) => x.flat());
+    ring.forEach((a) => near.add(a.id));
+  }
+
+  // Kişisel listelerden (en çok dinlenenler, son çalınanlar) YALNIZ tohuma yakın sanatçıların
+  // şarkıları. Eskiden 60'a tamamlamak için dinleyicinin bütün listesi sona ekleniyordu;
+  // klasik bir şarkıdan sonra Türkçe pop gelmesinin sebebi buydu. Artık dolgu yok: liste kısa
+  // kalırsa sıra bitince Spotify'ın kendi otomatik oynatması aynı havada sürdürür.
   const personal = [...topShort, ...topMid, ...recent];
-  // Kişisel listelerden yalnızca tohuma yakın sanatçıların şarkıları; rastgele doldurma yok.
-  const personalNear = personal.filter((t) => t.artists.some((a) => seedIds.has(a.id) || relIds.has(a.id) || friendIds.has(a.id)));
+  const personalNear = personal.filter((t) => t.artists.some((a) => near.has(a.id) || friendIds.has(a.id)));
 
   const out: Cand[] = [];
   const add = (list: Track[], w: number) => {
@@ -139,8 +167,7 @@ async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
   add(coTracks, 0.9);
   add(relTracks, 0.8);
   add(personalNear, 0.75);
-  // Yalnızca 60'a tamamlamak için: kişisel listeler en sona (ağırlık düşük, önce yakınlar biter).
-  add(personal, 0.05);
+  add(ring2, 0.6);
   return out;
 }
 
@@ -206,10 +233,13 @@ export function arrange(seed: Track, cands: Cand[], size = RADIO_SIZE, caps = { 
   return out;
 }
 
-/** Tohum şarkıdan sonra gelecek önerilen şarkılar (tohum dahil değil). */
+/**
+ * Tohum şarkıdan sonra gelecek önerilen şarkılar (tohum dahil değil).
+ * Yalnız tohumla bağlantılı adaylardan kurulur; yeterli aday yoksa liste `size`'dan kısa olabilir.
+ */
 export async function buildRadio(seed: Track, size = RADIO_SIZE, spotifyPicks: Track[] = []): Promise<Track[]> {
   const cands = await collect(seed, spotifyPicks);
-  // Her zaman tam `size` şarkı: az aday çıkarsa sanatçı sınırlarını gevşetip yeniden diz.
+  // Az aday çıkarsa sanatçı sınırlarını gevşetip yeniden diz (havuz yine yalnız yakın sanatçılar).
   let out = arrange(seed, cands.slice(), size);
   if (out.length < size) out = arrange(seed, cands.slice(), size, { seed: 30, other: 10 });
   if (out.length < size) out = arrange(seed, cands.slice(), size, { seed: 60, other: 60 });

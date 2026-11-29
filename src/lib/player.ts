@@ -94,21 +94,64 @@ async function ready(): Promise<boolean> {
 }
 
 let deviceIdCache: { id: string; at: number } | null = null;
-async function deviceId(): Promise<string | null> {
-  if (deviceIdCache && Date.now() - deviceIdCache.at < 60000) return deviceIdCache.id;
+/**
+ * Spotify'ın cihaz listesinde bu motorun adını taşıyan cihazlar. Güncellemeden ya da yeniden
+ * başlatmadan sonra kapatılan eski motor bir süre aynı adla listede kalır; o zaman iki "Naphian"
+ * olur. Etkin olan öne, sonra listedeki sıra.
+ */
+async function deviceIds(): Promise<string[]> {
   const name = (soloist.get().deviceName || settings.get().deviceName || "Naphian").toLowerCase();
   try {
     const devices: any[] = await sp.devices();
-    const d = devices.find((x) => String(x.name).toLowerCase() === name) ?? devices.find((x) => String(x.name).toLowerCase().includes(name));
-    if (d?.id) {
-      deviceIdCache = { id: d.id, at: Date.now() };
-      return d.id;
-    }
-    logLine(`device '${name}' not in list: ${devices.map((x) => x.name).join(", ") || "(boş)"}`);
+    const exact = devices.filter((x) => x?.id && String(x.name).toLowerCase() === name);
+    const loose = devices.filter((x) => x?.id && !exact.includes(x) && String(x.name).toLowerCase().includes(name));
+    const list = [...exact, ...loose].sort((a, b) => Number(!!b.is_active) - Number(!!a.is_active));
+    if (!list.length) logLine(`device '${name}' not in list: ${devices.map((x) => x.name).join(", ") || "(boş)"}`);
+    return list.map((x) => String(x.id));
   } catch (e) {
     logLine(`devices failed: ${e}`);
+    return [];
   }
-  return null;
+}
+
+async function deviceId(): Promise<string | null> {
+  if (deviceIdCache && Date.now() - deviceIdCache.at < 60000) return deviceIdCache.id;
+  const [id] = await deviceIds();
+  if (id) deviceIdCache = { id, at: Date.now() };
+  return id ?? null;
+}
+
+const isNotFound = (e: unknown) => e instanceof SpotifyError && e.status === 404;
+
+/**
+ * Web API isteğini bu motorun cihazına gönderir. Önbellekteki kimlik eskimişse (motor yeniden
+ * başladı, Spotify cihazı "bulunamadı" diyor) listedeki öbür aynı adlı cihazları dener; hiçbiri
+ * olmazsa motor Spotify'a yeni bağlanıyor olabilir: kısa aralıklarla listeyi yeniden sorar.
+ */
+async function withDevice(run: (id: string) => Promise<unknown>): Promise<boolean> {
+  const tried = new Set<string>();
+  let last: unknown = null;
+  for (const wait of [0, 1500, 3000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    const cached = wait === 0 && deviceIdCache && Date.now() - deviceIdCache.at < 60000 ? [deviceIdCache.id] : [];
+    const ids = [...cached, ...(await deviceIds()).filter((x) => !cached.includes(x))];
+    for (const id of ids) {
+      if (tried.has(id) && wait === 0) continue;
+      tried.add(id);
+      try {
+        await run(id);
+        deviceIdCache = { id, at: Date.now() };
+        return true;
+      } catch (e) {
+        last = e;
+        deviceIdCache = null;
+        if (!isNotFound(e)) throw e;
+        logLine(`device ${id.slice(0, 8)} not found, trying next`);
+      }
+    }
+  }
+  if (last) throw last;
+  return false;
 }
 
 // ---- Otomatik bağlanma ----
@@ -129,12 +172,14 @@ async function tryActivate(): Promise<boolean> {
   engineLink.set({ seen: true, note: "Spotify cihaz listesinde görünüyor" });
   try {
     const pb = await sp.playback().catch(() => null);
-    const elsewhere = pb?.is_playing && pb?.device?.id && pb.device.id !== id;
+    const name = (soloist.get().deviceName || settings.get().deviceName || "Naphian").toLowerCase();
+    // Başka bir cihazda çalıyorsa ona dokunma (aynı adlı eski motor kaydı "başka cihaz" sayılmaz).
+    const elsewhere = pb?.is_playing && pb?.device?.id && pb.device.id !== id && String(pb.device.name ?? "").toLowerCase() !== name;
     if (elsewhere) {
       engineLink.set({ seen: true, note: `Şu an ${pb.device.name ?? "başka bir cihazda"} çalıyor; Naphian'da çal'a basınca buraya geçer` });
       return true;
     }
-    await sp.transfer(id, false);
+    if (!(await withDevice((d) => sp.transfer(d, false)))) return false;
     logLine("soloist: Web API ile etkinleştirildi");
     send("get_auth_state");
     return true;
@@ -306,8 +351,7 @@ export async function playSpotify(req: PlayRequest, internal = false) {
   }
   useSpotify();
   if (!(await ready())) return;
-  const id = await deviceId();
-  if (id) {
+  if (await deviceId()) {
     try {
       let body: any;
       if (req.contextUri) {
@@ -325,8 +369,7 @@ export async function playSpotify(req: PlayRequest, internal = false) {
         body = { uris, offset: { position: start } };
       }
       if (req.positionMs && body) body.position_ms = req.positionMs;
-      await sp.play(id, body);
-      return;
+      if (await withDevice((d) => sp.play(d, body))) return;
     } catch (e) {
       deviceIdCache = null;
       logLine(`web api play failed: ${e}`);
@@ -372,8 +415,7 @@ export function togglePlay() {
       if (!ok) return;
       if (soloist.get().loggedIn) return void send("play");
       // Motor henüz seçilmedi ama listede: çalmayı Web API ile buraya aktar.
-      const id = await deviceId();
-      if (id) await sp.transfer(id, true).catch((e) => logLine(`transfer play failed: ${e}`));
+      await withDevice((d) => sp.transfer(d, true)).catch((e) => logLine(`transfer play failed: ${e}`));
     });
     return;
   }

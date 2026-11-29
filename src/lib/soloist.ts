@@ -194,7 +194,7 @@ function scheduleAuthPoll() {
   if (authPoll !== undefined) return;
   if (!authPollStart) authPollStart = Date.now();
   const elapsed = Date.now() - authPollStart;
-  if (elapsed >= 30000 && soloist.get().restoring) {
+  if (elapsed >= restoreAfterMs() && soloist.get().restoring) {
     soloist.set({ restoring: false });
     tryRestoreSession();
   }
@@ -206,6 +206,16 @@ function scheduleAuthPoll() {
     send("get_state");
     scheduleAuthPoll();
   }, delay);
+}
+
+// Güncellemeden hemen sonraki açılışta oturum normalde 2-6 sn'de gelir; gelmezse 30 sn
+// beklemeden yedeği geri koy (kullanıcı o arada "çalmıyor" deyip uygulamayı kapatıyordu).
+function restoreAfterMs(): number {
+  try {
+    const at = Number(localStorage.getItem("naphian.updatedAt") || 0);
+    if (at && Date.now() - at < 10 * 60 * 1000) return 10000;
+  } catch {}
+  return 30000;
 }
 
 // Kayıtlı oturum bir şekilde kaybolduysa (ör. güncelleme sırasında motor sert kapatıldı)
@@ -238,8 +248,15 @@ function snapshotSession() {
 }
 
 /** Yalnızca oturum açıkken gelebilen bir olay geldi: motor giriş yapmış demektir. */
+function clearUpdateMark() {
+  try {
+    localStorage.removeItem("naphian.updatedAt");
+  } catch {}
+}
+
 function markLoggedIn() {
   if (soloist.get().loggedIn) return;
+  clearUpdateMark();
   stopAuthPoll();
   soloist.set({ loggedIn: true, restoring: false, phase: "ready", error: null });
   snapshotSession();
@@ -268,6 +285,7 @@ function handle(ev: any) {
         error: null,
       });
       if (loggedIn) {
+        clearUpdateMark();
         stopAuthPoll();
         authPollStart = 0;
         snapshotSession();
