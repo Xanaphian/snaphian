@@ -8,12 +8,15 @@ mod auth;
 mod discord;
 mod fetch;
 mod tray;
+#[cfg(windows)]
+mod wincap;
 mod kaset;
 mod legacy;
 mod librespot;
 mod media;
 mod settings;
 mod soloist;
+mod soloist_fx;
 mod store;
 
 use serde::Serialize;
@@ -27,6 +30,7 @@ pub struct App {
     auth: auth::Auth,
     soloist: soloist::Soloist,
     librespot: librespot::Librespot,
+    soloist_fx: soloist_fx::SoloistFx,
     kaset: kaset::Kaset,
     discord: discord::Discord,
     media: media::Media,
@@ -139,6 +143,7 @@ async fn soloist_start(app: AppHandle, s: S<'_>, device_name: String, volume: Op
 
 #[tauri::command]
 fn soloist_stop(s: S) {
+    s.soloist_fx.stop();
     s.soloist.stop();
 }
 
@@ -165,6 +170,24 @@ fn soloist_rollback(s: S) -> Result<(), String> {
 #[tauri::command]
 fn soloist_log_tail(s: S) -> String {
     s.soloist.log_tail()
+}
+
+// ---- Soloist sesinde efekt (uygulama sesi yakalama) ----
+
+#[tauri::command]
+async fn fx_capture_start(s: S<'_>) -> Result<u16, String> {
+    let pid = s.soloist.pid().ok_or("fx_capture: soloist çalışmıyor")?;
+    let port = s.soloist_fx.start(pid).await;
+    match &port {
+        Ok(p) => store::log_line(&s.dirs, &format!("fx: Soloist sesi yakalanıyor (pid {pid}, port {p})")),
+        Err(e) => store::log_line(&s.dirs, &format!("fx: yakalama açılamadı: {e}")),
+    }
+    port
+}
+
+#[tauri::command]
+fn fx_capture_stop(s: S) {
+    s.soloist_fx.stop();
 }
 
 // ---- Librespot (gömülü motor) ----
@@ -412,6 +435,7 @@ pub fn run() {
                 auth: auth::Auth::load(&dirs),
                 soloist: soloist::Soloist::new(&dirs),
                 librespot: librespot::Librespot::new(&dirs),
+                soloist_fx: soloist_fx::SoloistFx::new(&dirs),
                 kaset: kaset::Kaset::load(&dirs),
                 discord: discord::Discord::new(),
                 media: media::Media::new(handle.clone(), hwnd),
@@ -462,6 +486,8 @@ pub fn run() {
             soloist_restore_session,
             soloist_rollback,
             soloist_log_tail,
+            fx_capture_start,
+            fx_capture_stop,
             librespot_status,
             librespot_start,
             librespot_stop,
@@ -491,6 +517,8 @@ pub fn run() {
             if let Some(state) = handle.try_state::<App>() {
                 state.soloist.stop();
                 state.librespot.stop();
+                // Soloist'in kısılan sesi geri gelsin.
+                state.soloist_fx.shutdown();
                 state.discord.set(String::new(), None);
             }
         }

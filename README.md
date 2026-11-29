@@ -13,7 +13,7 @@ Ses yakalayıcı ya da YouTube aracı içermez.
 
 - **Spotify:** ana sayfa, arama (şarkı, sanatçı, albüm, liste, podcast), kitaplık, beğenilenler, çalma listeleri (oluştur, düzenle, şarkı ekle/çıkar, sürükleyerek sırala), albüm, sanatçı ve podcast sayfaları, sıra, karışık ve tekrar, ses, ileri sarma.
 - **Kasetler:** MP3, M4A, AAC, FLAC, WAV, OGG, OPUS ve WMA dosyalarını içe aktar (dosya, klasör ya da sürükle bırak). Etiketler ve kapaklar okunur. Kendi kasetlerini (listelerini) oluştur.
-- **Ses efektleri:** PLAK, KASET, RADYO, SALON, BAS+, LO-FI. Kasetlerde ve librespot motoruyla Spotify şarkılarında. Yalnız Naphian'ın sesi değişir; Discord ve diğer sesler temiz kalır (sanal kablo ya da Equalizer APO gerekmez).
+- **Ses efektleri:** PLAK, KASET, RADYO, SALON, BAS+, LO-FI. Kasetlerde ve Spotify şarkılarında (iki motorda da). Soloist'te efekt açıkken Naphian, Soloist'in sesini Windows'un uygulama sesi yakalama özelliğiyle (Windows 10 2004+) alır, Soloist'in hoparlöre giden sesini kısar ve sesi efektten geçirip kendisi çalar; efekt kapanınca Soloist kendi sesine döner. Yalnız Naphian'ın sesi değişir; Discord ve diğer sesler temiz kalır (sanal kablo ya da Equalizer APO gerekmez).
 - **Senkron şarkı sözleri** (LRCLIB), tıklayınca o satıra gider.
 - **Görselleştirici:** VU ibreleri ve spektrum. Kasetlerde ve librespot motoruyla Spotify'da gerçek sese göre çalışır. Soloist motorunda Spotify sesi Naphian'a ulaşmadığı için orada temsili hareket eder.
 - **8 tema:** Ceviz Hi-Fi, Gece Mavisi, Fosfor, Krom, Gün Batımı, Kâğıt, Dalga (hareketli), Derin Deniz (hareketli). CRT tarama çizgileri ve arayüz boyutu ayarı da var.

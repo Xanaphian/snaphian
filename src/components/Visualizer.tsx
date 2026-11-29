@@ -276,7 +276,7 @@ export function VuMeters({ big = false, class: cls = "" }: { big?: boolean; clas
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} class={`vu ${big ? "vu-big" : ""} ${cls}`} title={energy.real ? "Gerçek ses seviyesi" : "Soloist motorunda Spotify sesi ayrı süreçte çaldığı için temsili"} />;
+  return <canvas ref={ref} class={`vu ${big ? "vu-big" : ""} ${cls}`} title={energy.real ? "Gerçek ses seviyesi" : "Temsili: efekt kapalıyken Soloist sesi doğrudan hoparlöre gider"} />;
 }
 
 /** #rrggbb rengini koyulaştır (k<1). Başka biçimler olduğu gibi döner. */

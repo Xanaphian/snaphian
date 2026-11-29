@@ -221,7 +221,7 @@ export function WheelView() {
   const fxOn = useStore(settings, (s) => s.fxMode !== "off");
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus" }));
   const isK = now.source === "kaset";
-  const lsFx = useStore(settings, (s) => s.engine === "librespot");
+  const lsFx = true;
   // kaplama: açılır pencereler ve menüler de çalarla aynı renklerde olsun
   useEffect(() => applySkinToPage(skin.finish, skin.color), [skin.finish, skin.color]);
   // Ayarlar şeridi açıkken cihaz şeride değmeyecek kadar aşağı kayar; pencerede aşağıda yer
@@ -1212,7 +1212,7 @@ export function WheelView() {
     { l: "SÖZ", icon: "mic", title: "Sözler", lit: !searching && screen.kind === "lyrics", run: () => (screen.kind === "lyrics" ? back() : push({ kind: "lyrics" })) },
     { l: "SIRA", icon: "queue", title: "Sıra", lit: !searching && screen.kind === "queue", run: () => (screen.kind === "queue" ? back() : push({ kind: "queue" })) },
     { l: "UYKU", icon: "moon", title: "Uyku zamanlayıcısı", lit: sleepOn, run: () => ui.set({ dialog: { kind: "sleep" } }) },
-    { l: "EQ", icon: "fx", title: isK || lsFx ? `Efekt: ${fxLabel()}` : "Spotify'da efekt için Ayarlar > Ses motoru > Librespot", lit: fxOn && (isK || lsFx), dim: !isK && !lsFx, run: (e) => openFxMenu(e, isK) },
+    { l: "EQ", icon: "fx", title: `Efekt: ${fxLabel()}`, lit: fxOn && (isK || lsFx), dim: !isK && !lsFx, run: (e) => openFxMenu(e, isK) },
     { l: "MİNİ", icon: "mini", title: "Mini oynatıcı (Ctrl+Shift+M)", run: () => enterMini() },
   ];
 

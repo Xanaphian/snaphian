@@ -544,16 +544,9 @@ const FX: { id: FxMode; label: string }[] = [
 ];
 
 /** Kaset efekti (EQ) menüsü: deck ve Çark görünümü ortak kullanır. */
-export function openFxMenu(e: MouseEvent, isK: boolean) {
+export function openFxMenu(e: MouseEvent, _isK: boolean) {
   const { fxMode: fx, fxAmount: amount } = settings.get();
   openMenu(e, [
-    ...(isK || settings.get().engine === "librespot"
-      ? []
-      : [
-          { label: "SPOTIFY'DA DUYULMAZ (SOLOIST SESİ UYGULAMADAN GEÇMİYOR)", disabled: true },
-          { label: "LIBRESPOT MOTORUNA GEÇ…", run: () => go({ page: "settings", tab: "motor" }) },
-          { label: "", sep: true },
-        ]),
     ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
     { label: "", sep: true },
     ...[
@@ -693,7 +686,7 @@ export function PlayerBar() {
   const now = useNow();
   const route = useStore(ui, (s) => s.route);
   const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, phase: s.phase, active: s.isActive }));
-  const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel, lsFx: s.engine === "librespot" }));
+  const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel, lsFx: true }));
   const liked = useStore(player, (s) => (now.item ? s.liked[now.item.uri] : false));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
@@ -720,7 +713,7 @@ export function PlayerBar() {
           <button key="t3" class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
             <Icon name="moon" />
           </button>,
-          <button key="t4" class={`tbtn ${kSet.fx !== "off" && (isK || kSet.lsFx) ? "lit" : ""} ${isK || kSet.lsFx ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={isK || kSet.lsFx ? `Efekt: ${FX.find((f) => f.id === kSet.fx)?.label}` : "Spotify'da efekt için Ayarlar > Ses motoru > Librespot"}>
+          <button key="t4" class={`tbtn ${kSet.fx !== "off" && (isK || kSet.lsFx) ? "lit" : ""} ${isK || kSet.lsFx ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={`Efekt: ${FX.find((f) => f.id === kSet.fx)?.label}`}>
             <Icon name="fx" />
           </button>,
           <button key="t5"

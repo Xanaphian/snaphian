@@ -103,14 +103,18 @@ export const soloist = createStore<SoloistState>({
 });
 
 // Librespot sesi Naphian'dan geçer: ses düzeyi burada uygulanır (motor tam seviyede gönderir).
-let lastVol = -1;
-soloist.sub(() => {
-  const v = soloist.get().volume;
-  if (v !== lastVol) {
-    lastVol = v;
+// Soloist'te ses düzeyini Soloist kendisi uygular; yakalanan sesi olduğu gibi çalarız.
+let lastVol = "";
+const applyPcmVolume = () => {
+  const v = isLibrespot() ? soloist.get().volume : 100;
+  const key = `${engineName()}:${v}`;
+  if (key !== lastVol) {
+    lastVol = key;
     setPcmVolume(v);
   }
-});
+};
+soloist.sub(applyPcmVolume);
+settings.sub(applyPcmVolume);
 
 function pickCover(e?: Entity): string | undefined {
   const covers = e?.decorations?.visual_identity?.cover ?? [];
