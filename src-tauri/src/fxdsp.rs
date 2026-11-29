@@ -317,6 +317,12 @@ pub struct Fx {
     fade: f32,
     fade_to: f32,
     rng: u32,
+    /// Girişin tepe izleyicisi ve efekt gürültüsünün kapısı: şarkı duraklayınca
+    /// (giriş sessizken) hışırtı, çıtırtı ve parazit de susar.
+    sig_env: f32,
+    sig_rel: f32,
+    ngate: f32,
+    k_gate: f32,
 }
 
 impl Fx {
@@ -340,6 +346,10 @@ impl Fx {
             fade: 1.0,
             fade_to: 1.0,
             rng: 0x1234_5678,
+            sig_env: 0.0,
+            sig_rel: (-1.0 / (sr * 0.04)).exp(),
+            ngate: 0.0,
+            k_gate: 1.0 / (sr * 0.08),
         };
         fx.configure();
         fx
@@ -514,6 +524,13 @@ impl Fx {
             let (l, r) = (frame[0], frame[1]);
             let pin = l * l + r * r;
             let (mut yl, mut yr) = (l, r);
+            // Gürültü kapısı: giriş -60 dBFS'in altındaysa (duraklatıldı, şarkı yok)
+            // efektin kendi gürültüsü yumuşakça kapanır.
+            let lvl = l.abs().max(r.abs());
+            self.sig_env = if lvl > self.sig_env { lvl } else { self.sig_env * self.sig_rel };
+            let gate_to = ((self.sig_env - 2e-4) / 8e-4).clamp(0.0, 1.0);
+            self.ngate += (gate_to - self.ngate) * self.k_gate;
+            let ng = self.ngate;
             match self.mode {
                 Mode::Plak => {
                     // Alt frekanslar mono (plak kesiminde böyledir).
@@ -533,7 +550,7 @@ impl Fx {
                             y = b.run(y);
                         }
                         let hiss = ch.hiss(white);
-                        out[c] = y + hiss * (0.004 + 0.006 * s) + crack;
+                        out[c] = y + (hiss * (0.004 + 0.006 * s) + crack) * ng;
                     }
                     yl = out[0];
                     yr = out[1];
@@ -558,7 +575,7 @@ impl Fx {
                         y = ch.f[3].run(y);
                         y = ch.f[4].run(y);
                         let hiss = ch.hiss(white);
-                        out[c] = y + hiss * (0.006 + 0.01 * s);
+                        out[c] = y + hiss * (0.006 + 0.01 * s) * ng;
                     }
                     // Hafif kanal geçişi (kafa ayarı)
                     let x = 0.04 * s;
@@ -585,7 +602,7 @@ impl Fx {
                     y = (y * drive).tanh() / drive.tanh();
                     let ch = &mut self.ch[0];
                     let st = ch.hiss(white);
-                    y += st * (0.006 + 0.012 * s) * fade;
+                    y += st * (0.006 + 0.012 * s) * fade * ng;
                     yl = y;
                     yr = y;
                 }
@@ -647,7 +664,7 @@ impl Fx {
                             y = b.run(y);
                         }
                         let hiss = ch.hiss(white);
-                        out[c] = y + hiss * (0.004 + 0.005 * s) + crack;
+                        out[c] = y + (hiss * (0.004 + 0.005 * s) + crack) * ng;
                     }
                     let g = self.comp.gain(out[0].abs().max(out[1].abs()));
                     yl = out[0] * g;
@@ -731,6 +748,20 @@ mod tests {
             fx.process(&mut b);
             let r = rms(&b[44100..]);
             assert!(r < 0.02, "{m}: sessizlikte gürültü rms {r}");
+        }
+    }
+
+    #[test]
+    fn silent_when_paused() {
+        // Şarkı çalarken gürültü var, duraklayınca (sessiz giriş) tamamen susar.
+        for m in ["plak", "kaset", "radyo", "lofi"] {
+            let mut fx = Fx::new(44100.0);
+            fx.set_now(Mode::parse(m), 1.0);
+            let mut b = sine(44100, 440.0);
+            b.extend(vec![0f32; 44100 * 2 * 2]);
+            fx.process(&mut b);
+            let tail = &b[b.len() - 44100..];
+            assert!(tail.iter().all(|x| x.abs() < 1e-5), "{m}: duraklatınca ses var");
         }
     }
 
