@@ -56,7 +56,7 @@ impl SoloistFx {
 
     /// Soloist'in sesini yakalamaya başlar ve WebSocket portunu döndürür.
     #[cfg(windows)]
-    pub async fn start(&self, pid: u32) -> Result<u16, String> {
+    pub async fn start(&self, pid: u32, mode: &str, amount: f32) -> Result<u16, String> {
         use futures_util::{SinkExt, StreamExt};
         use std::io::{BufRead, Read};
         use std::os::windows::process::CommandExt;
@@ -68,7 +68,10 @@ impl SoloistFx {
             let r = self.running.lock().unwrap();
             if let Some(run) = r.as_ref() {
                 if run.pid == pid && !run.stop.load(Ordering::Relaxed) {
-                    return Ok(run.port);
+                    let port = run.port;
+                    drop(r);
+                    self.set_fx(mode, amount);
+                    return Ok(port);
                 }
             }
         }
@@ -86,6 +89,8 @@ impl SoloistFx {
             .arg("--fx-capture")
             .arg(pid.to_string())
             .arg(&self.saved_path)
+            .arg(mode)
+            .arg(amount.to_string())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -202,8 +207,19 @@ impl SoloistFx {
     }
 
     #[cfg(not(windows))]
-    pub async fn start(&self, _pid: u32) -> Result<u16, String> {
+    pub async fn start(&self, _pid: u32, _mode: &str, _amount: f32) -> Result<u16, String> {
         Err("fx_capture_unsupported".into())
+    }
+
+    /// Efekt değişti: yardımcı sürece bildir.
+    pub fn set_fx(&self, mode: &str, amount: f32) {
+        use std::io::Write;
+        if let Some(run) = self.running.lock().unwrap().as_mut() {
+            if let Some(stdin) = run.stdin.as_mut() {
+                let _ = writeln!(stdin, "fx {mode} {amount}");
+                let _ = stdin.flush();
+            }
+        }
     }
 
     pub fn stop(&self) {
@@ -275,56 +291,154 @@ fn spawn_restore(path: &Path, tries: u32) -> Option<std::process::Child> {
 
 // ---- Yardımcı süreç ----
 
-/// `--fx-capture <pid> <dosya>`: Soloist'in sesini stdout'a yazar (f32 LE, 44,1 kHz
-/// stereo). Hazır olunca stderr'e "ready" yazar; stdin kapanınca durur, Soloist'in
-/// eski ses düzeyini geri koyar ve çıkar.
+/// `--fx-capture <pid> <dosya> [mod] [miktar]`: Retrofy'nin yolu. Soloist'in sesini
+/// yakalar, efekti burada uygular ve sesi doğrudan varsayılan çıkış aygıtına çalar
+/// (arayüzden, WebView'den geçmez; ses önceliği MMCSS "Pro Audio"). Çalınan sesin bir
+/// kopyası görselleştirici için stdout'a yazılır (f32 LE, 44,1 kHz stereo).
+/// stdin satırları: "fx <mod> <miktar>". stdin kapanınca durur, Soloist'in eski ses
+/// düzeyini geri koyar ve çıkar. Hazır olunca stderr'e "ready" yazar.
 pub fn capture_cli(args: &[String]) -> i32 {
     #[cfg(windows)]
     {
-        use std::io::{Read, Write};
+        use crate::fxdsp::{Fx, Mode};
+        use std::collections::VecDeque;
+        use std::io::{BufRead, Write};
+        use std::sync::atomic::AtomicU32;
         let (Some(pid), Some(path)) = (args.first().and_then(|p| p.parse::<u32>().ok()), args.get(1).map(PathBuf::from)) else {
-            eprintln!("error: kullanım: --fx-capture <pid> <dosya>");
+            eprintln!("error: kullanım: --fx-capture <pid> <dosya> [mod] [miktar]");
             return 2;
         };
+        let mode0 = args.get(2).cloned().unwrap_or_else(|| "off".into());
+        let amount0: f32 = args.get(3).and_then(|a| a.parse().ok()).unwrap_or(0.5);
+        let fx_cmd: Arc<Mutex<Option<(String, f32)>>> = Arc::new(Mutex::new(None));
         let stop = Arc::new(AtomicBool::new(false));
         {
             let stop = stop.clone();
+            let fx_cmd = fx_cmd.clone();
             std::thread::spawn(move || {
-                let mut b = [0u8; 64];
-                let mut input = std::io::stdin();
-                while matches!(input.read(&mut b), Ok(n) if n > 0) {}
+                for line in std::io::stdin().lock().lines() {
+                    let Ok(line) = line else { break };
+                    let mut it = line.split_whitespace();
+                    if it.next() == Some("fx") {
+                        let m = it.next().unwrap_or("off").to_string();
+                        let a = it.next().and_then(|a| a.parse().ok()).unwrap_or(0.5);
+                        *fx_cmd.lock().unwrap() = Some((m, a));
+                    }
+                }
                 stop.store(true, Ordering::Relaxed);
             });
         }
-        let took_over = Arc::new(AtomicBool::new(false));
-        let mut out = std::io::stdout().lock();
-        let res = crate::wincap::capture(
-            pid,
-            stop.clone(),
-            || {
-                eprintln!("ready");
-                took_over.store(true, Ordering::Relaxed);
-                let stop = stop.clone();
-                let path = path.clone();
-                std::thread::spawn(move || keep_quiet(pid, &path, &stop));
-            },
-            |pcm| {
-                let mut bytes = Vec::with_capacity(pcm.len() * 4);
-                for s in pcm {
+
+        // Yakalama → kuyruk → (efekt) → hoparlör. İki saat aynı aygıtın saati olduğu için
+        // kayma çok azdır; kuyruk sınırlarıyla dengelenir.
+        const SR: usize = crate::wincap::SAMPLE_RATE as usize;
+        const START: usize = SR * 2 * 40 / 1000; // boşaldıktan sonra 40 ms biriktir
+        const MAX: usize = SR * 2 * 250 / 1000; // 250 ms'den fazla birikirse
+        const TRIM: usize = SR * 2 * 60 / 1000; // 60 ms'ye indir
+        let queue: Arc<Mutex<VecDeque<f32>>> = Arc::new(Mutex::new(VecDeque::with_capacity(MAX * 2)));
+        let (viz_tx, viz_rx) = std::sync::mpsc::sync_channel::<Vec<f32>>(64);
+        std::thread::spawn(move || {
+            let mut out = std::io::stdout().lock();
+            let mut bytes = Vec::new();
+            while let Ok(v) = viz_rx.recv() {
+                bytes.clear();
+                for s in &v {
                     bytes.extend_from_slice(&s.to_le_bytes());
                 }
                 if out.write_all(&bytes).and_then(|_| out.flush()).is_err() {
-                    stop.store(true, Ordering::Relaxed);
+                    break;
                 }
-            },
-        );
+            }
+        });
+        let render_thread = {
+            let stop = stop.clone();
+            let queue = queue.clone();
+            let fx_cmd = fx_cmd.clone();
+            std::thread::spawn(move || {
+                if !crate::wincap::audio_priority() {
+                    eprintln!("audio priority: not available");
+                }
+                let mut fx = Fx::new(SR as f32);
+                fx.set_now(Mode::parse(&mode0), amount0);
+                let mut filling = true;
+                let (mut underruns, mut trims) = (0u32, 0u32);
+                let mut last_report = std::time::Instant::now();
+                while !stop.load(Ordering::Relaxed) {
+                    let res = crate::wincap::render(&stop, |buf| {
+                        if let Some((m, a)) = fx_cmd.lock().unwrap().take() {
+                            fx.set(Mode::parse(&m), a);
+                        }
+                        {
+                            let mut q = queue.lock().unwrap();
+                            if q.len() > MAX {
+                                let drop = q.len() - TRIM;
+                                q.drain(..drop & !1);
+                                trims += 1;
+                            }
+                            if filling && q.len() >= START {
+                                filling = false;
+                            }
+                            if filling {
+                                buf.fill(0.0);
+                            } else {
+                                let n = buf.len().min(q.len());
+                                for (d, s) in buf.iter_mut().zip(q.drain(..n)) {
+                                    *d = s;
+                                }
+                                if n < buf.len() {
+                                    buf[n..].fill(0.0);
+                                    filling = true;
+                                    underruns += 1;
+                                }
+                            }
+                        }
+                        fx.process(buf);
+                        let _ = viz_tx.try_send(buf.to_vec());
+                        if last_report.elapsed() > std::time::Duration::from_secs(30) && (underruns > 0 || trims > 0) {
+                            eprintln!("queue: {underruns} underruns, {trims} trims in 30 s");
+                            underruns = 0;
+                            trims = 0;
+                            last_report = std::time::Instant::now();
+                        }
+                    });
+                    if let Err(e) = res {
+                        eprintln!("render: {e}; reopening");
+                        std::thread::sleep(std::time::Duration::from_millis(300));
+                    }
+                }
+            })
+        };
+
+        let took_over = Arc::new(AtomicBool::new(false));
+        let gain = Arc::new(AtomicU32::new(1f32.to_bits()));
+        let res = {
+            let queue = queue.clone();
+            crate::wincap::capture(
+                pid,
+                stop.clone(),
+                gain.clone(),
+                || {
+                    crate::wincap::audio_priority();
+                    eprintln!("ready");
+                    took_over.store(true, Ordering::Relaxed);
+                    let stop = stop.clone();
+                    let path = path.clone();
+                    let gain = gain.clone();
+                    std::thread::spawn(move || keep_quiet(pid, &path, &stop, &gain));
+                },
+                move |pcm| {
+                    queue.lock().unwrap().extend(pcm.iter().copied());
+                },
+            )
+        };
         stop.store(true, Ordering::Relaxed);
         if let Err(e) = &res {
             eprintln!("error: {e}");
         }
+        let _ = render_thread.join();
         if took_over.load(Ordering::Relaxed) {
             // Kısma döngüsü durana kadar bekle, sonra eski düzeyi geri koy.
-            std::thread::sleep(std::time::Duration::from_millis(700));
+            std::thread::sleep(std::time::Duration::from_millis(300));
             let ok = restore(&path);
             eprintln!("stopped, restored={ok}");
         }
@@ -342,28 +456,65 @@ pub fn capture_cli(args: &[String]) -> i32 {
     }
 }
 
-/// Yakalama sürerken Soloist'in hoparlöre giden sesini kısık tutar. Soloist'in ses
-/// oturumu çalmaya başlayınca oluşur ve Windows düzeyi değiştirebilir: düzenli bakılır.
+/// Yakalama sürerken Soloist'in hoparlöre giden sesini kısık tutar ve yakalanan sesin
+/// kazancını Soloist'in o anki düzeyine göre ayarlar:
+/// kazanç = istenen düzey / şu anki düzey. Soloist (ya da kullanıcı, Windows ses
+/// karıştırıcısından) düzeyi değiştirirse yeni düzey "istenen" olur, kaydedilir ve
+/// Soloist yeniden kısılır; ses yüksekliği korunur, kazanç hiçbir zaman düzeyi
+/// bilinmeyen bir sese uygulanmaz (oturum bulunamazsa kazanç 1 kalır).
 #[cfg(windows)]
-fn keep_quiet(pid: u32, path: &Path, stop: &AtomicBool) {
-    use crate::wincap::{session_level, set_session_level};
+fn keep_quiet(pid: u32, path: &Path, stop: &AtomicBool, gain: &std::sync::atomic::AtomicU32) {
+    use crate::wincap::{soloist_sessions, Com};
     let lv = crate::wincap::level();
+    let _com = Com::init();
+    let set_gain = |g: f32| gain.store(g.clamp(0.0, 1.0 / lv).to_bits(), Ordering::Relaxed);
+    let mut desired: Option<f32> = std::fs::read_to_string(path).ok().and_then(|s| s.trim().parse().ok()).filter(|l: &f32| *l > lv * 1.5);
+    let mut sessions = vec![];
+    let mut refreshed = std::time::Instant::now() - std::time::Duration::from_secs(10);
+    let mut said_missing = false;
     let mut said = false;
     while !stop.load(Ordering::Relaxed) {
-        if let Some(now) = session_level(pid) {
-            // Önce eski düzeyi kaydet, sonra kıs: arada çöksek bile geri konabilsin.
-            if now > lv * 1.5 && !path.exists() {
-                let _ = std::fs::write(path, format!("{now}"));
+        if refreshed.elapsed() > std::time::Duration::from_secs(2) {
+            sessions = soloist_sessions(pid);
+            refreshed = std::time::Instant::now();
+        }
+        let now = sessions.first().and_then(|v| unsafe { v.GetMasterVolume().ok() });
+        match now {
+            None => {
+                set_gain(1.0);
+                if !said_missing {
+                    said_missing = true;
+                    eprintln!("soloist session not found yet");
+                }
+                // Oturum çalmaya başlayınca oluşur: hemen yeniden ara.
+                refreshed = std::time::Instant::now() - std::time::Duration::from_secs(10);
+                std::thread::sleep(std::time::Duration::from_millis(250));
+                continue;
             }
-            if (now - lv).abs() > lv * 0.1 {
-                set_session_level(pid, lv);
+            Some(now) if (now - lv).abs() > lv * 0.1 => {
+                // Düzey bizim değil: istenen düzey bu. Önce kaydet, sonra kıs.
+                let want = desired.filter(|_| now <= lv * 1.5).unwrap_or(now).max(lv);
+                desired = Some(want);
+                let _ = std::fs::write(path, format!("{want}"));
+                set_gain(want / now);
+                for v in &sessions {
+                    unsafe {
+                        let _ = v.SetMasterVolume(lv, std::ptr::null());
+                    }
+                }
                 if !said {
                     said = true;
                     eprintln!("soloist level {now} -> {lv}");
+                } else {
+                    eprintln!("soloist level changed to {now}, lowered again");
                 }
+                // Yakalanmış ama henüz okunmamış ses eski düzeyde: kazancı biraz sonra değiştir.
+                std::thread::sleep(std::time::Duration::from_millis(40));
+                set_gain(want / lv);
             }
+            Some(now) => set_gain(desired.unwrap_or(1.0) / now),
         }
-        std::thread::sleep(std::time::Duration::from_millis(500));
+        std::thread::sleep(std::time::Duration::from_millis(50));
     }
 }
 

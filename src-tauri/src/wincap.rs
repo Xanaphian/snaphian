@@ -42,9 +42,9 @@ fn trace(step: &str) {
     eprintln!("trace: {step}");
 }
 
-struct Com;
+pub struct Com;
 impl Com {
-    fn init() -> Self {
+    pub fn init() -> Self {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         }
@@ -120,7 +120,7 @@ fn activate_process_loopback(pid: u32) -> std::result::Result<IAudioClient, Stri
 
 /// Yakalama: Soloist'in sesini (44,1 kHz stereo f32, iç içe) `on_pcm`'e verir.
 /// `stop` true olunca döner. Soloist'in ses düzeyini kısmak `Takeover`'ın işidir.
-pub fn capture(pid: u32, stop: Arc<AtomicBool>, on_ready: impl FnOnce(), mut on_pcm: impl FnMut(&[f32])) -> std::result::Result<(), String> {
+pub fn capture(pid: u32, stop: Arc<AtomicBool>, gain: Arc<std::sync::atomic::AtomicU32>, on_ready: impl FnOnce(), mut on_pcm: impl FnMut(&[f32])) -> std::result::Result<(), String> {
     let _com = Com::init();
     unsafe {
         trace("activate");
@@ -151,7 +151,6 @@ pub fn capture(pid: u32, stop: Arc<AtomicBool>, on_ready: impl FnOnce(), mut on_
         let cap: IAudioCaptureClient = client.GetService().map_err(|e| format!("GetService: {e}"))?;
         client.Start().map_err(|e| format!("Start: {e}"))?;
         on_ready();
-        let gain = 1.0 / level();
         let mut buf: Vec<f32> = Vec::with_capacity(8192);
         let result = loop {
             if stop.load(Ordering::Relaxed) {
@@ -171,6 +170,8 @@ pub fn capture(pid: u32, stop: Arc<AtomicBool>, on_ready: impl FnOnce(), mut on_
                     break;
                 }
                 buf.clear();
+                // Kazanç Soloist'in o anki ses düzeyine göre ayarlanır (kısılmamışsa 1).
+                let gain = f32::from_bits(gain.load(Ordering::Relaxed));
                 let count = frames as usize * 2;
                 if flags & (AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0 || data.is_null() {
                     buf.resize(count, 0.0);
@@ -188,6 +189,82 @@ pub fn capture(pid: u32, stop: Arc<AtomicBool>, on_ready: impl FnOnce(), mut on_
     }
 }
 
+/// Bu iş parçacığını Windows'un ses önceliğine al (MMCSS "Pro Audio"): yük altında
+/// ses kopmasın.
+pub fn audio_priority() -> bool {
+    use windows::core::w;
+    use windows::Win32::System::Threading::AvSetMmThreadCharacteristicsW;
+    let mut idx = 0u32;
+    unsafe { AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut idx).is_ok() }
+}
+
+/// Varsayılan çıkış aygıtına çalar (44,1 kHz stereo f32; Windows aygıtın biçimine
+/// çevirir). `pull` her seferinde istenen kadar iç içe örnekle tamponu doldurur.
+/// `stop` true olunca ya da aygıt değişince/kaybolunca döner (Err: yeniden açılmalı).
+pub fn render(stop: &AtomicBool, mut pull: impl FnMut(&mut [f32])) -> std::result::Result<(), String> {
+    let _com = Com::init();
+    unsafe {
+        let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(|e| format!("enumerator: {e}"))?;
+        let dev = en.GetDefaultAudioEndpoint(eRender, eConsole).map_err(|e| format!("çıkış aygıtı yok: {e}"))?;
+        let client: IAudioClient = dev.Activate(CLSCTX_ALL, None).map_err(|e| format!("Activate: {e}"))?;
+        let format = WAVEFORMATEX {
+            wFormatTag: WAVE_FORMAT_IEEE_FLOAT,
+            nChannels: 2,
+            nSamplesPerSec: SAMPLE_RATE,
+            nAvgBytesPerSec: SAMPLE_RATE * 8,
+            nBlockAlign: 8,
+            wBitsPerSample: 32,
+            cbSize: 0,
+        };
+        client
+            .Initialize(
+                AUDCLNT_SHAREMODE_SHARED,
+                AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+                40 * REFTIMES_PER_MS,
+                0,
+                &format,
+                None,
+            )
+            .map_err(|e| format!("render Initialize: {e}"))?;
+        let size = client.GetBufferSize().map_err(|e| format!("GetBufferSize: {e}"))?;
+        let event = CreateEventW(None, false, false, PCWSTR::null()).map_err(|e| format!("event: {e}"))?;
+        client.SetEventHandle(event).map_err(|e| format!("render SetEventHandle: {e}"))?;
+        let out: IAudioRenderClient = client.GetService().map_err(|e| format!("render GetService: {e}"))?;
+        // Başlamadan önce tamponu sessizlikle doldur.
+        if let Ok(p) = out.GetBuffer(size) {
+            std::ptr::write_bytes(p, 0, size as usize * 8);
+            let _ = out.ReleaseBuffer(size, 0);
+        }
+        client.Start().map_err(|e| format!("render Start: {e}"))?;
+        let result = loop {
+            if stop.load(Ordering::Relaxed) {
+                break Ok(());
+            }
+            let _ = WaitForSingleObject(event, 100);
+            let padding = match client.GetCurrentPadding() {
+                Ok(p) => p,
+                Err(e) => break Err(format!("çıkış aygıtı değişti: {e}")),
+            };
+            let n = size.saturating_sub(padding);
+            if n == 0 {
+                continue;
+            }
+            let p = match out.GetBuffer(n) {
+                Ok(p) => p,
+                Err(e) => break Err(format!("render GetBuffer: {e}")),
+            };
+            let buf = std::slice::from_raw_parts_mut(p as *mut f32, n as usize * 2);
+            pull(buf);
+            if let Err(e) = out.ReleaseBuffer(n, 0) {
+                break Err(format!("render ReleaseBuffer: {e}"));
+            }
+        };
+        let _ = client.Stop();
+        let _ = CloseHandle(event);
+        result
+    }
+}
+
 // ---- Soloist'in uygulama ses düzeyi ----
 
 /// Ses oturumu bu adı taşıyan süreçler hedeflenir (testte başka bir süreç seçilebilir).
@@ -197,9 +274,10 @@ fn target_name() -> String {
 
 /// Tüm etkin çıkış aygıtlarında Soloist'in ses oturumları: süreç kimliği `pid` olan
 /// (0 değilse) ya da oturum kimliğinde (exe yolu) Soloist'in adı geçen oturumlar.
-fn soloist_sessions(pid: u32) -> Vec<ISimpleAudioVolume> {
+pub fn soloist_sessions(pid: u32) -> Vec<ISimpleAudioVolume> {
     let mut out = vec![];
     let name = target_name();
+    let tree = if pid != 0 { process_tree(pid) } else { vec![] };
     unsafe {
         let Ok(en) = CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL) else { return out };
         let Ok(devices) = en.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else { return out };
@@ -212,7 +290,7 @@ fn soloist_sessions(pid: u32) -> Vec<ISimpleAudioVolume> {
             for j in 0..n {
                 let Ok(ctl) = list.GetSession(j) else { continue };
                 let Ok(ctl2) = ctl.cast::<IAudioSessionControl2>() else { continue };
-                let by_pid = pid != 0 && ctl2.GetProcessId().map(|p| p == pid).unwrap_or(false);
+                let by_pid = pid != 0 && ctl2.GetProcessId().map(|p| tree.contains(&p)).unwrap_or(false);
                 let by_name = !by_pid && {
                     let id = match ctl2.GetSessionIdentifier() {
                         Ok(p) if !p.is_null() => {
@@ -233,6 +311,38 @@ fn soloist_sessions(pid: u32) -> Vec<ISimpleAudioVolume> {
         }
     }
     out
+}
+
+/// `pid` ve onun açtığı tüm alt süreçler (Soloist sesi bir alt süreçten çalabilir).
+fn process_tree(pid: u32) -> Vec<u32> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
+    let mut pairs = vec![];
+    unsafe {
+        if let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) {
+            let mut e = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+            if Process32FirstW(snap, &mut e).is_ok() {
+                loop {
+                    pairs.push((e.th32ProcessID, e.th32ParentProcessID));
+                    if Process32NextW(snap, &mut e).is_err() {
+                        break;
+                    }
+                }
+            }
+            let _ = CloseHandle(snap);
+        }
+    }
+    let mut tree = vec![pid];
+    let mut i = 0;
+    while i < tree.len() {
+        let p = tree[i];
+        for &(child, parent) in &pairs {
+            if parent == p && child != p && !tree.contains(&child) {
+                tree.push(child);
+            }
+        }
+        i += 1;
+    }
+    tree
 }
 
 /// Soloist'in oturumlarını `level`'a çeker.

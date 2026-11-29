@@ -58,6 +58,8 @@ fn captures_a_process_and_restores_its_volume() {
         .arg("--fx-capture")
         .arg(player.id().to_string())
         .arg(&saved)
+        .arg(std::env::var("NAPHIAN_FX_MODE").unwrap_or_else(|_| "off".into()))
+        .arg("0.5")
         .env("NAPHIAN_FX_TARGET", "powershell")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -125,10 +127,23 @@ fn captures_a_process_and_restores_its_volume() {
         };
         let sig = rms(&mut left.iter().copied());
         let d2 = rms(&mut left.windows(3).map(|w| w[0] - 2.0 * w[1] + w[2]));
-        println!("quality: rms {sig:.4}, d2/rms {:.5}", d2 / sig.max(1e-9));
-        (peak, bytes, out)
+        // Kopukluk: 2 ms'den uzun tam sessizlik.
+        let mut gaps = 0;
+        let mut run = 0;
+        for x in &left {
+            if *x == 0.0 {
+                run += 1;
+                if run == 88 {
+                    gaps += 1;
+                }
+            } else {
+                run = 0;
+            }
+        }
+        println!("quality: rms {sig:.4}, d2/rms {:.5}, gaps {gaps}", d2 / sig.max(1e-9));
+        (peak, bytes, out, d2 / sig.max(1e-9), gaps)
     });
-    let (peak, bytes, out) = reader.join().unwrap();
+    let (peak, bytes, out, roughness, gaps) = reader.join().unwrap();
     println!("captured {bytes} bytes, peak {peak}");
     if bytes == 0 {
         std::thread::sleep(Duration::from_millis(500));
@@ -168,6 +183,11 @@ fn captures_a_process_and_restores_its_volume() {
     assert!(!saved.exists(), "kayıt dosyası silinmedi");
     assert!(bytes > 44_100 * 8, "yeterli ses gelmedi: {bytes} bayt");
     assert!(peak > 0.05, "yakalanan ses sessiz (tepe {peak})");
+    if std::env::var("NAPHIAN_FX_MODE").map(|m| m == "off").unwrap_or(true) {
+        // Efektsiz: çalınan ses temiz bir sinüs olmalı (cızırtı, kopukluk yok).
+        assert!(roughness < 0.01, "ses pürüzlü (d2/rms {roughness})");
+        assert_eq!(gaps, 0, "seste kopukluk var");
+    }
 }
 
 #[test]
