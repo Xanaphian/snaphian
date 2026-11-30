@@ -11,7 +11,7 @@ import { go, toast, ui } from "../lib/ui";
 import { loadLibrary } from "../lib/library";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
-import { DEV_CREATE_URL, DEFAULT_REDIRECT, authErrorText, clientIdFromClipboard, looksLikeClientId, ownApi, sharedApi, switchApi, type AuthStatus, type SoloistStatus } from "./Setup";
+import { DEV_CREATE_URL, DEFAULT_REDIRECT, authErrorText, clientIdFromClipboard, looksLikeClientId, ownApi, type AuthStatus, type SoloistStatus } from "./Setup";
 import { clearApiCache, resetRateLimit } from "../lib/spotify";
 
 const STEP_DEG = 22;
@@ -31,7 +31,6 @@ export function WheelSetup() {
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus" }));
   const zoom = useStore(settings, (s) => s.wheelScale ?? 1);
   const engine = useStore(settings, (s) => s.engine);
-  const sharedOk = useStore(settings, (s) => s.sharedByChoice);
   const deviceName = useStore(settings, (s) => s.deviceName);
   const so = useStore(soloist, (x) => ({ phase: x.phase, error: x.error, loggedIn: x.loggedIn }));
   const ls = engine === "librespot";
@@ -140,7 +139,7 @@ export function WheelSetup() {
     go({ page: "home" });
   };
 
-  const canNext = step === 0 || (step === 1 && (ownApi(auth) || (!!auth?.builtin && sharedOk))) || (step === 2 && !!auth?.logged_in) || (step === 3 && (ls || (!!sol?.installed && !!sol?.has_key))) || step === LAST;
+  const canNext = step === 0 || (step === 1 && ownApi(auth)) || (step === 2 && !!auth?.logged_in) || (step === 3 && (ls || (!!sol?.installed && !!sol?.has_key))) || step === LAST;
   const goStep = (n: number) => {
     if (n < 0 || n > LAST) return;
     setStep(n);
@@ -193,8 +192,6 @@ export function WheelSetup() {
         { key: "paste", label: "3. Client ID'yi yapıştır", icon: "check", value: ownApi(auth) ? "✓" : undefined, run: () => setApi(clientIdFromClipboard).catch(() => {}) },
         { key: "cid", label: "Client ID'yi elle yaz", icon: "settings", run: () => openField("cid", ownApi(auth) ? auth!.client_id! : "") },
       );
-    if ((auth?.api_slots ?? 0) > 0 && field !== "cid")
-      rows.push({ key: "shared", label: "Premium yok: ortak bağlantı", icon: "disc", value: auth?.builtin && sharedOk ? "✓" : undefined, run: () => (setSetting("sharedByChoice", true), !auth?.builtin && setApi(sharedApi)) });
     rows.push(nextRow());
   } else if (step === 2) {
     title = "Spotify girişi";
@@ -207,15 +204,6 @@ export function WheelSetup() {
     if (busy === "login") rows.push({ key: "wait", label: "Tarayıcıda onay bekleniyor…", icon: "external" }, { key: "cancel", label: "Vazgeç", run: () => invoke("auth_cancel") });
     else if (auth?.client_id)
       rows.push({ key: "login", label: auth?.logged_in ? "Tekrar giriş yap" : "Spotify ile giriş yap", icon: "power", value: auth?.logged_in ? "✓" : undefined, run: login });
-    // İki gömülü kayıt varsa: hesap hangi listedeyse girişte kendiliğinden o seçilir, elle de değişir.
-    if (auth?.builtin && (auth.api_slots ?? 1) > 1 && busy !== "login")
-      rows.push({
-        key: "api",
-        label: "Ortak bağlantı",
-        icon: "settings",
-        value: `${auth.api_slot}. API`,
-        run: () => switchApi(auth).then(setAuth, (e) => setErr(authErrorText(e))),
-      });
     rows.push(nextRow());
   } else if (step === 3) {
     title = "Ses motoru";
