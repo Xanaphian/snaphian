@@ -156,7 +156,7 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
       // Arayüz başlığı göremiyor (CORS): gerçek süreyi Rust tarafından bir kez sor
       if (!(Number.isFinite(sec) && sec > 0) && Date.now() - probedAt > 30_000) {
         probedAt = Date.now();
-        const real = await invoke<number | null>("spotify_retry_after", { token: tok }).catch(() => null);
+        const real = await invoke<number | null>("spotify_retry_after", { token: tok, url: method === "GET" ? url : null }).catch(() => null);
         if (typeof real === "number" && real > 0) sec = real;
       }
       // Başlık okunamazsa üst üste gelen her 429'da bekleme ikiye katlanır (5 sn → 60 sn)
