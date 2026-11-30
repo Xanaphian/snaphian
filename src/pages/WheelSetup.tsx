@@ -31,6 +31,7 @@ export function WheelSetup() {
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus" }));
   const zoom = useStore(settings, (s) => s.wheelScale ?? 1);
   const engine = useStore(settings, (s) => s.engine);
+  const sharedOk = useStore(settings, (s) => s.sharedByChoice);
   const deviceName = useStore(settings, (s) => s.deviceName);
   const so = useStore(soloist, (x) => ({ phase: x.phase, error: x.error, loggedIn: x.loggedIn }));
   const ls = engine === "librespot";
@@ -139,7 +140,7 @@ export function WheelSetup() {
     go({ page: "home" });
   };
 
-  const canNext = step === 0 || (step === 1 && !!auth?.client_id) || (step === 2 && !!auth?.logged_in) || (step === 3 && (ls || (!!sol?.installed && !!sol?.has_key))) || step === LAST;
+  const canNext = step === 0 || (step === 1 && (ownApi(auth) || (!!auth?.builtin && sharedOk))) || (step === 2 && !!auth?.logged_in) || (step === 3 && (ls || (!!sol?.installed && !!sol?.has_key))) || step === LAST;
   const goStep = (n: number) => {
     if (n < 0 || n > LAST) return;
     setStep(n);
@@ -193,7 +194,7 @@ export function WheelSetup() {
         { key: "cid", label: "Client ID'yi elle yaz", icon: "settings", run: () => openField("cid", ownApi(auth) ? auth!.client_id! : "") },
       );
     if ((auth?.api_slots ?? 0) > 0 && field !== "cid")
-      rows.push({ key: "shared", label: "Ortak bağlantıyı kullan", icon: "disc", value: auth?.builtin ? "✓" : undefined, run: () => !auth?.builtin && setApi(sharedApi) });
+      rows.push({ key: "shared", label: "Premium yok: ortak bağlantı", icon: "disc", value: auth?.builtin && sharedOk ? "✓" : undefined, run: () => (setSetting("sharedByChoice", true), !auth?.builtin && setApi(sharedApi)) });
     rows.push(nextRow());
   } else if (step === 2) {
     title = "Spotify girişi";

@@ -108,6 +108,7 @@ export function OwnApiStep({ status, onChange }: { status: AuthStatus | null; on
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const shared = (status?.api_slots ?? 0) > 0;
+  const sharedOk = useStore(settings, (x) => x.sharedByChoice);
   useEffect(() => {
     if (ownApi(status)) setCid(status!.client_id!);
   }, [status?.client_id]);
@@ -119,7 +120,7 @@ export function OwnApiStep({ status, onChange }: { status: AuthStatus | null; on
       const st = await f();
       if (st.client_id !== before) (resetRateLimit(), clearApiCache());
       onChange(st);
-      if (ownApi(st)) setCid(st.client_id ?? "");
+      if (ownApi(st)) (setCid(st.client_id ?? ""), setSetting("sharedByChoice", false));
       toast(ok, "ok");
     } catch (e) {
       setErr(authErrorText(e));
@@ -185,11 +186,15 @@ export function OwnApiStep({ status, onChange }: { status: AuthStatus | null; on
         <div class="row gap wrap">
           <span class="srow-hint">
             {status?.builtin
-              ? "Şu an ortak bağlantıdasın: Devam'a basarsan onunla sürersin. Premium'un yoksa bu yol kalır, ama ortak bağlantıda yoğun kullanım herkesi saatlerce bekletebilir."
-              : "Premium'un yoksa ya da şimdilik uğraşmak istemiyorsan ortak bağlantıya dönebilirsin. Ortak bağlantıda yoğun kullanım herkesi saatlerce bekletebilir."}
+              ? "Premium'un yoksa ortak bağlantıyla devam edebilirsin, ama ortak bağlantıda yoğun kullanım herkesi saatlerce bekletebilir."
+              : "Premium'un yoksa ortak bağlantıya dönebilirsin. Ortak bağlantıda yoğun kullanım herkesi saatlerce bekletebilir."}
           </span>
-          {status?.builtin ? null : (
-            <button class="btn sm" disabled={busy} onClick={async () => (await confirmSwitch()) && run(sharedApi, "ORTAK BAĞLANTIYA DÖNÜLDÜ")}>
+          {status?.builtin ? (
+            <button class="btn sm" disabled={busy || sharedOk} onClick={() => setSetting("sharedByChoice", true)}>
+              {sharedOk ? "✓ ORTAK BAĞLANTIYLA DEVAM" : "PREMIUM'UM YOK, ORTAK BAĞLANTIYLA DEVAM"}
+            </button>
+          ) : (
+            <button class="btn sm" disabled={busy} onClick={async () => (await confirmSwitch()) && (setSetting("sharedByChoice", true), run(sharedApi, "ORTAK BAĞLANTIYA DÖNÜLDÜ"))}>
               ORTAK BAĞLANTIYI KULLAN
             </button>
           )}
@@ -454,6 +459,7 @@ export function SetupPage() {
   const [sol, setSol] = useState<SoloistStatus | null>(null);
   const loggedIn = useStore(soloist, (s) => s.loggedIn);
   const ls = useStore(settings, (x) => x.engine === "librespot");
+  const sharedOk = useStore(settings, (x) => x.sharedByChoice);
   useEffect(() => {
     invoke<AuthStatus>("auth_status").then(setAuth).catch(() => {});
     invoke<SoloistStatus>("soloist_status").then(setSol).catch(() => {});
@@ -465,7 +471,7 @@ export function SetupPage() {
   };
   const steps = ["HOŞ GELDİN", "SPOTIFY API", "SPOTIFY GİRİŞİ", "SES MOTORU", "EŞLEŞTİRME"];
   const last = steps.length - 1;
-  const canNext = step === 0 || (step === 1 && !!auth?.client_id) || (step === 2 && auth?.logged_in) || (step === 3 && (ls || (sol?.installed && sol?.has_key))) || step === last;
+  const canNext = step === 0 || (step === 1 && (ownApi(auth) || (!!auth?.builtin && sharedOk))) || (step === 2 && auth?.logged_in) || (step === 3 && (ls || (sol?.installed && sol?.has_key))) || step === last;
   return (
     <div class="setup">
       <div class="setup-card panel">
@@ -486,7 +492,7 @@ export function SetupPage() {
             <p class="lead">Naphian, Spotify hesabınla çalışan retro hi-fi görünümlü bir müzik çalar. Bilgisayarındaki ses dosyalarını da "kaset" olarak çalabilir.</p>
             <ul class="check-list">
               <li>Spotify Premium hesabı (Spotify'ın geliştirici kuralı)</li>
-              <li>5 dakika: kendi Spotify API'ni (Client ID) açacağız, istek sınırın sana ait olsun{auth?.builtin ? " (istersen ortak bağlantıyla da geçebilirsin)" : ""}</li>
+              <li>5 dakika: kendi Spotify API'ni (Client ID) açacağız, istek sınırın sana ait olsun{auth?.builtin ? " (Premium yoksa ortak bağlantıyla da geçebilirsin)" : ""}</li>
               {ls || sol?.builtin_key ? null : <li>Bir Soloist anahtarı oluşturacağız</li>}
               <li>İlk seferde telefonundaki Spotify'dan cihaz olarak "Naphian"ı seçmen gerekecek</li>
             </ul>

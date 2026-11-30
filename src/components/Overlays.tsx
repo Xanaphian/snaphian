@@ -319,9 +319,10 @@ function OwnApiDialog() {
   const mine = ownApi(auth);
   const done = mine && !!auth?.logged_in;
   const redirect = auth?.redirect_uri ?? DEFAULT_REDIRECT;
-  const close = (decided: boolean) => {
+  const close = (decided: boolean | null) => {
     if (busy === "login") invoke("auth_cancel").catch(() => {});
     if (decided) setSetting("ownApiAsked", true);
+    if (busy !== "login" && decided === null) setSetting("sharedByChoice", true);
     ui.set({ dialog: null });
   };
   const apply = async (f: () => Promise<AuthStatus>) => {
@@ -344,6 +345,7 @@ function OwnApiDialog() {
       const st = await invoke<AuthStatus>("auth_login");
       setAuth(st);
       setSetting("ownApiAsked", true);
+      setSetting("sharedByChoice", false);
       clearApiCache();
       loadLibrary(true);
       toast("KENDİ API'NLE BAĞLANDIN", "ok");
@@ -428,7 +430,7 @@ function OwnApiDialog() {
     },
   ];
   return (
-    <Modal title="KENDİ SPOTIFY API'N" onClose={() => close(done)}>
+    <Modal title={done ? "KENDİ SPOTIFY API'N" : "KENDİ SPOTIFY API'Nİ BAĞLA"} onClose={() => close(done)}>
       <div class="oa">
         {done ? (
           <div class="oa-done">
@@ -440,7 +442,7 @@ function OwnApiDialog() {
         ) : (
           <>
             <p class="oa-lead">
-              Spotify, istek sınırını <b>geliştirici hesabı başına</b> sayıyor. Şu an Naphian'ı kullanan herkes aynı sınırı paylaşıyor: biri doldurunca herkes saatlerce bekliyor. Kendi API'nle sınır yalnız sana ait olur.
+              Naphian artık <b>herkesin kendi Spotify API'siyle</b> çalışıyor. Spotify istek sınırını <b>geliştirici hesabı başına</b> sayıyor: ortak bağlantıda biri sınırı doldurunca herkes saatlerce bekliyor ("ÇOK FAZLA İSTEK" hatası). Kendi API'nle sınır yalnız sana ait olur. Bağlayana kadar bu ekran her açılışta çıkar.
             </p>
             <div class="oa-compare" aria-hidden="true">
               <div class="oa-card warn">
@@ -487,11 +489,12 @@ function OwnApiDialog() {
             </button>
           ) : (
             <>
-              <button class="btn" onClick={() => close(false)} title="Bir dahaki açılışta yeniden sorar">
-                SONRA HATIRLAT
+              <button class="btn sm" onClick={() => close(null)} title="Kendi API için Spotify Premium gerekir. Ayarlar > Spotify API'den sonra da bağlayabilirsin">
+                PREMIUM'UM YOK, ORTAK BAĞLANTIDA KAL
               </button>
-              <button class="btn" onClick={() => close(true)} title="Ayarlar > Hesap > Spotify API'den sonra da bağlayabilirsin">
-                ORTAK BAĞLANTIDA KAL
+              <span class="grow" />
+              <button class="btn" onClick={() => close(false)} title="Bir dahaki açılışta yeniden çıkar">
+                ŞİMDİ DEĞİL
               </button>
             </>
           )}

@@ -34,6 +34,8 @@ export interface Settings {
   autostartAsked: boolean;
   /** "Kendi Spotify API'n" penceresi gösterildi ve kullanıcı karar verdi (bağladı ya da ortakta kaldı). */
   ownApiAsked: boolean;
+  /** Premium yok: ortak bağlantıyla kalmayı bilerek seçti (kendi API penceresi artık çıkmaz). */
+  sharedByChoice: boolean;
   /** sol alttaki büyük kapak + saat paneli */
   sideCover: boolean;
   sideCoverSize: number;
@@ -99,6 +101,7 @@ export const defaults: Settings = {
   closeToTrayReset: false,
   autostartAsked: false,
   ownApiAsked: false,
+  sharedByChoice: false,
   sideCover: true,
   sideCoverSize: 170,
   sideWidth: 0,
