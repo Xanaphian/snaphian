@@ -102,6 +102,12 @@ async fn auth_login(app: AppHandle, s: S<'_>) -> Result<auth::AuthStatus, String
 }
 
 #[tauri::command]
+fn auth_use_api(s: S, slot: u8) -> Result<auth::AuthStatus, String> {
+    s.auth.use_api(slot)?;
+    Ok(s.auth.status())
+}
+
+#[tauri::command]
 fn auth_cancel(s: S) {
     s.auth.cancel_login();
 }
@@ -715,6 +721,7 @@ pub fn run() {
             auth_status,
             auth_set_client_id,
             auth_login,
+            auth_use_api,
             auth_cancel,
             auth_logout,
             auth_token,

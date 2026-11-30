@@ -11,7 +11,7 @@ import { go, toast, ui } from "../lib/ui";
 import { loadLibrary } from "../lib/library";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
-import { authErrorText, type AuthStatus, type SoloistStatus } from "./Setup";
+import { authErrorText, switchApi, type AuthStatus, type SoloistStatus } from "./Setup";
 
 const STEP_DEG = 22;
 
@@ -171,6 +171,15 @@ export function WheelSetup() {
     else if (field === "cid") rows.push({ key: "save", label: "Kaydet ve giriş yap", icon: "check", dim: text.trim().length < 10, run: () => text.trim().length >= 10 && login() });
     else if (auth?.builtin || auth?.client_id)
       rows.push({ key: "login", label: auth?.logged_in ? "Tekrar giriş yap" : "Spotify ile giriş yap", icon: "power", value: auth?.logged_in ? "✓" : undefined, run: login });
+    // İki gömülü kayıt varsa: hesap hangi listedeyse girişte kendiliğinden o seçilir, elle de değişir.
+    if (auth?.builtin && (auth.api_slots ?? 1) > 1 && busy !== "login")
+      rows.push({
+        key: "api",
+        label: "Spotify bağlantısı",
+        icon: "settings",
+        value: `${auth.api_slot}. API`,
+        run: () => switchApi(auth).then(setAuth, (e) => setErr(authErrorText(e))),
+      });
     if (!auth?.builtin && busy !== "login" && field !== "cid") {
       rows.push(
         { key: "cid", label: "Client ID gir", icon: "settings", value: auth?.client_id ? "girildi" : undefined, run: () => openField("cid", auth?.client_id ?? "") },

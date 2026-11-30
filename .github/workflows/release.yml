@@ -63,6 +63,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
           # Client ID gizli değildir (PKCE); ilk açılışta kimse bir şey yapıştırmasın diye gömülür.
           DALGA_CLIENT_ID: ${{ secrets.DALGA_CLIENT_ID }}
+          # İsteğe bağlı: 2. API'nin Client ID'si. Boşsa koddaki varsayılan kullanılır.
+          DALGA_CLIENT_ID_2: ${{ secrets.DALGA_CLIENT_ID_2 }}
           # DİKKAT: Depo herkese açıksa bunu EKLEME. Exe'nin içine girer ve sürümü
           # indiren herkes anahtarı çıkarabilir. Daha önce anahtarlı kurulumu kuranlarda
           # anahtar zaten kalıcı olarak kayıtlıdır, güncellemeler onsuz da çalışır.
