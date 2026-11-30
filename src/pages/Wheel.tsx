@@ -771,7 +771,7 @@ export function WheelView() {
         const [top, fol] = await Promise.all([sp.topArtists("short_term").then((p) => p.items).catch(() => []), sp.followedArtists().catch(() => [])]);
         const ids: string[] = [];
         for (const a of [...top, ...fol]) if (a?.id && !ids.includes(a.id)) ids.push(a.id);
-        const pick = ids.slice(0, 32);
+        const pick = ids.slice(0, 16);
         const since = Date.now() - 120 * 86400_000;
         const found = new Map<string, { a: AlbumRef; at: number }>();
         // aynı anda 4 istek: Spotify'ı boğmadan

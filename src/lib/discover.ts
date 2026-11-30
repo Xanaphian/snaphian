@@ -77,7 +77,7 @@ function interleave(lists: Track[][], skip: Set<string>, max: number): Track[] {
 const tracksOf = (p: Promise<{ items: (Track | null)[] }>) => p.then((x) => x.items.filter(Boolean) as Track[]).catch(() => [] as Track[]);
 
 /**
- * Haftalık keşif: bu hafta çok dinlediğin şarkılardan 4 tohumla kurulan, bilmediğin şarkılar
+ * Haftalık keşif: bu hafta çok dinlediğin şarkılardan 3 tohumla kurulan, bilmediğin şarkılar
  * (çok dinlediklerin ve son çalınanlar çıkarılır). Her pazartesi yenilenir.
  */
 export async function weeklyDiscover(fresh = false): Promise<Track[]> {
@@ -93,7 +93,7 @@ export async function weeklyDiscover(fresh = false): Promise<Track[]> {
     sp.recentlyPlayed().then((x: { track: Track }[]) => x.map((i) => i.track)).catch(() => [] as Track[]),
   ]);
   const known = new Set([...short, ...mid, ...recent].map((t) => t.uri));
-  const seeds = pickSeeds(short.length >= 4 ? short : [...short, ...mid], 4, r);
+  const seeds = pickSeeds(short.length >= 3 ? short : [...short, ...mid], 3, r);
   if (!seeds.length) throw new Error("Önce biraz dinlemen lazım: keşif çok dinlediklerinden kurulur.");
   const lists: Track[][] = [];
   for (const s of seeds) {
@@ -120,11 +120,11 @@ export async function dailyMix(fresh = false): Promise<Track[]> {
   const r = rng(day() * 104729 + (fresh ? Date.now() : 0));
   const [mid, long] = await Promise.all([tracksOf(sp.topTracks("medium_term")), tracksOf(sp.topTracks("long_term"))]);
   const pool = [...mid, ...long];
-  const seeds = pickSeeds(pool, 2, r);
+  const seeds = pickSeeds(pool, 1, r);
   if (!seeds.length) throw new Error("Önce biraz dinlemen lazım: karışım çok dinlediklerinden kurulur.");
   const fav = shuffle(pool, r).slice(0, 20);
   const near: Track[] = [];
-  for (const s of seeds) near.push(...(await buildRadio(s, 15).catch(() => [] as Track[])));
+  for (const s of seeds) near.push(...(await buildRadio(s, 25).catch(() => [] as Track[])));
   const out = interleave([fav, shuffle(near, r)], new Set(), 40);
   save("naphian.dailymix.", key, out);
   return out;
