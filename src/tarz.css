@@ -2201,3 +2201,31 @@
   --tz-ph-clip: none;
   --tz-ph-rot: 0deg;
 }
+
+/* =================================================================
+   SES DÜĞMESİ (gflow): her tarzın kendi düğmesi, işaretiyle birlikte döner
+   ================================================================= */
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="w95"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .vk-body { inset: 9px; background: none; box-shadow: none; border-radius: 50%; }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="w95"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .vk-body::before { display: none; }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="w95"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .vk-mark { background: var(--tz-vol) center / contain no-repeat; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); transition: transform 0.12s ease-out; }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="w95"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .vk-mark::after { display: none; }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="w95"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .rk-knob { background: none; box-shadow: none; }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="w95"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .rk-knob::before { content: ""; position: absolute; inset: -4px; background: var(--tz-vol) center / contain no-repeat; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); transform: rotate(var(--a, -50deg)); transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="w95"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .rk-knob::after { display: none; }
+:root[data-theme="cam"] { --tz-vol: url("./assets/tarz/kit/cam-vol.webp"); }
+:root[data-theme="pas"] { --tz-vol: url("./assets/tarz/kit/pas-vol.webp"); }
+:root[data-theme="anime"] { --tz-vol: url("./assets/tarz/kit/anime-vol.webp"); }
+:root[data-theme="gotik"] { --tz-vol: url("./assets/tarz/kit/gotik-vol.webp"); }
+:root[data-theme="pop"] { --tz-vol: url("./assets/tarz/kit/pop-vol.webp"); }
+:root[data-theme="kozmik"] { --tz-vol: url("./assets/tarz/kit/kozmik-vol.webp"); }
+:root[data-theme="asit"] { --tz-vol: url("./assets/tarz/kit/asit-vol.webp"); }
+:root[data-theme="deco"] { --tz-vol: url("./assets/tarz/kit/deco-vol.webp"); }
+:root[data-theme="grafiti"] { --tz-vol: url("./assets/tarz/kit/grafiti-vol.webp"); }
+:root[data-theme="ukiyo"] { --tz-vol: url("./assets/tarz/kit/ukiyo-vol.webp"); }
+:root[data-theme="kot"] { --tz-vol: url("./assets/tarz/kit/kot-vol.webp"); }
+:root[data-theme="w95"] { --tz-vol: url("./assets/tarz/kit/w95-vol.webp"); }
+:root[data-theme="manga"] { --tz-vol: url("./assets/tarz/kit/manga-vol.webp"); }
+:root[data-theme="gazete"] { --tz-vol: url("./assets/tarz/kit/gazete-vol.webp"); }
+:root[data-theme="orgu"] { --tz-vol: url("./assets/tarz/kit/orgu-vol.webp"); }
+:root[data-theme="vhs"] { --tz-vol: url("./assets/tarz/kit/vhs-vol.webp"); }
+:root[data-theme="tahta"] { --tz-vol: url("./assets/tarz/kit/tahta-vol.webp"); }
