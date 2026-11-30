@@ -58,6 +58,8 @@ export interface Settings {
   wheelFinish: "plain" | "alu" | "gloss" | "mat";
   /** Kaplama rengi (WHEEL_COLORS id) */
   wheelColor: string;
+  /** Çarkın tarzı (themes.ts'de pickable bir tarz id'si); boşsa kaplama geçerli */
+  wheelTarz: string;
   /** Çarktan açılan mini oynatıcının tasarımı (1..10) */
   wheelMiniStyle: number;
   /** çark cihazının boyu (köşelerden tutup büyütme/küçültme), 1 = varsayılan */
@@ -125,6 +127,7 @@ export const defaults: Settings = {
   wheelMode: true,
   wheelFinish: "alu",
   wheelColor: "gumus",
+  wheelTarz: "",
   wheelMiniStyle: 1,
   wheelScale: 1,
   wheelPins: [],

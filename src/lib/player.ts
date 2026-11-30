@@ -218,7 +218,7 @@ function startAutoActivate() {
       activating = false;
       return;
     }
-    setTimeout(loop, elapsed < 30000 ? 2500 : 8000);
+    setTimeout(loop, elapsed < 30000 ? 4000 : 15000);
   };
   setTimeout(loop, 1500);
 }

@@ -1,6 +1,6 @@
 // Çark cihaz kaplamaları: fırçalanmış metal ve parlak cila, her biri birçok renkte.
 // Renkten gövde, çark, orta tuş ve yazı tonları türetilir (CSS değişkeni olarak).
-import { deriveRack, luma, mix } from "./rackPalette";
+import { deriveRack, luma, mix, tarzVars } from "./rackPalette";
 
 export type WheelFinish = "plain" | "alu" | "gloss" | "mat";
 
@@ -105,7 +105,13 @@ export function swatchBg(finish: WheelFinish, hex: string): string {
 
 /** Kaplama açıkken çarkın bütün renkleri (ekran, yan pencereler, vurgu) kaplamadan gelir;
  *  temada seçilen raf paleti çarkı etkilemez. "Sade" seçiliyse boş döner, palet geçerli olur. */
-export function skinRackVars(finish: WheelFinish, colorId: string): Record<string, string> {
+export function skinRackVars(finish: WheelFinish, colorId: string, tarz = ""): Record<string, string> {
+  const tv = tarz ? tarzVars(tarz) : null;
+  if (tv) {
+    const t: Record<string, string> = {};
+    for (const [k, val] of Object.entries(tv)) t["--" + k] = val;
+    return t;
+  }
   if (finish === "plain") return {};
   const c = wheelColorOf(colorId);
   const v = deriveRack({ face: c.hex, vfd: c.vfd, acc: c.acc, key: mix(c.hex, W, 0.55) });
@@ -129,9 +135,11 @@ const DERIVED = `--text: var(--ink); --text-hi: var(--ink-hi); --text-2: var(--i
 
 /** Çark açıkken kaplamayı bütün sayfaya (açılır pencereler, menüler, ayarlar) yayar.
  *  Paletin <html> üstüne satır içi yazdığı değerleri ezmek için !important kullanır. */
-export function applySkinToPage(finish: WheelFinish, colorId: string): () => void {
+export function applySkinToPage(finish: WheelFinish, colorId: string, tarz = ""): () => void {
   const root = document.documentElement;
-  const vars = skinRackVars(finish, colorId);
+  if (tarz) root.dataset.wtarz = tarz;
+  else delete root.dataset.wtarz;
+  const vars = skinRackVars(finish, colorId, tarz);
   let el = document.getElementById("wheel-skin") as HTMLStyleElement | null;
   if (!Object.keys(vars).length) {
     el?.remove();
@@ -151,5 +159,6 @@ export function applySkinToPage(finish: WheelFinish, colorId: string): () => voi
   return () => {
     document.getElementById("wheel-skin")?.remove();
     root.classList.remove("wsk");
+    delete root.dataset.wtarz;
   };
 }

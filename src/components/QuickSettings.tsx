@@ -1,3 +1,4 @@
+import { THEMES } from "../lib/themes";
 import { useEffect, useRef } from "preact/hooks";
 import { Icon } from "./Icon";
 import { useStore } from "../lib/store";
@@ -28,7 +29,7 @@ import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint } from "./S
 export function QuickSettings() {
   const open = useStore(ui, (s) => s.quick);
   const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, perf: s.perf, discord: s.discordEnabled, notify: s.notifySong, wheel: s.wheelMode, rackPal: s.rackPalette }));
-  const sk = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus" }));
+  const sk = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "" }));
   const phase = useStore(soloist, (s) => s.phase);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -56,6 +57,17 @@ export function QuickSettings() {
     // Çark: cihazın üstünde ince, yatay şerit; yalnızca çarka dair ayarlar
     return (
       <div class="qset wset" ref={ref} role="dialog" aria-label="Çark ayarları">
+        <div class="wset-sec">
+          <div class="qs-label">Tarz</div>
+          <select class="wset-tarz" value={sk.tarz} onChange={(e) => setSetting("wheelTarz", (e.target as HTMLSelectElement).value)} aria-label="Çark tarzı">
+            <option value="">Kaplama (tarz yok)</option>
+            {THEMES.filter((t) => t.pickable).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </div>
         <div class="wset-sec">
           <div class="qs-label">Kaplama</div>
           <div class="wset-row">

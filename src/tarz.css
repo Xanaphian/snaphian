@@ -36,12 +36,14 @@
 :root.tarz .rk-lcd {
   position: relative;
   overflow: hidden;
-  min-height: 108px;
+  min-height: 150px;
   background:
-    linear-gradient(90deg, var(--vfd-bg) 0%, color-mix(in srgb, var(--vfd-bg) 82%, transparent) 42%, color-mix(in srgb, var(--vfd-bg) 15%, transparent) 78%, transparent),
-    var(--tz-hero) center 42% / cover no-repeat,
+    linear-gradient(90deg, var(--vfd-bg) 0%, color-mix(in srgb, var(--vfd-bg) 78%, transparent) 30%, color-mix(in srgb, var(--vfd-bg) 10%, transparent) 60%, transparent 72%),
+    var(--tz-hero) center 45% / cover no-repeat,
     var(--vfd-bg);
 }
+:root.tarz .rk-top { align-items: stretch; }
+:root.tarz .rk-rot { align-self: center; }
 :root.tarz .rk-lcd > * { position: relative; z-index: 1; }
 :root.tarz .rk-greet { font-family: var(--f-head, var(--f-vfd)); }
 :root.tarz .hd-brand,
@@ -59,7 +61,8 @@
 /* =================================================================
    1 · BUZLU CAM
    ================================================================= */
-:root[data-theme="cam"] {
+:root[data-theme="cam"],
+:root.wheel-mode[data-wtarz="cam"] {
   --tz-bg: url("./assets/tarz/cam-bg.webp");
   --tz-hero: url("./assets/tarz/cam-hero.webp");
   --alu: linear-gradient(160deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.08));
@@ -103,7 +106,8 @@
 /* =================================================================
    2 · PASLI GRUNGE
    ================================================================= */
-:root[data-theme="pas"] {
+:root[data-theme="pas"],
+:root.wheel-mode[data-wtarz="pas"] {
   --tz-bg: url("./assets/tarz/pas-bg.webp");
   --tz-hero: url("./assets/tarz/pas-hero.webp");
   --alu: linear-gradient(rgba(40, 28, 20, 0.58), rgba(24, 18, 14, 0.74)), url("./assets/tarz/pas-bg.webp") center / 900px auto;
@@ -146,7 +150,8 @@
 /* =================================================================
    3 · PASTEL ANİME
    ================================================================= */
-:root[data-theme="anime"] {
+:root[data-theme="anime"],
+:root.wheel-mode[data-wtarz="anime"] {
   --bg: #f6c6dc;
   --tz-bg: url("./assets/tarz/anime-bg.webp");
   --tz-hero: url("./assets/tarz/anime-hero.webp");
@@ -199,7 +204,8 @@
 /* =================================================================
    4 · GOTİK
    ================================================================= */
-:root[data-theme="gotik"] {
+:root[data-theme="gotik"],
+:root.wheel-mode[data-wtarz="gotik"] {
   --tz-bg: url("./assets/tarz/gotik-bg.webp");
   --tz-hero: url("./assets/tarz/gotik-hero.webp");
   --alu: linear-gradient(rgba(16, 13, 15, 0.82), rgba(10, 8, 9, 0.9)), url("./assets/tarz/gotik-bg.webp") center / 1000px auto;
@@ -265,7 +271,8 @@
 /* =================================================================
    5 · POP ART
    ================================================================= */
-:root[data-theme="pop"] {
+:root[data-theme="pop"],
+:root.wheel-mode[data-wtarz="pop"] {
   --bg: #111;
   --tz-bg: url("./assets/tarz/pop-bg.webp");
   --tz-hero: url("./assets/tarz/pop-hero.webp");
@@ -312,7 +319,8 @@
 /* =================================================================
    6 · KOZMİK
    ================================================================= */
-:root[data-theme="kozmik"] {
+:root[data-theme="kozmik"],
+:root.wheel-mode[data-wtarz="kozmik"] {
   --tz-bg: url("./assets/tarz/kozmik-bg.webp");
   --tz-hero: url("./assets/tarz/kozmik-hero.webp");
   --alu: linear-gradient(180deg, rgba(28, 22, 72, 0.74), rgba(12, 10, 36, 0.84));
@@ -360,7 +368,8 @@
 /* =================================================================
    7 · ASİT Y2K
    ================================================================= */
-:root[data-theme="asit"] {
+:root[data-theme="asit"],
+:root.wheel-mode[data-wtarz="asit"] {
   --bg: #050505;
   --tz-bg: url("./assets/tarz/asit-bg.webp");
   --tz-hero: url("./assets/tarz/asit-hero.webp");
@@ -404,7 +413,8 @@
 /* =================================================================
    8 · ART DECO
    ================================================================= */
-:root[data-theme="deco"] {
+:root[data-theme="deco"],
+:root.wheel-mode[data-wtarz="deco"] {
   --tz-bg: url("./assets/tarz/deco-bg.webp");
   --tz-hero: url("./assets/tarz/deco-hero.webp");
   --alu: linear-gradient(rgba(20, 18, 16, 0.93), rgba(14, 13, 12, 0.95)), url("./assets/tarz/deco-bg.webp") center / 900px auto;
@@ -458,7 +468,8 @@
 /* =================================================================
    9 · GRAFİTİ
    ================================================================= */
-:root[data-theme="grafiti"] {
+:root[data-theme="grafiti"],
+:root.wheel-mode[data-wtarz="grafiti"] {
   --tz-bg: url("./assets/tarz/grafiti-bg.webp");
   --tz-hero: url("./assets/tarz/grafiti-hero.webp");
   --alu: linear-gradient(rgba(14, 14, 14, 0.8), rgba(14, 14, 14, 0.88)), url("./assets/tarz/grafiti-bg.webp") center / 1100px auto;
@@ -498,7 +509,8 @@
 /* =================================================================
    10 · UKIYO-E
    ================================================================= */
-:root[data-theme="ukiyo"] {
+:root[data-theme="ukiyo"],
+:root.wheel-mode[data-wtarz="ukiyo"] {
   --bg: #e9dcbc;
   --tz-bg: url("./assets/tarz/ukiyo-bg.webp");
   --tz-hero: url("./assets/tarz/ukiyo-hero.webp");
@@ -654,7 +666,8 @@
 :root.tarz .rk-knob::after { background: var(--tz-mark, var(--accent)); }
 
 /* önceki 10 tarzın düğmeleri */
-:root[data-theme="cam"] {
+:root[data-theme="cam"],
+:root.wheel-mode[data-wtarz="cam"] {
   --tz-knob: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.15) 70%);
   --tz-knob-cap: radial-gradient(circle at 40% 30%, rgba(255, 255, 255, 0.85), rgba(200, 210, 255, 0.35) 75%);
   --tz-knob-sh: 0 0 0 1px rgba(255, 255, 255, 0.7), 0 8px 24px rgba(30, 30, 90, 0.35);
@@ -664,14 +677,16 @@
   --tz-mark: #ff8fc6;
   --tz-mark-sh: 0 0 8px #ff8fc6;
 }
-:root[data-theme="pas"] {
+:root[data-theme="pas"],
+:root.wheel-mode[data-wtarz="pas"] {
   --tz-knob: conic-gradient(from 20deg, #5a3a22, #9a6a40, #4a2a14, #8a5a30, #3a2010, #a06a3a, #5a3a22);
   --tz-knob-cap: radial-gradient(circle at 40% 35%, #b07a4a, #6a3e1c 70%), url("./assets/tarz/pas-bg.webp") center / 200px;
   --tz-knob-sh: 0 0 0 4px #1a0f08, 0 5px 10px #000;
   --tz-tick: #3a2a1e;
   --tz-mark: #f0913f;
 }
-:root[data-theme="anime"] {
+:root[data-theme="anime"],
+:root.wheel-mode[data-wtarz="anime"] {
   --tz-knob: conic-gradient(#ffb8d4, #c9b6ec, #b8e6ff, #fff0b8, #ffb8d4);
   --tz-knob-cap: radial-gradient(circle at 40% 35%, #ffffff, #fde4ef 70%);
   --tz-knob-sh: 0 0 0 3px #3a2a55, 0 4px 0 rgba(58, 42, 85, 0.3);
@@ -680,7 +695,8 @@
   --tz-mark: #ff7fb0;
   --tz-mark-sh: none;
 }
-:root[data-theme="gotik"] {
+:root[data-theme="gotik"],
+:root.wheel-mode[data-wtarz="gotik"] {
   --tz-knob: conic-gradient(#1a1618, #4a4246, #141012, #3a3236, #1a1618);
   --tz-knob-cap: radial-gradient(circle at 40% 35%, #3a3236, #120e10 72%);
   --tz-knob-sh: 0 0 0 3px #4a4248, 0 0 0 5px #000, 0 6px 14px #000;
@@ -689,7 +705,8 @@
   --tz-mark: #c0182c;
   --tz-mark-sh: 0 0 8px #c0182c;
 }
-:root[data-theme="pop"] {
+:root[data-theme="pop"],
+:root.wheel-mode[data-wtarz="pop"] {
   --tz-knob: #ffe14a;
   --tz-knob-cap: radial-gradient(circle, rgba(0, 0, 0, 0.16) 1.5px, transparent 2px) 0 0 / 8px 8px, #ffffff;
   --tz-knob-sh: 0 0 0 3px #111, 4px 4px 0 #111;
@@ -699,7 +716,8 @@
   --tz-mark: #e8202a;
   --tz-mark-sh: none;
 }
-:root[data-theme="kozmik"] {
+:root[data-theme="kozmik"],
+:root.wheel-mode[data-wtarz="kozmik"] {
   --tz-knob: conic-gradient(#3a2d86, #7f5bff, #2a1f5c, #ff5fd2, #3a2d86);
   --tz-knob-cap: radial-gradient(circle at 35% 30%, #c8b8ff, #5a3fc0 55%, #1a1240);
   --tz-knob-sh: 0 0 0 2px rgba(170, 140, 255, 0.7), 0 0 22px rgba(140, 90, 255, 0.55);
@@ -709,7 +727,8 @@
   --tz-mark: #7ff3ff;
   --tz-mark-sh: 0 0 8px #7ff3ff;
 }
-:root[data-theme="asit"] {
+:root[data-theme="asit"],
+:root.wheel-mode[data-wtarz="asit"] {
   --tz-knob: repeating-conic-gradient(#111 0 10deg, #c6ff1f 10deg 20deg);
   --tz-knob-cap: radial-gradient(circle at 40% 35%, #e2ccff, #b48cff 70%);
   --tz-knob-sh: 0 0 0 3px #111, 0 0 16px rgba(198, 255, 31, 0.5);
@@ -719,7 +738,8 @@
   --tz-mark: #111;
   --tz-mark-sh: none;
 }
-:root[data-theme="deco"] {
+:root[data-theme="deco"],
+:root.wheel-mode[data-wtarz="deco"] {
   --tz-knob: repeating-conic-gradient(#b88a34 0 7.5deg, #f0d488 7.5deg 15deg);
   --tz-knob-cap: radial-gradient(circle at 40% 35%, #2a2622, #0e0d0c 72%);
   --tz-knob-sh: 0 0 0 2px #c79a3c, 0 0 0 5px #0e0d0c, 0 6px 14px #000;
@@ -728,7 +748,8 @@
   --tz-mark: #e8c66a;
   --tz-mark-sh: 0 0 6px rgba(232, 198, 106, 0.6);
 }
-:root[data-theme="grafiti"] {
+:root[data-theme="grafiti"],
+:root.wheel-mode[data-wtarz="grafiti"] {
   --tz-knob: conic-gradient(#ff2d8f, #ffe500, #1fd1ff, #ff2d8f);
   --tz-knob-cap: radial-gradient(circle at 40% 35%, #2a2a2a, #0a0a0a 72%);
   --tz-knob-sh: 0 0 0 3px #000, 0 6px 14px #000;
@@ -738,7 +759,8 @@
   --tz-mark: #ffe500;
   --tz-mark-sh: 0 0 6px #ffe500;
 }
-:root[data-theme="ukiyo"] {
+:root[data-theme="ukiyo"],
+:root.wheel-mode[data-wtarz="ukiyo"] {
   --tz-knob: repeating-conic-gradient(#1d2f4f 0 15deg, #2a4270 15deg 30deg);
   --tz-knob-cap: radial-gradient(circle at 40% 35%, #f6ecd4, #e0cfa6 72%);
   --tz-knob-sh: 0 0 0 2px #3a3226, 0 3px 8px rgba(60, 40, 10, 0.4);
@@ -749,16 +771,26 @@
   --tz-mark-sh: none;
 }
 /* önceki tarzlarda satır süsleri */
-:root[data-theme="cam"] { --tz-rowsh: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 18px rgba(20, 20, 70, 0.18); }
-:root[data-theme="pop"] { --tz-rowb: 3px solid #111; --tz-rowsh: 5px 5px 0 #111; --tz-row: radial-gradient(circle, rgba(0, 0, 0, 0.06) 1.5px, transparent 2px) 0 0 / 9px 9px, #fff6d8; }
-:root[data-theme="anime"] { --tz-rowb: 2px solid #3a2a55; --tz-rowsh: 0 3px 0 rgba(58, 42, 85, 0.25); }
-:root[data-theme="ukiyo"] { --tz-rowb: 1px solid #3a3226; --tz-rowsh: inset 0 0 0 3px #f6ecd4, inset 0 0 0 4px rgba(58, 50, 38, 0.3); }
-:root[data-theme="asit"] { --tz-rowb: 2px solid #b48cff; --tz-rowsh: none; }
-:root[data-theme="deco"] { --tz-rowb: 1px solid #6a5020; --tz-rowsh: inset 0 0 0 3px #0c0b0a, inset 0 0 0 4px rgba(199, 154, 60, 0.35); }
-:root[data-theme="gotik"] { --tz-rowb: 1px solid #3a3236; --tz-rowsh: 0 4px 12px rgba(0, 0, 0, 0.7); }
-:root[data-theme="kozmik"] { --tz-rowb: 1px solid rgba(150, 120, 255, 0.35); --tz-rowsh: 0 0 12px rgba(140, 90, 255, 0.18); }
-:root[data-theme="grafiti"] { --tz-rowb: 2px solid #000; --tz-rowsh: 3px 3px 0 #ff2d8f; }
-:root[data-theme="pas"] { --tz-rowb: 1px solid #3a2414; --tz-rowsh: inset 0 0 20px rgba(140, 60, 10, 0.25), 0 2px 0 #000; }
+:root[data-theme="cam"],
+:root.wheel-mode[data-wtarz="cam"] { --tz-rowsh: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 18px rgba(20, 20, 70, 0.18); }
+:root[data-theme="pop"],
+:root.wheel-mode[data-wtarz="pop"] { --tz-rowb: 3px solid #111; --tz-rowsh: 5px 5px 0 #111; --tz-row: radial-gradient(circle, rgba(0, 0, 0, 0.06) 1.5px, transparent 2px) 0 0 / 9px 9px, #fff6d8; }
+:root[data-theme="anime"],
+:root.wheel-mode[data-wtarz="anime"] { --tz-rowb: 2px solid #3a2a55; --tz-rowsh: 0 3px 0 rgba(58, 42, 85, 0.25); }
+:root[data-theme="ukiyo"],
+:root.wheel-mode[data-wtarz="ukiyo"] { --tz-rowb: 1px solid #3a3226; --tz-rowsh: inset 0 0 0 3px #f6ecd4, inset 0 0 0 4px rgba(58, 50, 38, 0.3); }
+:root[data-theme="asit"],
+:root.wheel-mode[data-wtarz="asit"] { --tz-rowb: 2px solid #b48cff; --tz-rowsh: none; }
+:root[data-theme="deco"],
+:root.wheel-mode[data-wtarz="deco"] { --tz-rowb: 1px solid #6a5020; --tz-rowsh: inset 0 0 0 3px #0c0b0a, inset 0 0 0 4px rgba(199, 154, 60, 0.35); }
+:root[data-theme="gotik"],
+:root.wheel-mode[data-wtarz="gotik"] { --tz-rowb: 1px solid #3a3236; --tz-rowsh: 0 4px 12px rgba(0, 0, 0, 0.7); }
+:root[data-theme="kozmik"],
+:root.wheel-mode[data-wtarz="kozmik"] { --tz-rowb: 1px solid rgba(150, 120, 255, 0.35); --tz-rowsh: 0 0 12px rgba(140, 90, 255, 0.18); }
+:root[data-theme="grafiti"],
+:root.wheel-mode[data-wtarz="grafiti"] { --tz-rowb: 2px solid #000; --tz-rowsh: 3px 3px 0 #ff2d8f; }
+:root[data-theme="pas"],
+:root.wheel-mode[data-wtarz="pas"] { --tz-rowb: 1px solid #3a2414; --tz-rowsh: inset 0 0 20px rgba(140, 60, 10, 0.25), 0 2px 0 #000; }
 :root[data-theme="pop"] .tl-row .t-name { font-size: 20px; letter-spacing: 1px; }
 :root[data-theme="grafiti"] .tl-row .t-name { font-family: var(--f-ui); font-weight: 700; }
 :root[data-theme="grafiti"] .tl-row.now .t-name { font-family: "Rubik Spray Paint", sans-serif; color: #ffe500; }
@@ -766,11 +798,12 @@
 /* =================================================================
    11 · KOT VE DERİ
    ================================================================= */
-:root[data-theme="kot"] {
+:root[data-theme="kot"],
+:root.wheel-mode[data-wtarz="kot"] {
   --bg: #1a2640;
   --tz-bg: url("./assets/tarz/kot-denim.webp");
   --tz-hero: url("./assets/tarz/kot-hero.webp");
-  --alu: url("./assets/tarz/kot-denim.webp") 0 0 / 512px;
+  --alu: url("./assets/tarz/kot-denim.webp") 0 0 / 420px;
   --shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5), inset 0 0 30px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.55);
   --tz-border: 0;
   --tz-r: 10px;
@@ -780,7 +813,7 @@
   --tz-keybed: transparent;
   --tz-screw: radial-gradient(circle at 35% 30%, #f6dc9a, #c49446 55%, #6a4a18);
   --tz-screw-sh: 0 0 0 2px #3a2a10, 0 1px 2px #000;
-  --tz-row: linear-gradient(rgba(16, 24, 44, 0.55), rgba(16, 24, 44, 0.55)), url("./assets/tarz/kot-denim.webp") 0 0 / 512px;
+  --tz-row: linear-gradient(rgba(16, 24, 44, 0.55), rgba(16, 24, 44, 0.55)), url("./assets/tarz/kot-denim.webp") 0 0 / 420px;
   --tz-rowb: 1px solid #0c1424;
   --tz-rowsh: inset 0 0 0 4px transparent, 0 3px 8px rgba(0, 0, 0, 0.5);
   --tz-knob: url("./assets/tarz/kot-leather.webp") center / 160px;
@@ -809,12 +842,13 @@
 :root[data-theme="kot"] .rk-mh h2 { color: #f2c27a; font-weight: 600; }
 :root[data-theme="kot"] .hd-key { background: url("./assets/tarz/kot-leather.webp") center / 300px; color: #fff3dc; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4), inset 0 -3px 0 rgba(0, 0, 0, 0.35); outline: 1px dashed rgba(250, 210, 150, 0.7); outline-offset: -4px; font-weight: 600; }
 :root[data-theme="kot"] .hd-key.play { background: radial-gradient(circle at 40% 30%, #f6dc9a, #c49446 60%, #8a6020); color: #2a1608; outline-color: rgba(90, 60, 20, 0.6); }
-:root[data-theme="kot"] .rk-lcd { background-position: 0 0, right center, 0 0; }
+:root[data-theme="kot"] .rk-lcd { background-position: 0 0, right 45%, 0 0; }
 
 /* =================================================================
    12 · 90'LAR MASAÜSTÜ
    ================================================================= */
-:root[data-theme="w95"] {
+:root[data-theme="w95"],
+:root.wheel-mode[data-wtarz="w95"] {
   --bg: #008080;
   --tz-bg: linear-gradient(#008080, #008080);
   --tz-hero: url("./assets/tarz/w95-hero.webp");
@@ -862,7 +896,7 @@
 :root[data-theme="w95"] .hd-key.play,
 :root[data-theme="w95"] .lib-tab.on { background: #000080; color: #fff; }
 :root[data-theme="w95"] .rk-greet { font-weight: 700; letter-spacing: 0; text-transform: none; color: #000; text-shadow: none; }
-:root[data-theme="w95"] .rk-lcd { background: linear-gradient(90deg, #fff 0%, rgba(255, 255, 255, 0.95) 45%, transparent 70%), var(--tz-hero) right center / cover, #fff; }
+:root[data-theme="w95"] .rk-lcd { background: linear-gradient(90deg, #fff 0%, rgba(255, 255, 255, 0.85) 32%, transparent 58%), var(--tz-hero) right 45% / cover, #fff; }
 /* pencere başlık çubukları */
 :root[data-theme="w95"] .rk-mh { margin: -12px -14px 10px; padding: 4px 8px; background: linear-gradient(90deg, #000080, #1084d0); }
 :root[data-theme="w95"] .rk-mh h2 { color: #fff; font-weight: 700; letter-spacing: 0; font-size: 12px; text-transform: none; }
@@ -877,7 +911,8 @@
 /* =================================================================
    13 · MANGA
    ================================================================= */
-:root[data-theme="manga"] {
+:root[data-theme="manga"],
+:root.wheel-mode[data-wtarz="manga"] {
   --bg: #fbfbf8;
   --tz-bg: radial-gradient(circle, rgba(0, 0, 0, 0.07) 1.2px, transparent 1.6px) 0 0 / 7px 7px, #fbfbf8;
   --tz-hero: url("./assets/tarz/manga-hero.webp");
@@ -912,7 +947,7 @@
 }
 :root[data-theme="manga"] :is(.quick, .rp-card, .rk-body, .side-lib .side-list, .hd-vfd, .rk-lcd, .search-pill, .lib-search) { border: 2.5px solid #111; box-shadow: none; }
 :root[data-theme="manga"] :is(.cover, .quick img, .rk-art img, .lrow img, .rp-cover) { filter: grayscale(1) contrast(1.25); }
-:root[data-theme="manga"] .rk-lcd { background: linear-gradient(90deg, #fff 0%, rgba(255, 255, 255, 0.9) 38%, transparent 66%), var(--tz-hero) right center / cover, #fff; }
+:root[data-theme="manga"] .rk-lcd { background: linear-gradient(90deg, #fff 0%, rgba(255, 255, 255, 0.85) 30%, transparent 56%), var(--tz-hero) right 45% / cover, #fff; }
 :root[data-theme="manga"] .rk-greet { font-weight: 900; font-style: italic; letter-spacing: 0; color: #111; text-shadow: none; }
 :root[data-theme="manga"] .rk-mh h2 { color: #111; font-weight: 900; font-style: italic; letter-spacing: 1px; }
 :root[data-theme="manga"] .hd-title { font-weight: 900; font-style: italic; }
@@ -945,7 +980,8 @@
 /* =================================================================
    14 · ESKİ GAZETE
    ================================================================= */
-:root[data-theme="gazete"] {
+:root[data-theme="gazete"],
+:root.wheel-mode[data-wtarz="gazete"] {
   --bg: #d8ccae;
   --tz-bg: url("./assets/tarz/gazete-paper.webp");
   --tz-hero: url("./assets/tarz/gazete-hero.webp");
@@ -981,7 +1017,7 @@
 :root[data-theme="gazete"] :is(.topbar, .main.panel, .side-box, .right, .deck) { border: 0; border-top: 4px double #2a221a; border-bottom: 4px double #2a221a; }
 :root[data-theme="gazete"] :is(.quick, .rp-card, .rk-body, .side-lib .side-list, .hd-vfd, .rk-lcd, .search-pill, .lib-search) { box-shadow: none; border: 1px solid #2a221a; background-color: rgba(255, 250, 235, 0.35); }
 :root[data-theme="gazete"] :is(.cover, .quick img, .rk-art img, .lrow img, .rp-cover) { filter: grayscale(1) sepia(0.35) contrast(1.15); }
-:root[data-theme="gazete"] .rk-lcd { background: linear-gradient(90deg, #efe6d0 0%, rgba(239, 230, 208, 0.92) 42%, transparent 70%), var(--tz-hero) right center / cover, #efe6d0; }
+:root[data-theme="gazete"] .rk-lcd { background: linear-gradient(90deg, #efe6d0 0%, rgba(239, 230, 208, 0.85) 32%, transparent 58%), var(--tz-hero) right 45% / cover, #efe6d0; }
 :root[data-theme="gazete"] .rk-greet { font-weight: 700; font-size: 38px; letter-spacing: 0; text-transform: none; color: #1c1814; text-shadow: none; }
 :root[data-theme="gazete"] .rk-mh h2 { font-weight: 700; color: #1c1814; letter-spacing: 3px; border-bottom: 1px solid #2a221a; }
 :root[data-theme="gazete"] .tb-brand,
@@ -996,7 +1032,8 @@
 /* =================================================================
    15 · BLOK DÜNYA
    ================================================================= */
-:root[data-theme="blok"] {
+:root[data-theme="blok"],
+:root.wheel-mode[data-wtarz="blok"] {
   --bg: #2a2a2c;
   --tz-bg: url("./assets/tarz/blok-cobble.png") 0 0 / 48px;
   --tz-hero: url("./assets/tarz/blok-hero.webp");
@@ -1059,9 +1096,10 @@
 /* =================================================================
    16 · ÖRGÜ
    ================================================================= */
-:root[data-theme="orgu"] {
+:root[data-theme="orgu"],
+:root.wheel-mode[data-wtarz="orgu"] {
   --bg: #1c2132;
-  --tz-bg: url("./assets/tarz/orgu-knit.webp") 0 0 / 504px;
+  --tz-bg: url("./assets/tarz/orgu-knit.webp") 0 0 / 300px;
   --tz-hero: url("./assets/tarz/orgu-hero.webp");
   --alu: url("./assets/tarz/orgu-felt.webp") 0 0 / 512px;
   --shadow: 0 0 0 4px rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 0, 0, 0.45);
@@ -1090,7 +1128,7 @@
   color-scheme: dark;
 }
 :root[data-theme="orgu"] .topbar,
-:root[data-theme="orgu"] .deck { --alu: linear-gradient(rgba(20, 24, 36, 0.25), rgba(20, 24, 36, 0.25)), url("./assets/tarz/orgu-knit.webp") 0 0 / 336px; }
+:root[data-theme="orgu"] .deck { --alu: linear-gradient(rgba(20, 24, 36, 0.25), rgba(20, 24, 36, 0.25)), url("./assets/tarz/orgu-knit.webp") 0 0 / 220px; }
 :root[data-theme="orgu"] :is(.main.panel, .side-box, .right, .rk-mod) { outline: 3px dashed rgba(244, 227, 200, 0.55); outline-offset: -8px; }
 /* her satır başka renk keçe, kenarı dikişli */
 :root[data-theme="orgu"] .tl-row,
@@ -1111,7 +1149,8 @@
 /* =================================================================
    17 · VHS KASET
    ================================================================= */
-:root[data-theme="vhs"] {
+:root[data-theme="vhs"],
+:root.wheel-mode[data-wtarz="vhs"] {
   --bg: #050506;
   --tz-bg: radial-gradient(ellipse at center, #16161a 0%, #050506 75%);
   --tz-hero: url("./assets/tarz/vhs-hero.webp");
@@ -1156,7 +1195,7 @@
 :root[data-theme="vhs"] .rk-greet { font-size: 44px; letter-spacing: 3px; }
 :root[data-theme="vhs"] .hd-title { font-size: 40px; }
 :root[data-theme="vhs"] .rk-lcd::after { content: "▶ PLAY"; position: absolute; right: 16px; top: 10px; font: 22px "VT323", monospace; color: #fff; text-shadow: -1px 0 #f24, 1px 0 #2cf; z-index: 2; }
-:root[data-theme="vhs"] .rk-lcd { background: linear-gradient(90deg, #0a0705 0%, rgba(10, 7, 5, 0.9) 40%, rgba(10, 7, 5, 0.2) 75%, transparent), var(--tz-hero) right center / cover, #0a0705; }
+:root[data-theme="vhs"] .rk-lcd { background: linear-gradient(90deg, #0a0705 0%, rgba(10, 7, 5, 0.8) 30%, rgba(10, 7, 5, 0.1) 58%, transparent), var(--tz-hero) right 45% / cover, #0a0705; }
 :root[data-theme="vhs"] .hd-key { background: linear-gradient(#2e2e32, #1a1a1c); color: #d8d8dc; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -3px 0 #000; letter-spacing: 2px; }
 :root[data-theme="vhs"] .hd-key.play { background: linear-gradient(#2a2a2e, #141416); color: #36e05a; text-shadow: 0 0 8px #36e05a; }
 :root[data-theme="vhs"] .tl-row .c-dur { color: #ff9a2a; text-shadow: 0 0 6px rgba(255, 154, 42, 0.6); font-size: 24px; }
@@ -1164,7 +1203,8 @@
 /* =================================================================
    18 · KARA TAHTA
    ================================================================= */
-:root[data-theme="tahta"] {
+:root[data-theme="tahta"],
+:root.wheel-mode[data-wtarz="tahta"] {
   --bg: #2a1c10;
   --tz-bg: linear-gradient(rgba(42, 28, 16, 0.4), rgba(42, 28, 16, 0.4)), url("./assets/tarz/blok-plank.png") 0 0 / 96px;
   --tz-hero: url("./assets/tarz/tahta-hero.webp");
@@ -1202,7 +1242,7 @@
 :root[data-theme="tahta"] :is(.tl-row .t-name, .lrow .lrow-text, .quick span) { font-size: 1.2em; font-weight: 700; }
 :root[data-theme="tahta"] .rk-greet { font-size: 46px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #f4f1e6; text-shadow: 0 0 2px rgba(255, 255, 240, 0.6); }
 :root[data-theme="tahta"] .rk-mh h2 { color: #f2d46a; font-size: 20px; font-weight: 700; letter-spacing: 1px; text-transform: none; }
-:root[data-theme="tahta"] .rk-lcd { background: linear-gradient(90deg, rgba(30, 44, 38, 0.92) 0%, rgba(30, 44, 38, 0.6) 40%, transparent 70%), var(--tz-hero) right center / cover; }
+:root[data-theme="tahta"] .rk-lcd { background: linear-gradient(90deg, rgba(30, 44, 38, 0.92) 0%, rgba(30, 44, 38, 0.5) 32%, transparent 58%), var(--tz-hero) right 45% / cover; }
 :root[data-theme="tahta"] .hd-title { font-size: 42px; font-weight: 700; letter-spacing: 0; }
 :root[data-theme="tahta"] .hd-keys { gap: 8px; padding: 6px 0 0; }
 :root[data-theme="tahta"] .hd-key { background: transparent; color: #f4f1e6; border: 2px solid rgba(244, 241, 230, 0.75); font: 700 20px "Caveat", cursive; letter-spacing: 0; box-shadow: none; text-transform: none; }
@@ -1235,3 +1275,87 @@
 .tz-card[data-t="orgu"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.6)), url("./assets/tarz/orgu-hero.webp") 80% center / cover; font-family: "Fredoka", sans-serif; }
 .tz-card[data-t="vhs"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.7)), url("./assets/tarz/vhs-hero.webp") 80% center / cover; color: #ff9a2a; font: 22px/1 "VT323", monospace; }
 .tz-card[data-t="tahta"] { background: url("./assets/tarz/tahta-hero.webp") 80% center / cover; font: 700 22px/1 "Caveat", cursive; color: #f4f1e6; }
+
+/* =================================================================
+   ÇARK (MP3) GÖRÜNÜMÜ: seçilen tarz cihaza, çarka ve ses düğmesine
+   (Ayarlar > Çark kaplaması veya çarktaki ayar şeridi > Tarz)
+   ================================================================= */
+
+:root.wheel-mode[data-wtarz] .wheel-app .wh-device.wh-device {
+  color: var(--ink);
+  --wlabel: var(--tz-wlabel, var(--ink-dim));
+  background: var(--alu);
+  background-blend-mode: normal;
+  box-shadow: var(--shadow);
+  border: var(--tz-border, 0);
+}
+:root.wheel-mode[data-wtarz] .wheel-app .wh-device.wh-device::before { box-shadow: none; }
+:root.wheel-mode[data-wtarz] .wheel-app .wh-device .wh-screen {
+  border-color: var(--tz-wellb, #060607);
+  background: var(--vfd-bg);
+  font-family: var(--f-ui);
+}
+:root.wheel-mode[data-wtarz] .wheel-app .wh-device .wh-screen::after { background: none; }
+:root.wheel-mode[data-wtarz] .wheel-app .wh-device .wh-wheel {
+  background: var(--tz-wheel, var(--tz-knob, var(--well-2)));
+  box-shadow: var(--tz-knob-sh, 0 0 0 1px rgba(0, 0, 0, 0.3));
+}
+:root.wheel-mode[data-wtarz] .wheel-app .wh-device .wh-center {
+  background: var(--tz-knob-cap, var(--alu));
+  box-shadow: var(--tz-knob-capsh, 0 2px 4px rgba(0, 0, 0, 0.35));
+}
+:root.wheel-mode[data-wtarz] .wheel-app .wh-device .wh-z {
+  color: var(--tz-wlabel, var(--ink));
+  font-family: var(--f-label);
+}
+:root.wheel-mode[data-wtarz] .wheel-app .wk-body { background: var(--tz-knob, var(--alu)); box-shadow: var(--tz-knob-sh, none); }
+:root.wheel-mode[data-wtarz] .wheel-app .wk-body.cap,
+:root.wheel-mode[data-wtarz] .wheel-app .wk-body:not(.knurl) { background: var(--tz-knob-cap, var(--alu)); }
+:root.wheel-mode[data-wtarz] .wheel-app.wheel-app :is(.ws-l, .ws-r) .ws-d { background: var(--alu); color: var(--ink); box-shadow: var(--shadow); font-family: var(--f-label); border: var(--tz-border, 0); }
+:root.wheel-mode[data-wtarz] .wheel-app .vk-pct { color: var(--face-hot); font-family: var(--f-vfd); }
+/* tarza özgü dokunuşlar */
+:root.wheel-mode[data-wtarz="cam"]:not(.eco) .wheel-app .wh-device { backdrop-filter: blur(22px) saturate(1.35); }
+:root.wheel-mode[data-wtarz="cam"] .wheel-app .wh-device.wh-device { border: 1px solid rgba(255, 255, 255, 0.45); }
+:root.wheel-mode[data-wtarz="kozmik"]:not(.eco) .wheel-app .wh-device { backdrop-filter: blur(10px); }
+:root.wheel-mode[data-wtarz="kot"] .wheel-app .wh-device,
+:root.wheel-mode[data-wtarz="orgu"] .wheel-app .wh-device { outline: 2px dashed rgba(230, 170, 90, 0.75); outline-offset: -9px; }
+:root.wheel-mode[data-wtarz="kot"] .wheel-app .wh-wheel { background: url("./assets/tarz/kot-leather.webp") center / 300px; }
+:root.wheel-mode[data-wtarz="orgu"] .wheel-app .wh-device.wh-device { background: url("./assets/tarz/orgu-knit.webp") 0 0 / 300px; }
+:root.wheel-mode[data-wtarz="orgu"] .wheel-app .wh-wheel { background: url("./assets/tarz/orgu-felt.webp") center / 300px; }
+:root.wheel-mode[data-wtarz="pop"] .wheel-app .wh-device.wh-device { border: 4px solid #111; box-shadow: 8px 8px 0 #111; }
+:root.wheel-mode[data-wtarz="manga"] .wheel-app .wh-device.wh-device { border: 3px solid #111; box-shadow: 6px 6px 0 #111; }
+:root.wheel-mode[data-wtarz="manga"] .wheel-app .wh-wheel { background: radial-gradient(circle, #fff 0 62%, transparent 63%), repeating-conic-gradient(#111 0 1deg, #fff 1deg 7deg); }
+:root.wheel-mode[data-wtarz="gotik"] .wheel-app .wh-device.wh-device { border: 18px solid transparent; border-image: url("./assets/tarz/gotik-frame.webp") 300 / 18px stretch; }
+:root.wheel-mode[data-wtarz="deco"] .wheel-app .wh-device.wh-device { border: 1px solid #c79a3c; }
+:root.wheel-mode[data-wtarz="ukiyo"] .wheel-app .wh-device.wh-device { border: 2px solid #3a3226; }
+:root.wheel-mode[data-wtarz="ukiyo"] .wheel-app .wh-wheel { background: url("./assets/tarz/ukiyo-seigaiha.svg") 0 0 / 40px 20px, #1d2f4f; }
+:root.wheel-mode[data-wtarz="ukiyo"] .wheel-app .wh-z { color: #f6ecd4; }
+:root.wheel-mode[data-wtarz="w95"] .wheel-app .wh-device.wh-device { border-radius: 0; }
+:root.wheel-mode[data-wtarz="w95"] .wheel-app .wh-screen { border-radius: 0; box-shadow: inset 2px 2px 0 #0a0a0a, inset -2px -2px 0 #dfdfdf; border-color: #808080; }
+:root.wheel-mode[data-wtarz="blok"] .wheel-app .wh-device.wh-device { border-radius: 0; image-rendering: pixelated; border-top: 14px solid transparent; border-image: url("./assets/tarz/blok-grass.png") 4 / 14px 0 0 0 repeat; }
+:root.wheel-mode[data-wtarz="blok"] .wheel-app .wh-wheel,
+:root.wheel-mode[data-wtarz="blok"] .wheel-app .wh-center { border-radius: 0; image-rendering: pixelated; }
+:root.wheel-mode[data-wtarz="blok"] .wheel-app .wh-wheel { background: url("./assets/tarz/blok-plank.png") 0 0 / 48px; }
+:root.wheel-mode[data-wtarz="blok"] .wheel-app .wh-z { color: #fff; text-shadow: 2px 2px 0 #3a2a14; }
+:root.wheel-mode[data-wtarz="tahta"] .wheel-app .wh-device.wh-device { box-shadow: 0 0 0 10px #6a4424, 0 0 0 13px #3a2414, 0 12px 26px rgba(0, 0, 0, 0.6); }
+:root.wheel-mode[data-wtarz="tahta"] .wheel-app .wh-wheel { background: transparent; box-shadow: 0 0 0 2px rgba(244, 241, 230, 0.8); }
+:root.wheel-mode[data-wtarz="tahta"] .wheel-app .wh-center { background: transparent; box-shadow: 0 0 0 2px rgba(244, 241, 230, 0.7); }
+:root.wheel-mode[data-wtarz="vhs"] .wheel-app .wh-device .wh-screen::after { background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px); box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.7); }
+:root.wheel-mode[data-wtarz="gazete"] .wheel-app .wh-device.wh-device { border-top: 4px double #2a221a; border-bottom: 4px double #2a221a; }
+:root.wheel-mode[data-wtarz="pas"] .wheel-app .wh-wheel { background: url("./assets/tarz/pas-paper.webp") center / cover; }
+:root.wheel-mode[data-wtarz="pas"] .wheel-app .wh-z { color: #2a1a0c; }
+:root.wheel-mode[data-wtarz="anime"] .wheel-app .wh-device.wh-device { border: 2px solid #3a2a55; }
+:root.wheel-mode[data-wtarz="asit"] .wheel-app .wh-wheel { background: repeating-conic-gradient(#111 0 10deg, #1a1a1a 10deg 20deg); box-shadow: 0 0 0 3px #c6ff1f; }
+:root.wheel-mode[data-wtarz="asit"] .wheel-app .wh-z { color: #c6ff1f; }
+:root.wheel-mode[data-wtarz="grafiti"] .wheel-app .wh-z { color: #ffe500; }
+/* çarktaki seçici */
+.wsk-tz { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin-bottom: 10px; }
+.wsk-tz .tz-card { height: 54px; font-size: 11px; padding: 6px 8px; }
+.wsk-tz .tz-card[data-t="hifi"] { background: linear-gradient(#d9dce0, #9a9ea3); color: #1d1f22; text-shadow: none; }
+.wset-tarz { min-width: 170px; }
+:root[data-theme="manga"] .rk-greet,
+:root[data-theme="manga"] .rk-stat { text-shadow: 0 0 3px #fff, 0 0 6px #fff, 2px 2px 0 #fff, -2px -2px 0 #fff; }
+:root[data-theme="gazete"] .rk-greet,
+:root[data-theme="gazete"] .rk-stat { text-shadow: 0 0 4px #efe6d0, 0 0 8px #efe6d0, 0 0 12px #efe6d0; }
+:root[data-theme="w95"] .rk-greet,
+:root[data-theme="w95"] .rk-stat { text-shadow: 0 0 4px #fff, 0 0 8px #fff; }

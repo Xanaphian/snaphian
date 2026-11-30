@@ -238,11 +238,11 @@ export function WheelView() {
   const vol = useStore(settings, (s) => s.volume);
   const quick = useStore(ui, (s) => s.quick);
   const fxOn = useStore(settings, (s) => s.fxMode !== "off");
-  const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus" }));
+  const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "" }));
   const isK = now.source === "kaset";
   const lsFx = true;
   // kaplama: açılır pencereler ve menüler de çalarla aynı renklerde olsun
-  useEffect(() => applySkinToPage(skin.finish, skin.color), [skin.finish, skin.color]);
+  useEffect(() => applySkinToPage(skin.finish, skin.color, skin.tarz), [skin.finish, skin.color, skin.tarz]);
   // Ayarlar şeridi açıkken cihaz şeride değmeyecek kadar aşağı kayar; pencerede aşağıda yer
   // kalmıyorsa altı kesilmesin diye orantılı küçülür (üst kenarı şeridin hemen altında kalır).
   useEffect(() => {
@@ -1613,7 +1613,7 @@ export function WheelView() {
   }));
 
   return (
-    <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color), ...skinVars(skin.finish, skin.color) }}>
+    <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}>
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-top-sp" data-tauri-drag-region />
         <QuickSettings />
