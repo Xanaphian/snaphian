@@ -65,3 +65,15 @@ export async function changePlaylistCover(id: string): Promise<void> {
     loadLibrary(true);
   }
 }
+
+/** Profil fotoğrafı için: dosya seç, ortadan kare kırp, küçük bir JPEG (data:) döndür. İptalde null. */
+export async function pickSquarePhoto(side = 256): Promise<string | null> {
+  const file = await pickFile();
+  if (!file) return null;
+  const img = await loadImage(file);
+  const s = Math.min(img.naturalWidth, img.naturalHeight);
+  const c = document.createElement("canvas");
+  c.width = c.height = Math.min(side, s);
+  c.getContext("2d")!.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85);
+}

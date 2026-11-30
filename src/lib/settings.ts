@@ -55,6 +55,10 @@ export interface Settings {
   wheelScale: number;
   /** Playlists panelinde en üste sabitlenen çalma listeleri (id), son sabitlenen başta */
   wheelPins: string[];
+  /** Naphian'da gösterilen profil fotoğrafı (data: JPEG); boşsa Spotify'daki */
+  profilePhoto: string;
+  /** Naphian'da gösterilen ad; boşsa Spotify'daki */
+  profileName: string;
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
   motion: boolean;
@@ -110,6 +114,8 @@ export const defaults: Settings = {
   wheelMiniStyle: 1,
   wheelScale: 1,
   wheelPins: [],
+  profilePhoto: "",
+  profileName: "",
 };
 
 export const settings = createStore<Settings>({ ...defaults });
