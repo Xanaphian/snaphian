@@ -316,7 +316,7 @@ export const TARZ_PALETTES: Record<string, { seeds: RackSeeds; over?: Record<str
   },
   blok: {
     seeds: { face: "#5e5e62", vfd: "#8cff6a", acc: "#5aa832", key: "#a37a44" },
-    over: { "vfd-bg": "#16181a", well: "#1b1d20", "well-2": "#222428", "lcd-1": "#8cff6a", "lcd-2": "#5aa832", "lcd-ink": "#102008", "key-text": "#fff6e0" },
+    over: { "vfd-bg": "#16181a", well: "#1b1d20", "well-2": "#222428", "lcd-1": "#8cff6a", "lcd-2": "#5aa832", "lcd-ink": "#102008", "key-text": "#fff6e0", "face-vfd": "#ffffff", ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#e6e6e6", "ink-dim": "#a0a0a0" },
   },
   orgu: {
     seeds: { face: "#262c40", vfd: "#f4e3c8", acc: "#d0485a", key: "#c8955a" },
