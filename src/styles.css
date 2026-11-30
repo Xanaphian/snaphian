@@ -10624,3 +10624,119 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .wmp.fin-mat .wmp-dev { background: var(--fin-bg); background-blend-mode: var(--sk-brush-mode, normal); box-shadow: var(--fin-ring), 0 6px 14px rgba(0, 0, 0, 0.35); }
 .wmp.fin-mat .wmp-wheel { background: var(--fin-wheel); }
 .wmp.fin-mat .wmp-c { background: var(--fin-center); }
+
+/* ---- Çark menüsünün ek ekranları: Bu şarkı, Ses efektleri, Dinleme karnen ---- */
+.wx-top { flex: none; }
+.wx-hero {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 9px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vfd) 22%, var(--vfd-bg)), color-mix(in srgb, var(--vfd) 7%, var(--vfd-bg)));
+  border-bottom: 1px solid color-mix(in srgb, var(--vfd) 30%, transparent);
+  color: var(--vfd);
+  min-width: 0;
+}
+.wx-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--vfd-bg);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vfd) 100%, white 22%), var(--vfd));
+  box-shadow: 0 1px 0 color-mix(in srgb, white 30%, transparent) inset, 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.wx-ht { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.15; gap: 1px; }
+.wx-ht small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 8.5px var(--f-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.wx-ht b { font: 800 13.5px var(--f-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wx-ht .wx-a { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.9; }
+.wx-ht .wx-m { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.62; }
+.wx-tag {
+  font-style: normal;
+  letter-spacing: 0.06em;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--vfd) 55%, transparent);
+  opacity: 1;
+}
+
+/* Bu şarkı: kapak, ad, sanatçı, albüm · yıl, ilerleme */
+.wx-info { padding: 8px 9px; gap: 10px; }
+.wx-art {
+  flex: none;
+  position: relative;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--vfd) 40%, transparent), 0 3px 8px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.wx-art .cover { border-radius: 4px; }
+.wx-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, color-mix(in srgb, white 22%, transparent), transparent 45%);
+  pointer-events: none;
+}
+.wx-prog { display: flex; align-items: center; gap: 5px; margin-top: 3px; }
+.wx-prog i { font: 700 9px var(--f-ui); font-style: normal; font-variant-numeric: tabular-nums; opacity: 0.75; }
+.wx-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--vfd) 20%, transparent);
+  overflow: hidden;
+}
+.wx-bar > span { display: block; height: 100%; background: var(--vfd); border-radius: 2px; transition: width 0.45s linear; }
+.wx-info.empty .wx-badge { opacity: 0.6; }
+
+/* Ses efektleri: efekt adı ekran yazısıyla, sağda etki göstergesi */
+.wx-ht b.wx-lcd { font: 400 19px var(--f-vfd); letter-spacing: 0.1em; text-transform: uppercase; text-shadow: 0 0 6px color-mix(in srgb, var(--vfd) 45%, transparent); }
+.wx-fx:not(.on) .wx-badge { background: color-mix(in srgb, var(--vfd) 35%, var(--vfd-bg)); }
+.wx-meter {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 28px;
+  padding: 3px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--vfd-bg) 70%, black);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) inset;
+}
+.wx-meter i { width: 3px; border-radius: 1px; background: color-mix(in srgb, var(--vfd) 18%, transparent); }
+.wx-meter i.on { background: var(--vfd); box-shadow: 0 0 4px color-mix(in srgb, var(--vfd) 60%, transparent); }
+
+/* Dinleme karnen: sayaç */
+.wx-count { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.wx-count b { font: 800 17px var(--f-ui); font-variant-numeric: tabular-nums; }
+.wx-count small { font: 700 8px var(--f-ui); letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; }
+.wx-top .wx-hero { border-bottom: 0; }
+/* satır simgesi: kapak boyunda küçük ekran düğmesi */
+.wl-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vfd) 14%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--vfd) 28%, transparent) inset;
+  color: var(--vfd);
+}
+.wl-row.on .wl-ic {
+  background: color-mix(in srgb, var(--vfd-bg) 16%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--vfd-bg) 35%, transparent) inset;
+  color: var(--vfd-bg);
+}
+.wheel-app .wl-row .cover.round { border-radius: 50%; }

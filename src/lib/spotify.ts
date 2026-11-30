@@ -296,6 +296,9 @@ export const sp = {
     return page({ items, total, next: null, offset }, albumRef);
   },
 
+  /** Sanatçının son çıkan albüm ve teklileri: tek istek (Yeni çıkanlar ekranı için). */
+  artistLatest: async (id: string) => page(await api<any>(`/artists/${id}/albums`, { query: { include_groups: "album,single", limit: 10, offset: 0 } }), albumRef),
+
   /** Sanatçının popüler şarkıları: top-tracks ucu kapalıysa aramaya düş. */
   async artistTop(id: string, name: string): Promise<Track[]> {
     try {
