@@ -179,9 +179,9 @@ fn soloist_log_tail(s: S) -> String {
 // ---- Soloist sesinde efekt (uygulama sesi yakalama) ----
 
 #[tauri::command]
-async fn fx_capture_start(s: S<'_>, mode: String, amount: f32) -> Result<u16, String> {
+async fn fx_capture_start(s: S<'_>, mode: String, amount: f32, device: Option<String>) -> Result<u16, String> {
     let pid = s.soloist.pid().ok_or("fx_capture: soloist çalışmıyor")?;
-    let port = s.soloist_fx.start(pid, &mode, amount).await;
+    let port = s.soloist_fx.start(pid, &mode, amount, device.as_deref().unwrap_or("")).await;
     match &port {
         Ok(p) => store::log_line(&s.dirs, &format!("fx: Soloist sesi yakalanıyor (pid {pid}, port {p})")),
         Err(e) => store::log_line(&s.dirs, &format!("fx: yakalama açılamadı: {e}")),
@@ -192,6 +192,68 @@ async fn fx_capture_start(s: S<'_>, mode: String, amount: f32) -> Result<u16, St
 #[tauri::command]
 fn fx_capture_set(s: S, mode: String, amount: f32) {
     s.soloist_fx.set_fx(&mode, amount);
+}
+
+#[tauri::command]
+fn fx_capture_device(s: S, device: String) {
+    s.soloist_fx.set_device(&device);
+}
+
+/// Ses çıkış aygıtları (kulaklık, hoparlör…). Windows dışında boş.
+#[tauri::command]
+async fn audio_outputs() -> Vec<serde_json::Value> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(|| crate::wincap::outputs().into_iter().filter_map(|o| serde_json::to_value(o).ok()).collect()).await.unwrap_or_default()
+    }
+    #[cfg(not(windows))]
+    {
+        vec![]
+    }
+}
+
+/// WebView'in ses çıkış aygıtlarının adlarını görebilmesi (enumerateDevices) için bu
+/// sayfaya mikrofon izni verilir; tarayıcı motoru aygıt adlarını yalnız bu izinle
+/// gösterir. Mikrofon hiç açılmaz. Adlar, Windows'taki aygıtla eşleştirmek için gerekli.
+#[tauri::command]
+async fn audio_allow_labels(window: tauri::WebviewWindow, origin: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let (tx, rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
+        window
+            .with_webview(move |wv| {
+                use webview2_com::Microsoft::Web::WebView2::Win32::*;
+                use windows_core::Interface;
+                let res = (|| -> windows_core::Result<()> {
+                    unsafe {
+                        let core = wv.controller().CoreWebView2()?;
+                        let profile = core.cast::<ICoreWebView2_13>()?.Profile()?.cast::<ICoreWebView2Profile4>()?;
+                        let origin: Vec<u16> = origin.encode_utf16().chain(std::iter::once(0)).collect();
+                        let tx = std::sync::Mutex::new(Some(tx));
+                        let handler = webview2_com::SetPermissionStateCompletedHandler::create(Box::new(move |hr| {
+                            if let Some(tx) = tx.lock().unwrap().take() {
+                                let _ = tx.send(hr.map_err(|e| e.to_string()));
+                            }
+                            Ok(())
+                        }));
+                        profile.SetPermissionState(COREWEBVIEW2_PERMISSION_KIND_MICROPHONE, windows_core::PCWSTR(origin.as_ptr()), COREWEBVIEW2_PERMISSION_STATE_ALLOW, &handler)
+                    }
+                })();
+                if let Err(e) = res {
+                    eprintln!("audio_allow_labels: {e}");
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        match tokio::time::timeout(std::time::Duration::from_secs(3), rx).await {
+            Ok(Ok(r)) => r,
+            _ => Err("izin verilemedi".into()),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, origin);
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -515,6 +577,11 @@ pub fn fx_helper(mode: &str, args: &[String]) -> i32 {
     match mode {
         "--fx-restore" => soloist_fx::restore_cli(args),
         "--fx-capture" => soloist_fx::capture_cli(args),
+        "--audio-outputs" => {
+            #[cfg(windows)]
+            println!("{}", serde_json::to_string(&wincap::outputs()).unwrap_or_default());
+            0
+        }
         _ => 2,
     }
 }
@@ -634,7 +701,10 @@ pub fn run() {
             soloist_log_tail,
             fx_capture_start,
             fx_capture_set,
+            fx_capture_device,
             fx_capture_stop,
+            audio_outputs,
+            audio_allow_labels,
             librespot_status,
             librespot_start,
             librespot_stop,

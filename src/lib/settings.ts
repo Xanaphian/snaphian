@@ -10,6 +10,10 @@ export interface Settings {
   volume: number; // 0..100 (Spotify ve kaset ortak)
   fxMode: FxMode;
   fxAmount: number; // 0..1
+  /** Ses çıkış aygıtının Windows kimliği; "" = sistemin varsayılanı (varsayılan değişince onu izler). */
+  outputDevice: string;
+  /** Seçilen aygıtın adı (aygıt takılı değilken de gösterebilmek için). */
+  outputName: string;
   /**
    * Spotify ses motoru. librespot: Naphian'ın içinde çalışır, ses Naphian'dan geçer
    * (efektler ve gerçek görselleştirici Spotify'da da çalışır). soloist: Spotify'ın resmi
@@ -71,6 +75,8 @@ export const defaults: Settings = {
   volume: 70,
   fxMode: "off",
   fxAmount: 0.5,
+  outputDevice: "",
+  outputName: "",
   // Spotify bazı hesaplarda librespot'a şarkı anahtarı vermiyor; varsayılan resmi motor.
   engine: "soloist",
   rightPanel: true,

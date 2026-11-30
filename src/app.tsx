@@ -8,6 +8,7 @@ import { invoke, isTauri, setMock } from "./lib/tauri";
 import { loadLibrary } from "./lib/library";
 import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
 import { initSoloistFx } from "./lib/soloistFx";
+import { initOutput } from "./lib/output";
 import { loadKaset } from "./lib/kaset";
 import { initPlayer, next, prev, setLiked, setVolume, togglePlay, useNow, player } from "./lib/player";
 import { initHistory } from "./lib/history";
@@ -189,6 +190,7 @@ export function App() {
       await loadSettings();
       initSoloistEvents();
       initSoloistFx();
+      initOutput();
       initPlayer();
       initHistory();
       startEnergyLoop();
