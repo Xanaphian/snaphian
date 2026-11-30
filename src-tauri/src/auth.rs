@@ -47,6 +47,10 @@ struct Tokens {
     /// Unix saniye.
     expires_at: i64,
     scope: Option<String>,
+    /// Client ID kullanıcının kendi girdisi (Ayarlar/kurulum). Eski gömülü ortak kayıt kimliği
+    /// olsa bile (ör. kayıtların sahibi aynı uygulamayı kendi API'si olarak girdiyse) silinmez.
+    #[serde(default)]
+    own: bool,
 }
 
 pub struct Auth {
@@ -164,7 +168,7 @@ impl Auth {
     pub fn load(dirs: &Dirs) -> Self {
         let path = dirs.config.join("spotify_auth.json");
         let mut tokens: Tokens = read_json(&path);
-        if is_legacy_shared(tokens.client_id.as_deref()) {
+        if !tokens.own && is_legacy_shared(tokens.client_id.as_deref()) {
             // Ortak kayıt kaldırıldı: oturum kapanır, kullanıcı kendi Client ID'sini girer.
             tokens = Tokens::default();
             let _ = write_json(&path, &tokens);
@@ -213,8 +217,9 @@ impl Auth {
         let mut t = self.tokens.lock().unwrap();
         if t.client_id.as_deref() != Some(id) {
             // Başka bir uygulamaya geçildi: eski jetonlar geçersiz.
-            *t = Tokens { client_id: Some(id.to_string()), ..Default::default() };
+            *t = Tokens { client_id: Some(id.to_string()), own: true, ..Default::default() };
         }
+        t.own = true;
         self.save(&t)
     }
 
@@ -229,7 +234,8 @@ impl Auth {
     pub fn logout(&self) -> Result<(), String> {
         let mut t = self.tokens.lock().unwrap();
         let client_id = t.client_id.take();
-        *t = Tokens { client_id, ..Default::default() };
+        let own = t.own;
+        *t = Tokens { client_id, own, ..Default::default() };
         self.save(&t)
     }
 
@@ -482,6 +488,12 @@ mod tests {
         assert!(is_legacy_shared(Some(SECOND_CLIENT_ID)));
         assert!(!is_legacy_shared(Some("5177bc00000000000000000000000000")));
         assert!(!is_legacy_shared(None));
+    }
+
+    #[test]
+    fn own_flag_defaults_false_for_old_files() {
+        let t: Tokens = serde_json::from_str(r#"{"client_id":"abc","expires_at":0}"#).unwrap();
+        assert!(!t.own);
     }
 
     #[test]
