@@ -91,26 +91,26 @@ struct TokenError {
 /// (her giriş adresinde görünür); derlemede DALGA_CLIENT_ID_2 ile değiştirilebilir.
 const SECOND_CLIENT_ID: &str = "6ec36aa699be491098275e8303f33066";
 
-/// Derlemeye gömülü Spotify kayıtları, sırayla 1. API ve 2. API.
-/// Her kullanıcı tek bir kayda kalıcı bağlıdır: jetonlar o kayda aittir, istek sınırına
-/// takılınca kayıtlar arasında atlanmaz.
-pub fn builtin_client_ids() -> Vec<&'static str> {
-    let first = option_env!("DALGA_CLIENT_ID").map(str::trim).filter(|s| valid_client_id(s));
-    let second = option_env!("DALGA_CLIENT_ID_2").map(str::trim).filter(|s| valid_client_id(s)).unwrap_or(SECOND_CLIENT_ID);
+/// Eskiden derlemeye gömülü ortak Spotify kayıtları (1. API ve 2. API). Spotify geliştirme
+/// modunda kotayı geliştirici hesabı başına saydığı için ortak kayıt herkesi aynı kotaya
+/// bağlıyordu; kaldırıldı. Bu kayıtlara bağlı eski oturumlar açılışta silinir, kullanıcı kendi
+/// Client ID'sini girer.
+fn legacy_shared_ids() -> Vec<&'static str> {
     let mut ids = Vec::new();
-    // 2. API yalnızca 1. API de gömülüyse eklenir (kişisel derlemeler eskisi gibi kalır).
-    if let Some(f) = first {
+    if let Some(f) = option_env!("DALGA_CLIENT_ID").map(str::trim).filter(|s| valid_client_id(s)) {
         ids.push(f);
-        if !second.eq_ignore_ascii_case(f) {
-            ids.push(second);
-        }
     }
+    ids.push(option_env!("DALGA_CLIENT_ID_2").map(str::trim).filter(|s| valid_client_id(s)).unwrap_or(SECOND_CLIENT_ID));
     ids
 }
 
-/// Derleme sırasında gömülebilen Client ID (DALGA_CLIENT_ID). Varsa kullanıcı hiçbir şey girmez.
-pub fn builtin_client_id() -> Option<&'static str> {
-    builtin_client_ids().first().copied()
+fn is_legacy_shared(id: Option<&str>) -> bool {
+    id.map_or(false, |id| legacy_shared_ids().iter().any(|b| b.eq_ignore_ascii_case(id)))
+}
+
+/// Gömülü (ortak) Spotify kaydı yok: herkes kendi Client ID'sini girer.
+pub fn builtin_client_ids() -> Vec<&'static str> {
+    Vec::new()
 }
 
 /// Bu Client ID gömülü kayıtlardan hangisi (1'den başlar).
@@ -164,8 +164,11 @@ impl Auth {
     pub fn load(dirs: &Dirs) -> Self {
         let path = dirs.config.join("spotify_auth.json");
         let mut tokens: Tokens = read_json(&path);
-        if tokens.client_id.is_none() {
-            tokens.client_id = builtin_client_id().map(str::to_string);
+        if is_legacy_shared(tokens.client_id.as_deref()) {
+            // Ortak kayıt kaldırıldı: oturum kapanır, kullanıcı kendi Client ID'sini girer.
+            tokens = Tokens::default();
+            let _ = write_json(&path, &tokens);
+            log_line(dirs, "auth: shared api removed, own client id required");
         }
         Auth {
             path,
@@ -471,6 +474,14 @@ mod tests {
         let p = parse_callback("GET /callback?code=abc&state=xyz HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
         assert!(p.contains(&("code".into(), "abc".into())));
         assert!(parse_callback("GET /favicon.ico HTTP/1.1").is_none());
+    }
+
+    #[test]
+    fn shared_apis_are_removed() {
+        assert!(builtin_client_ids().is_empty());
+        assert!(is_legacy_shared(Some(SECOND_CLIENT_ID)));
+        assert!(!is_legacy_shared(Some("5177bc00000000000000000000000000")));
+        assert!(!is_legacy_shared(None));
     }
 
     #[test]
