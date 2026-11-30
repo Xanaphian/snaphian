@@ -6,6 +6,7 @@
 
 mod auth;
 mod autostart;
+mod childjob;
 mod discord;
 mod fetch;
 mod thumbbar;
