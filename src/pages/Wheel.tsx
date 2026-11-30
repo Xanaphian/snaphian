@@ -63,6 +63,7 @@ import {
   useNow,
 } from "../lib/player";
 import { setFx } from "../lib/kaset";
+import { outputChoices, outputs, refreshOutputs, setOutput } from "../lib/output";
 import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, TopHero, ago, releaseAt, type TopRange } from "./WheelExtras";
 import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
@@ -1033,6 +1034,9 @@ export function WheelView() {
   // ---- Menü ----
   const fxMode = useStore(settings, (s) => s.fxMode);
   const fxAmount = useStore(settings, (s) => s.fxAmount);
+  // Ses çıkışı satırları: aygıt listesi ya da seçim değişince yeniden çiz
+  useStore(outputs, (s) => s.list);
+  useStore(settings, (s) => s.outputDevice);
   const likedMap = useStore(player, (s) => s.liked);
   const menuRows: Row[] = [
     { key: "now", label: "Şimdi çalıyor", more: true, run: goNow },
@@ -1050,7 +1054,7 @@ export function WheelView() {
     { key: "topar", label: "Favori sanatçıların", more: true, run: () => push({ kind: "top", what: "artists" }) },
     { key: "new", label: "Yeni çıkanlar", more: true, run: openNewReleases },
     { key: "rand", label: "Şansına bir albüm", run: randomAlbum },
-    { key: "fx", label: "Ses efektleri", value: fxMode === "off" ? "" : FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR"), more: true, run: () => push({ kind: "fx" }) },
+    { key: "fx", label: "Ses efektleri", value: fxMode === "off" ? "" : FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "fx" })) },
     { key: "search", label: "Ara", more: true, run: () => document.getElementById("wheel-search")?.focus() },
     { key: "mini", label: "Mini oynatıcı", run: () => enterMini() },
     { key: "settings", label: "Ayarlar", more: true, run: () => ui.set({ quick: true }) },
@@ -1105,6 +1109,17 @@ export function WheelView() {
       value: Math.abs(fxAmount - v) < 0.05 ? "●" : "",
       run: () => setFx(fxMode === "off" ? "plak" : fxMode, v),
     })),
+    // Ses çıkışı: kulaklık, hoparlör… (değiştirilmedikçe sistemin varsayılanı)
+    ...(isTauri
+      ? outputChoices().map((c) => ({
+          key: `o:${c.id}`,
+          icon: "volume",
+          label: c.id ? `Çıkış: ${c.label}` : "Çıkış: Sistem varsayılanı",
+          sub: c.sub,
+          value: c.on ? "●" : "",
+          run: () => setOutput(c.id),
+        }))
+      : []),
   ];
 
   const playlistRows: Row[] = orderPlaylists(lib.playlists, pins).map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
