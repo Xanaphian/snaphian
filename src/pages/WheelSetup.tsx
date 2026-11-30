@@ -1,5 +1,5 @@
-// Çark görünümünde ilk açılış kurulumu: aynı dört adım (hoş geldin → Spotify girişi →
-// ses motoru → eşleştirme), ama MP3 çaların ekranında ve çarkla sürülür.
+// Çark görünümünde ilk açılış kurulumu: aynı beş adım (hoş geldin → Spotify API → Spotify
+// girişi → ses motoru → eşleştirme), ama MP3 çaların ekranında ve çarkla sürülür.
 // Çevir / ↑↓: satır seç · Orta tuş / Enter: seç · MENÜ / Esc: önceki adım · ⏭: sonraki adım.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
@@ -11,9 +11,11 @@ import { go, toast, ui } from "../lib/ui";
 import { loadLibrary } from "../lib/library";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
-import { authErrorText, switchApi, type AuthStatus, type SoloistStatus } from "./Setup";
+import { DEV_CREATE_URL, DEFAULT_REDIRECT, authErrorText, clientIdFromClipboard, looksLikeClientId, ownApi, sharedApi, switchApi, type AuthStatus, type SoloistStatus } from "./Setup";
+import { clearApiCache, resetRateLimit } from "../lib/spotify";
 
 const STEP_DEG = 22;
+const LAST = 4;
 
 interface Row {
   key: string;
@@ -72,16 +74,25 @@ export function WheelSetup() {
   }, []);
 
   // ---- İşler (klasik kurulumdakiyle aynı komutlar) ----
+  /** Spotify bağlantısını değiştir (kendi Client ID'n ya da ortak bağlantı). */
+  const setApi = async (f: () => Promise<AuthStatus>) => {
+    setBusy("api");
+    setErr(null);
+    try {
+      const st = await f();
+      if (st.client_id !== auth?.client_id) (resetRateLimit(), clearApiCache());
+      setAuth(st);
+      setField(null);
+      toast(ownApi(st) ? "KENDİ API'N KAYDEDİLDİ" : "ORTAK BAĞLANTI SEÇİLDİ", "ok");
+    } catch (e) {
+      setErr(authErrorText(e));
+    }
+    setBusy(null);
+  };
   const login = async () => {
     setBusy("login");
     setErr(null);
     try {
-      let st = auth;
-      if (!auth?.builtin && field === "cid") {
-        st = await invoke<AuthStatus>("auth_set_client_id", { clientId: text.trim() });
-        setAuth(st);
-        setField(null);
-      }
       setAuth(await invoke<AuthStatus>("auth_login"));
       toast("SPOTIFY GİRİŞİ TAMAM", "ok");
       loadLibrary(true);
@@ -124,18 +135,19 @@ export function WheelSetup() {
   };
   const finish = () => {
     setSetting("setupDone", true);
+    setSetting("ownApiAsked", true); // API adımı kurulumda soruldu
     go({ page: "home" });
   };
 
-  const canNext = step === 0 || (step === 1 && !!auth?.logged_in) || (step === 2 && (ls || (!!sol?.installed && !!sol?.has_key))) || step === 3;
+  const canNext = step === 0 || (step === 1 && !!auth?.client_id) || (step === 2 && !!auth?.logged_in) || (step === 3 && (ls || (!!sol?.installed && !!sol?.has_key))) || step === LAST;
   const goStep = (n: number) => {
-    if (n < 0 || n > 3) return;
+    if (n < 0 || n > LAST) return;
     setStep(n);
     setCur(0);
     setErr(null);
     setField(null);
   };
-  const next = () => (step < 3 ? canNext && goStep(step + 1) : finish());
+  const next = () => (step < LAST ? canNext && goStep(step + 1) : finish());
   const prev = () => (field ? setField(null) : goStep(step - 1));
   const openField = (f: "cid" | "key" | "name", v = "") => {
     setText(v);
@@ -158,42 +170,53 @@ export function WheelSetup() {
       { key: "classic", label: "Normal görünümle kur", icon: "panel", run: () => setSetting("wheelMode", false) },
     ];
   } else if (step === 1) {
+    title = "Spotify API";
+    lead =
+      field === "cid"
+        ? "Developers'taki uygulamanın Client ID'sini yaz."
+        : ownApi(auth)
+          ? `Kendi API'n bağlı (${auth!.client_id!.slice(0, 6)}…). İstek sınırın yalnız sana ait.`
+          : "Kendi API'nle istek sınırın sana ait olur. Premium gerekir, 5 dk sürer: 1) Developers'ta Create app 2) Redirect URI'yi ekle 3) Web API'yi seç, Save 4) Client ID'yi kopyala.";
+    rows = [];
+    if (field === "cid")
+      rows.push({ key: "savecid", label: "Kaydet", icon: "check", dim: !looksLikeClientId(text), run: () => looksLikeClientId(text) && setApi(() => invoke<AuthStatus>("auth_set_client_id", { clientId: text.trim() })) });
+    else
+      rows.push(
+        { key: "dev", label: "1. Developers sayfası ↗", icon: "external", run: () => openUrl(DEV_CREATE_URL) },
+        {
+          key: "uri",
+          label: "2. Redirect URI'yi kopyala",
+          icon: "pin",
+          run: () => navigator.clipboard.writeText(auth?.redirect_uri ?? DEFAULT_REDIRECT).then(() => toast("KOPYALANDI: " + (auth?.redirect_uri ?? DEFAULT_REDIRECT), "ok")),
+        },
+        { key: "paste", label: "3. Client ID'yi yapıştır", icon: "check", value: ownApi(auth) ? "✓" : undefined, run: () => setApi(clientIdFromClipboard).catch(() => {}) },
+        { key: "cid", label: "Client ID'yi elle yaz", icon: "settings", run: () => openField("cid", ownApi(auth) ? auth!.client_id! : "") },
+      );
+    if ((auth?.api_slots ?? 0) > 0 && field !== "cid")
+      rows.push({ key: "shared", label: "Ortak bağlantıyı kullan", icon: "disc", value: auth?.builtin ? "✓" : undefined, run: () => !auth?.builtin && setApi(sharedApi) });
+    rows.push(nextRow());
+  } else if (step === 2) {
     title = "Spotify girişi";
-    if (auth?.builtin || field !== "cid") {
-      lead = auth?.logged_in
+    lead = !auth?.client_id
+      ? "Önce bir önceki adımda Spotify API'ni bağla."
+      : auth.logged_in
         ? "Spotify hesabına bağlandın."
-        : auth?.builtin || auth?.client_id
-          ? "Tarayıcıda Spotify'ın giriş sayfası açılır. Giriş yap, Kabul et'e bas, buraya dön."
-          : "Önce bir Spotify geliştirici uygulaması açıp Client ID'sini girmen gerek.";
-    } else lead = "Spotify for Developers'ta açtığın uygulamanın Client ID'sini yaz.";
+        : "Tarayıcıda Spotify'ın giriş sayfası açılır. Giriş yap, Kabul et'e bas, buraya dön.";
     rows = [];
     if (busy === "login") rows.push({ key: "wait", label: "Tarayıcıda onay bekleniyor…", icon: "external" }, { key: "cancel", label: "Vazgeç", run: () => invoke("auth_cancel") });
-    else if (field === "cid") rows.push({ key: "save", label: "Kaydet ve giriş yap", icon: "check", dim: text.trim().length < 10, run: () => text.trim().length >= 10 && login() });
-    else if (auth?.builtin || auth?.client_id)
+    else if (auth?.client_id)
       rows.push({ key: "login", label: auth?.logged_in ? "Tekrar giriş yap" : "Spotify ile giriş yap", icon: "power", value: auth?.logged_in ? "✓" : undefined, run: login });
     // İki gömülü kayıt varsa: hesap hangi listedeyse girişte kendiliğinden o seçilir, elle de değişir.
     if (auth?.builtin && (auth.api_slots ?? 1) > 1 && busy !== "login")
       rows.push({
         key: "api",
-        label: "Spotify bağlantısı",
+        label: "Ortak bağlantı",
         icon: "settings",
         value: `${auth.api_slot}. API`,
         run: () => switchApi(auth).then(setAuth, (e) => setErr(authErrorText(e))),
       });
-    if (!auth?.builtin && busy !== "login" && field !== "cid") {
-      rows.push(
-        { key: "cid", label: "Client ID gir", icon: "settings", value: auth?.client_id ? "girildi" : undefined, run: () => openField("cid", auth?.client_id ?? "") },
-        { key: "dev", label: "Developers sayfası ↗", icon: "external", run: () => openUrl("https://developer.spotify.com/dashboard/create") },
-        {
-          key: "uri",
-          label: "Yönlendirme adresini kopyala",
-          icon: "pin",
-          run: () => navigator.clipboard.writeText(auth?.redirect_uri ?? "http://127.0.0.1:5589/callback").then(() => toast("KOPYALANDI", "ok")),
-        },
-      );
-    }
     rows.push(nextRow());
-  } else if (step === 2) {
+  } else if (step === 3) {
     title = "Ses motoru";
     lead = ls
       ? "Librespot Naphian'ın içinde çalışır, indirme gerekmez. Bazı hesaplarda çalmazsa Soloist'e geçer."
@@ -245,7 +268,7 @@ export function WheelSetup() {
     if (ls && so.phase === "waiting_pair") rows.push({ key: "web", label: "Tarayıcıyla giriş yap", icon: "external", run: () => loginBrowser() });
     rows.push({ key: "done", label: so.loggedIn ? "Başla" : "Sonra eşleştir, başla", more: true, run: finish });
   }
-  if (step === 3 && so.phase === "error" && so.error && !err) lead = soloistErrorText(so.error);
+  if (step === LAST && so.phase === "error" && so.error && !err) lead = soloistErrorText(so.error);
 
   const sel = Math.min(cur, rows.length - 1);
   // satır sayısı değişince seçim taşmasın
@@ -253,7 +276,7 @@ export function WheelSetup() {
     if (cur > rows.length - 1) setCur(Math.max(0, rows.length - 1));
   }, [rows.length]);
   // adımın işi bitince (giriş yapıldı, motor kuruldu, eşleşti) imleç "Devam"a gelsin
-  const doneNow = step === 3 ? so.loggedIn : step > 0 && canNext;
+  const doneNow = step === LAST ? so.loggedIn : step === 1 ? ownApi(auth) : step > 0 && canNext;
   useEffect(() => {
     if (!doneNow) return;
     const i = rows.findIndex((r) => r.key === "next" || r.key === "done");
@@ -376,12 +399,12 @@ export function WheelSetup() {
             <div class="wh-screen wsu-screen">
               <div class="wsu-bar">
                 <span class="wsu-brand">NAPHIAN</span>
-                <span class="wsu-dots" aria-label={`Kurulum ${step + 1}/4`}>
-                  {[0, 1, 2, 3].map((i) => (
+                <span class="wsu-dots" aria-label={`Kurulum ${step + 1}/${LAST + 1}`}>
+                  {[0, 1, 2, 3, 4].map((i) => (
                     <span key={i} role="button" class={`wsu-dot ${i === step ? "on" : i < step ? "done" : ""}`} onClick={() => (i <= step || (i === step + 1 && canNext)) && goStep(i)} title={`Adım ${i + 1}`} />
                   ))}
                 </span>
-                <span class="wsu-count">{step + 1}/4</span>
+                <span class="wsu-count">{step + 1}/{LAST + 1}</span>
               </div>
               <div class="wh-title">{title}</div>
               {step === 0 ? (

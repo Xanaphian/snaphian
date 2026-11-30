@@ -86,6 +86,14 @@ let blockedUntil = (() => {
 let strikes = 0;
 let probedAt = 0;
 export const rateLimitedFor = () => Math.max(0, blockedUntil - Date.now());
+/** Spotify bağlantısı (Client ID) değişince eski kaydın cezası yeni kayda taşınmasın. */
+export function resetRateLimit() {
+  blockedUntil = 0;
+  strikes = 0;
+  try {
+    localStorage.removeItem(BLOCK_KEY);
+  } catch {}
+}
 function limitError(): SpotifyError {
   const s = Math.ceil(rateLimitedFor() / 1000);
   const until = new Date(blockedUntil).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });

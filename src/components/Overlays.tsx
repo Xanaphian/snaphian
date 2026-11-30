@@ -10,6 +10,10 @@ import { Cover } from "./common";
 import { bestImage } from "../lib/spotify";
 import { player, setSleep, togglePlay, next, prev } from "../lib/player";
 import { setAutostart } from "../lib/autostart";
+import { invoke, openUrl } from "../lib/tauri";
+import { setSetting } from "../lib/settings";
+import { resetRateLimit } from "../lib/spotify";
+import { DEFAULT_REDIRECT, DEV_CREATE_URL, authErrorText, clientIdFromClipboard, looksLikeClientId, ownApi, type AuthStatus } from "../pages/Setup";
 
 /** "● LO-FI" → "● Lo-fi": baştaki işaretleri koru, gerisini cümle düzenine çevir. */
 function menuLabel(l: string): string {
@@ -268,6 +272,7 @@ export function Dialogs() {
   if (d.kind === "editPlaylist") return <PlaylistForm id={d.id} />;
   if (d.kind === "sleep") return <SleepDialog />;
   if (d.kind === "autostart") return <AutostartDialog />;
+  if (d.kind === "ownApi") return <OwnApiDialog />;
   if (d.kind === "confirm") return <ConfirmDialog text={d.text} ok={d.ok} danger={d.danger} done={d.done} />;
   if (d.kind === "prompt") return <PromptDialog title={d.title} value={d.value} done={d.done} />;
   return null;
@@ -292,6 +297,205 @@ function AutostartDialog() {
       <div class="dim">Sonradan Ayarlar &gt; Görünüm'den ya da Windows'un Başlangıç uygulamaları listesinden değiştirebilirsin.</div>
       <div class="form-actions">
         <button class="btn primary" autoFocus disabled={busy} onClick={() => finish(true)}>TAMAM</button>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Kurulu uygulamalarda bir kez: kendi Spotify API'ni bağla. Adım adım: uygulama aç, Redirect
+ * URI'yi ekle, Web API'yi seç, Client ID'yi yapıştır, giriş yap.
+ */
+function OwnApiDialog() {
+  const [auth, setAuth] = useState<AuthStatus | null>(null);
+  const [cid, setCid] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [opened, setOpened] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    invoke<AuthStatus>("auth_status").then(setAuth).catch(() => {});
+  }, []);
+  const mine = ownApi(auth);
+  const done = mine && !!auth?.logged_in;
+  const redirect = auth?.redirect_uri ?? DEFAULT_REDIRECT;
+  const close = (decided: boolean) => {
+    if (busy === "login") invoke("auth_cancel").catch(() => {});
+    if (decided) setSetting("ownApiAsked", true);
+    ui.set({ dialog: null });
+  };
+  const apply = async (f: () => Promise<AuthStatus>) => {
+    setBusy("cid");
+    setErr(null);
+    try {
+      const st = await f();
+      if (st.client_id !== auth?.client_id) (resetRateLimit(), clearApiCache());
+      setAuth(st);
+      setCid(st.client_id ?? "");
+    } catch (e) {
+      setErr(authErrorText(e));
+    }
+    setBusy(null);
+  };
+  const login = async () => {
+    setBusy("login");
+    setErr(null);
+    try {
+      const st = await invoke<AuthStatus>("auth_login");
+      setAuth(st);
+      setSetting("ownApiAsked", true);
+      clearApiCache();
+      loadLibrary(true);
+      toast("KENDİ API'NLE BAĞLANDIN", "ok");
+    } catch (e) {
+      setErr(authErrorText(e));
+    }
+    setBusy(null);
+  };
+  const steps: { n: number; ok: boolean; title: string; body: any }[] = [
+    {
+      n: 1,
+      ok: opened || mine,
+      title: "Spotify for Developers'ta uygulama aç",
+      body: (
+        <>
+          <span>Spotify hesabınla gir, <b>Create app</b>'e bas. Ad ve açıklama serbest (ör. Naphian).</span>
+          <button class="btn sm" onClick={() => (openUrl(DEV_CREATE_URL), setOpened(true))}>
+            SAYFAYI AÇ ↗
+          </button>
+        </>
+      ),
+    },
+    {
+      n: 2,
+      ok: copied || mine,
+      title: "Redirect URI'yi ekle",
+      body: (
+        <>
+          <span>
+            <b>Redirect URIs</b> kutusuna yapıştır, <b>Add</b>'e bas:
+          </span>
+          <span class="copy">
+            <code>{redirect}</code>
+            <button class="btn sm" onClick={() => navigator.clipboard.writeText(redirect).then(() => (setCopied(true), toast("KOPYALANDI", "ok")))}>
+              KOPYALA
+            </button>
+          </span>
+        </>
+      ),
+    },
+    {
+      n: 3,
+      ok: mine,
+      title: "Web API'yi seç, kaydet",
+      body: (
+        <span>
+          "Which API/SDKs…" kısmında <b>Web API</b>'yi işaretle, şartları kabul et, <b>Save</b>.
+        </span>
+      ),
+    },
+    {
+      n: 4,
+      ok: mine,
+      title: "Client ID'yi yapıştır",
+      body: (
+        <>
+          <span>Açılan sayfadaki <b>Client ID</b>'yi kopyala.</span>
+          <div class="row gap wrap">
+            <input class="input mono" placeholder="Client ID (32 karakter)" value={cid} onInput={(e) => setCid((e.target as HTMLInputElement).value)} spellcheck={false} />
+            <button class="btn" disabled={!!busy} onClick={() => apply(clientIdFromClipboard)}>
+              PANODAN
+            </button>
+            <button class="btn primary" disabled={!!busy || !looksLikeClientId(cid) || cid.trim() === auth?.client_id} onClick={() => apply(() => invoke<AuthStatus>("auth_set_client_id", { clientId: cid.trim() }))}>
+              KAYDET
+            </button>
+          </div>
+        </>
+      ),
+    },
+    {
+      n: 5,
+      ok: done,
+      title: "Spotify ile giriş yap",
+      body: (
+        <>
+          <span>Tarayıcıda "Kabul et"e bas, buraya dön. "Kullanıcı listesinde yok" dersen: uygulama sayfasında <b>User Management</b>'a e-postanı ekle.</span>
+          <button class="btn primary" disabled={!mine || !!busy} onClick={login}>
+            {busy === "login" ? "TARAYICIDA ONAY BEKLENİYOR…" : "GİRİŞ YAP"}
+          </button>
+        </>
+      ),
+    },
+  ];
+  return (
+    <Modal title="KENDİ SPOTIFY API'N" onClose={() => close(done)}>
+      <div class="oa">
+        {done ? (
+          <div class="oa-done">
+            <Icon name="check" size={28} />
+            <div>
+              <b>Hazır.</b> Artık kendi API'nle bağlısın, istek sınırın yalnız sana ait.
+            </div>
+          </div>
+        ) : (
+          <>
+            <p class="oa-lead">
+              Spotify, istek sınırını <b>geliştirici hesabı başına</b> sayıyor. Şu an Naphian'ı kullanan herkes aynı sınırı paylaşıyor: biri doldurunca herkes saatlerce bekliyor. Kendi API'nle sınır yalnız sana ait olur.
+            </p>
+            <div class="oa-compare" aria-hidden="true">
+              <div class="oa-card warn">
+                <span class="oa-tag">ORTAK BAĞLANTI</span>
+                <span class="oa-dots">
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span class="oa-arrow">↓</span>
+                <span class="oa-quota">1 KOTA</span>
+                <span class="oa-note">biri doldurursa herkes bekler</span>
+              </div>
+              <div class="oa-card ok">
+                <span class="oa-tag">KENDİ API'N</span>
+                <span class="oa-dots">
+                  <i class="me" />
+                </span>
+                <span class="oa-arrow">↓</span>
+                <span class="oa-quota">SENİN KOTAN</span>
+                <span class="oa-note">başkası seni etkilemez</span>
+              </div>
+            </div>
+            <div class="oa-need">Bir kereye mahsus, yaklaşık 5 dakika. Spotify <b>Premium</b> gerekir.</div>
+            <ol class="oa-steps">
+              {steps.map((st) => (
+                <li key={st.n} class={st.ok ? "ok" : ""}>
+                  <span class="oa-n">{st.ok ? <Icon name="check" size={14} /> : st.n}</span>
+                  <div class="oa-body">
+                    <b class="oa-title">{st.title}</b>
+                    {st.body}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+        {err ? <div class="err-line">{err}</div> : null}
+        <div class="form-actions">
+          {done ? (
+            <button class="btn primary" autoFocus onClick={() => close(true)}>
+              BİTTİ
+            </button>
+          ) : (
+            <>
+              <button class="btn" onClick={() => close(false)} title="Bir dahaki açılışta yeniden sorar">
+                SONRA HATIRLAT
+              </button>
+              <button class="btn" onClick={() => close(true)} title="Ayarlar > Hesap > Spotify API'den sonra da bağlayabilirsin">
+                ORTAK BAĞLANTIDA KAL
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </Modal>
   );

@@ -1,4 +1,5 @@
-// İlk açılış sihirbazı: Spotify uygulaması (Client ID) → giriş → ses motoru → eşleştirme.
+// İlk açılış sihirbazı: hoş geldin → Spotify API (kendi Client ID'n ya da ortak bağlantı) →
+// giriş → ses motoru → eşleştirme.
 import { useEffect, useState } from "preact/hooks";
 import { invoke, isTauri, listen, openUrl } from "../lib/tauri";
 import { useStore } from "../lib/store";
@@ -7,6 +8,7 @@ import { settings, setSetting } from "../lib/settings";
 import { askConfirm, go, toast } from "../lib/ui";
 import { loadLibrary } from "../lib/library";
 import { Icon } from "../components/Icon";
+import { clearApiCache, resetRateLimit } from "../lib/spotify";
 
 export interface AuthStatus {
   client_id: string | null;
@@ -44,13 +46,16 @@ const AUTH_ERRORS: Record<string, string> = {
   port_busy: "5589 PORTU BAŞKA BİR PROGRAM TARAFINDAN KULLANILIYOR",
   open_browser: "TARAYICI AÇILAMADI",
   token_error: "SPOTIFY GİRİŞİ REDDETTİ. CLIENT ID VE YÖNLENDİRME ADRESİNİ KONTROL ET",
-  user_not_registered: "BU SPOTIFY HESABI NAPHIAN'IN KULLANICI LİSTESİNDE YOK. ENES'TEN SENİ EKLEMESİNİ İSTE.",
+  user_not_registered:
+    "BU SPOTIFY HESABI UYGULAMANIN KULLANICI LİSTESİNDE YOK. KENDİ API'NSE: DEVELOPERS > UYGULAMAN > USER MANAGEMENT'A SPOTIFY E-POSTANI EKLE. ORTAK BAĞLANTIYSA ENES'TEN SENİ EKLEMESİNİ İSTE.",
 };
 
 /** Gömülü iki kayıt varsa "1. API" / "2. API" arasında geç (oturum kapanır, yeniden giriş gerekir). */
 export async function switchApi(status: AuthStatus): Promise<AuthStatus> {
   const n = status.api_slots ?? 1;
   const next = ((status.api_slot ?? 1) % n) + 1;
+  resetRateLimit();
+  clearApiCache();
   return invoke<AuthStatus>("auth_use_api", { slot: next });
 }
 
@@ -71,26 +76,132 @@ export function Copy({ text }: { text: string }) {
   );
 }
 
-export function SpotifyAppStep({ status, onChange }: { status: AuthStatus | null; onChange: (s: AuthStatus) => void }) {
-  const [cid, setCid] = useState(status?.client_id ?? "");
+export const DEV_CREATE_URL = "https://developer.spotify.com/dashboard/create";
+export const DEFAULT_REDIRECT = "http://127.0.0.1:5589/callback";
+/** Spotify Client ID: 32 karakter harf-rakam (onaltılık). */
+export const looksLikeClientId = (s: string) => /^[0-9a-f]{32}$/i.test(s.trim());
+/** Kendi uygulamasının Client ID'si mi (gömülü ortak kayıtlardan biri değil)? */
+export const ownApi = (s: AuthStatus | null) => !!s?.client_id && !s.builtin;
+
+/** Panodaki metin bir Client ID ise kaydeder. */
+export async function clientIdFromClipboard(): Promise<AuthStatus> {
+  let t = "";
+  try {
+    t = isTauri ? await invoke<string>("clipboard_text") : await navigator.clipboard.readText();
+  } catch {}
+  const id = (t.match(/[0-9a-f]{32}/i)?.[0] ?? "").trim();
+  if (!id) throw new Error("client_id_invalid");
+  return invoke<AuthStatus>("auth_set_client_id", { clientId: id });
+}
+
+/** Ortak (gömülü) bağlantıya dön. */
+export const sharedApi = () => invoke<AuthStatus>("auth_use_api", { slot: 1 });
+
+/**
+ * "Spotify API" adımı: herkesin kendi Spotify geliştirici uygulaması (Client ID) olsun diye.
+ * Spotify geliştirme modunda kotayı geliştirici hesabı başına sayıyor (Temmuz 2026): ortak
+ * bağlantıda bir kişinin yoğun kullanımı herkesi saatlerce kilitleyebiliyor, kendi API'nde kota
+ * yalnız senin.
+ */
+export function OwnApiStep({ status, onChange }: { status: AuthStatus | null; onChange: (s: AuthStatus) => void }) {
+  const [cid, setCid] = useState(ownApi(status) ? status!.client_id! : "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  useEffect(() => setCid(status?.client_id ?? ""), [status?.client_id]);
-  const saveAndLogin = async () => {
+  const shared = (status?.api_slots ?? 0) > 0;
+  useEffect(() => {
+    if (ownApi(status)) setCid(status!.client_id!);
+  }, [status?.client_id]);
+  const run = async (f: () => Promise<AuthStatus>, ok: string) => {
     setBusy(true);
     setErr(null);
     try {
-      let st = await invoke<AuthStatus>("auth_set_client_id", { clientId: cid.trim() });
+      const before = status?.client_id;
+      const st = await f();
+      if (st.client_id !== before) (resetRateLimit(), clearApiCache());
       onChange(st);
-      st = await invoke<AuthStatus>("auth_login");
-      onChange(st);
-      toast("SPOTIFY GİRİŞİ TAMAM", "ok");
-      loadLibrary(true);
+      if (ownApi(st)) setCid(st.client_id ?? "");
+      toast(ok, "ok");
     } catch (e) {
       setErr(authErrorText(e));
     }
     setBusy(false);
   };
+  const confirmSwitch = async () => !status?.logged_in || (await askConfirm("Bağlantı değişirse Spotify oturumu kapanır, sonraki adımda yeniden giriş yaparsın. Devam edilsin mi?", "DEĞİŞTİR"));
+  const save = async (id: string) => {
+    if (id.trim() === status?.client_id) return;
+    if (!(await confirmSwitch())) return;
+    run(() => invoke<AuthStatus>("auth_set_client_id", { clientId: id.trim() }), "KENDİ API'N KAYDEDİLDİ");
+  };
+  return (
+    <div class="step-body">
+      <p class="lead">
+        Kendi Spotify API'ni bağla: Spotify istek sınırını kişi başına sayar. Kendi API'nle sınırın yalnız sana ait olur, başkalarının kullanımı seni kilitlemez. Bir kereye mahsus, yaklaşık 5 dakika. Spotify <b>Premium</b> gerekir.
+      </p>
+      <div class="status-grid">
+        <span>BAĞLANTI</span>
+        <span class={ownApi(status) ? "ok" : "warn"}>
+          {ownApi(status) ? `KENDİ API'N · ${status!.client_id!.slice(0, 6)}…` : status?.builtin ? `ORTAK BAĞLANTI (${status.api_slot ?? 1}. API)` : "YOK"}
+        </span>
+      </div>
+      <ol class="steps-list">
+        <li>
+          <button class="btn sm" onClick={() => openUrl(DEV_CREATE_URL)}>
+            SPOTIFY FOR DEVELOPERS ↗
+          </button>{" "}
+          sayfasını aç, Spotify hesabınla giriş yap.
+        </li>
+        <li>
+          <b>App name</b>: Naphian (ya da istediğin bir ad). <b>App description</b>: istediğin bir şey.
+        </li>
+        <li>
+          <b>Redirect URIs</b> kutusuna tam olarak şunu yaz ve <b>Add</b>'e bas: <Copy text={status?.redirect_uri ?? DEFAULT_REDIRECT} />
+        </li>
+        <li>
+          "Which API/SDKs are you planning to use?" kısmında <b>Web API</b>'yi işaretle, şartları kabul et, <b>Save</b>'e bas.
+        </li>
+        <li>
+          Açılan sayfadaki <b>Client ID</b>'yi kopyala ve buraya yapıştır:
+        </li>
+      </ol>
+      <div class="row gap wrap">
+        <input class="input mono" placeholder="Client ID (32 karakter)" value={cid} onInput={(e) => setCid((e.target as HTMLInputElement).value)} spellcheck={false} />
+        <button class="btn primary" disabled={busy || !looksLikeClientId(cid)} onClick={() => save(cid)}>
+          KAYDET
+        </button>
+        <button
+          class="btn"
+          disabled={busy}
+          onClick={async () => (await confirmSwitch()) && run(clientIdFromClipboard, "KENDİ API'N KAYDEDİLDİ")}
+          title="Kopyaladığın Client ID'yi panodan al"
+        >
+          PANODAN YAPIŞTIR
+        </button>
+      </div>
+      {err ? <div class="err-line">{err}</div> : null}
+      <p class="note">
+        Girişte "kullanıcı listesinde yok" hatası alırsan: uygulamanın sayfasında <b>User Management</b>'a Spotify hesabının e-postasını ekle.
+      </p>
+      {shared ? (
+        <div class="row gap wrap">
+          <span class="srow-hint">
+            {status?.builtin
+              ? "Şu an ortak bağlantıdasın: Devam'a basarsan onunla sürersin. Premium'un yoksa bu yol kalır, ama ortak bağlantıda yoğun kullanım herkesi saatlerce bekletebilir."
+              : "Premium'un yoksa ya da şimdilik uğraşmak istemiyorsan ortak bağlantıya dönebilirsin. Ortak bağlantıda yoğun kullanım herkesi saatlerce bekletebilir."}
+          </span>
+          {status?.builtin ? null : (
+            <button class="btn sm" disabled={busy} onClick={async () => (await confirmSwitch()) && run(sharedApi, "ORTAK BAĞLANTIYA DÖNÜLDÜ")}>
+              ORTAK BAĞLANTIYI KULLAN
+            </button>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function SpotifyAppStep({ status, onChange }: { status: AuthStatus | null; onChange: (s: AuthStatus) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   if (status?.builtin) {
     const login = async () => {
       setBusy(true);
@@ -141,30 +252,31 @@ export function SpotifyAppStep({ status, onChange }: { status: AuthStatus | null
       </div>
     );
   }
+  // Kendi API'n: Client ID önceki adımda (ya da Ayarlar > Spotify API'de) girildi, burada yalnız giriş.
+  const login = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      onChange(await invoke<AuthStatus>("auth_login"));
+      toast("SPOTIFY GİRİŞİ TAMAM", "ok");
+      loadLibrary(true);
+    } catch (e) {
+      setErr(authErrorText(e));
+    }
+    setBusy(false);
+  };
+  if (!status?.client_id)
+    return (
+      <div class="step-body">
+        <p class="lead">Önce Spotify API adımında kendi Client ID'ni gir.</p>
+      </div>
+    );
   return (
     <div class="step-body">
-      <ol class="steps-list">
-        <li>
-          <button class="btn sm" onClick={() => openUrl("https://developer.spotify.com/dashboard/create")}>
-            SPOTIFY FOR DEVELOPERS ↗
-          </button>{" "}
-          sayfasında Premium hesabınla giriş yap ve <b>Create app</b> de.
-        </li>
-        <li>App name: <b>Naphian</b> (ya da istediğin bir ad). Description: istediğin bir şey.</li>
-        <li>
-          Redirect URI kutusuna tam olarak şunu yaz ve <b>Add</b>'e bas: <Copy text={status?.redirect_uri ?? "http://127.0.0.1:5589/callback"} />
-        </li>
-        <li>
-          "Which API/SDKs are you planning to use?" kısmında <b>Web API</b> kutusunu işaretle, şartları kabul et, <b>Save</b>.
-        </li>
-        <li>
-          Açılan uygulama sayfasındaki <b>Client ID</b>'yi kopyala ve buraya yapıştır:
-        </li>
-      </ol>
+      <p class="lead">Tarayıcında Spotify'ın giriş sayfası açılacak (kendi API'nle: {status.client_id.slice(0, 6)}…). Giriş yapıp "Kabul et"e bas, sonra buraya dön.</p>
       <div class="row gap">
-        <input class="input mono" placeholder="Client ID (32 karakter)" value={cid} onInput={(e) => setCid((e.target as HTMLInputElement).value)} spellcheck={false} />
-        <button class="btn primary" disabled={busy || cid.trim().length < 10} onClick={saveAndLogin}>
-          {busy ? "TARAYICIDA ONAY BEKLENİYOR…" : status?.logged_in ? "TEKRAR GİRİŞ YAP" : "KAYDET VE GİRİŞ YAP"}
+        <button class="btn primary big" disabled={busy} onClick={login}>
+          {busy ? "TARAYICIDA ONAY BEKLENİYOR…" : status.logged_in ? "TEKRAR GİRİŞ YAP" : "SPOTIFY İLE GİRİŞ YAP"}
         </button>
         {busy ? (
           <button class="btn" onClick={() => invoke("auth_cancel")}>
@@ -172,9 +284,8 @@ export function SpotifyAppStep({ status, onChange }: { status: AuthStatus | null
           </button>
         ) : null}
       </div>
-      {status?.logged_in ? <div class="ok-line">✓ SPOTIFY HESABINA BAĞLANDI</div> : null}
+      {status.logged_in ? <div class="ok-line">✓ SPOTIFY HESABINA BAĞLANDI (KENDİ API'N)</div> : null}
       {err ? <div class="err-line">{err}</div> : null}
-      <p class="note">Spotify, geliştirme modundaki uygulamaları en çok 5 kişiyle sınırlıyor ve uygulama sahibinin Premium olmasını istiyor. Bu yüzden herkes kendi Client ID'sini kullanır; Naphian'ın ortak bir anahtarı yoktur.</p>
     </div>
   );
 }
@@ -349,16 +460,18 @@ export function SetupPage() {
   }, []);
   const finish = () => {
     setSetting("setupDone", true);
+    setSetting("ownApiAsked", true); // API adımı kurulumda soruldu
     go({ page: "home" });
   };
-  const steps = ["HOŞ GELDİN", auth?.builtin ? "SPOTIFY GİRİŞİ" : "SPOTIFY HESABI", "SES MOTORU", "EŞLEŞTİRME"];
-  const canNext = step === 0 || (step === 1 && auth?.logged_in) || (step === 2 && (ls || (sol?.installed && sol?.has_key))) || step === 3;
+  const steps = ["HOŞ GELDİN", "SPOTIFY API", "SPOTIFY GİRİŞİ", "SES MOTORU", "EŞLEŞTİRME"];
+  const last = steps.length - 1;
+  const canNext = step === 0 || (step === 1 && !!auth?.client_id) || (step === 2 && auth?.logged_in) || (step === 3 && (ls || (sol?.installed && sol?.has_key))) || step === last;
   return (
     <div class="setup">
       <div class="setup-card panel">
         <div class="setup-brand">
           <span class="brand-word big">NAPHIAN</span>
-          <span class="lcd">KURULUM {step + 1}/4</span>
+          <span class="lcd">KURULUM {step + 1}/{steps.length}</span>
         </div>
         <div class="setup-steps">
           {steps.map((s, i) => (
@@ -373,21 +486,17 @@ export function SetupPage() {
             <p class="lead">Naphian, Spotify hesabınla çalışan retro hi-fi görünümlü bir müzik çalar. Bilgisayarındaki ses dosyalarını da "kaset" olarak çalabilir.</p>
             <ul class="check-list">
               <li>Spotify Premium hesabı (Spotify'ın geliştirici kuralı)</li>
-              {auth?.builtin && (ls || sol?.builtin_key) ? (
-                <li>Hiçbir anahtar girmen gerekmiyor: Spotify ile giriş yapman yeterli</li>
-              ) : ls ? (
-                <li>Birkaç dakika: bir Spotify geliştirici uygulaması (Client ID) oluşturacağız</li>
-              ) : (
-                <li>5 dakika: bir Spotify geliştirici uygulaması ve bir Soloist anahtarı oluşturacağız</li>
-              )}
+              <li>5 dakika: kendi Spotify API'ni (Client ID) açacağız, istek sınırın sana ait olsun{auth?.builtin ? " (istersen ortak bağlantıyla da geçebilirsin)" : ""}</li>
+              {ls || sol?.builtin_key ? null : <li>Bir Soloist anahtarı oluşturacağız</li>}
               <li>İlk seferde telefonundaki Spotify'dan cihaz olarak "Naphian"ı seçmen gerekecek</li>
             </ul>
             <p class="note">Naphian'ın Spotify ile resmi bir bağı yoktur. Kitaplık ve arama için Spotify Web API'sini, ses için açık kaynak librespot motorunu (ya da istersen Spotify'ın resmi Soloist motorunu) kullanır.</p>
           </div>
         ) : null}
-        {step === 1 ? <SpotifyAppStep status={auth} onChange={setAuth} /> : null}
-        {step === 2 ? <EngineStep status={sol} onChange={setSol} /> : null}
-        {step === 3 ? <PairStep /> : null}
+        {step === 1 ? <OwnApiStep status={auth} onChange={setAuth} /> : null}
+        {step === 2 ? <SpotifyAppStep status={auth} onChange={setAuth} /> : null}
+        {step === 3 ? <EngineStep status={sol} onChange={setSol} /> : null}
+        {step === 4 ? <PairStep /> : null}
         <div class="setup-nav">
           {step === 0 ? (
             <button class="btn" onClick={finish} title="Spotify olmadan sadece bilgisayardaki dosyalarla">
@@ -404,7 +513,7 @@ export function SetupPage() {
               ÇARK GÖRÜNÜMÜ
             </button>
           ) : null}
-          {step < 3 ? (
+          {step < last ? (
             <button class="btn primary" disabled={!canNext} onClick={() => setStep(step + 1)}>
               DEVAM
             </button>

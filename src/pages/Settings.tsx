@@ -15,7 +15,7 @@ import { checkForUpdate, installUpdate, updates } from "../lib/updater";
 import { useStore as useUpd } from "../lib/store";
 import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
-import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
+import { OwnApiStep, SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
 import { getAutostart, setAutostart, type AutostartInfo } from "../lib/autostart";
@@ -312,6 +312,15 @@ function Account() {
           {auth && !auth.scope_ok && auth.logged_in ? <div class="err-line">Bazı izinler eksik, tekrar giriş yapman önerilir.</div> : null}
         </SetCard>
       ) : null}
+      <SetCard title="Spotify API">
+        <OwnApiStep
+          status={auth}
+          onChange={(s) => {
+            setAuth(s);
+            if (!s.logged_in) library.set({ me: null, playlists: [] });
+          }}
+        />
+      </SetCard>
       <SetCard title="Giriş">
         <SpotifyAppStep
           status={auth}
