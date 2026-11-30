@@ -12,9 +12,10 @@ export const KNOB_DRAG_CLASS = "knob-dragging";
 /** pointerdown'dan çağır. Kısa tık (hareketsiz bırakış) onTap'i çağırır. */
 export function startKnobDrag(e: PointerEvent, vol: number, onTap: () => void) {
   if (e.button !== 0) return;
-  e.preventDefault(); // yazı seçimi / odak sürüklemesi başlamasın
+  // Yazı seçimi başlamasın. Odak bilerek verilmez: koddan verilen odak Chromium'da
+  // :focus-visible sayılıyor ve düğmenin etrafında beyaz halka kalıyordu.
+  e.preventDefault();
   const el = e.currentTarget as HTMLElement;
-  el.focus({ preventScroll: true });
   try {
     el.setPointerCapture(e.pointerId);
   } catch {
