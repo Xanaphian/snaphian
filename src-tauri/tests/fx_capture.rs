@@ -54,12 +54,19 @@ fn captures_a_process_and_restores_its_volume() {
         .unwrap();
     std::thread::sleep(Duration::from_secs(3));
 
+    // NAPHIAN_FX_DEVICE=first: listedeki ilk aygıtı seç (varsayılanı izleme yerine).
+    let device = match std::env::var("NAPHIAN_FX_DEVICE").as_deref() {
+        Ok("first") => outputs().first().map(|o| o["id"].as_str().unwrap().to_string()).expect("çıkış aygıtı yok"),
+        _ => "-".to_string(),
+    };
+    println!("device: {device}");
     let mut cap = Command::new(exe())
         .arg("--fx-capture")
         .arg(player.id().to_string())
         .arg(&saved)
         .arg(std::env::var("NAPHIAN_FX_MODE").unwrap_or_else(|_| "off".into()))
         .arg("0.5")
+        .arg(&device)
         .env("NAPHIAN_FX_TARGET", "powershell")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -180,6 +187,7 @@ fn captures_a_process_and_restores_its_volume() {
         assert!(log.contains("level"), "oturum kısılmadı:\n{log}");
     }
     assert!(log.contains("restored=true"), "düzey geri konmadı:\n{log}");
+    assert!(log.contains("output: "), "çıkış aygıtı açılmadı:\n{log}");
     assert!(!saved.exists(), "kayıt dosyası silinmedi");
     assert!(bytes > 44_100 * 8, "yeterli ses gelmedi: {bytes} bayt");
     assert!(peak > 0.05, "yakalanan ses sessiz (tepe {peak})");
@@ -188,6 +196,23 @@ fn captures_a_process_and_restores_its_volume() {
         assert!(roughness < 0.01, "ses pürüzlü (d2/rms {roughness})");
         assert_eq!(gaps, 0, "seste kopukluk var");
     }
+}
+
+fn outputs() -> Vec<serde_json::Value> {
+    let out = Command::new(exe()).arg("--audio-outputs").output().unwrap();
+    assert!(out.status.success());
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+#[test]
+fn lists_audio_outputs() {
+    let list = outputs();
+    println!("outputs: {list:?}");
+    for o in &list {
+        assert!(!o["id"].as_str().unwrap().is_empty());
+        assert!(!o["name"].as_str().unwrap().is_empty());
+    }
+    assert!(list.len() <= 1 || list.iter().filter(|o| o["default"] == true).count() == 1, "tek varsayılan olmalı");
 }
 
 #[test]
