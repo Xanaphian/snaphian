@@ -18,6 +18,7 @@ import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, per
 import { SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
+import { getAutostart, setAutostart, type AutostartInfo } from "../lib/autostart";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
 const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
@@ -66,6 +67,7 @@ function Appearance() {
         <SetRow title="Kapatınca arkada çalmaya devam et" hint="Açıkken X düğmesi Naphian'ı sağ alttaki simgeye gizler, müzik sürer. Tamamen kapatmak için simgeye sağ tıklayıp Tamamen kapat'ı seç.">
           <Switch label="Kapatınca arkada çalmaya devam et" value={st.tray} onChange={(v) => setSetting("closeToTray", v)} />
         </SetRow>
+        <AutostartRow />
       </SetCard>
       <SetCard title="Çalma">
         <SetRow title="Önerilen sıra" hint="Aramadan ya da bir listeden tek şarkı açınca Spotify'daki gibi 60 şarkılık karışık bir sıra kurulur. Aynı albümden şarkılar art arda gelmez. Albüm ve çalma listeleri kendi sırasıyla çalar.">
@@ -78,6 +80,27 @@ function Appearance() {
         </SetRow>
       </SetCard>
     </>
+  );
+}
+
+/** Windows açılınca başlat: durum her açılışta Windows'tan okunur (oradan da kapatılabilir). */
+function AutostartRow() {
+  const [info, setInfo] = useState<AutostartInfo | null>(null);
+  useEffect(() => {
+    getAutostart().then(setInfo);
+  }, []);
+  if (!info?.supported) return null;
+  return (
+    <SetRow title="Bilgisayar açılınca başlat" hint="Windows açılınca Naphian pencere açmadan sağ alttaki simgede başlar. Windows'un Başlangıç uygulamaları listesinde de görünür.">
+      <Switch
+        label="Bilgisayar açılınca başlat"
+        value={info.enabled}
+        onChange={async (v) => {
+          const r = await setAutostart(v);
+          setInfo(r ?? (await getAutostart()));
+        }}
+      />
+    </SetRow>
   );
 }
 

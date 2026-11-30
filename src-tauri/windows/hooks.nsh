@@ -14,3 +14,11 @@
   WriteRegStr HKCU "Software\Naphian" "ApoAsked" "1"
   naphian_apo_done:
 !macroend
+
+; Kaldırılınca Windows başlangıç kaydı da silinsin (güncellemede dokunma).
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Naphian"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Naphian"
+  ${EndIf}
+!macroend

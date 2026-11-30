@@ -37,6 +37,9 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       return mockKaset;
     case "app_info":
       return { version: "0.1.0", platform: "windows", logs: "", data: "C:\\Users\\Enes\\AppData\\Roaming\\com.dalga.player" };
+    case "autostart_get":
+    case "autostart_set":
+      return { supported: true, enabled: (args?.on as boolean | undefined) ?? false };
     case "soloist_log_tail":
       return "soloist started | waiting for Spotify Connect session";
     default:
