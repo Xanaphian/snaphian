@@ -524,7 +524,7 @@ export function TopBar() {
           <Icon name="settings" size={18} />
         </button>
         <button class="me" onClick={meMenu} title={me?.display_name ?? "Hesap"}>
-          <Cover src={bestImage(me?.images, 40)} size={32} round label={me?.display_name ?? "?"} />
+          <Cover src={settings.get().profilePhoto || bestImage(me?.images, 40)} size={32} round label={settings.get().profileName || me?.display_name || "?"} />
         </button>
         <WindowControls />
       </div>

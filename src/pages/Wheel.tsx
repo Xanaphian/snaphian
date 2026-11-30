@@ -37,8 +37,8 @@ const MINI = Number(new URLSearchParams(location.search).get("mini") || 0);
 const SHAPE = Number(new URLSearchParams(location.search).get("shape") || 29);
 /** Ses kontrolü önizlemesi (?vol=1..10). */
 const VOL = Number(new URLSearchParams(location.search).get("vol") || 5);
-/** Profilim ekranının düzeni (?prof=1..3 önizleme). */
-const PROF = Number(new URLSearchParams(location.search).get("prof") || 1);
+/** Profilim düzeni önizlemesi (?prof=1..10); yoksa ayardaki. */
+const PROF = Number(new URLSearchParams(location.search).get("prof") || 0);
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
@@ -65,12 +65,14 @@ import {
   useNow,
 } from "../lib/player";
 import { setFx } from "../lib/kaset";
-import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileHero, TopHero, ago, profStats, releaseAt, type TopRange } from "./WheelExtras";
+import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, PROFILE_STYLES, ProfileBand, ProfileHead, TopHero, ago, profStats, releaseAt, type TopRange } from "./WheelExtras";
+import { pickSquarePhoto } from "../lib/playlistCover";
+import { clearApiCache } from "../lib/spotify";
 import { history } from "../lib/history";
 import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
-import { openMenu, toast, ui, type MenuItem } from "../lib/ui";
+import { askConfirm, askText, go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
 import type { AlbumRef, Playlist, Track } from "../lib/types";
 
 interface TrackRef {
@@ -1110,6 +1112,31 @@ export function WheelView() {
         .catch(() => {});
   }, [onProfile]);
   const myLists = lib.me ? lib.playlists.filter((p) => p.owner.id === lib.me!.id) : [];
+  const prof = useStore(settings, (s) => ({ style: s.wheelProfileStyle ?? 1, photo: s.profilePhoto ?? "", name: s.profileName ?? "" }));
+  const profStyle = PROF || prof.style;
+  const myName = prof.name || lib.me?.display_name || lib.me?.id || "";
+  const myPhoto = prof.photo || bestImage(lib.me?.images, 96);
+  const changePhoto = async () => {
+    try {
+      const d = await pickSquarePhoto();
+      if (d) (setSetting("profilePhoto", d), toast("PROFİL FOTOĞRAFI DEĞİŞTİ", "ok"));
+    } catch {
+      toast("BU RESİM KULLANILAMADI", "error");
+    }
+  };
+  const changeName = async () => {
+    const v = await askText("Görünen ad", myName);
+    if (v === null) return;
+    const t = v.trim();
+    setSetting("profileName", t === (lib.me?.display_name ?? "") ? "" : t);
+  };
+  const logout = async () => {
+    if (!(await askConfirm("Spotify hesabından çıkış yapılsın mı?", "ÇIKIŞ YAP", true))) return;
+    await invoke("auth_logout").catch(() => {});
+    library.set({ me: null, playlists: [] });
+    setSetting("wheelMode", false);
+    go({ page: "settings", tab: "hesap" });
+  };
   const profRows: Row[] = [
     { key: "toptr", icon: "stats", label: "Çok dinlediklerin", more: true, run: () => push({ kind: "top", what: "tracks" }) },
     { key: "topar", icon: "star", label: "Favori sanatçıların", more: true, run: () => push({ kind: "top", what: "artists" }) },
@@ -1126,7 +1153,25 @@ export function WheelView() {
           { fresh: true, empty: "Henüz kendi listen yok" },
         ),
     },
+    { key: "style", icon: "panel", label: "Profil tasarımı", sub: "Seçtikçe değişir", value: `${profStyle}/10 · ${PROFILE_STYLES[profStyle - 1] ?? ""}`, run: () => setSetting("wheelProfileStyle", (profStyle % 10) + 1) },
+    { key: "photo", icon: "plus", label: "Profil fotoğrafını değiştir", sub: "Yalnız Naphian'da görünür", run: changePhoto },
+    ...(prof.photo ? [{ key: "photo0", icon: "refresh", label: "Spotify fotoğrafına dön", run: () => setSetting("profilePhoto", "") }] : []),
+    { key: "name", icon: "settings", label: "Görünen adı değiştir", sub: "Yalnız Naphian'da görünür", run: changeName },
+    ...(prof.name ? [{ key: "name0", icon: "refresh", label: "Spotify adına dön", sub: lib.me?.display_name, run: () => setSetting("profileName", "") }] : []),
     ...(lib.me ? [{ key: "web", icon: "external", label: "Spotify'da profilimi aç", run: () => openUrl(openLink(lib.me!.uri)) }] : []),
+    {
+      key: "cache",
+      icon: "refresh",
+      label: "Önbelleği temizle",
+      sub: "Listeler ve kapaklar yeniden yüklenir",
+      run: () => {
+        clearApiCache();
+        loadLibrary(true);
+        setLists({});
+        toast("ÖNBELLEK TEMİZLENDİ", "ok");
+      },
+    },
+    { key: "out", icon: "power", label: "Çıkış yap", sub: "Bu bilgisayardaki Spotify oturumunu kapatır", run: logout },
   ];
 
   // Ses efektleri: türler, ardından etki miktarı
@@ -1149,7 +1194,8 @@ export function WheelView() {
   ];
 
   // ana menü başlığı: hesabın görünen adı (yoksa kullanıcı adı)
-  let title = lib.me?.display_name || lib.me?.id || "NAPHIAN";
+  let title = myName || "NAPHIAN";
+  const profSt = onProfile ? profStats(history()) : null;
   let emptyNote: string | undefined;
   let rows: Row[] = [];
   const artistId = !searching && screen.kind === "list" && screen.id.startsWith("artist:") ? screen.id.slice(7) : "";
@@ -1559,7 +1605,7 @@ export function WheelView() {
               ) : special && screen.kind === "now" ? null : screen.kind === "info" ? (
                 <InfoHero />
               ) : screen.kind === "profile" ? (
-                <ProfileHero v={PROF} name={lib.me?.display_name || lib.me?.id || "Profilim"} avatar={bestImage(lib.me?.images, 96)} lists={myLists.length} followers={followers} st={profStats(history())} />
+                <ProfileHead v={profStyle} name={myName || "Profilim"} avatar={myPhoto} meta={[`${myLists.length} liste`, followers !== undefined ? `${followers} takipçi` : null].filter(Boolean).join(" · ")} st={profSt!} />
               ) : screen.kind === "fx" ? (
                 <FxHero />
               ) : screen.kind === "top" ? (
@@ -1672,6 +1718,7 @@ export function WheelView() {
                   ))}
                 </div>
               )}
+              {onProfile && profSt ? <ProfileBand v={profStyle} st={profSt} /> : null}
             </div>
 
             <div
