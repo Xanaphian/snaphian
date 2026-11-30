@@ -315,10 +315,14 @@ export async function startRadio(seed: Track, opts: { quiet?: boolean } = {}) {
 
 async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
   const seq = ++radioSeq;
-  const built = buildRadio(seed).catch((e) => {
-    logLine(`radio build failed: ${e}`);
-    return [] as Track[];
-  });
+  // Sıra tek kez kurulur: önce Spotify'ın kendi önerilerini bekleriz, sonra onlarla ya da
+  // onlarsız kurarız. (Eskiden hemen bir kez, öneri gelince bir kez daha kuruluyordu;
+  // her şarkı açılışı Spotify'a iki kat istek atıyor, istek sınırına takılıyordu.)
+  const build = (picks: Track[]) =>
+    buildRadio(seed, RADIO_SIZE, picks).catch((e) => {
+      logLine(`radio build failed: ${e}`);
+      return picks;
+    });
   await playSpotify({ uris: [seed.uri], startIndex: 0 }, true);
   // Önce Spotify'ın kendi önerileri: tek şarkılık bağlam bitince Spotify otomatik oynatmayla
   // benzer şarkıları kendisi sıraya koyar (sırada "autoplay" kaynağıyla görünür).
@@ -326,12 +330,7 @@ async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
   const fromSpotify = isTauri && (await waitSpotifyAutoplay(seq));
   if (seq !== radioSeq) return;
   const picks = fromSpotify ? soloist.get().upcoming.filter((q) => q.source === "autoplay").map((q) => nowItemTrack(q.item)) : [];
-  const recs = picks.length
-    ? await buildRadio(seed, RADIO_SIZE, picks).catch((e) => {
-        logLine(`radio build (spotify) failed: ${e}`);
-        return picks;
-      })
-    : await built;
+  const recs = await build(picks);
   if (seq !== radioSeq) return; // bu arada başka bir şey çalındı
   if (!recs.length) {
     if (!opts.quiet) toast("ÖNERİ BULUNAMADI", "info");

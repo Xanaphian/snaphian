@@ -2,7 +2,7 @@
 // - Kitaplık kaydetme/silme: /me/library (URI listesi)
 // - Liste şarkıları: /playlists/{id}/items (yalnız sahibi ya da ortağı olduğun listeler)
 // - Arama: en çok 10 sonuç, sayfalar offset ile
-import { invoke, isTauri } from "./tauri";
+import { invoke, isTauri, logLine } from "./tauri";
 import type { Album, AlbumRef, Artist, ArtistRef, Img, Page, Playlist, Show, Track, User } from "./types";
 import { mockApi } from "./mock";
 
@@ -156,7 +156,7 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
       strikes++;
       const wait = (Number.isFinite(sec) && sec > 0 ? sec : Math.min(60, 5 * 2 ** (strikes - 1))) * 1000;
       blockedUntil = Math.max(blockedUntil, Date.now() + wait);
-      console.warn(`spotify 429 ${path} retry-after=${wait / 1000}s`);
+      logLine(`spotify 429 ${path} retry-after=${Number.isFinite(sec) && sec > 0 ? sec : "yok"} bekleme=${wait / 1000}s`);
       // Yalnız kısa cezada bir kez yeniden dene; uzunsa döngü başında hata olarak döner
       if (attempt < 1 && wait <= 3000) continue;
       throw limitError();
@@ -187,6 +187,9 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
   }
   throw new SpotifyError(0, "retry", "SPOTIFY'A ULAŞILAMADI");
 }
+
+/** /artists/{id}/top-tracks geliştirici modunda kapalı olabilir; bir kez reddedilince atlanır. */
+let topTracksClosed = false;
 
 // ---- Dönüştürücüler ----
 
@@ -356,11 +359,15 @@ export const sp = {
 
   /** Sanatçının popüler şarkıları: top-tracks ucu kapalıysa aramaya düş. */
   async artistTop(id: string, name: string): Promise<Track[]> {
-    try {
-      const raw = await api<any>(`/artists/${id}/top-tracks`, { query: { market: "from_token" } });
-      const list = (raw.tracks ?? []).map((t: any) => toTrack(t)).filter(Boolean) as Track[];
-      if (list.length) return list;
-    } catch {}
+    if (!topTracksClosed)
+      try {
+        const raw = await api<any>(`/artists/${id}/top-tracks`, { query: { market: "from_token" } });
+        const list = (raw.tracks ?? []).map((t: any) => toTrack(t)).filter(Boolean) as Track[];
+        if (list.length) return list;
+      } catch (e) {
+        // Uç bu uygulamaya kapalıysa her sanatçıda boşuna bir istek daha atmayalım
+        if (e instanceof SpotifyError && (e.status === 403 || e.status === 404)) topTracksClosed = true;
+      }
     const r = await this.search(`artist:"${name.replace(/"/g, "")}"`, ["track"], 0, 10);
     return (r.tracks?.items ?? []).filter((t): t is Track => !!t && t.artists.some((a) => a.id === id));
   },
