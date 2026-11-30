@@ -305,6 +305,10 @@ impl Soloist {
         }
         let mut child = cmd.spawn().map_err(|e| format!("soloist_spawn: {e}"))?;
         log_line(&self.dirs, &format!("soloist: started pid {} as {name:?}", child.id()));
+        // Naphian nasıl kapanırsa kapansın Soloist arkada sahipsiz çalmaya devam etmesin.
+        if let Err(e) = crate::childjob::bind(&child) {
+            log_line(&self.dirs, &format!("soloist: job bind failed: {e}"));
+        }
         let _ = std::fs::write(data.join("naphian.pid"), child.id().to_string());
 
         // Port dosyası yazılana kadar bekle (en çok 20 sn).
