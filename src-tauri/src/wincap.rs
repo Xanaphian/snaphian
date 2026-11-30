@@ -198,14 +198,91 @@ pub fn audio_priority() -> bool {
     unsafe { AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut idx).is_ok() }
 }
 
-/// Varsayılan çıkış aygıtına çalar (44,1 kHz stereo f32; Windows aygıtın biçimine
-/// çevirir). `pull` her seferinde istenen kadar iç içe örnekle tamponu doldurur.
-/// `stop` true olunca ya da aygıt değişince/kaybolunca döner (Err: yeniden açılmalı).
-pub fn render(stop: &AtomicBool, mut pull: impl FnMut(&mut [f32])) -> std::result::Result<(), String> {
+// ---- Çıkış aygıtları ----
+
+/// Bir çıkış aygıtı: Windows'taki kimliği ve adı ("Hoparlör (Realtek Audio)").
+#[derive(serde::Serialize, Clone, Debug)]
+pub struct Output {
+    pub id: String,
+    pub name: String,
+    pub default: bool,
+}
+
+unsafe fn device_id(dev: &IMMDevice) -> Option<String> {
+    let p = dev.GetId().ok()?;
+    let s = p.to_string().ok();
+    windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as _));
+    s
+}
+
+unsafe fn device_name(dev: &IMMDevice) -> Option<String> {
+    use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
+    use windows::Win32::System::Com::STGM_READ;
+    use windows::Win32::UI::Shell::PropertiesSystem::PropVariantToStringAlloc;
+    let store = dev.OpenPropertyStore(STGM_READ).ok()?;
+    // GetValue'nun verdiği PROPVARIANT bize ait: Drop'u (PropVariantClear) doğru.
+    let v = store.GetValue(&PKEY_Device_FriendlyName).ok()?;
+    let p = PropVariantToStringAlloc(&v).ok()?;
+    let s = p.to_string().ok();
+    windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as _));
+    s
+}
+
+/// Varsayılan çıkış aygıtının kimliği.
+fn default_output_id(en: &IMMDeviceEnumerator) -> Option<String> {
+    unsafe { en.GetDefaultAudioEndpoint(eRender, eConsole).ok().and_then(|d| device_id(&d)) }
+}
+
+/// Etkin çıkış aygıtları (kulaklık, hoparlör, HDMI…).
+pub fn outputs() -> Vec<Output> {
+    let _com = Com::init();
+    let mut out = vec![];
+    unsafe {
+        let Ok(en) = CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL) else { return out };
+        let def = default_output_id(&en);
+        let Ok(devices) = en.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else { return out };
+        for i in 0..devices.GetCount().unwrap_or(0) {
+            let Ok(dev) = devices.Item(i) else { continue };
+            let Some(id) = device_id(&dev) else { continue };
+            let name = device_name(&dev).unwrap_or_else(|| id.clone());
+            out.push(Output { default: def.as_deref() == Some(id.as_str()), id, name });
+        }
+    }
+    out
+}
+
+/// Çalınacak aygıt: `want` boş değilse ve takılıysa o, yoksa sistemin varsayılanı.
+unsafe fn pick_output(en: &IMMDeviceEnumerator, want: &str) -> std::result::Result<(IMMDevice, String), String> {
+    if !want.is_empty() {
+        let wide: Vec<u16> = want.encode_utf16().chain(std::iter::once(0)).collect();
+        if let Ok(dev) = en.GetDevice(PCWSTR(wide.as_ptr())) {
+            if dev.GetState().map(|s| s == DEVICE_STATE_ACTIVE).unwrap_or(false) {
+                return Ok((dev, want.to_string()));
+            }
+        }
+    }
+    let dev = en.GetDefaultAudioEndpoint(eRender, eConsole).map_err(|e| format!("çıkış aygıtı yok: {e}"))?;
+    let id = device_id(&dev).unwrap_or_default();
+    Ok((dev, id))
+}
+
+/// Çalınacak aygıtın kimliği (açmadan): seçilen takılı değilse varsayılan.
+fn wanted_output(en: &IMMDeviceEnumerator, want: &str) -> Option<String> {
+    unsafe { pick_output(en, want).ok().map(|(_, id)| id) }
+}
+
+/// Seçilen çıkış aygıtına çalar (44,1 kHz stereo f32; Windows aygıtın biçimine
+/// çevirir). `device` boşsa sistemin varsayılan aygıtı; seçilen aygıt takılı değilse de
+/// varsayılan. `pull` her seferinde istenen kadar iç içe örnekle tamponu doldurur.
+/// `stop` true olunca ya da çalınması gereken aygıt değişince (varsayılan değişti, seçim
+/// değişti, seçilen aygıt çıkarıldı ya da geri takıldı) döner (Err: yeniden açılmalı).
+pub fn render(stop: &AtomicBool, device: &std::sync::Mutex<String>, mut pull: impl FnMut(&mut [f32])) -> std::result::Result<(), String> {
     let _com = Com::init();
     unsafe {
         let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(|e| format!("enumerator: {e}"))?;
-        let dev = en.GetDefaultAudioEndpoint(eRender, eConsole).map_err(|e| format!("çıkış aygıtı yok: {e}"))?;
+        let (dev, opened) = pick_output(&en, &device.lock().unwrap().clone())?;
+        eprintln!("output: {}", device_name(&dev).unwrap_or_else(|| opened.clone()));
+        let mut checked = std::time::Instant::now();
         let client: IAudioClient = dev.Activate(CLSCTX_ALL, None).map_err(|e| format!("Activate: {e}"))?;
         let format = WAVEFORMATEX {
             wFormatTag: WAVE_FORMAT_IEEE_FLOAT,
@@ -241,6 +318,15 @@ pub fn render(stop: &AtomicBool, mut pull: impl FnMut(&mut [f32])) -> std::resul
                 break Ok(());
             }
             let _ = WaitForSingleObject(event, 100);
+            if checked.elapsed() > std::time::Duration::from_millis(700) {
+                checked = std::time::Instant::now();
+                let want = device.lock().unwrap().clone();
+                if let Some(now) = wanted_output(&en, &want) {
+                    if now != opened {
+                        break Err("çıkış aygıtı değişti".into());
+                    }
+                }
+            }
             let padding = match client.GetCurrentPadding() {
                 Ok(p) => p,
                 Err(e) => break Err(format!("çıkış aygıtı değişti: {e}")),
