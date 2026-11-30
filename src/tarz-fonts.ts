@@ -42,3 +42,7 @@ import "@fontsource/shippori-mincho/latin-600.css";
 import "@fontsource/shippori-mincho/latin-ext-600.css";
 import "@fontsource/shippori-mincho/latin-800.css";
 import "@fontsource/shippori-mincho/latin-ext-800.css";
+import "@fontsource/caveat/latin-600.css";
+import "@fontsource/caveat/latin-ext-600.css";
+import "@fontsource/caveat/latin-700.css";
+import "@fontsource/caveat/latin-ext-700.css";

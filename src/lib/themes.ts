@@ -26,6 +26,14 @@ export const THEMES: Theme[] = [
   { id: "deco", pickable: true, rack: true, name: "ART DECO" },
   { id: "grafiti", pickable: true, rack: true, name: "GRAFİTİ" },
   { id: "ukiyo", pickable: true, rack: true, name: "UKIYO-E", light: true },
+  { id: "kot", pickable: true, rack: true, name: "KOT VE DERİ" },
+  { id: "w95", pickable: true, rack: true, name: "90'LAR MASAÜSTÜ", light: true },
+  { id: "manga", pickable: true, rack: true, name: "MANGA", light: true },
+  { id: "gazete", pickable: true, rack: true, name: "ESKİ GAZETE", light: true },
+  { id: "blok", pickable: true, rack: true, name: "BLOK DÜNYA" },
+  { id: "orgu", pickable: true, rack: true, name: "ÖRGÜ" },
+  { id: "vhs", pickable: true, rack: true, name: "VHS KASET" },
+  { id: "tahta", pickable: true, rack: true, name: "KARA TAHTA" },
 ];
 
 export function themeById(id: string): Theme {

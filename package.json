@@ -1,7 +1,7 @@
 {
   "name": "dalga",
   "private": true,
-  "version": "0.8.94",
+  "version": "0.8.95",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
   "dependencies": {
     "@fontsource/bangers": "^5.3.0",
     "@fontsource/barlow-condensed": "^5.3.0",
+    "@fontsource/caveat": "^5.3.0",
     "@fontsource/cormorant-garamond": "^5.3.0",
     "@fontsource/exo-2": "^5.3.0",
     "@fontsource/fredoka": "^5.3.0",
