@@ -218,7 +218,7 @@ unsafe fn device_id(dev: &IMMDevice) -> Option<String> {
 unsafe fn device_name(dev: &IMMDevice) -> Option<String> {
     use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
     use windows::Win32::System::Com::STGM_READ;
-    use windows::Win32::UI::Shell::PropertiesSystem::PropVariantToStringAlloc;
+    use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
     let store = dev.OpenPropertyStore(STGM_READ).ok()?;
     // GetValue'nun verdiği PROPVARIANT bize ait: Drop'u (PropVariantClear) doğru.
     let v = store.GetValue(&PKEY_Device_FriendlyName).ok()?;
