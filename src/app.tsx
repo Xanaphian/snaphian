@@ -28,6 +28,7 @@ import { DeckView, MiniPlayer } from "./pages/Deck";
 import { enterMini } from "./lib/window";
 import { WheelView } from "./pages/Wheel";
 import { WheelMiniPlayer } from "./pages/WheelMiniPlayer";
+import { WheelSetup } from "./pages/WheelSetup";
 
 if (!isTauri) setMock(mockInvoke);
 
@@ -314,6 +315,15 @@ export function App() {
     return (
       <>
         {wheel ? <WheelMiniPlayer /> : <MiniPlayer />}
+        <Toasts />
+      </>
+    );
+  }
+
+  if (route.page === "setup" && wheel) {
+    return (
+      <>
+        <WheelSetup />
         <Toasts />
       </>
     );

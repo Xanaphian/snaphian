@@ -368,6 +368,11 @@ export function SetupPage() {
             </button>
           )}
           <span class="grow" />
+          {step === 0 ? (
+            <button class="btn" onClick={() => setSetting("wheelMode", true)} title="Kurulumu MP3 çalar görünümünde yap">
+              ÇARK GÖRÜNÜMÜ
+            </button>
+          ) : null}
           {step < 3 ? (
             <button class="btn primary" disabled={!canNext} onClick={() => setStep(step + 1)}>
               DEVAM

@@ -10740,3 +10740,115 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
   color: var(--vfd-bg);
 }
 .wheel-app .wl-row .cover.round { border-radius: 50%; }
+
+/* ---- Çark görünümünde ilk açılış kurulumu (MP3 çaların ekranında) ---- */
+.wsu-app .wh-device {
+  gap: 0;
+}
+.wsu-screen {
+  position: relative;
+}
+.wsu-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-bottom: 1px solid color-mix(in srgb, var(--vfd) 35%, transparent);
+  font: 700 10px var(--f-ui);
+  letter-spacing: 0.14em;
+}
+.wsu-brand {
+  flex: 1;
+}
+.wsu-dots {
+  display: flex;
+  gap: 5px;
+}
+.wsu-dot {
+  width: 7px;
+  height: 7px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--vfd) 70%, transparent);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.wsu-dot.done {
+  background: color-mix(in srgb, var(--vfd) 55%, transparent);
+}
+.wsu-dot.on {
+  background: var(--vfd);
+  box-shadow: 0 0 6px var(--vfd);
+}
+.wsu-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.wsu-hero {
+  display: grid;
+  place-items: center;
+  padding: 10px 0 2px;
+  color: var(--vfd);
+}
+.wsu-lead {
+  padding: 7px 10px 6px;
+  font: 500 11px/1.35 var(--f-ui);
+  color: color-mix(in srgb, var(--vfd) 85%, transparent);
+  text-align: center;
+  text-wrap: balance;
+}
+.wsu-lead.err {
+  color: var(--warn);
+}
+.wsu-prog {
+  height: 5px;
+  margin: 0 12px 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--vfd) 18%, transparent);
+  overflow: hidden;
+}
+.wsu-prog i {
+  display: block;
+  height: 100%;
+  background: var(--vfd);
+  transition: width 0.2s;
+}
+.wsu-field {
+  padding: 0 10px 6px;
+}
+.wsu-field input {
+  width: 100%;
+  padding: 5px 7px;
+  border: 1px solid color-mix(in srgb, var(--vfd) 45%, transparent);
+  border-radius: 4px;
+  outline: 0;
+  background: color-mix(in srgb, var(--vfd) 8%, transparent);
+  color: var(--vfd);
+  font: 600 11px var(--f-mono, monospace);
+}
+.wsu-field input::placeholder {
+  color: color-mix(in srgb, var(--vfd) 45%, transparent);
+}
+.wsu-screen .wl {
+  border-top: 1px solid color-mix(in srgb, var(--vfd) 18%, transparent);
+}
+.wsu-screen .wl-row.dim:not(.on) {
+  opacity: 0.45;
+}
+.wsu-screen .wl-row.dim.on {
+  opacity: 0.7;
+}
+.wsu-app .wh-z.dim {
+  opacity: 0.35;
+}
+.wsu-hint {
+  margin: auto 0 2px;
+  padding-top: 10px;
+  font: 600 9px var(--f-ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--wlabel, color-mix(in srgb, var(--text) 60%, transparent));
+  opacity: 0.75;
+}

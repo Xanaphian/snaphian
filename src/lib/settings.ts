@@ -39,7 +39,7 @@ export interface Settings {
   rackPalette: string;
   /** "Kendi rengin" tohum renkleri */
   rackCustom: { face: string; vfd: string; acc: string; key: string } | null;
-  /** Deneysel "Çark" görünümü: çarkla sürülen taşınabilir çalar */
+  /** "Çark" görünümü: çarkla sürülen taşınabilir çalar (yeni kurulumlarda varsayılan) */
   wheelMode: boolean;
   /** Çark cihaz kaplaması: sade (paletten), fırçalanmış metal ya da parlak cila */
   wheelFinish: "plain" | "alu" | "gloss" | "mat";
@@ -97,7 +97,8 @@ export const defaults: Settings = {
   hifiTried: true,
   rackPalette: "raf",
   rackCustom: null,
-  wheelMode: false,
+  // Yeni indiren çark görünümünde açar; istersen normal görünüme geçersin.
+  wheelMode: true,
   wheelFinish: "alu",
   wheelColor: "gumus",
   wheelMiniStyle: 1,
@@ -111,13 +112,19 @@ let saveTimer: number | undefined;
 let pending: Partial<Settings> = {};
 
 export async function loadSettings() {
+  let raw: Partial<Settings> | null = null;
   try {
-    const raw = await invoke<Partial<Settings>>("settings_get");
+    raw = await invoke<Partial<Settings>>("settings_get");
     settings.set({ ...defaults, ...(raw ?? {}) });
   } catch {
     settings.set({ ...defaults });
   }
   loaded = true;
+  // 0.8.76: varsayılan görünüm çark oldu. Görünüm seçimi diske yalnız değiştirilince yazılıyordu;
+  // daha önce kullanılmış bir kurulumda (ayar dosyası dolu) kayıt yoksa kişi hep normal görünümdeydi,
+  // o öyle kalsın. Boş dosya = yeni kurulum: çarkla açılır. İkisi de bir kez diske yazılır ki
+  // sonraki açılışlarda tahmin gerekmesin.
+  if (raw && typeof raw.wheelMode !== "boolean") setSetting("wheelMode", Object.keys(raw).length > 0 ? false : true);
   // Uygulamanın eski adı: Spotify'daki cihaz adı da yeni adla görünsün.
   if (settings.get().deviceName === "Dalga") setSetting("deviceName", "Naphian");
   // 0.8.26: tema seçimi kalktı, herkes Hi-Fi Raf'ı (raf rengiyle) kullanır.
