@@ -186,3 +186,135 @@ export function TopHero({ what, range, count, onRange }: { what: "tracks" | "art
     </div>
   );
 }
+
+// ---- Profilim ----
+
+export interface ProfStats {
+  todayMin: number;
+  weekMin: number;
+  weekSongs: number;
+  streak: number;
+  /** son 7 gün, en eskisi başta: [gün harfi, dakika] */
+  days: [string, number][];
+  topArtist?: string;
+}
+
+const GUN = ["Pz", "Pt", "Sa", "Ça", "Pe", "Cu", "Ct"];
+
+/** Naphian'ın kendi dinleme kaydından (30 sn'den uzun dinlenenler) haftalık özet. */
+export function profStats(plays: { at: number; ms: number; artist: string }[]): ProfStats {
+  const day0 = new Date();
+  day0.setHours(0, 0, 0, 0);
+  const start = (k: number) => day0.getTime() - k * 86400_000;
+  const days: [string, number][] = [];
+  for (let k = 6; k >= 0; k--) {
+    const a = start(k),
+      b = a + 86400_000;
+    const ms = plays.filter((p) => p.at >= a && p.at < b).reduce((s, p) => s + p.ms, 0);
+    days.push([GUN[new Date(a).getDay()], Math.round(ms / 60000)]);
+  }
+  const week = plays.filter((p) => p.at >= start(6));
+  const by = new Map<string, number>();
+  for (const p of week) if (p.artist) by.set(p.artist, (by.get(p.artist) ?? 0) + p.ms);
+  const topArtist = [...by.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
+  // seri: bugünden (bugün henüz dinlemediysen dünden) geriye kesintisiz dinlenen gün sayısı
+  let streak = 0;
+  for (let k = 0; k < 60; k++) {
+    const a = start(k);
+    const any = plays.some((p) => p.at >= a && p.at < a + 86400_000);
+    if (any) streak++;
+    else if (k > 0 || streak) break;
+  }
+  return { todayMin: days[6][1], weekMin: days.reduce((s, d) => s + d[1], 0), weekSongs: week.length, streak, days, topArtist };
+}
+
+export const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : `${m} dk`);
+
+export function ProfileHero({ v, name, avatar, lists, followers, st }: { v: number; name: string; avatar?: string; lists: number; followers?: number; st: ProfStats }) {
+  const meta = [`${lists} liste`, followers !== undefined ? `${followers} takipçi` : null].filter(Boolean).join(" · ");
+  if (v === 2) {
+    const max = Math.max(1, ...st.days.map((d) => d[1]));
+    return (
+      <div class="wx-hero wx-prof p2">
+        <span class="wx-p2-top">
+          <Cover src={avatar} size={26} round label={name} />
+          <span class="wx-ht">
+            <b>{name}</b>
+            <small>{meta}</small>
+          </span>
+          <span class="wx-count">
+            <b>{fmtMin(st.weekMin)}</b>
+            <small>bu hafta</small>
+          </span>
+        </span>
+        <span class="wx-chart">
+          {st.days.map(([g, m], i) => (
+            <span key={i} class={`wx-col ${i === 6 ? "today" : ""}`} title={`${m} dk`}>
+              <span class="wx-colbar">
+                <i style={{ height: `${m ? Math.max(6, (m / max) * 100) : 0}%` }} />
+              </span>
+              <em>{g}</em>
+            </span>
+          ))}
+        </span>
+        <span class="wx-p2-cap">{st.topArtist ? `Bu haftanın sesi: ${st.topArtist}` : "Bu hafta henüz dinleme yok"}</span>
+      </div>
+    );
+  }
+  if (v === 3) {
+    const lines: [string, string][] = [
+      ["BUGÜN", `${st.todayMin} DK`],
+      ["HAFTA", `${st.weekMin} DK`],
+      ["SERİ", `${st.streak} GÜN`],
+      ["FAVORİ", st.topArtist ?? "—"],
+    ];
+    return (
+      <div class="wx-hero wx-prof p3">
+        <span class="wx-p3-id">
+          <span class="wx-p3-av">
+            <Cover src={avatar} size={44} label={name} />
+          </span>
+          <em>ÜYE</em>
+        </span>
+        <span class="wx-p3-lines">
+          <b>{name}</b>
+          {lines.map(([k, val]) => (
+            <span key={k} class="wx-p3-l">
+              <i>{k}</i>
+              <span>{val}</span>
+            </span>
+          ))}
+        </span>
+      </div>
+    );
+  }
+  // 1: kartvizit + üç gösterge
+  return (
+    <div class="wx-hero wx-prof p1">
+      <span class="wx-p1-top">
+        <span class="wx-p1-av">
+          <Cover src={avatar} size={48} round label={name} />
+        </span>
+        <span class="wx-ht">
+          <small>Profilim</small>
+          <b>{name}</b>
+          <span class="wx-m">{meta}</span>
+        </span>
+      </span>
+      <span class="wx-tiles">
+        <span class="wx-tile">
+          <b>{st.todayMin}</b>
+          <small>dk bugün</small>
+        </span>
+        <span class="wx-tile">
+          <b>{st.weekMin}</b>
+          <small>dk bu hafta</small>
+        </span>
+        <span class="wx-tile">
+          <b>{st.streak}</b>
+          <small>gün seri</small>
+        </span>
+      </span>
+    </div>
+  );
+}

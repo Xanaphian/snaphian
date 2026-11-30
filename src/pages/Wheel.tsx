@@ -37,6 +37,8 @@ const MINI = Number(new URLSearchParams(location.search).get("mini") || 0);
 const SHAPE = Number(new URLSearchParams(location.search).get("shape") || 29);
 /** Ses kontrolü önizlemesi (?vol=1..10). */
 const VOL = Number(new URLSearchParams(location.search).get("vol") || 5);
+/** Profilim ekranının düzeni (?prof=1..3 önizleme). */
+const PROF = Number(new URLSearchParams(location.search).get("prof") || 1);
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
@@ -63,7 +65,8 @@ import {
   useNow,
 } from "../lib/player";
 import { setFx } from "../lib/kaset";
-import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, TopHero, ago, releaseAt, type TopRange } from "./WheelExtras";
+import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileHero, TopHero, ago, profStats, releaseAt, type TopRange } from "./WheelExtras";
+import { history } from "../lib/history";
 import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
@@ -106,6 +109,7 @@ type Screen =
   | { kind: "lyrics" }
   | { kind: "queue" }
   | { kind: "info" }
+  | { kind: "profile" }
   | { kind: "fx" }
   | { kind: "top"; what: "tracks" | "artists" }
   | { kind: "list"; id: string; title: string };
@@ -1037,6 +1041,7 @@ export function WheelView() {
   const menuRows: Row[] = [
     { key: "now", label: "Şimdi çalıyor", more: true, run: goNow },
     { key: "info", label: "Bu şarkı", more: true, run: () => push({ kind: "info" }) },
+    { key: "me", label: "Profilim", more: true, run: () => push({ kind: "profile" }) },
     { key: "pl", label: "Çalma listeleri", more: true, run: () => push({ kind: "playlists" }) },
     { key: "liked", label: "Beğenilenler", more: true, run: openLiked },
     { key: "albums", label: "Albümler", more: true, run: openAlbums },
@@ -1095,6 +1100,35 @@ export function WheelView() {
     if (infoUri.startsWith("spotify:")) refreshLiked([infoUri]).catch(() => {});
   }, [infoUri]);
 
+  // Profilim: hesap, Naphian'daki dinleme özeti ve kişisel listelere kısayollar
+  const onProfile = !searching && screen.kind === "profile";
+  const [followers, setFollowers] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (onProfile && followers === undefined)
+      sp.me()
+        .then((m: any) => typeof m?.followers?.total === "number" && setFollowers(m.followers.total))
+        .catch(() => {});
+  }, [onProfile]);
+  const myLists = lib.me ? lib.playlists.filter((p) => p.owner.id === lib.me!.id) : [];
+  const profRows: Row[] = [
+    { key: "toptr", icon: "stats", label: "Çok dinlediklerin", more: true, run: () => push({ kind: "top", what: "tracks" }) },
+    { key: "topar", icon: "star", label: "Favori sanatçıların", more: true, run: () => push({ kind: "top", what: "artists" }) },
+    { key: "recent", icon: "refresh", label: "Son çalınanlar", more: true, run: openRecent },
+    {
+      key: "mine",
+      icon: "library",
+      label: "Çalma listelerin",
+      value: String(myLists.length),
+      more: true,
+      run: () =>
+        openList("mine", "Çalma listelerin", async () =>
+          myLists.map((p) => ({ key: p.id, label: p.name, sub: p.total != null ? `${p.total} şarkı` : "Çalma listesi", cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) })),
+          { fresh: true, empty: "Henüz kendi listen yok" },
+        ),
+    },
+    ...(lib.me ? [{ key: "web", icon: "external", label: "Spotify'da profilimi aç", run: () => openUrl(openLink(lib.me!.uri)) }] : []),
+  ];
+
   // Ses efektleri: türler, ardından etki miktarı
   const fxRows: Row[] = [
     ...FX_LIST.map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
@@ -1141,6 +1175,9 @@ export function WheelView() {
   } else if (screen.kind === "info") {
     title = "Bu şarkı";
     rows = infoRows;
+  } else if (screen.kind === "profile") {
+    title = "Profilim";
+    rows = profRows;
   } else if (screen.kind === "fx") {
     title = "Ses efektleri";
     rows = fxRows;
@@ -1521,6 +1558,8 @@ export function WheelView() {
                 </div>
               ) : special && screen.kind === "now" ? null : screen.kind === "info" ? (
                 <InfoHero />
+              ) : screen.kind === "profile" ? (
+                <ProfileHero v={PROF} name={lib.me?.display_name || lib.me?.id || "Profilim"} avatar={bestImage(lib.me?.images, 96)} lists={myLists.length} followers={followers} st={profStats(history())} />
               ) : screen.kind === "fx" ? (
                 <FxHero />
               ) : screen.kind === "top" ? (
