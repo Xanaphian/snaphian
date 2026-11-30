@@ -15,6 +15,16 @@ export const THEMES: Theme[] = [
   { id: "atari", name: "ATARİ SALONU", pixel: true },
   { id: "kis", name: "PİKSEL KIŞ", pixel: true },
   { id: "kumsal", name: "PİKSEL KUMSAL", pixel: true },
+  { id: "brutal", pickable: true, name: "BRÜTAL (KALIN ÇERÇEVE)", light: true },
+  { id: "cam", pickable: true, name: "BUZLU CAM" },
+  { id: "terminal", pickable: true, name: "TERMİNAL" },
+  { id: "vapur", pickable: true, name: "VAPURDALGA" },
+  { id: "plan", pickable: true, name: "MAVİ PROJE" },
+  { id: "neon", pickable: true, name: "NEON ŞEHİR" },
+  { id: "sade", pickable: true, name: "SADE", light: true },
+  { id: "pencere", pickable: true, name: "ESKİ PENCERE", light: true },
+  { id: "gazete", pickable: true, name: "GAZETE", light: true },
+  { id: "orman", pickable: true, name: "ORMAN SESSİZLİĞİ" },
 ];
 
 export function themeById(id: string): Theme {

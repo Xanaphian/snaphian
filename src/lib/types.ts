@@ -100,6 +100,8 @@ export type Theme = {
   id: string;
   name: string;
   light?: boolean;
+  /** Ayarlardan seçilebilen yeni tarz (açılışta Hi-Fi'ya döndürülmez) */
+  pickable?: boolean;
   animated?: boolean;
   /** piksel kenarlıklı, piksel yazılı tema */
   pixel?: boolean;

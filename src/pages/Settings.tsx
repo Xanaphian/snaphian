@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
 import { WheelSkinPicker } from "../components/WheelSkinPicker";
+import { THEMES } from "../lib/themes";
 import { RackPalettePicker } from "../components/RackPalette";
 import { invoke, isTauri, openUrl } from "../lib/tauri";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
@@ -38,6 +39,16 @@ function Appearance() {
         <SetRow title="Çark görünümü (deneysel)">
           <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
         </SetRow>
+      </SetCard>
+      <SetCard title="Tarz" hint="Hi-Fi Raf dışında 10 yeni görünüm: renk değil, yazı tipi, köşe ve çerçeve de değişir.">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {[{ id: "hifi", name: "HI-FI RAF" }, ...THEMES.filter((t) => t.pickable)].map((t) => (
+            <button key={t.id} class={`pill ${st.theme === t.id ? "on" : ""}`} onClick={() => setSetting("theme", t.id)}>
+              <span class="sw" data-theme={t.id} style={{ display: "inline-block", width: 22, height: 14, marginRight: 6, verticalAlign: "middle" }} />
+              {t.name}
+            </button>
+          ))}
+        </div>
       </SetCard>
       <SetCard title="Raf rengi" hint="Hi-Fi Raf'ın paneli, ekranı ve tuşları. Seçtiğin anda uygulanır.">
         <RackPalettePicker value={st.rackPal} />
