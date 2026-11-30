@@ -982,52 +982,106 @@
    ================================================================= */
 :root[data-theme="gazete"],
 :root.wheel-mode[data-wtarz="gazete"] {
-  --bg: #d8ccae;
-  --tz-bg: url("./assets/tarz/gazete-paper.webp");
+  --bg: #ece4d0;
+  --gz-ink: #16120e;
+  --gz-paper: #efe7d3;
+  --gz-red: #8a1c10;
+  --tz-bg: url("./assets/tarz/gazete-paper.webp") 0 0 / 512px;
   --tz-hero: url("./assets/tarz/gazete-hero.webp");
-  --alu: url("./assets/tarz/gazete-paper.webp") 0 0 / 768px;
-  --shadow: 0 2px 8px rgba(60, 40, 10, 0.25);
-  --tz-border: 1px solid #2a221a;
+  --alu: url("./assets/tarz/gazete-paper.webp") 0 0 / 512px, #ece4d0;
+  --shadow: none;
+  --tz-border: 0;
   --tz-r: 0;
   --tz-wr: 0;
-  --tz-kr: 999px;
-  --tz-wellb: #2a221a;
+  --tz-kr: 0;
+  --tz-wellb: transparent;
   --tz-keybed: transparent;
   --tz-screw: none;
   --tz-screw-sh: none;
   --tz-row: transparent;
-  --tz-row-h: rgba(42, 34, 26, 0.06);
-  --tz-row-now: rgba(42, 34, 26, 0.1);
+  --tz-row-h: rgba(22, 18, 14, 0.06);
+  --tz-row-now: rgba(22, 18, 14, 0.1);
   --tz-rowb: 0;
-  --tz-rowsh: inset 0 -1px 0 rgba(42, 34, 26, 0.45);
-  --tz-knob: repeating-conic-gradient(#2a221a 0 2deg, transparent 2deg 10deg), #efe6d0;
-  --tz-knob-cap: radial-gradient(circle at 40% 35%, #f4ecd8, #ddd0b0 75%);
-  --tz-knob-sh: 0 0 0 2px #2a221a, 0 0 0 5px #e2d6ba, 0 0 0 6px #2a221a;
-  --tz-knob-capsh: inset 0 0 0 1px #2a221a;
-  --tz-tick: #c8bc9c;
-  --tz-tick-on: #2a221a;
-  --tz-mark: #2a221a;
+  --tz-rowsh: inset 0 -1px 0 rgba(22, 18, 14, 0.35);
+  --tz-knob: repeating-conic-gradient(#16120e 0 1.5deg, transparent 1.5deg 9deg), #efe7d3;
+  --tz-knob-cap: radial-gradient(circle at 50% 50%, #efe7d3 0 58%, #16120e 59% 61%, #efe7d3 62%);
+  --tz-knob-sh: 0 0 0 1.5px #16120e, 0 0 0 4px #efe7d3, 0 0 0 5px #16120e;
+  --tz-knob-capsh: inset 0 0 0 1.5px #16120e;
+  --tz-tick: #c9bd9f;
+  --tz-tick-on: #16120e;
+  --tz-mark: #8a1c10;
   --tz-mark-sh: none;
-  --f-ui: "Cormorant Garamond", Georgia, serif;
-  --f-vfd: "Special Elite", "Courier New", monospace;
-  --f-label: "Cormorant Garamond", Georgia, serif;
-  --f-head: "Cormorant Garamond", Georgia, serif;
+  --f-ui: "Old Standard TT", Georgia, serif;
+  --f-vfd: "Playfair Display", Georgia, serif;
+  --f-label: "Old Standard TT", Georgia, serif;
+  --f-head: "Playfair Display", Georgia, serif;
   color-scheme: light;
 }
-:root[data-theme="gazete"] :is(.topbar, .main.panel, .side-box, .right, .deck) { border: 0; border-top: 4px double #2a221a; border-bottom: 4px double #2a221a; }
-:root[data-theme="gazete"] :is(.quick, .rp-card, .rk-body, .side-lib .side-list, .hd-vfd, .rk-lcd, .search-pill, .lib-search) { box-shadow: none; border: 1px solid #2a221a; background-color: rgba(255, 250, 235, 0.35); }
-:root[data-theme="gazete"] :is(.cover, .quick img, .rk-art img, .lrow img, .rp-cover) { filter: grayscale(1) sepia(0.35) contrast(1.15); }
-:root[data-theme="gazete"] .rk-lcd { background: linear-gradient(90deg, #efe6d0 0%, rgba(239, 230, 208, 0.85) 32%, transparent 58%), var(--tz-hero) right 45% / cover, #efe6d0; }
-:root[data-theme="gazete"] .rk-greet { font-weight: 700; font-size: 38px; letter-spacing: 0; text-transform: none; color: #1c1814; text-shadow: none; }
-:root[data-theme="gazete"] .rk-mh h2 { font-weight: 700; color: #1c1814; letter-spacing: 3px; border-bottom: 1px solid #2a221a; }
+/* sütunlar: üstte kalın-ince çift çizgi, aralarda ince sütun çizgisi */
+:root[data-theme="gazete"] :is(.topbar, .main.panel, .side-box, .right, .deck) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--alu);
+}
+:root[data-theme="gazete"] :is(.main.panel, .side-box, .right) {
+  border-top: 3px solid var(--gz-ink);
+  box-shadow: inset 0 3px 0 var(--gz-paper), inset 0 4px 0 var(--gz-ink);
+}
+:root[data-theme="gazete"] .main.panel { border-left: 1px solid var(--gz-ink); border-right: 1px solid var(--gz-ink); }
+:root[data-theme="gazete"] .topbar { border-bottom: 1px solid var(--gz-ink); box-shadow: 0 3px 0 -1px var(--gz-paper), 0 4px 0 -1px var(--gz-ink); }
+:root[data-theme="gazete"] .deck { border-top: 1px solid var(--gz-ink); box-shadow: inset 0 3px 0 var(--gz-paper), inset 0 6px 0 var(--gz-ink); }
+:root[data-theme="gazete"] :is(.quick, .rp-card, .rk-body, .side-lib .side-list, .hd-vfd, .search-pill, .lib-search) {
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+:root[data-theme="gazete"] :is(.rp-card, .side-lib .side-list) { border-top: 1px solid var(--gz-ink); }
+:root[data-theme="gazete"] :is(.search-pill, .lib-search) { border-bottom: 1.5px solid var(--gz-ink); }
+:root[data-theme="gazete"] .search-pill input::placeholder { font-style: italic; text-transform: none; letter-spacing: 0.5px; }
+:root[data-theme="gazete"] .hd-vfd { border-top: 1px solid var(--gz-ink); border-bottom: 1px solid var(--gz-ink); }
+/* kapaklar: gazete baskısı gibi gri ve kağıda işlenmiş */
+:root[data-theme="gazete"] :is(.cover, .quick img, .rk-art img, .rk-tart img, .lrow img, .rp-cover, .hd-art img) { filter: grayscale(1) contrast(1.25) brightness(1.02); mix-blend-mode: multiply; border-radius: 0; }
+:root[data-theme="gazete"] :is(.cover, .rk-art, .rk-tart, .rp-cover, .hd-art) { border-radius: 0; box-shadow: 0 0 0 1px var(--gz-ink); }
+/* manşet */
+:root[data-theme="gazete"] .rk-lcd {
+  padding-right: 200px;
+  border: 0;
+  border-bottom: 1px solid var(--gz-ink);
+  box-shadow: none;
+  background: var(--tz-hero) right 6px center / auto 88% no-repeat, transparent;
+  min-height: 170px;
+}
+:root[data-theme="gazete"] .rk-lcd::before {
+  content: "SON BASKI · MÜZİK SAYFASI";
+  display: block;
+  font: 700 11px/1 "Old Standard TT", serif;
+  letter-spacing: 3px;
+  color: var(--gz-red);
+  margin-bottom: 8px;
+}
+:root[data-theme="gazete"] .rk-greet { font: 900 44px/1.02 "Playfair Display", serif; letter-spacing: -0.5px; text-transform: none; color: var(--gz-ink); text-shadow: none; }
+:root[data-theme="gazete"] .rk-stat { font: italic 400 15px/1.3 "Old Standard TT", serif; letter-spacing: 0; text-transform: none; color: #3a322a; text-shadow: none; }
+:root[data-theme="gazete"] .rk-mh { border-top: 2px solid var(--gz-ink); border-bottom: 1px solid var(--gz-ink); padding: 4px 0; }
+:root[data-theme="gazete"] .rk-mh h2 { font: 700 13px/1 "Playfair Display", serif; letter-spacing: 3px; color: var(--gz-ink); border: 0; text-decoration: none; }
+:root[data-theme="gazete"] :is(.rk-rank, .rk-no) { font-family: "Playfair Display", serif; font-weight: 900; color: var(--gz-ink); }
+:root[data-theme="gazete"] .rk-tile { border: 0; border-radius: 0; box-shadow: inset 0 -1px 0 var(--gz-ink); background: transparent; }
+:root[data-theme="gazete"] :is(.rk-tile, .tl-row, .lrow) :is(b, .t-name, .lrow-text b) { font-family: "Playfair Display", serif; font-weight: 700; text-transform: none; letter-spacing: 0; }
+/* künye */
 :root[data-theme="gazete"] .tb-brand,
-:root[data-theme="gazete"] .hd-brand { font-family: "Pirata One", serif; letter-spacing: 2px; font-size: 18px; text-transform: none; }
-:root[data-theme="gazete"] .tl-row .t-name { font-size: 19px; }
-:root[data-theme="gazete"] .hd-title { font-weight: 700; letter-spacing: 1px; }
+:root[data-theme="gazete"] .hd-brand { font-family: "Pirata One", serif; letter-spacing: 1px; font-size: 24px; text-transform: none; color: var(--gz-ink); }
+:root[data-theme="gazete"] .hd-title { font: 900 34px/1.05 "Playfair Display", serif; letter-spacing: 0; text-transform: none; color: var(--gz-ink); }
 :root[data-theme="gazete"] .hd-keys { gap: 8px; padding: 6px 0 0; }
-:root[data-theme="gazete"] .hd-key { background: transparent; color: #1c1814; border: 1.5px solid #2a221a; font-weight: 700; letter-spacing: 2px; box-shadow: none; }
-:root[data-theme="gazete"] .hd-key.play { background: #1c1814; color: #efe6d0; }
-:root[data-theme="gazete"] .topbar::before, :root[data-theme="gazete"] .topbar::after { display: none; }
+:root[data-theme="gazete"] .hd-key { background: transparent; color: var(--gz-ink); border: 1px solid var(--gz-ink); border-radius: 0; font: 700 11px/1 "Old Standard TT", serif; letter-spacing: 2.5px; box-shadow: none; }
+:root[data-theme="gazete"] .hd-key:hover { background: rgba(22, 18, 14, 0.07); }
+:root[data-theme="gazete"] .hd-key.play { background: var(--gz-ink); color: var(--gz-paper); }
+:root[data-theme="gazete"] .app :is(.icon-btn.round, .icon-btn.round.dark, .tb-gear, .me, .tbtn) { border-radius: 0; background: transparent; box-shadow: none; border: 1px solid var(--gz-ink); color: var(--gz-ink); }
+:root[data-theme="gazete"] .app .icon-btn.round:hover { background: rgba(22, 18, 14, 0.07); }
+:root[data-theme="gazete"] .clock.lcd { background: transparent; box-shadow: none; border: 0; border-left: 1px solid var(--gz-ink); border-right: 1px solid var(--gz-ink); border-radius: 0; color: var(--gz-ink); font: 700 20px/1 "Playfair Display", serif; text-shadow: none; }
+:root[data-theme="gazete"] .rk-greet { font-size: 34px; letter-spacing: -0.8px; }
+:root[data-theme="gazete"] .tbtn.lit { background: var(--gz-ink); color: var(--gz-paper); }
+:root[data-theme="gazete"] :is(.topbar, .deck)::before, :root[data-theme="gazete"] :is(.topbar, .deck)::after { display: none; }
 
 /* =================================================================
    15 · BLOK DÜNYA
@@ -1092,6 +1146,60 @@
   background-repeat: no-repeat;
   image-rendering: pixelated;
 }
+
+/* blok dünya: oyun arayüzü gibi pikselli kabartma, envanter yuvaları, alt çubuk */
+:root[data-theme="blok"] {
+  --bk-out: inset 3px 3px 0 rgba(255, 255, 255, 0.28), inset -3px -3px 0 rgba(0, 0, 0, 0.5);
+  --bk-in: inset 3px 3px 0 rgba(0, 0, 0, 0.6), inset -3px -3px 0 rgba(255, 255, 255, 0.16);
+  --bk-btn: linear-gradient(rgba(120, 120, 124, 0.55), rgba(90, 90, 94, 0.55)), url("./assets/tarz/blok-stone.png") 0 0 / 48px;
+}
+:root[data-theme="blok"] :is(.topbar, .main.panel, .side-box, .right, .deck) { border-radius: 0; box-shadow: 0 0 0 3px #111, var(--bk-out); }
+:root[data-theme="blok"] :is(.quick, .rp-card, .rk-body, .side-lib .side-list, .hd-vfd, .rk-lcd, .search-pill, .lib-search, .clock.lcd) { border-radius: 0; border: 0; box-shadow: var(--bk-in), 0 0 0 2px #111; }
+:root[data-theme="blok"] :is(.quick, .rp-card, .rk-body, .side-lib .side-list) { background: #232325; }
+/* her satır bir envanter yuvası */
+:root[data-theme="blok"] :is(.tl-row, .rk-row, .lrow, .rk-tile) { border-radius: 0; }
+:root[data-theme="blok"] :is(.rk-row, .rk-tile) { background: #3a3a3d; box-shadow: var(--bk-in); margin-bottom: 4px; }
+:root[data-theme="blok"] :is(.rk-row, .rk-tile):hover { background: #4b4b50; }
+:root[data-theme="blok"] :is(.tl-row.now, .tl-row.playing, .rk-row.now) { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #111; }
+:root[data-theme="blok"] :is(.cover, .rk-art, .rk-tart, .rp-cover, .hd-art, .lrow img, .rk-art img, .rk-tart img, .hd-art img) { border-radius: 0 !important; image-rendering: pixelated; }
+:root[data-theme="blok"] :is(.rk-art, .rk-tart, .hd-art) { box-shadow: 0 0 0 2px #111, var(--bk-in); }
+:root[data-theme="blok"] .rp-cover { box-shadow: 0 0 0 3px #111, 0 0 0 6px #8b8b8b, 0 0 0 9px #111; }
+/* yuvarlak düğmeler taş düğme olur */
+:root[data-theme="blok"] .app :is(.icon-btn.round, .icon-btn.round.dark, .tb-gear, .me, .tbtn, .hd-like, .engine-dot) {
+  border-radius: 0;
+  border: 0;
+  background: var(--bk-btn);
+  box-shadow: 0 0 0 2px #111, var(--bk-out);
+  color: #fff;
+  image-rendering: pixelated;
+}
+:root[data-theme="blok"] .app :is(.icon-btn.round, .tb-gear, .tbtn):hover { background: linear-gradient(rgba(110, 150, 255, 0.35), rgba(110, 150, 255, 0.35)), var(--bk-btn); }
+:root[data-theme="blok"] .app :is(.tbtn.lit, .icon-btn.round.on) { background: linear-gradient(rgba(90, 168, 50, 0.6), rgba(90, 168, 50, 0.6)), var(--bk-btn); }
+:root[data-theme="blok"] .clock.lcd { background: #111; color: #8cff6a; }
+/* alt çubuk: dokuz yuvalı eşya çubuğu gibi, ÇAL seçili yuva */
+:root[data-theme="blok"] .hd-keys { gap: 0; padding: 6px; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 0 3px #111; }
+:root[data-theme="blok"] .hd-key { border-radius: 0; background: var(--bk-btn); box-shadow: inset 0 0 0 3px #111, var(--bk-out); }
+:root[data-theme="blok"] .hd-key.play { background: linear-gradient(rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.15)), url("./assets/tarz/blok-grass.png") 0 0 / 48px; box-shadow: 0 0 0 3px #fff, inset 0 0 0 3px #111; z-index: 1; }
+/* can kalpleri ve deneyim çubuğu */
+:root[data-theme="blok"] .hd-vfd { position: relative; }
+:root[data-theme="blok"] .hd-vfd::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  width: 150px;
+  height: 14px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 8' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1z' fill='%23111'/%3E%3Cpath d='M1 1h2v1h1v1h1V2h1V1h2v3H7v1H6v1H5v1H4V6H3V5H2V4H1z' fill='%23e8322a'/%3E%3Cpath d='M2 2h1v1H2z' fill='%23fff'/%3E%3C/svg%3E") 0 0 / 15px 14px repeat-x;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+:root[data-theme="blok"] .hd-title { color: #fff; text-shadow: 3px 3px 0 #3f3f3f; }
+:root[data-theme="blok"] .rk-lcd .rk-greet { font-size: 34px; color: #fff; text-shadow: 3px 3px 0 #3f3f3f; }
+:root[data-theme="blok"] .app :is(.tl-row .t-name, .rk-tx b, .lrow-name, .rk-tile b, .rk-tile span) { color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
+:root[data-theme="blok"] .rk-stat { color: #ffff55; text-shadow: 2px 2px 0 #3f3f15; }
+:root[data-theme="blok"] .rk-mh h2 { color: #404040; text-shadow: none; background: #c6c6c6; padding: 3px 8px; box-shadow: var(--bk-out), 0 0 0 2px #111; }
+:root[data-theme="blok"] .tb-brand,
+:root[data-theme="blok"] .hd-brand { font-family: "Pixelify Sans", monospace; font-weight: 700; letter-spacing: 1px; color: #fff; text-shadow: 2px 2px 0 #3f3f3f; }
 
 /* =================================================================
    16 · ÖRGÜ
@@ -1355,7 +1463,5 @@
 .wset-tarz { min-width: 170px; }
 :root[data-theme="manga"] .rk-greet,
 :root[data-theme="manga"] .rk-stat { text-shadow: 0 0 3px #fff, 0 0 6px #fff, 2px 2px 0 #fff, -2px -2px 0 #fff; }
-:root[data-theme="gazete"] .rk-greet,
-:root[data-theme="gazete"] .rk-stat { text-shadow: 0 0 4px #efe6d0, 0 0 8px #efe6d0, 0 0 12px #efe6d0; }
 :root[data-theme="w95"] .rk-greet,
 :root[data-theme="w95"] .rk-stat { text-shadow: 0 0 4px #fff, 0 0 8px #fff; }

@@ -1,7 +1,7 @@
 {
   "name": "dalga",
   "private": true,
-  "version": "0.8.97",
+  "version": "0.8.98",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,10 +19,12 @@
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/josefin-sans": "^5.3.0",
     "@fontsource/limelight": "^5.3.0",
+    "@fontsource/old-standard-tt": "^5.3.0",
     "@fontsource/orbitron": "^5.3.0",
     "@fontsource/oswald": "^5.3.0",
     "@fontsource/pirata-one": "^5.3.0",
     "@fontsource/pixelify-sans": "^5.3.0",
+    "@fontsource/playfair-display": "^5.3.0",
     "@fontsource/poiret-one": "^5.3.0",
     "@fontsource/rubik": "^5.3.0",
     "@fontsource/rubik-spray-paint": "^5.3.0",
