@@ -1864,3 +1864,340 @@
   --tz-t-f: "Caveat", cursive;
 }
 :root[data-theme="tahta"] .hd-t { font-size: 20px; }
+
+/* =================================================================
+   ALT ÇUBUK KİTLERİ (gflow): düğme, tuş, basılı tuş ve imleç görselleri
+   ================================================================= */
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .hd-keys { background: transparent; gap: 6px; padding: 6px 0 0; box-shadow: none; }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .hd-key {
+  background: none;
+  box-shadow: none;
+  outline: 0;
+  border-radius: 0;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 2px;
+  border-image: var(--tz-k) var(--tz-k-slice, 32% 16%) fill / var(--tz-k-bw, 13px 15px) / 0 stretch;
+  padding: 0;
+  height: 44px;
+  color: var(--tz-k-ink);
+  text-shadow: var(--tz-k-tsh, none);
+}
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .hd-key:hover { filter: brightness(1.08); }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .hd-key:active { transform: translateY(1px); filter: brightness(0.95); }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) :is(.hd-key.play, .hd-key.lit) { border-image-source: var(--tz-kon); color: var(--tz-kon-ink); background: none; box-shadow: none; }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .app :is(.hd-tools .tbtn.tbtn.tbtn, .hd-like.hd-like.hd-like) {
+  border: 0;
+  border-radius: 50%;
+  background: var(--tz-kb) center / contain no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  color: var(--tz-kb-ink);
+}
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .app .hd-tools .tbtn { width: 40px; height: 40px; }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .app :is(.hd-tools .tbtn.tbtn.lit, .hd-like.hd-like.on) { background: var(--tz-kb) center / contain no-repeat; color: var(--tz-kb-ink); filter: drop-shadow(0 0 6px var(--acc-led)) drop-shadow(0 0 2px var(--acc-led)) brightness(1.12); box-shadow: none; }
+:is(:root[data-theme="cam"], :root[data-theme="pas"], :root[data-theme="anime"], :root[data-theme="gotik"], :root[data-theme="pop"], :root[data-theme="kozmik"], :root[data-theme="asit"], :root[data-theme="deco"], :root[data-theme="grafiti"], :root[data-theme="ukiyo"], :root[data-theme="kot"], :root[data-theme="manga"], :root[data-theme="gazete"], :root[data-theme="orgu"], :root[data-theme="vhs"], :root[data-theme="tahta"]) .hd-tools .tbtn svg { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
+:root[data-theme="cam"] {
+  --tz-kb: url("./assets/tarz/kit/cam-btn.webp");
+  --tz-kb-ink: #2d2d5a;
+  --tz-k: url("./assets/tarz/kit/cam-key.webp");
+  --tz-kon: url("./assets/tarz/kit/cam-keyon.webp");
+  --tz-k-ink: #fff;
+  --tz-kon-ink: #fff;
+  --tz-k-slice: 50% 22%;
+  --tz-k-bw: 22px 22px;
+  --tz-k-tsh: 0 1px 3px rgba(40,40,100,.55);
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/cam-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 22px;
+  --tz-ph-h: 22px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="pas"] {
+  --tz-kb: url("./assets/tarz/kit/pas-btn.webp");
+  --tz-kb-ink: #fff0dc;
+  --tz-k: url("./assets/tarz/kit/pas-key.webp");
+  --tz-kon: url("./assets/tarz/kit/pas-keyon.webp");
+  --tz-k-ink: #2a1a0c;
+  --tz-kon-ink: #fff3e6;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/pas-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 22px;
+  --tz-ph-h: 20px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="anime"] {
+  --tz-kb: url("./assets/tarz/kit/anime-btn.webp");
+  --tz-kb-ink: #3a2a55;
+  --tz-k: url("./assets/tarz/kit/anime-key.webp");
+  --tz-kon: url("./assets/tarz/kit/anime-keyon.webp");
+  --tz-k-ink: #3a2a55;
+  --tz-kon-ink: #fff;
+  --tz-k-slice: 50% 22%;
+  --tz-k-bw: 22px 22px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/anime-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 26px;
+  --tz-ph-h: 26px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="gotik"] {
+  --tz-kb: url("./assets/tarz/kit/gotik-btn.webp");
+  --tz-kb-ink: #d9cfd6;
+  --tz-k: url("./assets/tarz/kit/gotik-key.webp");
+  --tz-kon: url("./assets/tarz/kit/gotik-keyon.webp");
+  --tz-k-ink: #d9cfd6;
+  --tz-kon-ink: #f4e6e6;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: 0 1px 2px #000;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/gotik-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 18px;
+  --tz-ph-h: 18px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="pop"] {
+  --tz-kb: url("./assets/tarz/kit/pop-btn.webp");
+  --tz-kb-ink: #111;
+  --tz-k: url("./assets/tarz/kit/pop-key.webp");
+  --tz-kon: url("./assets/tarz/kit/pop-keyon.webp");
+  --tz-k-ink: #111;
+  --tz-kon-ink: #fff;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/pop-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 30px;
+  --tz-ph-h: 28px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="kozmik"] {
+  --tz-kb: url("./assets/tarz/kit/kozmik-btn.webp");
+  --tz-kb-ink: #fff;
+  --tz-k: url("./assets/tarz/kit/kozmik-key.webp");
+  --tz-kon: url("./assets/tarz/kit/kozmik-keyon.webp");
+  --tz-k-ink: #f2eeff;
+  --tz-kon-ink: #fff;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: 0 0 6px rgba(160,120,255,.8);
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/kozmik-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 26px;
+  --tz-ph-h: 26px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="asit"] {
+  --tz-kb: url("./assets/tarz/kit/asit-btn.webp");
+  --tz-kb-ink: #fff;
+  --tz-k: url("./assets/tarz/kit/asit-key.webp");
+  --tz-kon: url("./assets/tarz/kit/asit-keyon.webp");
+  --tz-k-ink: #111;
+  --tz-kon-ink: #111;
+  --tz-k-slice: 50% 22%;
+  --tz-k-bw: 22px 22px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/asit-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 26px;
+  --tz-ph-h: 26px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="deco"] {
+  --tz-kb: url("./assets/tarz/kit/deco-btn.webp");
+  --tz-kb-ink: #e8c66a;
+  --tz-k: url("./assets/tarz/kit/deco-key.webp");
+  --tz-kon: url("./assets/tarz/kit/deco-keyon.webp");
+  --tz-k-ink: #e8c66a;
+  --tz-kon-ink: #141210;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/deco-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 18px;
+  --tz-ph-h: 18px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="grafiti"] {
+  --tz-kb: url("./assets/tarz/kit/grafiti-btn.webp");
+  --tz-kb-ink: #1fd1ff;
+  --tz-k: url("./assets/tarz/kit/grafiti-key.webp");
+  --tz-kon: url("./assets/tarz/kit/grafiti-keyon.webp");
+  --tz-k-ink: #fff;
+  --tz-kon-ink: #fff;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: 0 1px 2px #000;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/grafiti-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 26px;
+  --tz-ph-h: 26px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="ukiyo"] {
+  --tz-kb: url("./assets/tarz/kit/ukiyo-btn.webp");
+  --tz-kb-ink: #f6ecd4;
+  --tz-k: url("./assets/tarz/kit/ukiyo-key.webp");
+  --tz-kon: url("./assets/tarz/kit/ukiyo-keyon.webp");
+  --tz-k-ink: #f6ecd4;
+  --tz-kon-ink: #f6ecd4;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/ukiyo-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 18px;
+  --tz-ph-h: 18px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="kot"] {
+  --tz-kb: url("./assets/tarz/kit/kot-btn.webp");
+  --tz-kb-ink: #2a1608;
+  --tz-k: url("./assets/tarz/kit/kot-key.webp");
+  --tz-kon: url("./assets/tarz/kit/kot-keyon.webp");
+  --tz-k-ink: #fff3dc;
+  --tz-kon-ink: #2a1608;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: 0 1px 1px rgba(0,0,0,.6);
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/kot-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 20px;
+  --tz-ph-h: 20px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="manga"] {
+  --tz-kb: url("./assets/tarz/kit/manga-btn.webp");
+  --tz-kb-ink: #111;
+  --tz-k: url("./assets/tarz/kit/manga-key.webp");
+  --tz-kon: url("./assets/tarz/kit/manga-keyon.webp");
+  --tz-k-ink: #111;
+  --tz-kon-ink: #fff;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/manga-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 22px;
+  --tz-ph-h: 26px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="gazete"] {
+  --tz-kb: url("./assets/tarz/kit/gazete-btn.webp");
+  --tz-kb-ink: #16120e;
+  --tz-k: url("./assets/tarz/kit/gazete-key.webp");
+  --tz-kon: url("./assets/tarz/kit/gazete-keyon.webp");
+  --tz-k-ink: #16120e;
+  --tz-kon-ink: #efe7d3;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/gazete-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 20px;
+  --tz-ph-h: 20px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="orgu"] {
+  --tz-kb: url("./assets/tarz/kit/orgu-btn.webp");
+  --tz-kb-ink: #3a2010;
+  --tz-k: url("./assets/tarz/kit/orgu-key.webp");
+  --tz-kon: url("./assets/tarz/kit/orgu-keyon.webp");
+  --tz-k-ink: #f4e3c8;
+  --tz-kon-ink: #fff;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/orgu-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 26px;
+  --tz-ph-h: 30px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="vhs"] {
+  --tz-kb: url("./assets/tarz/kit/vhs-btn.webp");
+  --tz-kb-ink: #d8d8dc;
+  --tz-k: url("./assets/tarz/kit/vhs-key.webp");
+  --tz-kon: url("./assets/tarz/kit/vhs-keyon.webp");
+  --tz-k-ink: #d8d8dc;
+  --tz-kon-ink: #36e05a;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/vhs-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 22px;
+  --tz-ph-h: 22px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
+:root[data-theme="tahta"] {
+  --tz-kb: url("./assets/tarz/kit/tahta-btn.webp");
+  --tz-kb-ink: #f4f1e6;
+  --tz-k: url("./assets/tarz/kit/tahta-key.webp");
+  --tz-kon: url("./assets/tarz/kit/tahta-keyon.webp");
+  --tz-k-ink: #f4f1e6;
+  --tz-kon-ink: #f2d46a;
+  --tz-k-slice: 32% 16%;
+  --tz-k-bw: 13px 15px;
+  --tz-k-tsh: none;
+  --tz-ph-c: "";
+  --tz-ph: url("./assets/tarz/kit/tahta-knob.webp") center / contain no-repeat;
+  --tz-ph-w: 34px;
+  --tz-ph-h: 17px;
+  --tz-ph-r: 0;
+  --tz-ph-sh: none;
+  --tz-ph-clip: none;
+  --tz-ph-rot: 0deg;
+}
