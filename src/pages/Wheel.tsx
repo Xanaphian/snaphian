@@ -445,29 +445,19 @@ export function WheelView() {
   }, []);
 
   // ---- Arama satırı ----
-  // Filtre: Tümü / Şarkı / Sanatçı / Albüm / Liste. Sonuçlar 10'arlık sayfalar hâlinde
-  // paralel çekilir, 50'ye kadar kaydırılabilir (Spotify bir istekte en çok 10 veriyor).
+  // Filtre: Tümü / Şarkı / Sanatçı / Albüm / Liste. Spotify bir istekte en çok 10 sonuç veriyor.
+  // İstek sınırına (429) takılmamak için yazmayı bitirmeyi bekleriz, ilk sayfayı tek istekle
+  // alırız; sonraki 10'luklar yalnız kullanıcı listenin sonuna yaklaşınca, tek tek gelir (en çok 50).
+  const searchMore = useRef<(() => void) | null>(null);
   useEffect(() => {
     const term = q.trim();
+    searchMore.current = null;
     if (!term) {
       setSearch(null);
       return;
     }
     setSearch({ title: "ARA", rows: [], loading: true });
     let dead = false;
-    const many = async (type: string, total: number) => {
-      const pages = await Promise.allSettled(Array.from({ length: Math.ceil(total / 10) }, (_, k) => sp.search(term, [type], k * 10, 10)));
-      const out: any[] = [];
-      const seen = new Set<string>();
-      for (const pg of pages) {
-        if (pg.status !== "fulfilled") continue;
-        const r: any = pg.value;
-        const items = (r[type + "s"]?.items ?? []).filter(Boolean);
-        for (const it of items) if (!seen.has(it.uri)) (seen.add(it.uri), out.push(it));
-      }
-      if (!out.length && pages.every((pg) => pg.status === "rejected")) throw (pages[0] as PromiseRejectedResult).reason;
-      return out;
-    };
     const artistRow = (a: any): Row => ({ key: a.uri, label: a.name, sub: "Sanatçı", cover: bestImage(a.images, 64), more: true, run: () => openArtist(a.uri, a.name) });
     const albumRow = (a: any): Row => ({
       key: a.uri,
@@ -497,30 +487,80 @@ export function WheelView() {
           goNow();
         },
       }));
+    const toRows = (type: string, items: any[]): Row[] =>
+      type === "track"
+        ? trackRows2(items as Track[])
+        : type === "artist"
+          ? items.map(artistRow)
+          : type === "album"
+            ? items.map(albumRow)
+            : items.map(listRow);
+    const seen = new Set<string>();
+    const fresh = (items: any[]) => items.filter((it) => it && it.uri && !seen.has(it.uri) && (seen.add(it.uri), true));
+    // Sonraki sayfa: şarkılar ("Tümü"de de şarkı listesi uzar) ya da seçili filtre.
+    const pageType = sf === "all" ? "track" : sf;
+    let offset = 10;
+    let busy = false;
+    let allTracks: Track[] = [];
+    const more = async () => {
+      if (dead || busy || offset >= 50) return;
+      busy = true;
+      try {
+        const r: any = await sp.search(term, [pageType], offset, 10);
+        if (dead) return;
+        const items = fresh(r[pageType + "s"]?.items ?? []);
+        const total = r[pageType + "s"]?.total ?? 0;
+        offset += 10;
+        if (offset >= total || !items.length) offset = 50;
+        if (!items.length) return;
+        if (pageType === "track") {
+          // Satıra basınca tüm şarkı listesi çalsın diye satırları yeniden kur
+          allTracks = [...allTracks, ...(items as Track[])];
+          const rows = trackRows2(allTracks);
+          setSearch((s) => (s ? { ...s, rows: [...s.rows.filter((x) => !x.track), ...rows] } : s));
+          return;
+        }
+        const add = toRows(pageType, items);
+        setSearch((s) => (s ? { ...s, rows: [...s.rows, ...add] } : s));
+      } catch {
+        offset = 50; // sınıra takıldıysak bu aramada daha fazla isteme
+      } finally {
+        busy = false;
+      }
+    };
     const t = setTimeout(async () => {
       try {
         let rows: Row[];
-        if (sf === "track") rows = trackRows2(await many("track", 50));
-        else if (sf === "artist") rows = (await many("artist", 50)).map(artistRow);
-        else if (sf === "album") rows = (await many("album", 50)).map(albumRow);
-        else if (sf === "playlist") rows = (await many("playlist", 50)).map(listRow);
-        else {
-          const [top, tracks] = await Promise.all([sp.search(term, ["artist", "album"], 0, 10), many("track", 50)]);
+        if (sf === "all") {
+          const r: any = await sp.search(term, ["artist", "album", "track"], 0, 10);
+          const tracks = fresh(r.tracks?.items ?? []);
+          allTracks = tracks as Track[];
+          if ((r.tracks?.total ?? 0) <= 10) offset = 50;
           rows = [
-            ...(top.artists?.items ?? []).filter(Boolean).slice(0, 3).map(artistRow),
-            ...(top.albums?.items ?? []).filter(Boolean).slice(0, 3).map(albumRow),
-            ...trackRows2(tracks),
+            ...fresh(r.artists?.items ?? []).slice(0, 3).map(artistRow),
+            ...fresh(r.albums?.items ?? []).slice(0, 3).map(albumRow),
+            ...trackRows2(allTracks),
           ];
+        } else {
+          const r: any = await sp.search(term, [sf], 0, 10);
+          const items = fresh(r[sf + "s"]?.items ?? []);
+          if ((r[sf + "s"]?.total ?? 0) <= 10) offset = 50;
+          if (sf === "track") {
+            allTracks = items as Track[];
+            rows = trackRows2(allTracks);
+          } else rows = toRows(sf, items);
         }
         if (dead) return;
         setSearch({ title: "ARA", loading: false, rows });
         setSelAt(0);
+        searchMore.current = () => void more();
       } catch (e) {
         if (!dead) setSearch({ title: "ARA", rows: [], loading: false, error: String((e as Error)?.message ?? e) });
       }
-    }, 320);
+    }, 650);
     return () => {
       dead = true;
+      searchMore.current = null;
       clearTimeout(t);
     };
   }, [q, sf]);
@@ -1299,6 +1339,12 @@ export function WheelView() {
 
   const cur = Math.min(sel[sel.length - 1] ?? 0, Math.max(0, rows.length - 1));
   const special = !searching && (screen.kind === "now" || screen.kind === "lyrics");
+
+  // Arama sonuçlarının sonuna yaklaşınca sonraki 10'luğu iste
+  const nearEnd = searching && !loading && rows.length > 0 && cur >= rows.length - 4;
+  useEffect(() => {
+    if (nearEnd) searchMore.current?.();
+  }, [nearEnd, rows.length]);
 
   // Sanatçı profili: seçili sekme açılınca yüklenir
   const artKey = artistId ? `${artistId}:${tabOf(artistId)}` : "";
