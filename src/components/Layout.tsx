@@ -521,6 +521,9 @@ export function TopBar() {
         <div class="clock lcd" title="Saat">
           {clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
         </div>
+        <button class={`tb-gear tb-ui ${s.route.page === "settings" && (s.route as { tab?: string }).tab === "gorunum" ? "on" : ""}`} onClick={() => go({ page: "settings", tab: "gorunum" })} title="Arayüzler: tarz ve görünüm">
+          <Icon name="palette" size={18} />
+        </button>
         <button class={`tb-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Ayarlar (Ctrl+,)" aria-expanded={quick}>
           <Icon name="settings" size={18} />
         </button>

@@ -2229,3 +2229,73 @@
 :root[data-theme="orgu"] { --tz-vol: url("./assets/tarz/kit/orgu-vol.webp"); }
 :root[data-theme="vhs"] { --tz-vol: url("./assets/tarz/kit/vhs-vol.webp"); }
 :root[data-theme="tahta"] { --tz-vol: url("./assets/tarz/kit/tahta-vol.webp"); }
+
+/* =================================================================
+   ÇARK KİTLERİ (gflow, 0.8.103): dönen halka, orta tuş, ses düğmesi,
+   gövde dokusu ve açılır kanatlar (On Air / çalma listeleri)
+   ================================================================= */
+:root.wheel-mode[data-wtarz="cam"] { --tz-wring: url("./assets/tarz/kit/cam-wheel.webp"); --tz-vol: url("./assets/tarz/kit/cam-vol.webp"); --tz-wink: #fff; --tz-wink-dim: rgba(255,255,255,.75); --tz-wlab: #fff; --tz-wlab-sh: 0 1px 3px rgba(30,30,90,.7); --tz-wbtn: url("./assets/tarz/kit/cam-btn.webp"); }
+:root.wheel-mode[data-wtarz="pas"] { --tz-wring: url("./assets/tarz/kit/pas-wheel.webp"); --tz-vol: url("./assets/tarz/kit/pas-vol.webp"); --tz-wink: #f6e6cc; --tz-wink-dim: #c9a47a; --tz-wlab: #fff4dc; --tz-wlab-sh: 0 1px 2px #000, 0 0 6px #000; --tz-wbtn: url("./assets/tarz/kit/pas-btn.webp"); --tz-wbody: linear-gradient(rgba(30,18,10,.38),rgba(20,12,8,.5)), url("./assets/tarz/kit/pas-body.webp") 0 0 / 360px; }
+:root.wheel-mode[data-wtarz="anime"] { --tz-wring: url("./assets/tarz/kit/anime-wheel.webp"); --tz-vol: url("./assets/tarz/kit/anime-vol.webp"); --tz-wink: #3a2a55; --tz-wink-dim: #7a5a9a; --tz-wlab: #5a3a8a; --tz-wlab-sh: 0 0 4px #fff, 0 0 2px #fff; --tz-wbtn: url("./assets/tarz/kit/anime-btn.webp"); --tz-wbody: linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.12)), url("./assets/tarz/kit/anime-body.webp") center / cover; }
+:root.wheel-mode[data-wtarz="gotik"] { --tz-wring: url("./assets/tarz/kit/gotik-wheel.webp"); --tz-vol: url("./assets/tarz/kit/gotik-vol.webp"); --tz-wink: #eadfcc; --tz-wink-dim: #a89a88; --tz-wlab: #f0e4cc; --tz-wlab-sh: 0 1px 3px #000; --tz-wbtn: url("./assets/tarz/kit/gotik-btn.webp"); --tz-wbody: linear-gradient(rgba(8,6,8,.45),rgba(8,6,8,.55)), url("./assets/tarz/kit/gotik-body.webp") 0 0 / 300px; }
+:root.wheel-mode[data-wtarz="pop"] { --tz-wring: url("./assets/tarz/kit/pop-wheel.webp"); --tz-vol: url("./assets/tarz/kit/pop-vol.webp"); --tz-wink: #fff; --tz-wink-dim: #ffe14a; --tz-wlab: #111; --tz-wlab-sh: 0 0 3px #fff, 0 0 2px #fff; --tz-wbtn: url("./assets/tarz/kit/pop-btn.webp"); }
+:root.wheel-mode[data-wtarz="kozmik"] { --tz-wring: url("./assets/tarz/kit/kozmik-wheel.webp"); --tz-vol: url("./assets/tarz/kit/kozmik-vol.webp"); --tz-wink: #fff; --tz-wink-dim: #b8a8ff; --tz-wlab: #fff; --tz-wlab-sh: 0 0 6px #6a3aff, 0 1px 2px #000; --tz-wbtn: url("./assets/tarz/kit/kozmik-btn.webp"); --tz-wbody: url("./assets/tarz/kit/kozmik-body.webp") 0 0 / 420px; }
+:root.wheel-mode[data-wtarz="asit"] { --tz-wring: url("./assets/tarz/kit/asit-wheel.webp"); --tz-vol: url("./assets/tarz/kit/asit-vol.webp"); --tz-wink: #f4ffe0; --tz-wink-dim: #b48cff; --tz-wlab: #fff; --tz-wlab-sh: 0 1px 2px #000, 0 0 5px #000; --tz-wbtn: url("./assets/tarz/kit/asit-btn.webp"); --tz-wbody: linear-gradient(rgba(10,10,10,.32),rgba(10,10,10,.32)), url("./assets/tarz/kit/asit-body.webp") 0 0 / 420px; }
+:root.wheel-mode[data-wtarz="deco"] { --tz-wring: url("./assets/tarz/kit/deco-wheel.webp"); --tz-vol: url("./assets/tarz/kit/deco-vol.webp"); --tz-wink: #f3d58a; --tz-wink-dim: #b8924a; --tz-wlab: #f3d58a; --tz-wlab-sh: 0 1px 3px #000; --tz-wbtn: url("./assets/tarz/kit/deco-btn.webp"); --tz-wbody: url("./assets/tarz/kit/deco-body.webp") 0 0 / 260px; }
+:root.wheel-mode[data-wtarz="grafiti"] { --tz-wring: url("./assets/tarz/kit/grafiti-wheel.webp"); --tz-vol: url("./assets/tarz/kit/grafiti-vol.webp"); --tz-wink: #fff; --tz-wink-dim: #ff9ad0; --tz-wlab: #fff; --tz-wlab-sh: 2px 2px 0 #000; --tz-wbtn: url("./assets/tarz/kit/grafiti-btn.webp"); --tz-wbody: linear-gradient(rgba(10,10,10,.3),rgba(10,10,10,.3)), url("./assets/tarz/kit/grafiti-body.webp") 0 0 / 360px; }
+:root.wheel-mode[data-wtarz="ukiyo"] { --tz-wring: url("./assets/tarz/kit/ukiyo-wheel.webp"); --tz-vol: url("./assets/tarz/kit/ukiyo-vol.webp"); --tz-wink: #1d2f4f; --tz-wink-dim: #5a5244; --tz-wlab: #f6ecd4; --tz-wlab-sh: 0 1px 2px #1d2f4f, 0 0 4px #1d2f4f; --tz-wbtn: url("./assets/tarz/kit/ukiyo-btn.webp"); --tz-wbody: linear-gradient(rgba(239,227,198,.6),rgba(239,227,198,.6)), url("./assets/tarz/kit/ukiyo-body.webp") 0 0 / 200px; }
+:root.wheel-mode[data-wtarz="kot"] { --tz-wring: url("./assets/tarz/kit/kot-wheel.webp"); --tz-vol: url("./assets/tarz/kit/kot-vol.webp"); --tz-wink: #f3d9a8; --tz-wink-dim: #d0b080; --tz-wlab: #f3d9a8; --tz-wlab-sh: 0 1px 2px #000; --tz-wbtn: url("./assets/tarz/kit/kot-btn.webp"); }
+:root.wheel-mode[data-wtarz="w95"] { --tz-wring: url("./assets/tarz/kit/w95-wheel.webp"); --tz-vol: url("./assets/tarz/kit/w95-vol.webp"); --tz-wink: #000; --tz-wink-dim: #404040; --tz-wlab: #222; --tz-wlab-sh: none; }
+:root.wheel-mode[data-wtarz="manga"] { --tz-wring: url("./assets/tarz/kit/manga-wheel.webp"); --tz-vol: url("./assets/tarz/kit/manga-vol.webp"); --tz-wink: #111; --tz-wink-dim: #555; --tz-wlab: #111; --tz-wlab-sh: 0 0 3px #fff; --tz-wbtn: url("./assets/tarz/kit/manga-btn.webp"); }
+:root.wheel-mode[data-wtarz="gazete"] { --tz-wring: url("./assets/tarz/kit/gazete-wheel.webp"); --tz-vol: url("./assets/tarz/kit/gazete-vol.webp"); --tz-wink: #16120e; --tz-wink-dim: #5a4a38; --tz-wlab: #16120e; --tz-wlab-sh: 0 0 3px #efe7d3; --tz-wbtn: url("./assets/tarz/kit/gazete-btn.webp"); }
+:root.wheel-mode[data-wtarz="orgu"] { --tz-wring: url("./assets/tarz/kit/orgu-wheel.webp"); --tz-vol: url("./assets/tarz/kit/orgu-vol.webp"); --tz-wink: #fff8ec; --tz-wink-dim: #f0d8b8; --tz-wlab: #fff; --tz-wlab-sh: 0 1px 3px #000; --tz-wbtn: url("./assets/tarz/kit/orgu-btn.webp"); --tz-wbody: url("./assets/tarz/orgu-knit.webp") 0 0 / 300px; }
+:root.wheel-mode[data-wtarz="vhs"] { --tz-wring: url("./assets/tarz/kit/vhs-wheel.webp"); --tz-vol: url("./assets/tarz/kit/vhs-vol.webp"); --tz-wink: #e8e8e8; --tz-wink-dim: #ff9a2a; --tz-wlab: #e8e8e8; --tz-wlab-sh: 0 1px 2px #000; --tz-wbtn: url("./assets/tarz/kit/vhs-btn.webp"); }
+:root.wheel-mode[data-wtarz="tahta"] { --tz-wring: url("./assets/tarz/kit/tahta-wheel.webp"); --tz-vol: url("./assets/tarz/kit/tahta-vol.webp"); --tz-wink: #f4f1e6; --tz-wink-dim: rgba(244,241,230,.7); --tz-wlab: #f4f1e6; --tz-wlab-sh: 0 0 2px rgba(255,255,240,.6); --tz-wbtn: url("./assets/tarz/kit/tahta-btn.webp"); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device.wh-device, :root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing.wh-wing, :root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app :is(.ws-l, .ws-r) .ws-d { background: var(--tz-wbody, var(--alu)); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-wheel.wh-wheel { background: var(--tz-wbody, var(--alu)); box-shadow: inset 0 3px 10px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.25); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-ring.wh-ring { inset: -2px; background: var(--tz-wring) center / contain no-repeat; -webkit-mask: none; mask: none; filter: drop-shadow(0 3px 5px rgba(0,0,0,.45)); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-z.wh-z { color: var(--tz-wlab); text-shadow: var(--tz-wlab-sh); z-index: 1; }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-z.wh-z:hover, :root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-z.wh-z.p { color: var(--tz-wlab); filter: brightness(1.25); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-z svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-center.wh-center { background: var(--tz-wbtn, var(--tz-knob-cap, var(--alu))) center / contain no-repeat; box-shadow: none; border: 0; filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-center.wh-center:active, :root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-center.wh-center.p { transform: scale(.96); filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)) brightness(.92); }
+/* ses düğmesi: tarzın gflow düğmesi döner */
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wk .wk-body.knurl { display: none; }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wk .wk-body:last-of-type { background: var(--tz-vol) center / contain no-repeat; box-shadow: none; border: 0; width: 84% !important; height: 84% !important; filter: drop-shadow(0 3px 5px rgba(0,0,0,.5)); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wk .wk-body:last-of-type::after { display: none; }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wk-pct { color: var(--tz-wink); text-shadow: var(--tz-wlab-sh); }
+/* kanatlar */
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing.wh-wing { color: var(--tz-wink); border: var(--tz-border, 1px solid rgba(0,0,0,.3)); box-shadow: var(--shadow); font-family: var(--f-ui); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing :is(.t-name, .wh-pl, .wh-wing-name, .lrow-name, .q-row .t-name, b) { color: var(--tz-wink); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing :is(.t-artist, .wh-wing-title, .wj-next-h, .wj-next-h .dim, .wh-mini-sub, .wh-mini-head, .wj-l, .q-num, small, .lrow-sub) { color: var(--tz-wink-dim); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing :is(.wh-tag, .wj-ctx, .wj-tool.lit .wj-l) { color: var(--tz-wlab); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wh-wing-name { font-family: var(--f-head, var(--f-label)); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-info { background: color-mix(in srgb, var(--tz-wink) 9%, transparent); border: 1px solid color-mix(in srgb, var(--tz-wink) 22%, transparent); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-jam { background: var(--tz-wchip); color: var(--tz-wink); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-knob { background: var(--tz-wbtn, var(--tz-knob-cap, var(--alu))) center / contain no-repeat; box-shadow: none; color: var(--tz-wlab); filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); width: 34px; height: 34px; }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-knob svg { filter: drop-shadow(0 0 2px rgba(0,0,0,.8)); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-tool.lit .wj-knob { box-shadow: 0 0 0 2px var(--tz-wlab), 0 0 10px var(--tz-wlab); border-radius: 50%; }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wh-closer-ic { background: var(--tz-wbtn, var(--alu)) center / contain no-repeat; box-shadow: none; color: var(--tz-wlab); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing :is(.wh-wing-head, .wj-now) { border-color: color-mix(in srgb, var(--tz-wink) 22%, transparent); }
+:root.wheel-mode[data-wtarz] { --tz-wchip: rgba(0,0,0,.5); }
+:root.wheel-mode:is([data-wtarz="anime"],[data-wtarz="pop"],[data-wtarz="manga"],[data-wtarz="gazete"],[data-wtarz="w95"]) { --tz-wchip: rgba(255,255,255,.75); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-z.wh-z { background: var(--tz-wchip); border-radius: 999px; padding: 3px 8px; backdrop-filter: blur(2px); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-z.wh-z.z-prev, :root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-device .wh-z.wh-z.z-next { padding: 5px; }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wlb-row { color: var(--tz-wink); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wlb-row + .wlb-row, :root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .q-row + .q-row { box-shadow: 0 -1px 0 color-mix(in srgb, var(--tz-wink) 14%, transparent); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing :is(.wlb-row, .q-row):hover { background: color-mix(in srgb, var(--tz-wink) 9%, transparent); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing :is(.wlb-name, .wlb-row .t-name) { color: var(--tz-wink); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing :is(.wlb-sub, .wlb-n, .wlb-note) { color: var(--tz-wink-dim); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wlb-row.on { background: color-mix(in srgb, var(--tz-wlab) 18%, rgba(0,0,0,.35)); color: var(--tz-wink); }
+/* kanatlarda okunurluk için doku üstüne perde */
+:root.wheel-mode[data-wtarz="asit"] { --tz-wveil: rgba(10,10,10,.7); }
+:root.wheel-mode[data-wtarz="deco"] { --tz-wveil: rgba(12,11,10,.78); }
+:root.wheel-mode[data-wtarz="ukiyo"] { --tz-wveil: rgba(239,227,198,.85); }
+:root.wheel-mode[data-wtarz="orgu"] { --tz-wveil: rgba(36,26,20,.68); }
+:root.wheel-mode[data-wtarz="grafiti"] { --tz-wveil: rgba(14,14,14,.6); }
+:root.wheel-mode[data-wtarz="pas"] { --tz-wveil: rgba(20,12,8,.4); }
+:root.wheel-mode[data-wtarz="kozmik"] { --tz-wveil: rgba(10,8,30,.4); }
+:root.wheel-mode[data-wtarz="gotik"] { --tz-wveil: rgba(8,6,8,.3); }
+:root.wheel-mode[data-wtarz="anime"] { --tz-wveil: rgba(255,255,255,.25); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing.wh-wing { background: linear-gradient(var(--tz-wveil, transparent), var(--tz-wveil, transparent)), var(--tz-wbody, var(--alu)); }
+:root.wheel-mode[data-wtarz="ukiyo"] .wheel-app .wh-wing .wj-jam { background: rgba(246, 236, 212, 0.85); }
