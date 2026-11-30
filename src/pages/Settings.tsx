@@ -40,7 +40,7 @@ function Appearance() {
           <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
         </SetRow>
       </SetCard>
-      <SetCard title="Tarz" hint="Bütün arayüzün görünümü: arka plan, paneller, butonlar, çalar çubuğu, yazı tipi ve süslemeler. Tarzlar normal görünümde geçerlidir; çark açıksa seçince normal görünüme geçilir.">
+      <SetCard title="Tarz" hint="Bütün arayüzün görünümü: arka plan, paneller, butonlar, çalar çubuğu, yazı tipi ve süslemeler. Hepsi Hi-Fi Raf düzenini kullanır. Tarzlar normal görünümde geçerlidir; çark açıksa seçince normal görünüme geçilir.">
         <div class="tz-picker">
           {[{ id: "hifi", name: "HI-FI RAF" }, ...THEMES.filter((t) => t.pickable)].map((t) => (
             <button
@@ -57,9 +57,11 @@ function Appearance() {
           ))}
         </div>
       </SetCard>
-      <SetCard title="Raf rengi" hint="Hi-Fi Raf'ın paneli, ekranı ve tuşları. Seçtiğin anda uygulanır.">
-        <RackPalettePicker value={st.rackPal} />
-      </SetCard>
+      {st.theme === "hifi" && (
+        <SetCard title="Raf rengi" hint="Hi-Fi Raf'ın paneli, ekranı ve tuşları. Seçtiğin anda uygulanır.">
+          <RackPalettePicker value={st.rackPal} />
+        </SetCard>
+      )}
       {st.wheel && (
         <SetCard title="Çark kaplaması" hint="Çark görünümündeki çaların gövdesi: kaplama türü ve renk.">
           <WheelSkinPicker />

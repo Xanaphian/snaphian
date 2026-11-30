@@ -242,3 +242,64 @@ export function varsStyle(vars: Record<string, string>): Record<string, string> 
 }
 
 const ALL_KEYS = Object.keys(deriveRack(RACK_PALETTES[0].seeds));
+
+// Tarzlar (themes.ts'de pickable) Hi-Fi Raf düzenini kullanır; renkleri buradan
+// türetilir. Doku, yazı tipi ve süslemeler src/tarz.css'te.
+const LIGHT_WELL = (paper: string, ink: string, vfd: string): Record<string, string> => ({
+  well: paper,
+  "well-2": paper,
+  "vfd-bg": paper,
+  "vfd-dim": mix(paper, ink, 0.16),
+  "vfd-glow": "transparent",
+  "vfd-sub": mix(vfd, paper, 0.3),
+  wink: ink,
+  "wink-hi": ink,
+  "wink-2": mix(ink, paper, 0.2),
+  "wink-dim": mix(ink, paper, 0.45),
+});
+export const TARZ_PALETTES: Record<string, { seeds: RackSeeds; over?: Record<string, string> }> = {
+  cam: {
+    seeds: { face: "#5d6f9c", vfd: "#ffffff", acc: "#ff8fc6", key: "#e9eefa" },
+    over: { well: "rgba(18, 22, 48, 0.32)", "well-2": "rgba(18, 22, 48, 0.26)", "vfd-bg": "rgba(16, 20, 46, 0.34)", "vfd-dim": "rgba(255, 255, 255, 0.22)", "vfd-sub": "#dfe6ff", ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#eef1ff", "ink-dim": "#cdd5f0", "face-vfd": "#ffffff", "face-hot": "#ffd0e6" },
+  },
+  pas: {
+    seeds: { face: "#4a3527", vfd: "#f0913f", acc: "#c8642a", key: "#d9cbb4" },
+    over: { "vfd-bg": "#141110", well: "#17130f", "lcd-1": "#e6d6b4", "lcd-2": "#cdb68a", "lcd-ink": "#2a1a0c" },
+  },
+  anime: {
+    seeds: { face: "#c4b0ee", vfd: "#7a4fd0", acc: "#ff7fb0", key: "#fff0f6" },
+    over: { ...LIGHT_WELL("#fdf6ff", "#2d2342", "#7a4fd0"), ink: "#2d2342", "ink-hi": "#1f1733", "ink-2": "#3e3060", "ink-dim": "#6a5a8a", "face-vfd": "#6a3fc0", "face-hot": "#e0457f", "face-hot-glow": "none", emboss: "rgba(255,255,255,.6)", "lcd-1": "#ffe3f0", "lcd-2": "#ffc6dd", "lcd-ink": "#2d2342" },
+  },
+  gotik: {
+    seeds: { face: "#1d191b", vfd: "#e2d6dc", acc: "#9a1626", key: "#2c2629" },
+    over: { "vfd-glow": "rgba(200, 30, 50, 0.45)", "vfd-sub": "#b89aa4", "vfd-bg": "#0b090a", "lcd-1": "#d9c9a6", "lcd-2": "#bba57a", "lcd-ink": "#2a160e", "face-vfd": "#c9b8c0" },
+  },
+  pop: {
+    seeds: { face: "#1d6fe0", vfd: "#e8202a", acc: "#e8202a", key: "#ffe14a" },
+    over: { ...LIGHT_WELL("#fff6d8", "#111111", "#e8202a"), ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#f2f6ff", "ink-dim": "#d6e4ff", "face-vfd": "#ffe14a", "face-hot": "#ffe14a", "face-hot-glow": "none", "accent-ink": "#ffffff", "key-text": "#111111", "lcd-1": "#ffffff", "lcd-2": "#fff2a8", "lcd-ink": "#111111" },
+  },
+  kozmik: {
+    seeds: { face: "#271f5c", vfd: "#7ff3ff", acc: "#b06bff", key: "#3a2d86" },
+    over: { well: "rgba(6, 4, 24, 0.72)", "well-2": "rgba(8, 6, 30, 0.66)", "vfd-bg": "rgba(6, 4, 22, 0.74)", "lcd-1": "#b8f6ff", "lcd-2": "#7fe3f5", "lcd-ink": "#0a0820" },
+  },
+  asit: {
+    seeds: { face: "#151515", vfd: "#c6ff1f", acc: "#ff4fd8", key: "#b48cff" },
+    over: { "vfd-bg": "#060606", well: "#070707", "lcd-1": "#c6ff1f", "lcd-2": "#a6e000", "lcd-ink": "#111111", "face-vfd": "#c6ff1f" },
+  },
+  deco: {
+    seeds: { face: "#1b1916", vfd: "#e8c66a", acc: "#d4a94a", key: "#2a2622" },
+    over: { "key-text": "#e8c66a", "vfd-bg": "#0c0b0a", "lcd-1": "#ecd28a", "lcd-2": "#d4b05a", "lcd-ink": "#1a1408", "face-vfd": "#e8c66a" },
+  },
+  grafiti: {
+    seeds: { face: "#232323", vfd: "#ffe500", acc: "#ff2d8f", key: "#1fd1ff" },
+    over: { "vfd-bg": "#0a0a0a", "lcd-1": "#ffe500", "lcd-2": "#f2c800", "lcd-ink": "#111111", "face-vfd": "#ffe500" },
+  },
+  ukiyo: {
+    seeds: { face: "#eadcb9", vfd: "#1d3f6e", acc: "#c3362b", key: "#1d2f4f" },
+    over: { ...LIGHT_WELL("#f6ecd4", "#1b2238", "#1d3f6e"), ink: "#1b2238", "ink-hi": "#111a2e", "ink-2": "#2c3550", "ink-dim": "#6a6250", "face-vfd": "#1d3f6e", "face-hot": "#c3362b", "face-hot-glow": "none", emboss: "rgba(255,255,255,.5)", "lcd-1": "#f6ecd4", "lcd-2": "#e6d6b0", "lcd-ink": "#1b2238" },
+  },
+};
+export function tarzVars(id: string): Record<string, string> | null {
+  const p = TARZ_PALETTES[id];
+  return p ? { ...deriveRack(p.seeds), ...(p.over ?? {}) } : null;
+}
