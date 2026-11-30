@@ -2,6 +2,7 @@
 import { mockKaset } from "./mock";
 
 const store: Record<string, unknown> = {};
+let mockApiSlot: unknown = 1;
 
 export async function mockInvoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
   const params = new URLSearchParams(location.search);
@@ -14,7 +15,10 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       Object.assign(store, (args as any)?.patch ?? {});
       return store;
     case "auth_status":
-      return { client_id: setup && !easy ? null : "0123456789abcdef0123456789abcdef", logged_in: !setup, redirect_uri: "http://127.0.0.1:5589/callback", scope_ok: true, builtin: easy };
+      return { client_id: setup && !easy ? null : "0123456789abcdef0123456789abcdef", logged_in: !setup, redirect_uri: "http://127.0.0.1:5589/callback", scope_ok: true, builtin: easy, api_slot: easy ? Number(mockApiSlot ?? 1) : null, api_slots: easy ? 2 : 0 };
+    case "auth_use_api":
+      mockApiSlot = (args as any)?.slot;
+      return { client_id: "0123456789abcdef0123456789abcdef", logged_in: false, redirect_uri: "http://127.0.0.1:5589/callback", scope_ok: true, builtin: true, api_slot: mockApiSlot, api_slots: 2 };
     case "librespot_status":
       return { running: !setup, port: 40124, has_credentials: !setup, folder: "C:\\Users\\Enes\\AppData\\Roaming\\com.dalga.player\\librespot" };
     case "librespot_log_tail":

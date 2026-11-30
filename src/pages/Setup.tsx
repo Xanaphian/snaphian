@@ -4,7 +4,7 @@ import { invoke, isTauri, listen, openUrl } from "../lib/tauri";
 import { useStore } from "../lib/store";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
-import { go, toast } from "../lib/ui";
+import { askConfirm, go, toast } from "../lib/ui";
 import { loadLibrary } from "../lib/library";
 import { Icon } from "../components/Icon";
 
@@ -15,6 +15,10 @@ export interface AuthStatus {
   scope_ok: boolean;
   /** Client ID bu derlemeye gömülü: kullanıcı sadece "Spotify ile giriş yap"a basar. */
   builtin?: boolean;
+  /** Gömülü kayıtlardan hangisi kullanılıyor: 1 = 1. API, 2 = 2. API. */
+  api_slot?: number | null;
+  /** Bu derlemedeki gömülü Spotify kaydı sayısı. */
+  api_slots?: number;
 }
 
 export interface SoloistStatus {
@@ -40,7 +44,15 @@ const AUTH_ERRORS: Record<string, string> = {
   port_busy: "5589 PORTU BAŞKA BİR PROGRAM TARAFINDAN KULLANILIYOR",
   open_browser: "TARAYICI AÇILAMADI",
   token_error: "SPOTIFY GİRİŞİ REDDETTİ. CLIENT ID VE YÖNLENDİRME ADRESİNİ KONTROL ET",
+  user_not_registered: "BU SPOTIFY HESABI NAPHIAN'IN KULLANICI LİSTESİNDE YOK. ENES'TEN SENİ EKLEMESİNİ İSTE.",
 };
+
+/** Gömülü iki kayıt varsa "1. API" / "2. API" arasında geç (oturum kapanır, yeniden giriş gerekir). */
+export async function switchApi(status: AuthStatus): Promise<AuthStatus> {
+  const n = status.api_slots ?? 1;
+  const next = ((status.api_slot ?? 1) % n) + 1;
+  return invoke<AuthStatus>("auth_use_api", { slot: next });
+}
 
 export function authErrorText(e: unknown) {
   const s = String(e);
@@ -105,7 +117,26 @@ export function SpotifyAppStep({ status, onChange }: { status: AuthStatus | null
             </button>
           ) : null}
         </div>
-        {status.logged_in ? <div class="ok-line">✓ SPOTIFY HESABINA BAĞLANDI</div> : null}
+        {status.logged_in ? <div class="ok-line">✓ SPOTIFY HESABINA BAĞLANDI{(status.api_slots ?? 1) > 1 ? ` (${status.api_slot}. API)` : ""}</div> : null}
+        {(status.api_slots ?? 1) > 1 ? (
+          <div class="row gap">
+            <span class="srow-hint">Bağlantı: {status.api_slot}. API. Hesabın hangi listedeyse girişte o seçilir.</span>
+            <button
+              class="btn sm"
+              disabled={busy}
+              onClick={async () => {
+                if (status.logged_in && !(await askConfirm(`${(status.api_slot ?? 1) % (status.api_slots ?? 1) + 1}. API'ye geçilsin mi? Oturum kapanır, yeniden giriş yaparsın.`, "GEÇ"))) return;
+                try {
+                  onChange(await switchApi(status));
+                } catch (e) {
+                  setErr(authErrorText(e));
+                }
+              }}
+            >
+              {(status.api_slot ?? 1) % (status.api_slots ?? 1) + 1}. API'YE GEÇ
+            </button>
+          </div>
+        ) : null}
         {err ? <div class="err-line">{err}</div> : null}
       </div>
     );

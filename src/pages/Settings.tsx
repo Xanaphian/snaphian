@@ -320,7 +320,7 @@ function Account() {
             if (s.logged_in) {
               clearApiCache();
               loadLibrary(true);
-            }
+            } else library.set({ me: null, playlists: [] });
           }}
         />
       </SetCard>

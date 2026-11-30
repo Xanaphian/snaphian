@@ -67,6 +67,10 @@ pub struct AuthStatus {
     pub scope_ok: bool,
     /// Client ID bu derlemeye gömülü mü (kullanıcı geliştirici uygulaması oluşturmaz).
     pub builtin: bool,
+    /// Gömülü kayıtlardan hangisi kullanılıyor (1 = 1. API, 2 = 2. API). Gömülü değilse yok.
+    pub api_slot: Option<u8>,
+    /// Bu derlemede kaç gömülü Spotify kaydı var.
+    pub api_slots: u8,
 }
 
 #[derive(Deserialize)]
@@ -83,9 +87,36 @@ struct TokenError {
     error_description: Option<String>,
 }
 
+/// 2. API: Spotify Developer Dashboard'daki ikinci kayıt. PKCE akışında Client ID gizli değildir
+/// (her giriş adresinde görünür); derlemede DALGA_CLIENT_ID_2 ile değiştirilebilir.
+const SECOND_CLIENT_ID: &str = "6ec36aa699be491098275e8303f33066";
+
+/// Derlemeye gömülü Spotify kayıtları, sırayla 1. API ve 2. API.
+/// Her kullanıcı tek bir kayda kalıcı bağlıdır: jetonlar o kayda aittir, istek sınırına
+/// takılınca kayıtlar arasında atlanmaz.
+pub fn builtin_client_ids() -> Vec<&'static str> {
+    let first = option_env!("DALGA_CLIENT_ID").map(str::trim).filter(|s| valid_client_id(s));
+    let second = option_env!("DALGA_CLIENT_ID_2").map(str::trim).filter(|s| valid_client_id(s)).unwrap_or(SECOND_CLIENT_ID);
+    let mut ids = Vec::new();
+    // 2. API yalnızca 1. API de gömülüyse eklenir (kişisel derlemeler eskisi gibi kalır).
+    if let Some(f) = first {
+        ids.push(f);
+        if !second.eq_ignore_ascii_case(f) {
+            ids.push(second);
+        }
+    }
+    ids
+}
+
 /// Derleme sırasında gömülebilen Client ID (DALGA_CLIENT_ID). Varsa kullanıcı hiçbir şey girmez.
 pub fn builtin_client_id() -> Option<&'static str> {
-    option_env!("DALGA_CLIENT_ID").map(str::trim).filter(|s| valid_client_id(s))
+    builtin_client_ids().first().copied()
+}
+
+/// Bu Client ID gömülü kayıtlardan hangisi (1'den başlar).
+fn builtin_slot(id: Option<&str>) -> Option<u8> {
+    let id = id?;
+    builtin_client_ids().iter().position(|b| b.eq_ignore_ascii_case(id)).map(|i| i as u8 + 1)
 }
 
 pub fn valid_client_id(id: &str) -> bool {
@@ -165,7 +196,9 @@ impl Auth {
             logged_in: t.refresh_token.is_some(),
             redirect_uri: REDIRECT_URI,
             scope_ok,
-            builtin: builtin_client_id().is_some() && t.client_id.as_deref() == builtin_client_id(),
+            builtin: builtin_slot(t.client_id.as_deref()).is_some(),
+            api_slot: builtin_slot(t.client_id.as_deref()),
+            api_slots: builtin_client_ids().len() as u8,
         }
     }
 
@@ -182,6 +215,14 @@ impl Auth {
         self.save(&t)
     }
 
+    /// Gömülü kayıtlardan birine geç (1 = 1. API, 2 = 2. API). Kayıt değişirse oturum kapanır,
+    /// çünkü jetonlar eski kayda aittir.
+    pub fn use_api(&self, slot: u8) -> Result<(), String> {
+        let ids = builtin_client_ids();
+        let id = ids.get((slot as usize).wrapping_sub(1)).ok_or("api_slot_invalid")?;
+        self.set_client_id(id)
+    }
+
     pub fn logout(&self) -> Result<(), String> {
         let mut t = self.tokens.lock().unwrap();
         let client_id = t.client_id.take();
@@ -196,14 +237,53 @@ impl Auth {
     }
 
     /// Tarayıcıda giriş sayfasını açar ve geri dönüşü bekler (en çok 5 dakika).
-    pub async fn login(&self, open_url: impl FnOnce(&str) -> Result<(), String>) -> Result<(), String> {
-        let client_id = self
-            .tokens
-            .lock()
-            .unwrap()
-            .client_id
-            .clone()
-            .ok_or("client_id_missing")?;
+    ///
+    /// Geliştirme modundaki bir Spotify kaydına yalnızca Dashboard'daki User Management
+    /// listesinde olan hesaplar girebilir; listede olmayan hesap giriş yapar ama her istekte
+    /// 403 alır. Gömülü kayıtla girişten sonra bu denetlenir: hesap o kaydın listesinde
+    /// yoksa diğer gömülü kayıt bir kez denenir (tarayıcıda ikinci bir onay sayfası açılır).
+    /// Kullanıcı hangi kayıtta kabul edilirse kalıcı olarak ona bağlı kalır.
+    pub async fn login(&self, open_url: impl Fn(&str) -> Result<(), String>) -> Result<(), String> {
+        let start = self.tokens.lock().unwrap().client_id.clone().ok_or("client_id_missing")?;
+        let ids = builtin_client_ids();
+        let mut order: Vec<String> = vec![start.clone()];
+        if builtin_slot(Some(start.as_str())).is_some() {
+            order.extend(ids.iter().filter(|b| !b.eq_ignore_ascii_case(&start)).map(|b| b.to_string()));
+        }
+        for (i, client_id) in order.iter().enumerate() {
+            let tokens = self.authorize(client_id, &open_url).await?;
+            let registered = self.user_registered(&tokens.access_token).await;
+            if !registered {
+                log_line(&self.dirs, &format!("auth: account not in user list of api {}", builtin_slot(Some(client_id.as_str())).unwrap_or(0)));
+                if i + 1 < order.len() {
+                    continue;
+                }
+                return Err("user_not_registered".into());
+            }
+            let mut t = self.tokens.lock().unwrap();
+            t.client_id = Some(client_id.clone());
+            t.access_token = Some(tokens.access_token);
+            t.refresh_token = tokens.refresh_token;
+            t.expires_at = now_secs() + tokens.expires_in;
+            t.scope = tokens.scope;
+            self.save(&t)?;
+            log_line(&self.dirs, &format!("auth: logged in (api {})", builtin_slot(Some(client_id.as_str())).map_or("custom".to_string(), |s| s.to_string())));
+            return Ok(());
+        }
+        Err("client_id_missing".into())
+    }
+
+    /// Hesap bu kaydın kullanıcı listesinde mi? Yalnızca açık bir 403 "hayır" sayılır;
+    /// ağ hatası ya da istek sınırı girişi engellemez.
+    async fn user_registered(&self, access_token: &str) -> bool {
+        match self.http.get("https://api.spotify.com/v1/me").bearer_auth(access_token).send().await {
+            Ok(r) => r.status() != reqwest::StatusCode::FORBIDDEN,
+            Err(_) => true,
+        }
+    }
+
+    /// Tek bir kayıtla PKCE girişi: tarayıcıyı açar, kodu yakalar, jetonla değiştirir.
+    async fn authorize(&self, client_id: &str, open_url: &impl Fn(&str) -> Result<(), String>) -> Result<TokenResponse, String> {
 
         self.cancel_login();
         // Az önce iptal edilen giriş denemesi portu hemen bırakmayabilir: kısa süre yeniden dene
@@ -230,7 +310,7 @@ impl Auth {
         let state = random_string(24);
         let mut url = url::Url::parse(AUTH_URL).unwrap();
         url.query_pairs_mut()
-            .append_pair("client_id", &client_id)
+            .append_pair("client_id", client_id)
             .append_pair("response_type", "code")
             .append_pair("redirect_uri", REDIRECT_URI)
             .append_pair("code_challenge_method", "S256")
@@ -286,21 +366,13 @@ impl Auth {
                 ("grant_type", "authorization_code"),
                 ("code", code.as_str()),
                 ("redirect_uri", REDIRECT_URI),
-                ("client_id", client_id.as_str()),
+                ("client_id", client_id),
                 ("code_verifier", verifier.as_str()),
             ])
             .send()
             .await
             .map_err(|e| format!("network: {e}"))?;
-        let tokens = self.read_token_response(resp).await?;
-        let mut t = self.tokens.lock().unwrap();
-        t.access_token = Some(tokens.access_token);
-        t.refresh_token = tokens.refresh_token;
-        t.expires_at = now_secs() + tokens.expires_in;
-        t.scope = tokens.scope;
-        self.save(&t)?;
-        log_line(&self.dirs, "auth: logged in");
-        Ok(())
+        self.read_token_response(resp).await
     }
 
     async fn read_token_response(&self, resp: reqwest::Response) -> Result<TokenResponse, String> {
@@ -399,6 +471,11 @@ mod tests {
         let p = parse_callback("GET /callback?code=abc&state=xyz HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
         assert!(p.contains(&("code".into(), "abc".into())));
         assert!(parse_callback("GET /favicon.ico HTTP/1.1").is_none());
+    }
+
+    #[test]
+    fn second_api_id_is_valid() {
+        assert!(valid_client_id(SECOND_CLIENT_ID));
     }
 
     #[test]

@@ -39,6 +39,8 @@ Client ID ve Soloist anahtarı derleme sırasında exe'nin içine gömülebilir.
 
 Client ID gizli değildir (PKCE ile giriş, sır yoktur). Soloist anahtarı ise exe'nin içinden çıkarılabilir: anahtarlı kurulum dosyasını başkasıyla paylaşma. Spotify geliştirme modundaki uygulamaya yalnızca Dashboard > **User Management** listesine eklediğin hesaplar girebilir.
 
+**İki kayıt (1. API / 2. API).** `DALGA_CLIENT_ID` gömülüyse ikinci bir Spotify kaydı da devreye girer (Client ID'si `auth.rs` içinde, `DALGA_CLIENT_ID_2` ile değiştirilebilir). Her kullanıcı tek bir kayda kalıcı bağlıdır, istek sınırında kayıtlar arasında atlanmaz. Girişte hesap o kaydın User Management listesinde yoksa (Spotify 403 döner) Naphian diğer kaydı bir kez dener, tarayıcıda ikinci bir onay sayfası açılır. Kurulumda ve Ayarlar > Hesap'ta elle de değiştirilebilir. İkinci kaydın Redirect URI'si de `http://127.0.0.1:5589/callback` olmalı.
+
 Gömülü değer yoksa sihirbaz aşağıdaki adımları sorar.
 
 ### 1. Spotify geliştirici uygulaması (Client ID)
