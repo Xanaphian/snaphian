@@ -13,6 +13,7 @@ import { library } from "../lib/library";
 import { greeting } from "../lib/format";
 import { kaset, playKaset, coverSrc } from "../lib/kaset";
 import { loadHome, type HomeData } from "./Home";
+import { HomeExtras } from "./HomeExtras";
 
 type Src = "all" | "music" | "podcast" | "kaset";
 const SOURCES: [Src, string][] = [
@@ -263,6 +264,8 @@ export function HomeRack() {
           </div>
         </Module>
       ) : null}
+
+      <HomeExtras data={data} music={show("music")} kasetOn={show("kaset")} />
 
       {src === "podcast" && data && !data.shows.length ? <div class="rk-empty big">KAYDETTİĞİN PODCAST YOK</div> : null}
       {src === "kaset" && !kTracks.length ? <div class="rk-empty big">HENÜZ KASET YOK</div> : null}

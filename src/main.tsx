@@ -11,6 +11,8 @@ import "@fontsource/silkscreen/400.css";
 import "@fontsource/pixelify-sans/400.css";
 import "@fontsource/pixelify-sans/600.css";
 import "./styles.css";
+import "./tarz-fonts";
+import "./tarz.css";
 import { App } from "./app";
 
 render(<App />, document.getElementById("app")!);

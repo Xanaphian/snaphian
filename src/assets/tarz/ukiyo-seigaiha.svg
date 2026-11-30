@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" viewBox="0 0 40 20">
+<rect width="40" height="20" fill="#1d2f4f"/>
+<g fill="#1d2f4f" stroke="#7d9cc4" stroke-width="1.2">
+<g id="w"><circle r="19"/><circle r="14.5"/><circle r="10"/><circle r="5.5"/></g>
+<use href="#w" x="0" y="20" /><use href="#w" x="40" y="20"/><use href="#w" x="20" y="10"/><use href="#w" x="20" y="30"/><use href="#w" x="0" y="40"/></g>
+</svg>

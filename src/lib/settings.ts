@@ -1,6 +1,7 @@
 // Kalıcı arayüz ayarları (Rust tarafında settings.json'a yazılır).
 import { createStore } from "./store";
 import { invoke } from "./tauri";
+import { THEMES } from "./themes";
 
 export type FxMode = "off" | "plak" | "kaset" | "radyo" | "salon" | "bas" | "lofi";
 
@@ -158,7 +159,7 @@ export async function loadSettings() {
   // Uygulamanın eski adı: Spotify'daki cihaz adı da yeni adla görünsün.
   if (settings.get().deviceName === "Dalga") setSetting("deviceName", "Naphian");
   // 0.8.26: tema seçimi kalktı, herkes Hi-Fi Raf'ı (raf rengiyle) kullanır.
-  if (settings.get().theme !== "hifi") setSetting("theme", "hifi");
+  if (settings.get().theme !== "hifi" && !THEMES.some((t) => t.id === settings.get().theme && t.pickable)) setSetting("theme", "hifi");
   // 0.8.36: "Sade" kaplama kalktı
   // 0.8.41: karbon / buzlu cam / ahşap kalktı; en yakın kaplamaya geçer
   const fin = settings.get().wheelFinish as string;

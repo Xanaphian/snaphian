@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
 import { WheelSkinPicker } from "../components/WheelSkinPicker";
+import { THEMES } from "../lib/themes";
 import { RackPalettePicker } from "../components/RackPalette";
 import { invoke, isTauri, openUrl } from "../lib/tauri";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
@@ -38,6 +39,23 @@ function Appearance() {
         <SetRow title="Çark görünümü (deneysel)">
           <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
         </SetRow>
+      </SetCard>
+      <SetCard title="Tarz" hint="Bütün arayüzün görünümü: arka plan, paneller, butonlar, çalar çubuğu, yazı tipi ve süslemeler. Tarzlar normal görünümde geçerlidir; çark açıksa seçince normal görünüme geçilir.">
+        <div class="tz-picker">
+          {[{ id: "hifi", name: "HI-FI RAF" }, ...THEMES.filter((t) => t.pickable)].map((t) => (
+            <button
+              key={t.id}
+              class={`tz-card ${st.theme === t.id ? "on" : ""}`}
+              data-t={t.id}
+              onClick={() => {
+                setSetting("theme", t.id);
+                if (st.wheel) setSetting("wheelMode", false);
+              }}
+            >
+              {t.name}
+            </button>
+          ))}
+        </div>
       </SetCard>
       <SetCard title="Raf rengi" hint="Hi-Fi Raf'ın paneli, ekranı ve tuşları. Seçtiğin anda uygulanır.">
         <RackPalettePicker value={st.rackPal} />

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#b9a6e8"/><stop offset=".55" stop-color="#5b3a9e"/><stop offset=".75" stop-color="#e8dcff"/><stop offset="1" stop-color="#8a6ad0"/></linearGradient></defs>
+<g><path d="M6 30 C6 14 14 6 30 6 L44 6 C46 2 50 2 52 6" stroke="url(#c)" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M6 30 L6 44 C2 46 2 50 6 52" stroke="url(#c)" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M14 14 L2 2 M20 10 L16 -2 M10 20 L-2 16 M30 6 L34 -4 M6 30 L-4 34" stroke="url(#c)" stroke-width="4" stroke-linecap="round"/>
+<circle cx="15" cy="15" r="5" fill="url(#c)"/></g><g transform="translate(120 0) scale(-1 1)"><path d="M6 30 C6 14 14 6 30 6 L44 6 C46 2 50 2 52 6" stroke="url(#c)" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M6 30 L6 44 C2 46 2 50 6 52" stroke="url(#c)" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M14 14 L2 2 M20 10 L16 -2 M10 20 L-2 16 M30 6 L34 -4 M6 30 L-4 34" stroke="url(#c)" stroke-width="4" stroke-linecap="round"/>
+<circle cx="15" cy="15" r="5" fill="url(#c)"/></g><g transform="translate(0 120) scale(1 -1)"><path d="M6 30 C6 14 14 6 30 6 L44 6 C46 2 50 2 52 6" stroke="url(#c)" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M6 30 L6 44 C2 46 2 50 6 52" stroke="url(#c)" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M14 14 L2 2 M20 10 L16 -2 M10 20 L-2 16 M30 6 L34 -4 M6 30 L-4 34" stroke="url(#c)" stroke-width="4" stroke-linecap="round"/>
+<circle cx="15" cy="15" r="5" fill="url(#c)"/></g><g transform="translate(120 120) scale(-1 -1)"><path d="M6 30 C6 14 14 6 30 6 L44 6 C46 2 50 2 52 6" stroke="url(#c)" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M6 30 L6 44 C2 46 2 50 6 52" stroke="url(#c)" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M14 14 L2 2 M20 10 L16 -2 M10 20 L-2 16 M30 6 L34 -4 M6 30 L-4 34" stroke="url(#c)" stroke-width="4" stroke-linecap="round"/>
+<circle cx="15" cy="15" r="5" fill="url(#c)"/></g>
+<path d="M52 6 H68 M52 114 H68 M6 52 V68 M114 52 V68" stroke="url(#c)" stroke-width="10" stroke-linecap="round"/>
+<path d="M60 6 L56 -6 M60 114 L56 126 M6 60 L-6 56 M114 60 L126 56" stroke="url(#c)" stroke-width="4" stroke-linecap="round"/></svg>

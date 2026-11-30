@@ -290,6 +290,7 @@ export function App() {
     document.documentElement.classList.toggle("light", !!theme.light);
     document.documentElement.classList.toggle("pixel", !!theme.pixel);
     document.documentElement.classList.toggle("rack", !!theme.rack);
+    document.documentElement.classList.toggle("tarz", !!theme.pickable);
     document.documentElement.dataset.rackPal = theme.rack ? st.rackPal || "raf" : "";
     applyVars(document.documentElement, theme.rack ? paletteVars(st.rackPal || "raf", st.rackCustom) : null);
     document.documentElement.classList.toggle("crt", st.crt);
