@@ -48,7 +48,44 @@ const cache = new Map<string, { at: number; data: unknown }>();
 const CACHE_MS = 180_000;
 /** Arama, sanatçı, albüm gibi pek değişmeyen yanıtlar daha uzun tutulur. */
 const LONG_CACHE_MS = 15 * 60_000;
-const ttl = (url: string) => (/\/v1\/(search|artists|albums)\b/.test(url) ? LONG_CACHE_MS : CACHE_MS);
+/** Sık dinlenenler günler içinde pek değişmez: 30 dk. */
+const TOP_CACHE_MS = 30 * 60_000;
+const ttl = (url: string) => (/\/v1\/me\/top\//.test(url) ? TOP_CACHE_MS : /\/v1\/(search|artists|albums)\b/.test(url) ? LONG_CACHE_MS : CACHE_MS);
+
+// ---- İstek sayacı ----
+// Spotify kotayı sayısıyla ölçüyor ama ne kadar olduğunu söylemiyor. Hangi uca ne kadar istek
+// gittiğini dalga.log'a yazarız (5 dakikada bir özet, 429 gelince son 10 dakika), böylece kota
+// dolduğunda sebebi tahmin etmek yerine görürüz.
+const reqLog: { t: number; k: string }[] = [];
+const REQ_KEEP_MS = 15 * 60_000;
+const reqKey = (method: string, url: string) =>
+  method + " " + url.replace(/^https?:\/\/[^/]+\/v1/, "").replace(/\?.*$/, "").replace(/\/[0-9A-Za-z]{22}(?=\/|$)/g, "/:id");
+function countRequest(method: string, url: string) {
+  const now = Date.now();
+  reqLog.push({ t: now, k: reqKey(method, url) });
+  while (reqLog.length && now - reqLog[0].t > REQ_KEEP_MS) reqLog.shift();
+}
+/** Son `ms` içinde Spotify'a giden istek sayısı. */
+export function recentRequests(ms: number): number {
+  const from = Date.now() - ms;
+  let n = 0;
+  for (let i = reqLog.length - 1; i >= 0 && reqLog[i].t >= from; i--) n++;
+  return n;
+}
+function requestSummary(ms: number): string {
+  const from = Date.now() - ms;
+  const by = new Map<string, number>();
+  for (const r of reqLog) if (r.t >= from) by.set(r.k, (by.get(r.k) ?? 0) + 1);
+  const total = [...by.values()].reduce((a, b) => a + b, 0);
+  const top = [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} x${n}`);
+  return `${total} istek: ${top.join(", ") || "-"}`;
+}
+let lastSummaryAt = Date.now();
+function maybeLogSummary() {
+  if (Date.now() - lastSummaryAt < 5 * 60_000) return;
+  lastSummaryAt = Date.now();
+  if (reqLog.length) logLine(`spotify son 5 dk: ${requestSummary(5 * 60_000)}`);
+}
 export function clearApiCache(prefix?: string) {
   if (!prefix) cache.clear();
   else for (const k of cache.keys()) if (k.includes(prefix)) cache.delete(k);
@@ -153,6 +190,8 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
     }
     let res: Response;
     const done = await slot();
+    countRequest(method, url);
+    maybeLogSummary();
     try {
       res = await fetch(url, {
         method,
@@ -190,7 +229,7 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
       try {
         if (wait >= 60_000) localStorage.setItem(BLOCK_KEY, String(blockedUntil));
       } catch {}
-      logLine(`spotify 429 ${path} retry-after=${Number.isFinite(sec) && sec > 0 ? sec : "yok"} bekleme=${wait / 1000}s`);
+      logLine(`spotify 429 ${path} retry-after=${Number.isFinite(sec) && sec > 0 ? sec : "yok"} bekleme=${wait / 1000}s | son 10 dk ${requestSummary(10 * 60_000)}`);
       // Yalnız kısa cezada bir kez yeniden dene; uzunsa döngü başında hata olarak döner
       if (attempt < 1 && wait <= 3000) continue;
       throw limitError();
@@ -328,6 +367,12 @@ function page<T>(raw: any, map: (x: any) => T | null): Page<T> {
 
 // ---- Uç noktalar ----
 
+let recentMemo: { at: number; data: { track: Track; played_at: string; context: any }[] } | null = null;
+async function fetchRecent(): Promise<{ track: Track; played_at: string; context: any }[]> {
+  const raw = await api<any>("/me/player/recently-played", { query: { limit: 50 }, cache: false });
+  return (raw?.items ?? []).map((it: any) => ({ track: toTrack(it.track)!, played_at: it.played_at, context: it.context })).filter((x: any) => x.track);
+}
+
 export const sp = {
   me: () => api<User>("/me"),
 
@@ -444,9 +489,11 @@ export const sp = {
   showEpisodes: async (id: string, offset = 0) =>
     page(await api<any>(`/shows/${id}/episodes`, { query: { limit: 50, offset } }), (e: any) => toTrack({ ...e, type: "episode" })),
 
-  recentlyPlayed: async () => {
-    const raw = await api<any>("/me/player/recently-played", { query: { limit: 50 }, cache: false });
-    return (raw?.items ?? []).map((it: any) => ({ track: toTrack(it.track)!, played_at: it.played_at, context: it.context })).filter((x: any) => x.track);
+  recentlyPlayed: async (maxAgeMs = 0) => {
+    if (maxAgeMs > 0 && recentMemo && Date.now() - recentMemo.at < maxAgeMs) return recentMemo.data;
+    const data = await fetchRecent();
+    recentMemo = { at: Date.now(), data };
+    return data;
   },
 
   topTracks: async (range = "short_term") =>
