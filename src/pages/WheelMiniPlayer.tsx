@@ -19,7 +19,7 @@ export const WHEEL_MINI_STYLES = ["Yatay çalar", "İnce şerit", "Kart", "Disk"
 const PREVIEW = Number(new URLSearchParams(location.search).get("mp") || 0);
 
 export function WheelMiniPlayer() {
-  const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", style: s.wheelMiniStyle ?? 1, vol: s.volume }));
+  const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "", style: s.wheelMiniStyle ?? 1, vol: s.volume }));
   const v = PREVIEW || skin.style;
   const now = useNow();
   const pos = useTicker(positionNow, 250);
@@ -28,7 +28,7 @@ export function WheelMiniPlayer() {
   const pct = dur ? Math.min(100, (pos / dur) * 100) : 0;
   const it = now.item;
 
-  useEffect(() => applySkinToPage(skin.finish, skin.color), [skin.finish, skin.color]);
+  useEffect(() => applySkinToPage(skin.finish, skin.color, skin.tarz), [skin.finish, skin.color, skin.tarz]);
   useEffect(() => {
     const root = document.documentElement;
     root.classList.add("wheel-mode");
@@ -328,7 +328,7 @@ export function WheelMiniPlayer() {
     <div class="wmp-root">
       <div
         class={`wmp wmp${v} ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : "fin-plain"}`}
-        style={{ ...skinRackVars(skin.finish, skin.color), ...skinVars(skin.finish, skin.color) }}
+        style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}
         onPointerDown={drag}
       >
         {body}

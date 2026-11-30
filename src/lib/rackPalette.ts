@@ -298,6 +298,38 @@ export const TARZ_PALETTES: Record<string, { seeds: RackSeeds; over?: Record<str
     seeds: { face: "#eadcb9", vfd: "#1d3f6e", acc: "#c3362b", key: "#1d2f4f" },
     over: { ...LIGHT_WELL("#f6ecd4", "#1b2238", "#1d3f6e"), ink: "#1b2238", "ink-hi": "#111a2e", "ink-2": "#2c3550", "ink-dim": "#6a6250", "face-vfd": "#1d3f6e", "face-hot": "#c3362b", "face-hot-glow": "none", emboss: "rgba(255,255,255,.5)", "lcd-1": "#f6ecd4", "lcd-2": "#e6d6b0", "lcd-ink": "#1b2238" },
   },
+  kot: {
+    seeds: { face: "#2a4470", vfd: "#f2c27a", acc: "#c8763a", key: "#b07444" },
+    over: { "vfd-bg": "#141c2c", well: "#18223a", "well-2": "#1c2844", "lcd-1": "#d9a56a", "lcd-2": "#b07444", "lcd-ink": "#2a1608", "face-vfd": "#f2c27a" },
+  },
+  w95: {
+    seeds: { face: "#c0c0c0", vfd: "#000080", acc: "#000080", key: "#c0c0c0" },
+    over: { ...LIGHT_WELL("#ffffff", "#000000", "#000080"), ink: "#000000", "ink-hi": "#000000", "ink-2": "#202020", "ink-dim": "#404040", "face-vfd": "#000080", "face-hot": "#000080", "face-hot-glow": "none", emboss: "transparent", "key-text": "#000000", "accent-ink": "#ffffff", "lcd-1": "#ffffff", "lcd-2": "#e0e0e0", "lcd-ink": "#000000", "vfd-sub": "#000080" },
+  },
+  manga: {
+    seeds: { face: "#f4f4f0", vfd: "#111111", acc: "#111111", key: "#ffffff" },
+    over: { ...LIGHT_WELL("#ffffff", "#111111", "#111111"), ink: "#111111", "ink-hi": "#000000", "ink-2": "#222222", "ink-dim": "#555555", "face-vfd": "#111111", "face-hot": "#111111", "face-hot-glow": "none", emboss: "transparent", "key-text": "#111111", "accent-ink": "#ffffff", "lcd-1": "#ffffff", "lcd-2": "#e8e8e8", "lcd-ink": "#111111", "vfd-sub": "#444444" },
+  },
+  gazete: {
+    seeds: { face: "#e2d6ba", vfd: "#1c1814", acc: "#2a221a", key: "#ece2c8" },
+    over: { ...LIGHT_WELL("#efe6d0", "#1c1814", "#1c1814"), ink: "#1c1814", "ink-hi": "#0c0a08", "ink-2": "#2e2820", "ink-dim": "#6a5e4a", "face-vfd": "#1c1814", "face-hot": "#8a1c10", "face-hot-glow": "none", emboss: "transparent", "key-text": "#1c1814", "accent-ink": "#efe6d0", "lcd-1": "#efe6d0", "lcd-2": "#e0d4b4", "lcd-ink": "#1c1814", "vfd-sub": "#4a4034" },
+  },
+  blok: {
+    seeds: { face: "#5e5e62", vfd: "#8cff6a", acc: "#5aa832", key: "#a37a44" },
+    over: { "vfd-bg": "#16181a", well: "#1b1d20", "well-2": "#222428", "lcd-1": "#8cff6a", "lcd-2": "#5aa832", "lcd-ink": "#102008", "key-text": "#fff6e0" },
+  },
+  orgu: {
+    seeds: { face: "#262c40", vfd: "#f4e3c8", acc: "#d0485a", key: "#c8955a" },
+    over: { "vfd-bg": "#1a1e2e", well: "#1c2132", "well-2": "#22283c", "lcd-1": "#f4e3c8", "lcd-2": "#e0c8a0", "lcd-ink": "#2a1a10", "face-vfd": "#f2c86a", "key-text": "#2a1608" },
+  },
+  vhs: {
+    seeds: { face: "#1b1b1d", vfd: "#ff9a2a", acc: "#36e05a", key: "#2a2a2e" },
+    over: { "vfd-bg": "#0a0705", well: "#0c0c0e", "well-2": "#111114", "lcd-1": "#ffb04a", "lcd-2": "#e8862a", "lcd-ink": "#1a0c00", "accent-ink": "#05140a", "face-vfd": "#ff9a2a" },
+  },
+  tahta: {
+    seeds: { face: "#2c3e38", vfd: "#f4f1e6", acc: "#f2d46a", key: "#8a5a34" },
+    over: { "vfd-bg": "rgba(20, 32, 28, 0.55)", well: "rgba(20, 32, 28, 0.45)", "well-2": "rgba(24, 38, 33, 0.5)", "vfd-glow": "rgba(255, 255, 240, 0.25)", "vfd-sub": "#d8d4c4", "vfd-dim": "rgba(244, 241, 230, 0.22)", "lcd-1": "#f4f1e6", "lcd-2": "#dcd6c0", "lcd-ink": "#1c2a24", "face-vfd": "#f2d46a", "key-text": "#f4f1e6" },
+  },
 };
 export function tarzVars(id: string): Record<string, string> | null {
   const p = TARZ_PALETTES[id];
