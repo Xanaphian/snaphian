@@ -127,6 +127,12 @@ export function setKasetStartHook(fn: () => void) {
   onStartHook = fn;
 }
 
+let onEndHook: (() => boolean) | null = null;
+/** Şarkı kendiliğinden bitince sorulur; true dönerse çalma burada durur (uyku zamanlayıcısı). */
+export function setKasetEndHook(fn: () => boolean) {
+  onEndHook = fn;
+}
+
 function el(): HTMLAudioElement {
   if (audio) return audio;
   audio = new Audio();
@@ -446,6 +452,11 @@ export function seekKaset(ms: number) {
 }
 
 function onEnded() {
+  // "Şarkı bitince dur": tek şarkı tekrarında şarkı değişmediği için başka türlü durmuyordu
+  if (onEndHook?.()) {
+    kaset.set({ playing: false });
+    return;
+  }
   const rep = settings.get().kasetRepeat;
   if (rep === "one") {
     seekKaset(0);

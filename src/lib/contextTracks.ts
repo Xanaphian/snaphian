@@ -2,7 +2,7 @@
 // için yasal yol: liste Soloist'te çalarken resmi `get_queue` komutu sıradaki şarkıları verir.
 // Liste çalınınca sıradaki "context" girişlerinden şarkı listesini çıkarıp saklarız.
 import { currentPosition, entityToItem, onSoloistEvent, send, soloist, type NowItem } from "./soloist";
-import { player, playSpotify, radioPending, userPlayMark } from "./player";
+import { player, playSpotify, radioPending, setSilentRead, userPlayMark } from "./player";
 import { kaset } from "./kaset";
 import { settings } from "./settings";
 import type { Track } from "./types";
@@ -189,6 +189,7 @@ async function readSilently(contextUri: string): Promise<Learned | null> {
   const vol = Math.round(settings.get().volume);
   const t0 = performance.now();
   let learned: Learned | null = null;
+  setSilentRead(true);
   try {
     send("set_volume", { volume: 0 });
     if (prev.shuffle) send("set_shuffle", { enabled: false });
@@ -228,6 +229,7 @@ async function readSilently(contextUri: string): Promise<Learned | null> {
       }
       send("set_volume", { volume: vol });
       if (!moved()) player.set({ source: prev.source });
+      setSilentRead(false);
     }
   }
   return learned;
