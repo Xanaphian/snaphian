@@ -2,7 +2,11 @@
 // Rust karşılığı src-tauri/src/fxdsp.rs'tedir, ikisi birlikte değiştirilmeli).
 // Efektler gerçek cihazların ses zincirini taklit eder; karakter ton
 // şekillendirmeden gelir, gürültü ve çıtırtı yalnız arkada, gerçekçi düzeydedir.
-// Her efekt otomatik ses düzeyi eşitlemeyle çalışır: yükseklik değişmez.
+// Her efekt otomatik ses düzeyi eşitlemeyle çalışır; eşitleme orta-tize bakar
+// (kulak gibi), böylece BAS+'ın eklediği bas geri alınmaz.
+// PLAK: eski pikap (lamba sıcaklığı, öne çıkan orta, daralan stereo, 33⅓ devir
+// salınımı, her turda tekrar eden iğne tıkı). KASET: eski walkman (kafa tümseği,
+// boğuk tiz, bant sıkışması, duyulur wow/flutter, ara sıra bant düşmesi).
 // AudioWorklet içinde çalışır. Mesaj: { mode, amount } — amount 0..1.
 // Modlar: off, plak, kaset, radyo, salon, bas, lofi
 
@@ -170,6 +174,14 @@ class DalgaFx extends AudioWorkletProcessor {
     this.sigRel = Math.exp(-1 / (sampleRate * 0.04));
     this.ngate = 0;
     this.kGate = 1 / (sampleRate * 0.08);
+    // Düzey eşitleme için kulak ağırlığı (giriş L/R, çıkış L/R) ve sınırlayıcı
+    this.wt = [new Biquad(), new Biquad(), new Biquad(), new Biquad()];
+    this.limEnv = 0;
+    this.limRel = Math.exp(-1 / (sampleRate * 0.12));
+    // Plak dönüş tıkı; kaset perde kayması ve bant düşmesi
+    this.revNext = 1.8;
+    this.drift = 0; this.driftTo = 0;
+    this.drop = 1; this.dropTo = 1; this.dropLeft = 0;
     this.port.onmessage = (e) => {
       const { mode, amount } = e.data || {};
       if (typeof amount === "number") this.amount = Math.max(0, Math.min(1, amount));
@@ -183,9 +195,13 @@ class DalgaFx extends AudioWorkletProcessor {
     this.configure();
   }
 
-  // Etki: AZ bile duyulsun diye 0..1 miktar 0,35..1 aralığına çekilir.
+  // Etki gücü 0..1. PLAK, KASET ve BAS+ miktarı doğrudan kullanır (AZ/ORTA/ÇOK açıkça
+  // farklı duyulsun); RADYO ve LO-FI'de tabana biraz pay, SALON eski aralığında.
   strength() {
-    return 0.35 + 0.65 * this.amount;
+    const m = this.mode, a = this.amount;
+    if (m === "plak" || m === "kaset" || m === "bas") return a;
+    if (m === "salon") return 0.35 + 0.65 * a;
+    return 0.1 + 0.9 * a;
   }
 
   configure() {
@@ -196,22 +212,23 @@ class DalgaFx extends AudioWorkletProcessor {
       for (const b of c.nf) b.set("none", 0, 1, 0, sr);
       switch (mode) {
         case "plak":
-          f[0].set("highpass", 22, 0.7, 0, sr);
-          f[1].set("lowshelf", 140, 0.7, 1.5 + 2.5 * s, sr); // sıcak alt
-          f[2].set("peaking", 2800, 0.8, -1 - 1.5 * s, sr); // yumuşak orta-tiz
-          f[3].set("lowpass", 15500 - 5000 * s, 0.6, 0, sr);
-          f[4].set("highshelf", 9000, 0.7, -1 - 2 * s, sr);
+          f[0].set("highpass", 30 + 15 * s, 0.7, 0, sr);
+          f[1].set("lowshelf", 160, 0.7, 2 + 3 * s, sr); // sıcak alt
+          f[2].set("peaking", 1200, 0.7, 1 + 3 * s, sr); // öne çıkan, "eski" orta
+          f[3].set("highshelf", 6000, 0.7, -2 - 5 * s, sr); // yuvarlak tiz
+          f[4].set("lowpass", 15000 - 8000 * s, 0.65, 0, sr);
           c.nf[0].set("highpass", 700, 0.7, 0, sr);
           c.nf[1].set("lowpass", 7000, 0.7, 0, sr);
           break;
         case "kaset":
-          f[0].set("highpass", 32, 0.7, 0, sr);
-          f[1].set("peaking", 75, 1.1, 1.5 + 2 * s, sr); // kafa tümseği
-          f[2].set("lowpass", 14000 - 5500 * s, 0.7, 0, sr);
-          f[3].set("lowpass", 14000 - 5500 * s, 0.55, 0, sr); // dik tiz düşüşü
-          f[4].set("peaking", 3500, 0.9, -1 * s, sr);
-          c.nf[0].set("highpass", 2500, 0.7, 0, sr);
-          c.nf[1].set("lowpass", 11000 - 3000 * s, 0.7, 0, sr);
+          f[0].set("highpass", 35 + 25 * s, 0.7, 0, sr);
+          f[1].set("peaking", 85, 1.0, 2 + 4 * s, sr); // kafa tümseği
+          f[2].set("peaking", 1000, 0.7, 0.5 + 1.5 * s, sr); // dolgun orta
+          f[3].set("lowpass", 13000 - 6500 * s, 0.7, 0, sr);
+          f[4].set("lowpass", 13000 - 6500 * s, 0.55, 0, sr); // dik tiz düşüşü
+          f[5].set("highshelf", 4000, 0.7, -0.5 - 3 * s, sr); // boğukluk
+          c.nf[0].set("highpass", 2000, 0.7, 0, sr);
+          c.nf[1].set("lowpass", 12000 - 4000 * s, 0.7, 0, sr);
           break;
         case "radyo":
           f[0].set("highpass", 170 + 130 * s, 0.75, 0, sr);
@@ -229,13 +246,14 @@ class DalgaFx extends AudioWorkletProcessor {
           for (const cb of c.combs) { cb.fb = 0.76 + 0.14 * s; cb.damp = 0.3; }
           break;
         case "bas":
-          f[0].set("lowshelf", 105, 0.7, 3 + 6 * s, sr);
-          f[1].set("peaking", 260, 1.0, -1 - 2 * s, sr); // çamuru kes
-          f[2].set("highpass", 24, 0.7, 0, sr);
-          f[3].set("highshelf", 7000, 0.7, 1, sr); // netlik
-          f[4].set("lowpass", 120, 0.7, 0, sr); // harmonikler için alt bant
-          f[5].set("highpass", 90, 0.7, 0, sr);
-          f[6].set("lowpass", 450, 0.7, 0, sr);
+          f[0].set("lowshelf", 100, 0.7, 5 + 7 * s, sr); // AZ ~+7, ÇOK +12 dB
+          f[1].set("peaking", 55, 0.9, 2 + 3 * s, sr); // vuruş (kick)
+          f[2].set("peaking", 300, 1.0, -1.5 - 2.5 * s, sr); // çamuru kes
+          f[3].set("highpass", 25, 0.7, 0, sr);
+          f[4].set("highshelf", 8000, 0.7, 1 + 1.5 * s, sr); // netlik
+          f[5].set("lowpass", 120, 0.7, 0, sr); // harmonikler için alt bant
+          f[6].set("highpass", 90, 0.7, 0, sr);
+          f[7].set("lowpass", 450, 0.7, 0, sr);
           break;
         case "lofi":
           f[0].set("highpass", 110, 0.7, 0, sr);
@@ -252,7 +270,12 @@ class DalgaFx extends AudioWorkletProcessor {
       c.tick.set("bandpass", mode === "lofi" ? 2200 : 3200, 0.9, 0, sr);
     }
     for (const b of this.bassLp) b.set("lowpass", 160, 0.7, 0, sr);
-    this.comp = mode === "radyo" ? new Comp(sr, 3, 180, -26, 5) : mode === "lofi" ? new Comp(sr, 10, 220, -22, 2.5) : new Comp(sr, 5, 150, -24, 1);
+    for (const b of this.wt) b.set("highpass", 250, 0.5, 0, sr);
+    this.comp =
+      mode === "radyo" ? new Comp(sr, 3, 180, -26, 5)
+      : mode === "lofi" ? new Comp(sr, 10, 220, -22, 2.5)
+      : mode === "kaset" ? new Comp(sr, 15, 250, -20, 1 + 1.5 * s) // bant sıkışması
+      : new Comp(sr, 5, 150, -24, 1);
   }
 
   // Çıtırtı: saniyede `rate` olay, en çok `level` yükseklikte; `pops` boğuk patlar.
@@ -274,6 +297,15 @@ class DalgaFx extends AudioWorkletProcessor {
     const thump = ch.thump.run(ch.pop * ch.popSign);
     ch.pop *= 0.93;
     return tick * 3 + thump;
+  }
+
+  // Plak: iğne her turda aynı çizikten geçer; iki kanala birden boğuk bir "tık".
+  revPop(level) {
+    if (this.t < this.revNext) return;
+    this.revNext += 1.8; // 33⅓ devir/dk
+    const amp = level * (0.8 + 0.4 * Math.random());
+    const sign = Math.random() < 0.5 ? -1 : 1;
+    for (const c of this.ch) { c.pop = amp; c.popSign = sign; }
   }
 
   process(inputs, outputs) {
@@ -299,7 +331,6 @@ class DalgaFx extends AudioWorkletProcessor {
       const t = this.t;
       const s = this.strength();
       const l = inL[i], r = inR[i];
-      const pin = l * l + r * r;
       let yl = l, yr = r;
       const lvl = Math.max(Math.abs(l), Math.abs(r));
       this.sigEnv = lvl > this.sigEnv ? lvl : this.sigEnv * this.sigRel;
@@ -308,42 +339,68 @@ class DalgaFx extends AudioWorkletProcessor {
       const ng = this.ngate;
       switch (this.mode) {
         case "plak": {
-          // Alt frekanslar mono (plak kesiminde böyledir).
+          // Alt frekanslar mono (plak kesiminde böyledir), stereo daralır.
           const bl = this.bassLp[0].run(l), br = this.bassLp[1].run(r);
           const bm = (bl + br) * 0.5;
-          const ins = [l - bl + bm, r - br + bm];
-          // Dönüş salınımı: ~%0,05–0,1 perde, fark edilmeyecek kadar ince.
-          const wow = (0.00015 + 0.0002 * s) * sr * Math.sin(TAU * 0.55 * t);
+          const a = l - bl + bm, b = r - br + bm;
+          const mid = (a + b) * 0.5, side = (a - b) * 0.5 * (1 - 0.6 * s);
+          const ins = [mid + side, mid - side];
+          // 33⅓ devirde (0,555 Hz) dönüş salınımı: AZ %0,08, ÇOK %0,2 perde.
+          const depth = 0.0004 + 0.0016 * s;
+          const wow = depth / (TAU * 0.555) * sr * Math.sin(TAU * 0.555 * t);
+          // Lamba ön yükselteci: asimetrik yumuşak doygunluk.
+          const drive = 1 + 1.5 * s, bias = 0.1;
+          const norm = 1 / (Math.tanh(drive + bias) - Math.tanh(bias));
+          this.revPop(0.01 + 0.08 * s);
           const out = [0, 0];
           for (let c = 0; c < 2; c++) {
-            const crack = this.crackle(c, 1.5 + 7 * s, 0.05 + 0.1 * s, 0.08 + 0.25 * s);
+            const crack = this.crackle(c, 2 + 14 * s, 0.03 + 0.12 * s, 0.05 + 0.3 * s);
             const ch = this.ch[c];
-            let y = ch.delay.run(ins[c], 0.003 * sr + wow);
-            for (let k = 0; k < 5; k++) y = ch.f[k].run(y);
-            out[c] = y + (ch.hiss(Math.random() * 2 - 1) * (0.004 + 0.006 * s) + crack) * ng;
+            let y = ch.delay.run(ins[c], 0.006 * sr + wow);
+            y = ch.f[0].run(y);
+            y = ch.f[1].run(y);
+            y = (Math.tanh(y * drive + bias) - Math.tanh(bias)) * norm;
+            for (let k = 2; k < 5; k++) y = ch.f[k].run(y);
+            out[c] = y + (ch.hiss(Math.random() * 2 - 1) * (0.003 + 0.009 * s) + crack) * ng;
           }
           yl = out[0]; yr = out[1];
           break;
         }
         case "kaset": {
-          // Wow (0,5 Hz) + flutter (6,5 Hz), gerçek bir kasetçalar ölçüsünde.
-          const wow = (0.00012 + 0.00022 * s) * sr * Math.sin(TAU * 0.5 * t) + (0.00002 + 0.00003 * s) * sr * Math.sin(TAU * 6.5 * t);
-          const drive = 1.1 + 1.6 * s, bias = 0.12;
+          // Wow (0,45 Hz) + flutter (7 Hz) + rastgele kayma: AZ %0,1, ÇOK %0,5 perde.
+          if (Math.random() < 1.5 / sr) this.driftTo = Math.random() * 2 - 1;
+          this.drift += (this.driftTo - this.drift) * (1 / (sr * 0.7));
+          const wd = 0.0008 + 0.0042 * s, fd = 0.0002 + 0.0006 * s;
+          const wow = (wd / (TAU * 0.45) * Math.sin(TAU * 0.45 * t) + fd / (TAU * 7) * Math.sin(TAU * 7 * t) + (0.0002 + 0.0008 * s) * this.drift) * sr;
+          // Bant düşmesi: ORTA'dan itibaren ara sıra ses bir an çekilir.
+          if (this.dropLeft > 0) {
+            this.dropLeft--;
+            if (this.dropLeft === 0) this.dropTo = 1;
+          } else if (s > 0.35 && Math.random() < (s - 0.35) * 0.25 / sr) {
+            this.dropLeft = Math.floor((0.05 + 0.15 * Math.random()) * sr);
+            this.dropTo = 1 - (0.25 + 0.35 * Math.random()) * s;
+          }
+          this.drop += (this.dropTo - this.drop) * (1 / (sr * 0.012));
+          const drive = 1.2 + 2.3 * s, bias = 0.15;
           const norm = 1 / (Math.tanh(drive + bias) - Math.tanh(bias));
-          const ins = [l, r], out = [0, 0];
+          const ins = [l, r], sat = [0, 0], out = [0, 0];
           for (let c = 0; c < 2; c++) {
             const ch = this.ch[c];
-            let y = ch.delay.run(ins[c], 0.004 * sr + wow);
+            let y = ch.delay.run(ins[c], 0.006 * sr + wow);
             y = ch.f[0].run(y);
             y = ch.f[1].run(y);
             // Bant doygunluğu: asimetrik, yumuşak (2. harmonik sıcaklık).
-            y = (Math.tanh(y * drive + bias) - Math.tanh(bias)) * norm;
-            y = ch.f[2].run(y);
-            y = ch.f[3].run(y);
-            y = ch.f[4].run(y);
-            out[c] = y + ch.hiss(Math.random() * 2 - 1) * (0.006 + 0.01 * s) * ng;
+            sat[c] = (Math.tanh(y * drive + bias) - Math.tanh(bias)) * norm;
           }
-          const x = 0.04 * s; // hafif kanal geçişi
+          // Bant sıkışması: yüksek yerler bastırılır, ses "dolu" duyulur.
+          const g = this.comp.gain(Math.max(Math.abs(sat[0]), Math.abs(sat[1]))) * this.drop;
+          for (let c = 0; c < 2; c++) {
+            const ch = this.ch[c];
+            let y = sat[c] * g;
+            for (let k = 2; k < 6; k++) y = ch.f[k].run(y);
+            out[c] = y + ch.hiss(Math.random() * 2 - 1) * (0.004 + 0.014 * s) * ng;
+          }
+          const x = 0.03 + 0.1 * s; // kanal geçişi
           yl = out[0] * (1 - x) + out[1] * x;
           yr = out[1] * (1 - x) + out[0] * x;
           break;
@@ -381,15 +438,13 @@ class DalgaFx extends AudioWorkletProcessor {
           const ins = [l, r], out = [0, 0];
           for (let c = 0; c < 2; c++) {
             const ch = this.ch[c];
-            const x = ins[c] * 0.7; // yükseltmeden önce pay bırak
-            // Alt banttan hafif harmonikler: küçük hoparlörde de bas "duyulur".
-            const sub = ch.f[4].run(x);
-            const harm = ch.f[6].run(ch.f[5].run(Math.tanh(sub * 4) * 0.25 - sub + 0.5 * Math.abs(sub)));
-            let y = ch.f[0].run(x);
-            y = ch.f[1].run(y);
-            y = ch.f[2].run(y);
-            y = ch.f[3].run(y);
-            out[c] = y + harm * (0.4 + 0.6 * s);
+            const x = ins[c] * 0.6; // yükseltmeden önce pay bırak
+            // Alt banttan harmonikler: küçük hoparlörde de bas "duyulur".
+            const sub = ch.f[5].run(x);
+            const harm = ch.f[7].run(ch.f[6].run(Math.tanh(sub * 4) * 0.25 - sub + 0.5 * Math.abs(sub)));
+            let y = x;
+            for (let k = 0; k < 5; k++) y = ch.f[k].run(y);
+            out[c] = y + harm * (0.5 + 1 * s);
           }
           yl = out[0]; yr = out[1];
           break;
@@ -417,12 +472,16 @@ class DalgaFx extends AudioWorkletProcessor {
         default:
           break;
       }
-      const pout = yl * yl + yr * yr;
-      // Giriş ve çıkışın ortalama gücünü izle, aradaki farkı yavaşça kapat.
+      // Giriş ve çıkışın ortalama gücünü izle (orta-tiz ağırlıklı, 250 Hz altı
+      // sayılmaz: eklenen bas geri alınmaz), aradaki farkı yavaşça kapat.
+      const wl = this.wt[0].run(l), wr = this.wt[1].run(r);
+      const vl = this.wt[2].run(yl), vr = this.wt[3].run(yr);
+      const pin = wl * wl + wr * wr, pout = vl * vl + vr * vr;
       this.eIn += (pin - this.eIn) * this.kEnv;
       this.eOut += (pout - this.eOut) * this.kEnv;
       if (this.mode !== "off" && this.eIn > 1e-7 && this.eOut > 1e-9) {
-        const want = Math.min(4, Math.max(0.3, Math.sqrt(this.eIn / this.eOut)));
+        const head = this.mode === "bas" ? 0.8 : 1; // büyüyen basa pay
+        const want = Math.min(4, Math.max(0.3, Math.sqrt(this.eIn / this.eOut) * head));
         this.makeup += (want - this.makeup) * this.kGain;
       } else if (this.mode === "off") this.makeup += (1 - this.makeup) * this.kGain;
       const g = this.gain * this.makeup;
@@ -430,8 +489,13 @@ class DalgaFx extends AudioWorkletProcessor {
         outL[i] = yl * g;
         if (outR) outR[i] = yr * g;
       } else {
-        outL[i] = limit(yl * g);
-        if (outR) outR[i] = limit(yr * g);
+        // Yumuşak sınırlayıcı: tepeler bozulmadan -1 dB'de tutulur.
+        const ol = yl * g, or = yr * g;
+        const p = Math.max(Math.abs(ol), Math.abs(or));
+        this.limEnv = p > this.limEnv ? p : p + (this.limEnv - p) * this.limRel;
+        const lg = this.limEnv > 0.89 ? 0.89 / this.limEnv : 1;
+        outL[i] = limit(ol * lg);
+        if (outR) outR[i] = limit(or * lg);
       }
     }
     return true;
