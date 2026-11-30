@@ -32,6 +32,8 @@ export interface Settings {
   closeToTrayReset: boolean;
   /** "Bilgisayar açılınca başlasın mı" bir kez soruldu mu (asıl kayıt Windows'ta) */
   autostartAsked: boolean;
+  /** "Kendi Spotify API'n" penceresi gösterildi ve kullanıcı karar verdi (bağladı ya da ortakta kaldı). */
+  ownApiAsked: boolean;
   /** sol alttaki büyük kapak + saat paneli */
   sideCover: boolean;
   sideCoverSize: number;
@@ -96,6 +98,7 @@ export const defaults: Settings = {
   closeToTray: false,
   closeToTrayReset: false,
   autostartAsked: false,
+  ownApiAsked: false,
   sideCover: true,
   sideCoverSize: 170,
   sideWidth: 0,

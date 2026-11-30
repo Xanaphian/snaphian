@@ -10993,3 +10993,43 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
   color: var(--wlabel, color-mix(in srgb, var(--text) 60%, transparent));
   opacity: 0.75;
 }
+
+/* "Kendi Spotify API'n" penceresi (kurulu uygulamalarda bir kez) */
+.oa { display: flex; flex-direction: column; gap: 12px; user-select: text; }
+.oa-lead { margin: 0; font-size: 14px; line-height: 1.5; }
+.oa-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.oa-card {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 8px; border-radius: 8px; text-align: center;
+  background: var(--vfd-bg); border: 1px solid var(--edge);
+  font-family: var(--f-vfd); color: var(--vfd);
+}
+.oa-card.warn { border-color: color-mix(in srgb, var(--warn) 55%, var(--edge)); }
+.oa-card.ok { border-color: color-mix(in srgb, var(--ok) 55%, var(--edge)); }
+.oa-tag { font-family: var(--f-label); font-size: 10px; letter-spacing: 0.14em; color: var(--text-dim); }
+.oa-dots { display: flex; gap: 5px; min-height: 14px; align-items: center; }
+.oa-dots i { width: 12px; height: 12px; border-radius: 50%; background: color-mix(in srgb, var(--vfd) 70%, transparent); box-shadow: 0 0 6px var(--vfd-glow, transparent); }
+.oa-dots i.me { background: var(--ok); }
+.oa-arrow { opacity: 0.6; line-height: 1; }
+.oa-quota { font-size: 16px; letter-spacing: 0.06em; }
+.oa-card.warn .oa-quota { color: var(--warn); }
+.oa-card.ok .oa-quota { color: var(--ok); }
+.oa-note { font-family: var(--f-ui); font-size: 11px; color: var(--text-dim); }
+.oa-need { font-size: 13px; color: var(--text-dim); }
+.oa-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.oa-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--edge); background: color-mix(in srgb, var(--panel) 85%, var(--vfd-bg)); }
+.oa-steps li.ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--edge)); }
+.oa-n {
+  flex: none; width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: var(--f-vfd); font-size: 14px;
+  background: var(--vfd-bg); color: var(--vfd); border: 1px solid var(--edge);
+}
+.oa-steps li.ok .oa-n { background: var(--ok); color: var(--bg); border-color: transparent; }
+.oa-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; font-size: 13px; line-height: 1.45; }
+.oa-title { font-size: 13px; }
+.oa-body .row { width: 100%; }
+.oa-body .input { flex: 1; min-width: 0; }
+.oa-body .copy code { word-break: break-all; }
+.oa-done { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 8px; background: var(--vfd-bg); color: var(--ok); font-size: 14px; }
+.oa .form-actions { flex-wrap: wrap; }
