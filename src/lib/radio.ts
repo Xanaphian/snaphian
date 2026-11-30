@@ -125,7 +125,7 @@ async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
     ...gArtists.slice(0, 6).map((a) => ({ id: a.id, name: a.name, n: 0 })),
   ];
   const seenRel = new Set<string>();
-  const rel = relatedArtists.filter((a) => (seenRel.has(a.id) ? false : (seenRel.add(a.id), true))).slice(0, 14);
+  const rel = relatedArtists.filter((a) => (seenRel.has(a.id) ? false : (seenRel.add(a.id), true))).slice(0, 10);
 
   const relTracks = await Promise.all(rel.map((a) => artistTracks(a.id, a.name, false).then((ts) => ts.slice(0, 6)))).then((x) => x.flat());
 
@@ -146,7 +146,7 @@ async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
         c.n++;
         c2.set(a.id, c);
       }
-    const ring = [...c2.values()].sort((a, b) => b.n - a.n).slice(0, 8);
+    const ring = [...c2.values()].sort((a, b) => b.n - a.n).slice(0, 5);
     ring2 = await Promise.all(ring.map((a) => artistTracks(a.id, a.name, false).then((ts) => ts.slice(0, 4)))).then((x) => x.flat());
     ring.forEach((a) => near.add(a.id));
   }
