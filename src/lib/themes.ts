@@ -16,16 +16,16 @@ export const THEMES: Theme[] = [
   { id: "kis", name: "PİKSEL KIŞ", pixel: true },
   { id: "kumsal", name: "PİKSEL KUMSAL", pixel: true },
   // Tarzlar (Ayarlar > Tarz): stilleri src/tarz.css
-  { id: "cam", pickable: true, name: "BUZLU CAM" },
-  { id: "pas", pickable: true, name: "PASLI GRUNGE" },
-  { id: "anime", pickable: true, name: "PASTEL ANİME", light: true },
-  { id: "gotik", pickable: true, name: "GOTİK" },
-  { id: "pop", pickable: true, name: "POP ART", light: true },
-  { id: "kozmik", pickable: true, name: "KOZMİK" },
-  { id: "asit", pickable: true, name: "ASİT Y2K" },
-  { id: "deco", pickable: true, name: "ART DECO" },
-  { id: "grafiti", pickable: true, name: "GRAFİTİ" },
-  { id: "ukiyo", pickable: true, name: "UKIYO-E", light: true },
+  { id: "cam", pickable: true, rack: true, name: "BUZLU CAM" },
+  { id: "pas", pickable: true, rack: true, name: "PASLI GRUNGE" },
+  { id: "anime", pickable: true, rack: true, name: "PASTEL ANİME", light: true },
+  { id: "gotik", pickable: true, rack: true, name: "GOTİK" },
+  { id: "pop", pickable: true, rack: true, name: "POP ART", light: true },
+  { id: "kozmik", pickable: true, rack: true, name: "KOZMİK" },
+  { id: "asit", pickable: true, rack: true, name: "ASİT Y2K" },
+  { id: "deco", pickable: true, rack: true, name: "ART DECO" },
+  { id: "grafiti", pickable: true, rack: true, name: "GRAFİTİ" },
+  { id: "ukiyo", pickable: true, rack: true, name: "UKIYO-E", light: true },
 ];
 
 export function themeById(id: string): Theme {

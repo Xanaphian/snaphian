@@ -12,7 +12,7 @@ import { initOutput } from "./lib/output";
 import { loadKaset } from "./lib/kaset";
 import { initPlayer, next, prev, setLiked, setVolume, togglePlay, useNow, player } from "./lib/player";
 import { initHistory } from "./lib/history";
-import { applyVars, paletteVars } from "./lib/rackPalette";
+import { applyVars, paletteVars, tarzVars } from "./lib/rackPalette";
 import { themeById } from "./lib/themes";
 import { PlayerBar, RightPanel, Sidebar, TopBar, UpdateBanner } from "./components/Layout";
 import { CommandPalette, ContextMenu, Dialogs, Toasts } from "./components/Overlays";
@@ -291,8 +291,10 @@ export function App() {
     document.documentElement.classList.toggle("pixel", !!theme.pixel);
     document.documentElement.classList.toggle("rack", !!theme.rack);
     document.documentElement.classList.toggle("tarz", !!theme.pickable);
-    document.documentElement.dataset.rackPal = theme.rack ? st.rackPal || "raf" : "";
-    applyVars(document.documentElement, theme.rack ? paletteVars(st.rackPal || "raf", st.rackCustom) : null);
+    // tarzlar rafın kendi renklerini tarz.css'ten alır; raf paleti yalnız HI-FI RAF'ta
+    const pal = theme.rack && !theme.pickable;
+    document.documentElement.dataset.rackPal = pal ? st.rackPal || "raf" : "";
+    applyVars(document.documentElement, pal ? paletteVars(st.rackPal || "raf", st.rackCustom) : theme.pickable ? tarzVars(theme.id) : null);
     document.documentElement.classList.toggle("crt", st.crt);
     document.documentElement.classList.toggle("no-motion", !st.motion || st.perf === "eco");
     document.documentElement.classList.toggle("eco", st.perf === "eco");

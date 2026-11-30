@@ -5721,7 +5721,7 @@ input[type="range"]::-webkit-slider-thumb {
    HI-FI RAF: 80'ler müzik seti. Fırçalanmış alüminyum üniteler, vidalar,
    mavi-yeşil VFD ekranlar, VU ibreleri, CD değiştirici kartlar.
    ===================================================================== */
-:root[data-theme="hifi"] {
+:root.rack {
   --f-ui: "Barlow Condensed", "IBM Plex Mono", sans-serif;
   --f-vfd: "Share Tech Mono", "VT323", monospace;
   --f-label: "Orbitron", "Silkscreen", sans-serif;

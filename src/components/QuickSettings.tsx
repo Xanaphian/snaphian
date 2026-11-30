@@ -126,10 +126,12 @@ export function QuickSettings() {
         </button>
       </div>
 
-      <div class="qs-sec">
-        <div class="qs-label">Raf rengi</div>
-        <RackPalettePicker small value={st.rackPal} />
-      </div>
+      {st.theme === "hifi" && (
+        <div class="qs-sec">
+          <div class="qs-label">Raf rengi</div>
+          <RackPalettePicker small value={st.rackPal} />
+        </div>
+      )}
 
       {st.wheel && (
         <div class="qs-sec">
