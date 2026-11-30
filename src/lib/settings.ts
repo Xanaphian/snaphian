@@ -28,8 +28,6 @@ export interface Settings {
   radioOnPlay: boolean;
   /** X düğmesi uygulamayı kapatmak yerine sağ alttaki simgeye gizlesin */
   closeToTray: boolean;
-  /** 0.8.89: X düğmesi varsayılan olarak tamamen kapatır; eski kurulumlara bir kez uygulandı mı? */
-  closeToTrayReset: boolean;
   /** "Bilgisayar açılınca başlasın mı" bir kez soruldu mu (asıl kayıt Windows'ta) */
   autostartAsked: boolean;
   /** sol alttaki büyük kapak + saat paneli */
@@ -92,9 +90,7 @@ export const defaults: Settings = {
   discordEnabled: false,
   notifySong: false,
   radioOnPlay: true,
-  // X düğmesi Naphian'ı (ve Soloist'i) kapatır; isteyen arkada çalmayı açar.
-  closeToTray: false,
-  closeToTrayReset: false,
+  closeToTray: true,
   autostartAsked: false,
   sideCover: true,
   sideCoverSize: 170,
@@ -144,11 +140,6 @@ export async function loadSettings() {
   // o öyle kalsın. Boş dosya = yeni kurulum: çarkla açılır. İkisi de bir kez diske yazılır ki
   // sonraki açılışlarda tahmin gerekmesin.
   if (raw && typeof raw.wheelMode !== "boolean") setSetting("wheelMode", Object.keys(raw).length > 0 ? false : true);
-  // 0.8.89: X'e basınca müzik sürüyordu, kapatınca durması beklendi. Eski kurulumlarda bir kez kapat.
-  if (!settings.get().closeToTrayReset) {
-    setSetting("closeToTray", false);
-    setSetting("closeToTrayReset", true);
-  }
   // Uygulamanın eski adı: Spotify'daki cihaz adı da yeni adla görünsün.
   if (settings.get().deviceName === "Dalga") setSetting("deviceName", "Naphian");
   // 0.8.26: tema seçimi kalktı, herkes Hi-Fi Raf'ı (raf rengiyle) kullanır.

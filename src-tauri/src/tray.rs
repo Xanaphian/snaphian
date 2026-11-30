@@ -80,7 +80,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Tray> {
         b = b.icon(icon.clone());
     }
     let icon = b.build(app)?;
-    Ok(Tray { icon, play, update, close_to_tray: AtomicBool::new(false), last_tip: Mutex::new(String::new()) })
+    Ok(Tray { icon, play, update, close_to_tray: AtomicBool::new(true), last_tip: Mutex::new(String::new()) })
 }
 
 impl Tray {
