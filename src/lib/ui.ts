@@ -36,7 +36,7 @@ interface UiState {
   quick: boolean;
   /** app: normal görünüm, deck: tam ekran hi-fi, mini: küçük pencere */
   view: "app" | "deck" | "mini";
-  dialog: null | { kind: "addToPlaylist"; uris: string[] } | { kind: "newPlaylist"; uris?: string[] } | { kind: "editPlaylist"; id: string } | { kind: "sleep" } | { kind: "about" } | { kind: "confirm"; text: string; ok: string; danger?: boolean; done: (v: boolean) => void } | { kind: "prompt"; title: string; value: string; done: (v: string | null) => void };
+  dialog: null | { kind: "addToPlaylist"; uris: string[] } | { kind: "newPlaylist"; uris?: string[] } | { kind: "editPlaylist"; id: string } | { kind: "sleep" } | { kind: "about" } | { kind: "autostart" } | { kind: "confirm"; text: string; ok: string; danger?: boolean; done: (v: boolean) => void } | { kind: "prompt"; title: string; value: string; done: (v: string | null) => void };
   menu: null | { x: number; y: number; items: MenuItem[] };
   scrollMemory: Record<string, number>;
 }

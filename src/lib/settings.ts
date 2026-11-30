@@ -24,6 +24,8 @@ export interface Settings {
   radioOnPlay: boolean;
   /** X düğmesi uygulamayı kapatmak yerine sağ alttaki simgeye gizlesin */
   closeToTray: boolean;
+  /** "Bilgisayar açılınca başlasın mı" bir kez soruldu mu (asıl kayıt Windows'ta) */
+  autostartAsked: boolean;
   /** sol alttaki büyük kapak + saat paneli */
   sideCover: boolean;
   sideCoverSize: number;
@@ -79,6 +81,7 @@ export const defaults: Settings = {
   notifySong: false,
   radioOnPlay: true,
   closeToTray: true,
+  autostartAsked: false,
   sideCover: true,
   sideCoverSize: 170,
   sideWidth: 0,

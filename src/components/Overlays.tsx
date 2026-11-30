@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 import { Cover } from "./common";
 import { bestImage } from "../lib/spotify";
 import { player, setSleep, togglePlay, next, prev } from "../lib/player";
+import { setAutostart } from "../lib/autostart";
 
 /** "● LO-FI" → "● Lo-fi": baştaki işaretleri koru, gerisini cümle düzenine çevir. */
 function menuLabel(l: string): string {
@@ -266,9 +267,34 @@ export function Dialogs() {
   if (d.kind === "newPlaylist") return <PlaylistForm uris={d.uris} />;
   if (d.kind === "editPlaylist") return <PlaylistForm id={d.id} />;
   if (d.kind === "sleep") return <SleepDialog />;
+  if (d.kind === "autostart") return <AutostartDialog />;
   if (d.kind === "confirm") return <ConfirmDialog text={d.text} ok={d.ok} danger={d.danger} done={d.done} />;
   if (d.kind === "prompt") return <PromptDialog title={d.title} value={d.value} done={d.done} />;
   return null;
+}
+
+/** İlk açılışta bir kez: Windows açılınca Naphian başlasın mı? Seçenek işaretli gelir. */
+function AutostartDialog() {
+  const [on, setOn] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const finish = async (apply: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    if (apply && on) await setAutostart(true, true);
+    ui.set({ dialog: null });
+  };
+  return (
+    <Modal title="AÇILIŞTA BAŞLAT" onClose={() => finish(false)}>
+      <p class="lead" style="margin:0">Bilgisayarın açılınca Naphian kendiliğinden başlasın mı? Pencere açılmaz, sağ alttaki simgede hazır bekler.</p>
+      <label class="row">
+        <input type="checkbox" checked={on} onChange={(e) => setOn((e.target as HTMLInputElement).checked)} /> BİLGİSAYAR AÇILINCA BAŞLAT
+      </label>
+      <div class="dim">Sonradan Ayarlar &gt; Görünüm'den ya da Windows'un Başlangıç uygulamaları listesinden değiştirebilirsin.</div>
+      <div class="form-actions">
+        <button class="btn primary" autoFocus disabled={busy} onClick={() => finish(true)}>TAMAM</button>
+      </div>
+    </Modal>
+  );
 }
 
 function ConfirmDialog({ text, ok, danger, done }: { text: string; ok: string; danger?: boolean; done: (v: boolean) => void }) {
