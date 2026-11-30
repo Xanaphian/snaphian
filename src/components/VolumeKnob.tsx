@@ -1,5 +1,6 @@
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { setVolume } from "../lib/player";
+import { startKnobDrag } from "../lib/knobDrag";
 
 const TICKS_STD = 25;
 const START = -135;
@@ -11,8 +12,7 @@ const SWEEP = 270;
  */
 export function VolumeKnob({ vol, size = 104, ring = false }: { vol: number; size?: number; ring?: boolean }) {
   const [before, setBefore] = useState(70);
-  const drag = useRef<{ x: number; y: number; v: number; moved: boolean } | null>(null);
-  const c = size / 2;
+    const c = size / 2;
   const TICKS = ring ? 31 : TICKS_STD;
   const lit = Math.round((vol / 100) * (TICKS - 1));
   const angle = START + (SWEEP * vol) / 100;
@@ -60,35 +60,7 @@ export function VolumeKnob({ vol, size = 104, ring = false }: { vol: number; siz
           if (e.key === "ArrowLeft" || e.key === "ArrowDown") (e.preventDefault(), setVolume(Math.max(0, vol - 5)));
           if (e.key === "Enter") toggleMute();
         }}
-        onPointerDown={(e) => {
-          const el = e.currentTarget as HTMLElement;
-          el.setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, y: e.clientY, v: vol, moved: false };
-          const move = (ev: PointerEvent) => {
-            const d = drag.current;
-            if (!d) return;
-            const delta = ev.clientX - d.x - (ev.clientY - d.y);
-            if (Math.abs(delta) > 3) d.moved = true;
-            if (d.moved) setVolume(Math.round(Math.max(0, Math.min(100, d.v + delta * 0.6))));
-          };
-          // Sürükleme yarıda kesilirse (pencere odağı gitti vb.) dinleyiciler kalmasın:
-          // yoksa düğmenin üstünden geçen fare sesi değiştirir.
-          const end = () => {
-            el.removeEventListener("pointermove", move);
-            el.removeEventListener("pointerup", up);
-            el.removeEventListener("pointercancel", end);
-            el.removeEventListener("lostpointercapture", end);
-            drag.current = null;
-          };
-          const up = () => {
-            if (drag.current && !drag.current.moved) toggleMute();
-            end();
-          };
-          el.addEventListener("pointermove", move);
-          el.addEventListener("pointerup", up);
-          el.addEventListener("pointercancel", end);
-          el.addEventListener("lostpointercapture", end);
-        }}
+        onPointerDown={(e) => startKnobDrag(e, vol, toggleMute)}
       >
         <svg class="vk-ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
           {ticks}
