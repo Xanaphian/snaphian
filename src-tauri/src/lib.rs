@@ -119,28 +119,40 @@ fn auth_logout(s: S) -> Result<auth::AuthStatus, String> {
 }
 
 /// Spotify'ın 429 yanıtındaki Retry-After başlığını okur. Arayüzün fetch'i bu başlığı
-/// göremiyor (CORS); kaç saniye beklenmesi gerektiğini buradan öğreniriz.
-/// Dönen değer: sınır yoksa 0, varsa beklenecek saniye; başlık yoksa None.
+/// göremiyor (CORS); kaç saniye beklenmesi gerektiğini buradan öğreniriz. Reddedilen isteği
+/// (yalnız GET) bir kez daha atar ve yanıtın tamamını kayda yazar: hangi kayıt (1./2. API),
+/// durum kodu, Retry-After ve gövde. Dönen değer: sınır yoksa 0, varsa saniye; başlık yoksa None.
 #[tauri::command]
-async fn spotify_retry_after(token: String) -> Result<Option<u64>, String> {
+async fn spotify_retry_after(s: S<'_>, token: String, url: Option<String>) -> Result<Option<u64>, String> {
+    let url = url
+        .filter(|u| u.starts_with("https://api.spotify.com/"))
+        .unwrap_or_else(|| "https://api.spotify.com/v1/me".into());
+    let st = s.auth.status();
+    let cid = st.client_id.as_deref().unwrap_or("-");
+    let cid = &cid[..cid.len().min(6)];
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()
         .map_err(|e| e.to_string())?;
-    let resp = client
-        .get("https://api.spotify.com/v1/me")
-        .bearer_auth(token)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    if resp.status().as_u16() != 429 {
+    let resp = client.get(&url).bearer_auth(token).send().await.map_err(|e| e.to_string())?;
+    let code = resp.status().as_u16();
+    let header = |n: &str| resp.headers().get(n).and_then(|v| v.to_str().ok()).unwrap_or("-").to_string();
+    let retry = header("retry-after");
+    let via = header("via");
+    let body: String = resp.text().await.unwrap_or_default().chars().take(300).collect();
+    let path = url.trim_start_matches("https://api.spotify.com").chars().take(120).collect::<String>();
+    store::log_line(
+        &s.dirs,
+        &format!(
+            "spotify probe: api={:?} client={cid}.. {path} -> {code} retry-after={retry} via={via} body={}",
+            st.api_slot,
+            body.replace('\n', " ")
+        ),
+    );
+    if code != 429 {
         return Ok(Some(0));
     }
-    Ok(resp
-        .headers()
-        .get("retry-after")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.trim().parse::<u64>().ok()))
+    Ok(retry.trim().parse::<u64>().ok())
 }
 
 #[tauri::command]
