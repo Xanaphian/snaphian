@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e3a1"/><stop offset=".45" stop-color="#c79a3c"/><stop offset=".7" stop-color="#8a6420"/><stop offset="1" stop-color="#e8c66a"/></linearGradient></defs>
+<g><path d="M3 3 H46 M3 3 V46 M9 9 H38 M9 9 V38 M15 15 H24 V24 H15Z" stroke="url(#g)" stroke-width="2" fill="none"/>
+<path d="M15 15 L30 30" stroke="url(#g)" stroke-width="1.5"/><path d="M24 15 L44 15 M15 24 L15 44" stroke="url(#g)" stroke-width="1"/>
+<path d="M46 3 L52 9 L46 15 L40 9Z" fill="url(#g)"/><path d="M3 46 L9 52 L15 46 L9 40Z" fill="url(#g)"/></g><g transform="translate(120 0) scale(-1 1)"><path d="M3 3 H46 M3 3 V46 M9 9 H38 M9 9 V38 M15 15 H24 V24 H15Z" stroke="url(#g)" stroke-width="2" fill="none"/>
+<path d="M15 15 L30 30" stroke="url(#g)" stroke-width="1.5"/><path d="M24 15 L44 15 M15 24 L15 44" stroke="url(#g)" stroke-width="1"/>
+<path d="M46 3 L52 9 L46 15 L40 9Z" fill="url(#g)"/><path d="M3 46 L9 52 L15 46 L9 40Z" fill="url(#g)"/></g><g transform="translate(0 120) scale(1 -1)"><path d="M3 3 H46 M3 3 V46 M9 9 H38 M9 9 V38 M15 15 H24 V24 H15Z" stroke="url(#g)" stroke-width="2" fill="none"/>
+<path d="M15 15 L30 30" stroke="url(#g)" stroke-width="1.5"/><path d="M24 15 L44 15 M15 24 L15 44" stroke="url(#g)" stroke-width="1"/>
+<path d="M46 3 L52 9 L46 15 L40 9Z" fill="url(#g)"/><path d="M3 46 L9 52 L15 46 L9 40Z" fill="url(#g)"/></g><g transform="translate(120 120) scale(-1 -1)"><path d="M3 3 H46 M3 3 V46 M9 9 H38 M9 9 V38 M15 15 H24 V24 H15Z" stroke="url(#g)" stroke-width="2" fill="none"/>
+<path d="M15 15 L30 30" stroke="url(#g)" stroke-width="1.5"/><path d="M24 15 L44 15 M15 24 L15 44" stroke="url(#g)" stroke-width="1"/>
+<path d="M46 3 L52 9 L46 15 L40 9Z" fill="url(#g)"/><path d="M3 46 L9 52 L15 46 L9 40Z" fill="url(#g)"/></g>
+<path d="M52 3 H68 M52 9 H68 M52 117 H68 M52 111 H68 M3 52 V68 M9 52 V68 M117 52 V68 M111 52 V68" stroke="url(#g)" stroke-width="1.6"/></svg>

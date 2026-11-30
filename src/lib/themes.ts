@@ -15,16 +15,17 @@ export const THEMES: Theme[] = [
   { id: "atari", name: "ATARİ SALONU", pixel: true },
   { id: "kis", name: "PİKSEL KIŞ", pixel: true },
   { id: "kumsal", name: "PİKSEL KUMSAL", pixel: true },
-  { id: "brutal", pickable: true, name: "BRÜTAL (KALIN ÇERÇEVE)", light: true },
+  // Tarzlar (Ayarlar > Tarz): stilleri src/tarz.css
   { id: "cam", pickable: true, name: "BUZLU CAM" },
-  { id: "terminal", pickable: true, name: "TERMİNAL" },
-  { id: "vapur", pickable: true, name: "VAPURDALGA" },
-  { id: "plan", pickable: true, name: "MAVİ PROJE" },
-  { id: "neon", pickable: true, name: "NEON ŞEHİR" },
-  { id: "sade", pickable: true, name: "SADE", light: true },
-  { id: "pencere", pickable: true, name: "ESKİ PENCERE", light: true },
-  { id: "gazete", pickable: true, name: "GAZETE", light: true },
-  { id: "orman", pickable: true, name: "ORMAN SESSİZLİĞİ" },
+  { id: "pas", pickable: true, name: "PASLI GRUNGE" },
+  { id: "anime", pickable: true, name: "PASTEL ANİME", light: true },
+  { id: "gotik", pickable: true, name: "GOTİK" },
+  { id: "pop", pickable: true, name: "POP ART", light: true },
+  { id: "kozmik", pickable: true, name: "KOZMİK" },
+  { id: "asit", pickable: true, name: "ASİT Y2K" },
+  { id: "deco", pickable: true, name: "ART DECO" },
+  { id: "grafiti", pickable: true, name: "GRAFİTİ" },
+  { id: "ukiyo", pickable: true, name: "UKIYO-E", light: true },
 ];
 
 export function themeById(id: string): Theme {

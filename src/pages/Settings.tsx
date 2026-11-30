@@ -40,11 +40,18 @@ function Appearance() {
           <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
         </SetRow>
       </SetCard>
-      <SetCard title="Tarz" hint="Hi-Fi Raf dışında 10 yeni görünüm: renk değil, yazı tipi, köşe ve çerçeve de değişir.">
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      <SetCard title="Tarz" hint="Bütün arayüzün görünümü: arka plan, paneller, butonlar, çalar çubuğu, yazı tipi ve süslemeler. Tarzlar normal görünümde geçerlidir; çark açıksa seçince normal görünüme geçilir.">
+        <div class="tz-picker">
           {[{ id: "hifi", name: "HI-FI RAF" }, ...THEMES.filter((t) => t.pickable)].map((t) => (
-            <button key={t.id} class={`pill ${st.theme === t.id ? "on" : ""}`} onClick={() => setSetting("theme", t.id)}>
-              <span class="sw" data-theme={t.id} style={{ display: "inline-block", width: 22, height: 14, marginRight: 6, verticalAlign: "middle" }} />
+            <button
+              key={t.id}
+              class={`tz-card ${st.theme === t.id ? "on" : ""}`}
+              data-t={t.id}
+              onClick={() => {
+                setSetting("theme", t.id);
+                if (st.wheel) setSetting("wheelMode", false);
+              }}
+            >
               {t.name}
             </button>
           ))}

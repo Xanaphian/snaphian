@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8e2ea"/><stop offset=".5" stop-color="#8a8290"/><stop offset="1" stop-color="#d4ccd8"/></linearGradient></defs>
+<g><path d="M4 4 H40 M4 4 V40 M10 10 H34 M10 10 V34" stroke="url(#m)" stroke-width="2.2" fill="none"/>
+<path d="M4 4 C22 6 28 14 24 24 C20 30 12 28 14 22 C16 18 20 20 19 22" stroke="url(#m)" stroke-width="2" fill="none"/>
+<path d="M4 4 C6 22 14 28 24 24" stroke="url(#m)" stroke-width="2" fill="none"/>
+<path d="M30 6 C38 2 44 8 40 12 C36 14 34 10 37 9" stroke="url(#m)" stroke-width="1.6" fill="none"/>
+<path d="M6 30 C2 38 8 44 12 40 C14 36 10 34 9 37" stroke="url(#m)" stroke-width="1.6" fill="none"/>
+<circle cx="18" cy="18" r="3" fill="url(#m)"/></g><g transform="translate(120 0) scale(-1 1)"><path d="M4 4 H40 M4 4 V40 M10 10 H34 M10 10 V34" stroke="url(#m)" stroke-width="2.2" fill="none"/>
+<path d="M4 4 C22 6 28 14 24 24 C20 30 12 28 14 22 C16 18 20 20 19 22" stroke="url(#m)" stroke-width="2" fill="none"/>
+<path d="M4 4 C6 22 14 28 24 24" stroke="url(#m)" stroke-width="2" fill="none"/>
+<path d="M30 6 C38 2 44 8 40 12 C36 14 34 10 37 9" stroke="url(#m)" stroke-width="1.6" fill="none"/>
+<path d="M6 30 C2 38 8 44 12 40 C14 36 10 34 9 37" stroke="url(#m)" stroke-width="1.6" fill="none"/>
+<circle cx="18" cy="18" r="3" fill="url(#m)"/></g><g transform="translate(0 120) scale(1 -1)"><path d="M4 4 H40 M4 4 V40 M10 10 H34 M10 10 V34" stroke="url(#m)" stroke-width="2.2" fill="none"/>
+<path d="M4 4 C22 6 28 14 24 24 C20 30 12 28 14 22 C16 18 20 20 19 22" stroke="url(#m)" stroke-width="2" fill="none"/>
+<path d="M4 4 C6 22 14 28 24 24" stroke="url(#m)" stroke-width="2" fill="none"/>
+<path d="M30 6 C38 2 44 8 40 12 C36 14 34 10 37 9" stroke="url(#m)" stroke-width="1.6" fill="none"/>
+<path d="M6 30 C2 38 8 44 12 40 C14 36 10 34 9 37" stroke="url(#m)" stroke-width="1.6" fill="none"/>
+<circle cx="18" cy="18" r="3" fill="url(#m)"/></g><g transform="translate(120 120) scale(-1 -1)"><path d="M4 4 H40 M4 4 V40 M10 10 H34 M10 10 V34" stroke="url(#m)" stroke-width="2.2" fill="none"/>
+<path d="M4 4 C22 6 28 14 24 24 C20 30 12 28 14 22 C16 18 20 20 19 22" stroke="url(#m)" stroke-width="2" fill="none"/>
+<path d="M4 4 C6 22 14 28 24 24" stroke="url(#m)" stroke-width="2" fill="none"/>
+<path d="M30 6 C38 2 44 8 40 12 C36 14 34 10 37 9" stroke="url(#m)" stroke-width="1.6" fill="none"/>
+<path d="M6 30 C2 38 8 44 12 40 C14 36 10 34 9 37" stroke="url(#m)" stroke-width="1.6" fill="none"/>
+<circle cx="18" cy="18" r="3" fill="url(#m)"/></g>
+<path d="M40 4 H80 M40 10 H80 M40 116 H80 M40 110 H80 M4 40 V80 M10 40 V80 M116 40 V80 M110 40 V80" stroke="url(#m)" stroke-width="1.6"/></svg>

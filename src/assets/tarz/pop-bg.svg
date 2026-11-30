@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+<defs><pattern id="h" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="7" cy="7" r="3.4" fill="#e8202a"/></pattern>
+<pattern id="hb" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(20)"><circle cx="6" cy="6" r="3" fill="#111" opacity=".35"/></pattern></defs>
+<rect width="1200" height="800" fill="#ffde17"/>
+<rect width="1200" height="800" fill="url(#h)" opacity=".55"/>
+<g stroke="#111" stroke-width="6" stroke-linejoin="round">
+<path d="M-20 520 C200 380 360 640 620 480 S1000 300 1240 420 L1240 600 C1000 520 860 700 600 640 S200 560 -20 700Z" fill="#1d6fe0"/>
+<path d="M-20 700 C220 600 400 760 700 700 S1100 640 1240 700 V820 H-20Z" fill="#ff2d8f"/>
+<path d="M700 -20 C760 120 900 160 1240 120 V-20Z" fill="#1d6fe0"/>
+<path d="M-20 120 C120 60 220 180 360 90 S520 -20 560 -20 H-20Z" fill="#ff2d8f"/>
+<path d="M880 260 L1240 200 L1240 330 Z" fill="#e8202a"/>
+<path d="M-20 300 L260 360 L-20 420Z" fill="#111"/></g>
+<path d="M-20 520 C200 380 360 640 620 480 S1000 300 1240 420 L1240 600 C1000 520 860 700 600 640 S200 560 -20 700Z" fill="url(#hb)"/>
+</svg>
