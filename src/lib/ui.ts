@@ -47,6 +47,8 @@ export interface MenuItem {
   danger?: boolean;
   disabled?: boolean;
   sep?: boolean;
+  /** Etiket olduğu gibi gösterilir (cümle düzenine çevrilmez; aygıt adları gibi). */
+  raw?: boolean;
 }
 
 export const ui = createStore<UiState>({

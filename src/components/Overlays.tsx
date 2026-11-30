@@ -60,7 +60,7 @@ export function ContextMenu() {
               it.run?.();
             }}
           >
-            {menuLabel(it.label)}
+            {it.raw ? it.label : menuLabel(it.label)}
           </button>
         ),
       )}

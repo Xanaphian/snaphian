@@ -8,6 +8,7 @@ import { invoke, isTauri, setMock } from "./lib/tauri";
 import { loadLibrary } from "./lib/library";
 import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
 import { initSoloistFx } from "./lib/soloistFx";
+import { initOutput } from "./lib/output";
 import { loadKaset } from "./lib/kaset";
 import { initPlayer, next, prev, setLiked, setVolume, togglePlay, useNow, player } from "./lib/player";
 import { initHistory } from "./lib/history";
@@ -28,6 +29,7 @@ import { DeckView, MiniPlayer } from "./pages/Deck";
 import { enterMini } from "./lib/window";
 import { WheelView } from "./pages/Wheel";
 import { WheelMiniPlayer } from "./pages/WheelMiniPlayer";
+import { WheelSetup } from "./pages/WheelSetup";
 import { maybeAskAutostart } from "./lib/autostart";
 
 if (!isTauri) setMock(mockInvoke);
@@ -189,6 +191,7 @@ export function App() {
       await loadSettings();
       initSoloistEvents();
       initSoloistFx();
+      initOutput();
       initPlayer();
       initHistory();
       startEnergyLoop();
@@ -322,6 +325,15 @@ export function App() {
     return (
       <>
         {wheel ? <WheelMiniPlayer /> : <MiniPlayer />}
+        <Toasts />
+      </>
+    );
+  }
+
+  if (route.page === "setup" && wheel) {
+    return (
+      <>
+        <WheelSetup />
         <Toasts />
       </>
     );

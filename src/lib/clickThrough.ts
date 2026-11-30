@@ -4,6 +4,7 @@
 // web sayfası fare olayı almadığı için imleç konumu kısa aralıklarla sorulur.
 import { isTauri } from "./tauri";
 import { ui } from "./ui";
+import { KNOB_DRAG_CLASS } from "./knobDrag";
 
 /** Bu öğeler saydam zemindir: üstlerindeki tıklama arkaya geçer. */
 const EMPTY = ".wheel-app, .wh-stage, .wh-rig, .wh-top, .wh-top-r, .wmp-root, .wmp";
@@ -57,7 +58,7 @@ export function startClickThrough(): () => void {
         const y = (c.y - pos.y) / sf;
         if (x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight) {
           const u = ui.get();
-          const busy = !!(u.dialog || u.menu || u.quick || u.palette) || document.body.classList.contains("q-dragging");
+          const busy = !!(u.dialog || u.menu || u.quick || u.palette) || document.body.classList.contains("q-dragging") || document.body.classList.contains(KNOB_DRAG_CLASS);
           const want = !busy && isEmpty(document.elementFromPoint(x, y));
           // pencere stilini başka bir işlem sıfırlamış olabilir: arada bir yeniden yaz
           set(want, Date.now() - lastSent > 1500);

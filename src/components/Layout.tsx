@@ -4,7 +4,8 @@ import { Icon } from "./Icon";
 import { Cover, Marquee } from "./common";
 import { Spectrum, VuMeters, posTickMs } from "./Visualizer";
 import { useStore } from "../lib/store";
-import { go, goBack, goForward, openMenu, ui, type Route } from "../lib/ui";
+import { go, goBack, goForward, openMenu, ui, type MenuItem, type Route } from "../lib/ui";
+import { outputMenuItems, refreshOpenMenu } from "../lib/output";
 import { library, loadLibrary } from "../lib/library";
 import { bestImage, idFromUri, sp } from "../lib/spotify";
 import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, toggleShuffle, togglePlay, useNow, refreshLiked } from "../lib/player";
@@ -524,7 +525,7 @@ export function TopBar() {
           <Icon name="settings" size={18} />
         </button>
         <button class="me" onClick={meMenu} title={me?.display_name ?? "Hesap"}>
-          <Cover src={bestImage(me?.images, 40)} size={32} round label={me?.display_name ?? "?"} />
+          <Cover src={settings.get().profilePhoto || bestImage(me?.images, 40)} size={32} round label={settings.get().profileName || me?.display_name || "?"} />
         </button>
         <WindowControls />
       </div>
@@ -544,9 +545,9 @@ const FX: { id: FxMode; label: string }[] = [
 ];
 
 /** Kaset efekti (EQ) menüsü: deck ve Çark görünümü ortak kullanır. */
-export function openFxMenu(e: MouseEvent, _isK: boolean) {
+function fxMenuItems(): MenuItem[] {
   const { fxMode: fx, fxAmount: amount } = settings.get();
-  openMenu(e, [
+  return [
     ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
     { label: "", sep: true },
     ...[
@@ -554,7 +555,13 @@ export function openFxMenu(e: MouseEvent, _isK: boolean) {
       ["ORTA", 0.55],
       ["ÇOK", 1],
     ].map(([l, v]) => ({ label: (Math.abs(amount - (v as number)) < 0.05 ? "● " : "  ") + "ETKİ: " + l, run: () => setFx(fx, v as number) })),
-  ]);
+    ...outputMenuItems(),
+  ];
+}
+
+export function openFxMenu(e: MouseEvent, _isK: boolean) {
+  openMenu(e, fxMenuItems());
+  refreshOpenMenu(fxMenuItems);
 }
 
 export function fxLabel(): string {

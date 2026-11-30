@@ -878,7 +878,7 @@ dependencies = [
 
 [[package]]
 name = "dalga"
-version = "0.8.73"
+version = "0.8.78"
 dependencies = [
  "arboard",
  "base64 0.22.1",
@@ -910,6 +910,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite",
  "url",
+ "webview2-com",
  "windows 0.62.2",
  "windows-core 0.62.2",
  "windows-link 0.2.1",

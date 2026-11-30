@@ -33,6 +33,11 @@ jobs:
           $env:NAPHIAN_FX_OUT = "$env:RUNNER_TEMP/cap-full.wav"
           $env:NAPHIAN_FX_LEVEL = "1"
           cargo test --manifest-path src-tauri/Cargo.toml --test fx_capture -- --include-ignored --nocapture
+      - name: Yakalama testi (seçilen çıkış aygıtına)
+        shell: pwsh
+        run: |
+          $env:NAPHIAN_FX_DEVICE = "first"
+          cargo test --manifest-path src-tauri/Cargo.toml --test fx_capture -- --include-ignored --nocapture
       - name: Yakalama testi (RADYO efektiyle)
         shell: pwsh
         run: |
