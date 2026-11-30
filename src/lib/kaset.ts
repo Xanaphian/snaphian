@@ -196,6 +196,7 @@ async function ensureGraph() {
     const a = el();
     // Örnekleme hızı verilmez: Windows'un çıkış aygıtıyla aynı olur, fazladan dönüştürme yapılmaz.
     ctx = new AudioContext({ latencyHint: "playback" });
+    if (sinkId) applySink();
     srcNode = ctx.createMediaElementSource(a);
     bus = ctx.createGain();
     analyser = ctx.createAnalyser();
@@ -350,6 +351,29 @@ export function setPcmLive(on: boolean) {
 export function setPcmVolume(v: number) {
   pcmVolume = Math.max(0, Math.min(1, v / 100));
   if (pcmGain && ctx) pcmGain.gain.setTargetAtTime(pcmVolume, ctx.currentTime, 0.015);
+}
+
+/** Ses çıkış aygıtı (tarayıcı motorunun kimliği); "" = sistemin varsayılanı (Windows'ta varsayılan değişince onu izler). */
+let sinkId = "";
+
+function applySink() {
+  const c = ctx as (AudioContext & { setSinkId?: (id: string) => Promise<void> }) | null;
+  if (!c?.setSinkId) return;
+  const id = sinkId;
+  c.setSinkId(id).catch((e) => {
+    logLine(`output: setSinkId(${id || "default"}) failed: ${e}`);
+    if (id && sinkId === id) {
+      sinkId = "";
+      c.setSinkId!("").catch(() => {});
+    }
+  });
+}
+
+/** Kaset ve librespot sesinin gideceği aygıt. */
+export function setKasetSink(id: string) {
+  if (id === sinkId) return;
+  sinkId = id;
+  applySink();
 }
 
 export function getAnalyser(): AnalyserNode | null {

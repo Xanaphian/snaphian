@@ -3,7 +3,8 @@
 // yakalama özelliğiyle alır, Soloist'i duyulmayacak kadar kısar, efekti uygular ve
 // sesi doğrudan hoparlöre çalar (Retrofy'nin yolu: ses WebView'den geçmez). Çalınan
 // sesin bir kopyası WebSocket'ten buraya gelir, yalnız görselleştirici için.
-// Efekt kapanınca yakalama durur, Soloist kendi sesine döner.
+// Efekt kapanınca yakalama durur, Soloist kendi sesine döner. Bir çıkış aygıtı seçiliyse
+// (output.ts) efekt kapalıyken de yakalama sürer: yardımcı süreç sesi o aygıta çalar.
 import { invoke, isTauri, logLine } from "./tauri";
 import { settings } from "./settings";
 import { engineName, soloist } from "./soloist";
@@ -34,7 +35,8 @@ function fail(key: string, why: string) {
   logLine(`fx: Soloist sesi yakalanamadı: ${why}`);
   if (!warned) {
     warned = true;
-    toast("Efekt Soloist sesine uygulanamadı; şarkı normal çalmaya devam ediyor. Ayrıntı günlükte.", "error", undefined, 7000);
+    const msg = settings.get().fxMode !== "off" ? "Efekt Soloist sesine uygulanamadı" : "Spotify sesi seçilen çıkışa yönlendirilemedi";
+    toast(`${msg}; şarkı varsayılan çıkışta normal çalmaya devam ediyor. Ayrıntı günlükte.`, "error", undefined, 7000);
   }
 }
 
@@ -45,15 +47,16 @@ const wantKey = () => {
 
 function wanted(): boolean {
   const s = soloist.get();
-  return isTauri && engineName() === "soloist" && settings.get().fxMode !== "off" && s.connected && s.loggedIn && s.port != null;
+  const { fxMode, outputDevice } = settings.get();
+  return isTauri && engineName() === "soloist" && (fxMode !== "off" || !!outputDevice) && s.connected && s.loggedIn && s.port != null;
 }
 
 async function start() {
   busy = true;
   const key = wantKey();
   try {
-    const { fxMode, fxAmount } = settings.get();
-    const port = await invoke<number>("fx_capture_start", { mode: fxMode, amount: fxAmount });
+    const { fxMode, fxAmount, outputDevice } = settings.get();
+    const port = await invoke<number>("fx_capture_start", { mode: fxMode, amount: fxAmount, device: outputDevice });
     sentFx = `${fxMode}:${fxAmount}`;
     if (!wanted()) {
       await invoke("fx_capture_stop").catch(() => {});
@@ -122,7 +125,7 @@ function sync() {
   }
   const want = wanted();
   if (!want) {
-    if (settings.get().fxMode === "off" || engineName() !== "soloist") failedFor = null;
+    if ((settings.get().fxMode === "off" && !settings.get().outputDevice) || engineName() !== "soloist") failedFor = null;
     if (active || ws) stop();
     return;
   }
