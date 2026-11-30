@@ -225,18 +225,27 @@ fn librespot_log_tail(s: S) -> String {
     s.librespot.log_tail()
 }
 
-/// Çark görünümünde pencere "çıplak" olur: Windows'un çerçevesiz pencereye çizdiği ince
-/// kenarlık, gölge, yuvarlak köşe ve cam zemini kapatılır; yalnızca sayfanın kendisi görünür.
-/// Bu ayarlar pencere stili değişince (fare geçirgenliği) yeniden uygulanır.
+/// Çark görünümünde pencere "çıplak" olur: başlık çubuğu ve boyutlandırma çerçevesi stilleri
+/// kaldırılır (WS_CAPTION / WS_THICKFRAME), Windows 11'in ince kenarlığı, köşe yuvarlaması ve cam
+/// zemini kapatılır; yalnızca sayfanın kendisi görünür.
+///
+/// Tao çerçevesiz pencerelerde bile WS_CAPTION'ı tutar ve başlık alanını yalnızca WM_NCCALCSIZE ile
+/// gizler. Stil orada kaldıkça Windows bazı geçişlerde (odak değişimi, çerçevenin yeniden
+/// hesaplanması) kenarlık ya da klasik başlık çubuğu çizebiliyordu. Stilin kendisi kalkınca
+/// çizilecek bir çerçeve kalmaz. Tao stilleri kendi bayraklarından yeniden yazabildiği için
+/// (küçült/geri yükle vb.) bu ayar pencere olaylarında ve fare geçirgenliği değişiminde yinelenir.
 #[cfg(windows)]
 static WINDOW_BARE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[cfg(windows)]
 fn apply_window_bare(hwnd: isize, bare: bool) {
-    use windows_sys::Win32::Graphics::Dwm::{DwmExtendFrameIntoClientArea, DwmSetWindowAttribute};
-    use windows_sys::Win32::UI::Controls::MARGINS;
+    use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, IsIconic, IsZoomed, SetWindowLongPtrW, SetWindowPos, GWL_STYLE, SWP_FRAMECHANGED,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, WS_CAPTION, WS_MAXIMIZEBOX,
+        WS_THICKFRAME,
+    };
     // DWMWINDOWATTRIBUTE değerleri (eski Windows'ta tanınmayanlar sessizce yok sayılır)
-    const NCRENDERING_POLICY: u32 = 2; // 0 = pencere stiline göre, 1 = kapalı
     const CORNER_PREFERENCE: u32 = 33; // 0 = varsayılan, 1 = yuvarlama
     const BORDER_COLOR: u32 = 34; // 0xFFFFFFFE = kenarlık yok, 0xFFFFFFFF = varsayılan
     const SYSTEMBACKDROP_TYPE: u32 = 38; // 0 = otomatik, 1 = yok
@@ -252,13 +261,28 @@ fn apply_window_bare(hwnd: isize, bare: bool) {
         set(SYSTEMBACKDROP_TYPE, 1);
         set(BORDER_COLOR, 0xFFFF_FFFE);
         set(CORNER_PREFERENCE, 1);
-        set(NCRENDERING_POLICY, 1);
-        let m = MARGINS { cxLeftWidth: 0, cxRightWidth: 0, cyTopHeight: 0, cyBottomHeight: 0 };
         unsafe {
-            DwmExtendFrameIntoClientArea(hwnd, &m);
+            // Küçültülmüş ya da büyütülmüş pencerenin stiline dokunma (geri yüklenemez olabilir)
+            if IsIconic(hwnd) != 0 || IsZoomed(hwnd) != 0 {
+                return;
+            }
+            let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+            let want = style & !((WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX) as isize);
+            if want != style {
+                SetWindowLongPtrW(hwnd, GWL_STYLE, want);
+                SetWindowPos(
+                    hwnd,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                );
+            }
         }
     } else {
-        set(NCRENDERING_POLICY, 0);
+        // Stilleri tao geri yazar (window_bare içindeki set_shadow(true) çağrısı)
         set(CORNER_PREFERENCE, 0);
         set(BORDER_COLOR, 0xFFFF_FFFF);
         set(SYSTEMBACKDROP_TYPE, 0);
@@ -267,14 +291,22 @@ fn apply_window_bare(hwnd: isize, bare: bool) {
 
 #[tauri::command]
 fn window_bare(window: tauri::WebviewWindow, bare: bool) -> Result<(), String> {
-    // Gölge Tauri'den de kapatılır; açarken önce DWM ayarları geri alınır ki gölge yeniden çizilsin
+    // Gölge Tauri'den de kapatılır; açarken önce DWM ayarları geri alınır, stilleri tao geri yazar
     #[cfg(windows)]
     {
         let hwnd = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
         WINDOW_BARE.store(bare, std::sync::atomic::Ordering::Relaxed);
         if bare {
             window.set_shadow(false).map_err(|e| e.to_string())?;
+            // set_shadow olay döngüsünde uygulanıp stilleri yeniden yazar; bizimki ondan sonra çalışsın
             apply_window_bare(hwnd, true);
+            window
+                .run_on_main_thread(move || {
+                    if WINDOW_BARE.load(std::sync::atomic::Ordering::Relaxed) {
+                        apply_window_bare(hwnd, true);
+                    }
+                })
+                .map_err(|e| e.to_string())?;
         } else {
             apply_window_bare(hwnd, false);
             window.set_shadow(true).map_err(|e| e.to_string())?;
@@ -548,6 +580,21 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|w, ev| {
+            // Çark görünümünde tao stilleri yeniden yazmış olabilir: çerçeve geri gelmesin
+            #[cfg(windows)]
+            if WINDOW_BARE.load(std::sync::atomic::Ordering::Relaxed) && w.label() == "main" {
+                if matches!(
+                    ev,
+                    tauri::WindowEvent::Focused(_)
+                        | tauri::WindowEvent::Resized(_)
+                        | tauri::WindowEvent::ScaleFactorChanged { .. }
+                        | tauri::WindowEvent::ThemeChanged(_)
+                ) {
+                    if let Ok(h) = w.hwnd() {
+                        apply_window_bare(h.0 as isize, true);
+                    }
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
                 if w.label() == "main" {
                     let hide = w.app_handle().try_state::<App>().and_then(|s| s.tray.as_ref().map(|t| t.closes_to_tray())).unwrap_or(false);
