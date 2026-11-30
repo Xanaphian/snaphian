@@ -1,8 +1,9 @@
 // Çark: ses düğmesi tasarımları (?vol=1..10 önizleme). 0 = Hi-Fi Raf döner düğmesi.
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { VolumeKnob } from "../components/VolumeKnob";
 import { setVolume } from "../lib/player";
+import { startKnobDrag } from "../lib/knobDrag";
 
 const clamp = (v: number) => Math.round(Math.max(0, Math.min(100, v)));
 const START = -135;
@@ -19,8 +20,7 @@ function arc(r: number, a0: number, a1: number) {
 /** Sürükle (yukarı/sağa = artır), tekerlekle çevir, tıkla = sessiz/geri aç */
 function Knob({ vol, size, cls, children, label = true }: { vol: number; size: number; cls: string; children: ComponentChildren; label?: boolean }) {
   const [before, setBefore] = useState(70);
-  const drag = useRef<{ x: number; y: number; v: number; moved: boolean } | null>(null);
-  const toggle = () => {
+    const toggle = () => {
     if (vol) {
       setBefore(vol);
       setVolume(0);
@@ -46,33 +46,7 @@ function Knob({ vol, size, cls, children, label = true }: { vol: number; size: n
           if (e.key === "ArrowRight" || e.key === "ArrowUp") (e.preventDefault(), e.stopPropagation(), setVolume(clamp(vol + 5)));
           if (e.key === "ArrowLeft" || e.key === "ArrowDown") (e.preventDefault(), e.stopPropagation(), setVolume(clamp(vol - 5)));
         }}
-        onPointerDown={(e) => {
-          const el = e.currentTarget as HTMLElement;
-          el.setPointerCapture(e.pointerId);
-          drag.current = { x: e.clientX, y: e.clientY, v: vol, moved: false };
-          const move = (ev: PointerEvent) => {
-            const d = drag.current;
-            if (!d) return;
-            const delta = ev.clientX - d.x - (ev.clientY - d.y);
-            if (Math.abs(delta) > 3) d.moved = true;
-            if (d.moved) setVolume(clamp(d.v + delta * 0.6));
-          };
-          const end = () => {
-            el.removeEventListener("pointermove", move);
-            el.removeEventListener("pointerup", up);
-            el.removeEventListener("pointercancel", end);
-            el.removeEventListener("lostpointercapture", end);
-            drag.current = null;
-          };
-          const up = () => {
-            if (drag.current && !drag.current.moved) toggle();
-            end();
-          };
-          el.addEventListener("pointermove", move);
-          el.addEventListener("pointerup", up);
-          el.addEventListener("pointercancel", end);
-          el.addEventListener("lostpointercapture", end);
-        }}
+        onPointerDown={(e) => startKnobDrag(e, vol, toggle)}
       >
         {children}
       </div>
