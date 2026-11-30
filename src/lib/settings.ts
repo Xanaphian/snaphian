@@ -126,7 +126,7 @@ export async function loadSettings() {
     settings.set({ ...defaults });
   }
   loaded = true;
-  // 0.8.76: varsayılan görünüm çark oldu. Görünüm seçimi diske yalnız değiştirilince yazılıyordu;
+  // 0.8.77: varsayılan görünüm çark oldu. Görünüm seçimi diske yalnız değiştirilince yazılıyordu;
   // daha önce kullanılmış bir kurulumda (ayar dosyası dolu) kayıt yoksa kişi hep normal görünümdeydi,
   // o öyle kalsın. Boş dosya = yeni kurulum: çarkla açılır. İkisi de bir kez diske yazılır ki
   // sonraki açılışlarda tahmin gerekmesin.
