@@ -39,6 +39,9 @@ const SHAPE = Number(new URLSearchParams(location.search).get("shape") || 29);
 const VOL = Number(new URLSearchParams(location.search).get("vol") || 5);
 /** Profilim düzeni önizlemesi (?prof=1..10); yoksa ayardaki. */
 const PROF = Number(new URLSearchParams(location.search).get("prof") || 0);
+/** Enes'in seçtiği: ortada fotoğraf (4 Merkez), altta tek satır özet (10 Sade). */
+const PROF_HEAD = 4,
+  PROF_BAND = 10;
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
@@ -66,7 +69,7 @@ import {
 } from "../lib/player";
 import { setFx } from "../lib/kaset";
 import { outputChoices, outputs, refreshOutputs, setOutput } from "../lib/output";
-import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, PROFILE_STYLES, ProfileBand, ProfileHead, TopHero, ago, profStats, releaseAt, type TopRange } from "./WheelExtras";
+import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileBand, ProfileHead, TopHero, ago, profStats, releaseAt, type TopRange } from "./WheelExtras";
 import { pickSquarePhoto } from "../lib/playlistCover";
 import { clearApiCache } from "../lib/spotify";
 import { history } from "../lib/history";
@@ -1116,8 +1119,7 @@ export function WheelView() {
         .catch(() => {});
   }, [onProfile]);
   const myLists = lib.me ? lib.playlists.filter((p) => p.owner.id === lib.me!.id) : [];
-  const prof = useStore(settings, (s) => ({ style: s.wheelProfileStyle ?? 1, photo: s.profilePhoto ?? "", name: s.profileName ?? "" }));
-  const profStyle = PROF || prof.style;
+  const prof = useStore(settings, (s) => ({ photo: s.profilePhoto ?? "", name: s.profileName ?? "" }));
   const myName = prof.name || lib.me?.display_name || lib.me?.id || "";
   const myPhoto = prof.photo || bestImage(lib.me?.images, 96);
   const changePhoto = async () => {
@@ -1157,7 +1159,6 @@ export function WheelView() {
           { fresh: true, empty: "Henüz kendi listen yok" },
         ),
     },
-    { key: "style", icon: "panel", label: "Profil tasarımı", sub: "Seçtikçe değişir", value: `${profStyle}/10 · ${PROFILE_STYLES[profStyle - 1] ?? ""}`, run: () => setSetting("wheelProfileStyle", (profStyle % 10) + 1) },
     { key: "photo", icon: "plus", label: "Profil fotoğrafını değiştir", sub: "Yalnız Naphian'da görünür", run: changePhoto },
     ...(prof.photo ? [{ key: "photo0", icon: "refresh", label: "Spotify fotoğrafına dön", run: () => setSetting("profilePhoto", "") }] : []),
     { key: "name", icon: "settings", label: "Görünen adı değiştir", sub: "Yalnız Naphian'da görünür", run: changeName },
@@ -1620,7 +1621,7 @@ export function WheelView() {
               ) : special && screen.kind === "now" ? null : screen.kind === "info" ? (
                 <InfoHero />
               ) : screen.kind === "profile" ? (
-                <ProfileHead v={profStyle} name={myName || "Profilim"} avatar={myPhoto} meta={[`${myLists.length} liste`, followers !== undefined ? `${followers} takipçi` : null].filter(Boolean).join(" · ")} st={profSt!} />
+                <ProfileHead v={PROF || PROF_HEAD} name={myName || "Profilim"} avatar={myPhoto} meta={[`${myLists.length} liste`, followers !== undefined ? `${followers} takipçi` : null].filter(Boolean).join(" · ")} st={profSt!} />
               ) : screen.kind === "fx" ? (
                 <FxHero />
               ) : screen.kind === "top" ? (
@@ -1733,7 +1734,7 @@ export function WheelView() {
                   ))}
                 </div>
               )}
-              {onProfile && profSt ? <ProfileBand v={profStyle} st={profSt} /> : null}
+              {onProfile && profSt ? <ProfileBand v={PROF || PROF_BAND} st={profSt} /> : null}
             </div>
 
             <div

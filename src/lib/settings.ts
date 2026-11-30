@@ -55,8 +55,6 @@ export interface Settings {
   wheelScale: number;
   /** Playlists panelinde en üste sabitlenen çalma listeleri (id), son sabitlenen başta */
   wheelPins: string[];
-  /** Çark: Profilim ekranının düzeni (1..10) */
-  wheelProfileStyle: number;
   /** Naphian'da gösterilen profil fotoğrafı (data: JPEG); boşsa Spotify'daki */
   profilePhoto: string;
   /** Naphian'da gösterilen ad; boşsa Spotify'daki */
@@ -115,7 +113,6 @@ export const defaults: Settings = {
   wheelMiniStyle: 1,
   wheelScale: 1,
   wheelPins: [],
-  wheelProfileStyle: 1,
   profilePhoto: "",
   profileName: "",
 };
