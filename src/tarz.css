@@ -101,6 +101,23 @@
 :root.tarz .deck .seek .t {
   font-family: var(--f-vfd);
 }
+/* ana sayfa vitrini: selamlama, tarzın görseli üstünde */
+:root.tarz .page.home .page-title.greet {
+  position: relative;
+  min-height: 220px;
+  display: flex;
+  align-items: flex-end;
+  margin: 0 0 22px;
+  padding: 22px 28px;
+  font-size: 36px;
+  color: var(--tz-greet, #fff);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.08) 55%, transparent), var(--tz-hero) center / cover no-repeat;
+  border-radius: var(--tz-hero-r, var(--r));
+  border: var(--tz-hero-border, 0);
+  box-shadow: var(--tz-hero-shadow, 0 10px 30px rgba(0, 0, 0, 0.35));
+  overflow: hidden;
+}
 /* süsleme yardımcıları: gerektiğinde ::before/::after ile kullanılır */
 :root.tarz .tz-none {
   display: none;
@@ -114,7 +131,8 @@
    ================================================================= */
 :root[data-theme="cam"] {
   --bg: #3b4a6b;
-  --tz-bg: url("./assets/tarz/cam-bg.svg");
+  --tz-bg: url("./assets/tarz/cam-bg.webp");
+  --tz-hero: url("./assets/tarz/cam-hero.webp");
   --panel: rgba(255, 255, 255, 0.12);
   --panel-2: rgba(255, 255, 255, 0.08);
   --panel-3: rgba(255, 255, 255, 0.18);
@@ -239,7 +257,7 @@
 :root[data-theme="cam"] .rp-cover .cover {
   border-radius: 10px;
 }
-:root[data-theme="cam"] .page-title {
+:root[data-theme="cam"] .page-title:not(.greet) {
   text-shadow: 0 2px 16px rgba(0, 0, 0, 0.25);
 }
 
@@ -248,8 +266,8 @@
    ================================================================= */
 :root[data-theme="pas"] {
   --bg: #1d1b19;
-  --tz-bg: url("./assets/tarz/pas-bg.svg");
-  --tz-bg-size: 600px 600px;
+  --tz-bg: url("./assets/tarz/pas-bg.webp");
+  --tz-hero: url("./assets/tarz/pas-hero.webp");
   --panel: #1f1d1b;
   --panel-2: #191716;
   --panel-3: #2a2622;
@@ -275,11 +293,11 @@
   --f-label: "Special Elite", "Oswald", monospace;
   --f-head: "Special Elite", "Oswald", serif;
   --r: 3px;
-  --tz-panel: linear-gradient(rgba(24, 22, 20, 0.86), rgba(24, 22, 20, 0.86)), url("./assets/tarz/pas-bg.svg") 0 0 / 600px 600px;
-  --tz-main: linear-gradient(rgba(30, 28, 26, 0.78), rgba(30, 28, 26, 0.84)), url("./assets/tarz/pas-bg.svg") 120px 40px / 600px 600px;
+  --tz-panel: linear-gradient(rgba(24, 22, 20, 0.86), rgba(24, 22, 20, 0.86)), url("./assets/tarz/pas-bg.webp") center / cover;
+  --tz-main: linear-gradient(rgba(30, 28, 26, 0.78), rgba(30, 28, 26, 0.84)), url("./assets/tarz/pas-bg.webp") 30% 40% / 160%;
   --tz-border: 1px solid #4a3020;
   --tz-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 30px rgba(120, 50, 10, 0.45), 0 4px 14px rgba(0, 0, 0, 0.6);
-  --tz-deck: linear-gradient(rgba(16, 15, 14, 0.9), rgba(16, 15, 14, 0.9)), url("./assets/tarz/pas-bg.svg") 0 0 / 600px 600px;
+  --tz-deck: linear-gradient(rgba(16, 15, 14, 0.9), rgba(16, 15, 14, 0.9)), url("./assets/tarz/pas-bg.webp") center / cover;
   --tz-quick: rgba(60, 54, 48, 0.75);
   --tz-quick-hi: rgba(90, 70, 56, 0.85);
   --tz-quick-border: 1px solid #4a3a2c;
@@ -314,7 +332,8 @@
   transform: rotate(-38deg);
 }
 :root[data-theme="pas"] .rp-card {
-  background: url("./assets/tarz/pas-paper.svg") center / 100% 100% no-repeat;
+  background: url("./assets/tarz/pas-paper.webp") center / 100% 100% no-repeat;
+  padding-top: 26px;
   color: #2a1e10;
   border-radius: 0;
   padding: 18px 16px;
@@ -370,7 +389,7 @@
     radial-gradient(circle at calc(100% - 10px) 10px, #8a6a52 0 3px, #2a1a10 3.5px 5px, transparent 5.5px) 0 0 / 100% 100% no-repeat,
     radial-gradient(circle at 10px calc(100% - 10px), #8a6a52 0 3px, #2a1a10 3.5px 5px, transparent 5.5px) 0 0 / 100% 100% no-repeat,
     radial-gradient(circle at calc(100% - 10px) calc(100% - 10px), #8a6a52 0 3px, #2a1a10 3.5px 5px, transparent 5.5px) 0 0 / 100% 100% no-repeat,
-    linear-gradient(rgba(60, 30, 14, 0.25), rgba(30, 16, 8, 0.4)), url("./assets/tarz/pas-bg.svg") 300px 0 / 400px 400px;
+    linear-gradient(rgba(60, 30, 14, 0.25), rgba(30, 16, 8, 0.4)), url("./assets/tarz/pas-bg.webp") center / cover;
   box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.5), inset 0 0 24px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.6);
 }
 :root[data-theme="pas"] .transport .tbtn,
@@ -405,7 +424,7 @@
 :root[data-theme="pas"] .quick .cover {
   filter: sepia(0.25) contrast(1.05);
 }
-:root[data-theme="pas"] .page-title {
+:root[data-theme="pas"] .page-title:not(.greet) {
   letter-spacing: 0.02em;
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
 }
@@ -442,7 +461,8 @@
   --f-head: "Fredoka", "Rubik", sans-serif;
   --r: 14px;
   --tz-panel: linear-gradient(180deg, #cdb9f0, #bda7e8);
-  --tz-main: url("./assets/tarz/anime-stars.svg") 0 0 / 600px 600px, linear-gradient(180deg, #bfe0fb 0%, #dcd2f7 55%, #f9d5e6 100%);
+  --tz-main: url("./assets/tarz/anime-bg.webp") center bottom / cover;
+  --tz-hero: url("./assets/tarz/anime-hero.webp");
   --tz-border: 2px solid #3a2a55;
   --tz-shadow: 0 4px 0 rgba(58, 42, 85, 0.25);
   --tz-deck: #f7cde0;
@@ -461,8 +481,8 @@
   bottom: 0;
   height: 110px;
   border-radius: 0 0 var(--r) var(--r);
-  background: url("./assets/tarz/anime-clouds.svg") bottom / 1600px 150px repeat-x;
-  opacity: 0.9;
+  background: none;
+  opacity: 0;
   pointer-events: none;
 }
 :root[data-theme="anime"] .main.panel::before {
@@ -599,8 +619,8 @@
    ================================================================= */
 :root[data-theme="gotik"] {
   --bg: #0e0c0d;
-  --tz-bg: url("./assets/tarz/gotik-damask.svg");
-  --tz-bg-size: 120px 160px;
+  --tz-bg: url("./assets/tarz/gotik-bg.webp");
+  --tz-hero: url("./assets/tarz/gotik-hero.webp");
   --panel: #121011;
   --panel-2: #0d0b0c;
   --panel-3: #1c181a;
@@ -630,7 +650,7 @@
   --tz-main: rgba(18, 15, 17, 0.72);
   --tz-border: 1px solid #4a4248;
   --tz-shadow: 0 0 0 1px #000, 0 8px 24px rgba(0, 0, 0, 0.7);
-  --tz-deck: linear-gradient(rgba(10, 8, 9, 0.92), rgba(10, 8, 9, 0.92)), url("./assets/tarz/gotik-damask.svg") 0 0 / 120px 160px;
+  --tz-deck: linear-gradient(rgba(10, 8, 9, 0.92), rgba(10, 8, 9, 0.92)), url("./assets/tarz/gotik-bg.webp") center / cover;
   --tz-quick: linear-gradient(90deg, rgba(40, 34, 38, 0.9), rgba(70, 14, 22, 0.55));
   --tz-quick-hi: linear-gradient(90deg, rgba(60, 50, 56, 0.95), rgba(110, 20, 32, 0.6));
   --tz-quick-border: 1px solid #5a5258;
@@ -648,8 +668,8 @@
   position: absolute;
   inset: -4px;
   z-index: 2;
-  border: 30px solid transparent;
-  border-image: url("./assets/tarz/gotik-frame.svg") 40 / 30px stretch;
+  border: 64px solid transparent;
+  border-image: url("./assets/tarz/gotik-frame.webp") 300 / 64px stretch;
   pointer-events: none;
 }
 :root[data-theme="gotik"] .side-lib {
@@ -663,7 +683,7 @@
   right: 30%;
   width: 46px;
   height: 46px;
-  background: url("./assets/tarz/gotik-rose.svg") center / contain no-repeat;
+  background: url("./assets/tarz/gotik-rose1.webp") center / contain no-repeat;
   filter: drop-shadow(0 3px 4px #000);
   pointer-events: none;
 }
@@ -675,7 +695,7 @@
   left: -14px;
   width: 50px;
   height: 50px;
-  background: url("./assets/tarz/gotik-rose.svg") center / contain no-repeat;
+  background: url("./assets/tarz/gotik-rose3.webp") center / contain no-repeat;
   filter: drop-shadow(0 3px 4px #000);
   pointer-events: none;
 }
@@ -686,20 +706,20 @@
   right: 12px;
   width: 54px;
   height: 25px;
-  background: url("./assets/tarz/gotik-bat.svg") center / contain no-repeat;
+  background: url("./assets/tarz/gotik-bat.webp") center / contain no-repeat;
   pointer-events: none;
 }
 :root[data-theme="gotik"] .side-cover {
   position: relative;
 }
-:root[data-theme="gotik"] .page-title,
+:root[data-theme="gotik"] .page-title:not(.greet),
 :root[data-theme="gotik"] .shelf-head h2 {
   font-weight: 400;
   letter-spacing: 0.02em;
   color: #f2e8ea;
   text-shadow: 0 2px 10px rgba(142, 20, 32, 0.5);
 }
-:root[data-theme="gotik"] .page-title {
+:root[data-theme="gotik"] .page-title:not(.greet) {
   font-size: 34px;
 }
 :root[data-theme="gotik"] .rp-card {
@@ -826,7 +846,8 @@
   --f-head: "Bangers", "Rubik", sans-serif;
   --r: 6px;
   --tz-panel: radial-gradient(circle, rgba(0, 0, 0, 0.18) 1.6px, transparent 2px) 0 0 / 10px 10px, #1d6fe0;
-  --tz-main: url("./assets/tarz/pop-bg.svg") center / cover;
+  --tz-main: url("./assets/tarz/pop-bg.webp") center / cover;
+  --tz-hero: url("./assets/tarz/pop-hero.webp");
   --tz-border: 4px solid #111;
   --tz-shadow: 5px 5px 0 #111;
   --tz-deck: #111;
@@ -946,7 +967,7 @@
 :root[data-theme="pop"] .quick img {
   border-right: 3px solid #111;
 }
-:root[data-theme="pop"] .page-title,
+:root[data-theme="pop"] .page-title:not(.greet),
 :root[data-theme="pop"] .shelf-head h2 {
   font-weight: 400;
   letter-spacing: 0.03em;
@@ -954,7 +975,7 @@
   -webkit-text-stroke: 1.5px #111;
   text-shadow: 3px 3px 0 #111;
 }
-:root[data-theme="pop"] .page-title {
+:root[data-theme="pop"] .page-title:not(.greet) {
   font-size: 44px;
   transform: rotate(-1.5deg);
   transform-origin: left;
@@ -1075,7 +1096,8 @@
    ================================================================= */
 :root[data-theme="kozmik"] {
   --bg: #0a0820;
-  --tz-bg: url("./assets/tarz/kozmik-bg.svg");
+  --tz-bg: url("./assets/tarz/kozmik-bg.webp");
+  --tz-hero: url("./assets/tarz/kozmik-hero.webp");
   --panel: rgba(16, 14, 44, 0.7);
   --panel-2: rgba(10, 8, 32, 0.8);
   --panel-3: rgba(40, 30, 90, 0.6);
@@ -1167,7 +1189,7 @@
   border: 1px solid rgba(170, 140, 255, 0.55);
   box-shadow: 0 0 14px rgba(140, 90, 255, 0.3);
 }
-:root[data-theme="kozmik"] .page-title,
+:root[data-theme="kozmik"] .page-title:not(.greet),
 :root[data-theme="kozmik"] .shelf-head h2 {
   font-weight: 800;
   text-shadow: 0 0 18px rgba(176, 107, 255, 0.7);
@@ -1283,6 +1305,7 @@
   --tz-border: 0;
   --tz-shadow: none;
   --tz-deck: #050505;
+  --tz-hero: url("./assets/tarz/asit-hero.webp");
   --tz-quick: #161616;
   --tz-quick-hi: #222;
   --tz-quick-border: 1px solid #3a3a3a;
@@ -1290,11 +1313,11 @@
   color-scheme: dark;
 }
 :root[data-theme="asit"] .main.panel {
-  background: linear-gradient(135deg, #c6ff1f, #a8f000);
+  background: url("./assets/tarz/asit-bg.webp") center / cover;
   padding: 22px;
 }
 :root[data-theme="asit"] .main-scroll {
-  background: rgba(8, 8, 10, 0.86);
+  background: rgba(8, 8, 10, 0.8);
   border-radius: 14px;
 }
 :root[data-theme="asit"] .main.panel::after {
@@ -1334,7 +1357,7 @@
   left: -18px;
   width: 44px;
   height: 44px;
-  background: url("./assets/tarz/y2k-smiley.svg") center / contain no-repeat;
+  background: url("./assets/tarz/y2k-smile1.webp") center / contain no-repeat;
   transform: rotate(-12deg);
   pointer-events: none;
 }
@@ -1347,11 +1370,11 @@
   width: 30px;
   height: 30px;
   margin-top: -15px;
-  background: url("./assets/tarz/y2k-smiley.svg") center / contain no-repeat;
+  background: url("./assets/tarz/y2k-smile1.webp") center / contain no-repeat;
   transform: rotate(12deg);
 }
 :root[data-theme="asit"] .quick:nth-child(4n + 2)::after {
-  background-image: url("./assets/tarz/y2k-star.svg");
+  background-image: url("./assets/tarz/y2k-star2.webp");
 }
 :root[data-theme="asit"] .card:nth-child(2n + 1) .card-art::after {
   content: "";
@@ -1366,7 +1389,7 @@
 :root[data-theme="asit"] .card-art {
   position: relative;
 }
-:root[data-theme="asit"] .page-title,
+:root[data-theme="asit"] .page-title:not(.greet),
 :root[data-theme="asit"] .shelf-head h2 {
   font-weight: 900;
   font-style: italic;
@@ -1470,8 +1493,8 @@
    ================================================================= */
 :root[data-theme="deco"] {
   --bg: #0e0d0c;
-  --tz-bg: url("./assets/tarz/deco-bg.svg");
-  --tz-bg-size: 160px 120px;
+  --tz-bg: url("./assets/tarz/deco-bg.webp");
+  --tz-hero: url("./assets/tarz/deco-hero.webp");
   --panel: #141312;
   --panel-2: #0f0e0d;
   --panel-3: #1e1c1a;
@@ -1519,13 +1542,13 @@
   border-image: url("./assets/tarz/deco-frame.svg") 52 / 28px stretch;
   pointer-events: none;
 }
-:root[data-theme="deco"] .page-title,
+:root[data-theme="deco"] .page-title:not(.greet),
 :root[data-theme="deco"] .shelf-head h2 {
   font-weight: 400;
   letter-spacing: 0.04em;
   color: #f4ecd8;
 }
-:root[data-theme="deco"] .page-title::after {
+:root[data-theme="deco"] .page-title:not(.greet)::after {
   content: "";
   display: block;
   width: 300px;
@@ -1664,7 +1687,8 @@
    ================================================================= */
 :root[data-theme="grafiti"] {
   --bg: #1a1614;
-  --tz-bg: url("./assets/tarz/graf-splat.svg") center / cover, url("./assets/tarz/graf-bricks.svg") 0 0 / 400px 360px;
+  --tz-bg: url("./assets/tarz/grafiti-bg.webp") center / cover;
+  --tz-hero: url("./assets/tarz/grafiti-hero.webp");
   --panel: #0d0d0d;
   --panel-2: #080808;
   --panel-3: #181818;
@@ -1691,7 +1715,7 @@
   --f-head: "Rubik Spray Paint", "Rubik", sans-serif;
   --r: 6px;
   --tz-panel: rgba(10, 10, 10, 0.88);
-  --tz-main: url("./assets/tarz/graf-splat.svg") 30% 40% / 900px 600px, url("./assets/tarz/graf-bricks.svg") 0 0 / 400px 360px;
+  --tz-main: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)), url("./assets/tarz/grafiti-bg.webp") 40% 50% / 180%;
   --tz-border: 0;
   --tz-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
   --tz-deck: linear-gradient(180deg, #2c2f33, #1b1d20);
@@ -1744,14 +1768,14 @@
   opacity: 0.8;
   pointer-events: none;
 }
-:root[data-theme="grafiti"] .page-title,
+:root[data-theme="grafiti"] .page-title:not(.greet),
 :root[data-theme="grafiti"] .shelf-head h2 {
   font-weight: 400;
   color: #ff2d8f;
   text-shadow: 2px 2px 0 #111, -1px -1px 0 #ffe500, 4px 4px 12px rgba(0, 0, 0, 0.8);
   letter-spacing: 0.02em;
 }
-:root[data-theme="grafiti"] .page-title {
+:root[data-theme="grafiti"] .page-title:not(.greet) {
   font-size: 40px;
   transform: rotate(-2deg);
   transform-origin: left;
@@ -1763,7 +1787,7 @@
   font-family: var(--f-ui);
 }
 :root[data-theme="grafiti"] .main.panel::before {
-  content: "";
+  content: none;
   position: absolute;
   z-index: 3;
   top: -2px;
@@ -1891,8 +1915,8 @@
    ================================================================= */
 :root[data-theme="ukiyo"] {
   --bg: #e9dcbc;
-  --tz-bg: url("./assets/tarz/ukiyo-paper.svg");
-  --tz-bg-size: 500px 500px;
+  --tz-bg: url("./assets/tarz/ukiyo-bg.webp");
+  --tz-hero: url("./assets/tarz/ukiyo-hero.webp");
   --panel: #efe3c6;
   --panel-2: #e6d8b6;
   --panel-3: #f6ecd4;
@@ -2011,7 +2035,7 @@
   box-shadow: 0 0 0 3px #efe3c6, 0 0 0 4px #3a3226;
   filter: sepia(0.18) saturate(0.9);
 }
-:root[data-theme="ukiyo"] .page-title,
+:root[data-theme="ukiyo"] .page-title:not(.greet),
 :root[data-theme="ukiyo"] .shelf-head h2 {
   font-weight: 800;
   color: #1b2238;
@@ -2052,7 +2076,7 @@
   bottom: 0;
   width: 190px;
   height: 84%;
-  background: url("./assets/tarz/ukiyo-wave.svg") bottom / contain no-repeat;
+  background: url("./assets/tarz/ukiyo-wave.webp") bottom / contain no-repeat;
   pointer-events: none;
 }
 :root[data-theme="ukiyo"] .deck::before {
@@ -2162,13 +2186,34 @@
   text-shadow: none;
 }
 .tz-card[data-t="hifi"] { background: linear-gradient(#3a3a3a, #1a1a1a); font-family: "Orbitron", sans-serif; font-size: 12px; color: #7fffd0; }
-.tz-card[data-t="cam"] { background-image: url("./assets/tarz/cam-bg.svg"); }
-.tz-card[data-t="pas"] { background-image: url("./assets/tarz/pas-bg.svg"); background-size: 300px; font-family: "Special Elite", serif; }
-.tz-card[data-t="anime"] { background: url("./assets/tarz/anime-stars.svg") 0 0 / 300px, linear-gradient(#bfe0fb, #f9d5e6); color: #2d2342; text-shadow: 0 1px 0 #fff; font-family: "Fredoka", sans-serif; }
-.tz-card[data-t="gotik"] { background-image: url("./assets/tarz/gotik-damask.svg"); background-size: 60px 80px; font: 400 20px/1 "Pirata One", serif; }
-.tz-card[data-t="pop"] { background-image: url("./assets/tarz/pop-bg.svg"); font: 400 22px/1 "Bangers", sans-serif; -webkit-text-stroke: 1px #111; letter-spacing: 0.03em; }
-.tz-card[data-t="kozmik"] { background-image: url("./assets/tarz/kozmik-bg.svg"); font-family: "Exo 2", sans-serif; }
-.tz-card[data-t="asit"] { background: url("./assets/tarz/y2k-checker.svg") 0 0 / 160px, #c6ff1f; color: #c6ff1f; font-style: italic; font-weight: 900; text-shadow: 0 0 2px #000, 0 0 6px #000; }
-.tz-card[data-t="deco"] { background-image: url("./assets/tarz/deco-bg.svg"); background-size: 80px 60px; color: #e8c66a; font: 400 16px/1 "Limelight", serif; }
-.tz-card[data-t="grafiti"] { background-image: url("./assets/tarz/graf-bricks.svg"); background-size: 200px; color: #ff2d8f; font: 400 20px/1 "Rubik Spray Paint", sans-serif; }
-.tz-card[data-t="ukiyo"] { background: url("./assets/tarz/ukiyo-seigaiha.svg") 0 0 / 30px 15px; color: #f6ecd4; font: 800 15px/1 "Shippori Mincho", serif; }
+.tz-card[data-t="cam"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.65)), url("./assets/tarz/cam-hero.webp") center / cover; }
+.tz-card[data-t="pas"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.65)), url("./assets/tarz/pas-hero.webp") center / cover; font-family: "Special Elite", serif; }
+.tz-card[data-t="anime"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.65)), url("./assets/tarz/anime-hero.webp") center / cover; color: #fff; font-family: "Fredoka", sans-serif; }
+.tz-card[data-t="gotik"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.65)), url("./assets/tarz/gotik-hero.webp") center / cover; font: 400 20px/1 "Pirata One", serif; }
+.tz-card[data-t="pop"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.65)), url("./assets/tarz/pop-hero.webp") center / cover; font: 400 22px/1 "Bangers", sans-serif; -webkit-text-stroke: 1px #111; letter-spacing: 0.03em; }
+.tz-card[data-t="kozmik"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.65)), url("./assets/tarz/kozmik-hero.webp") center / cover; font-family: "Exo 2", sans-serif; }
+.tz-card[data-t="asit"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.65)), url("./assets/tarz/asit-hero.webp") center / cover; color: #c6ff1f; font-style: italic; font-weight: 900; text-shadow: 0 0 2px #000, 0 0 6px #000; }
+.tz-card[data-t="deco"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.65)), url("./assets/tarz/deco-hero.webp") center / cover; color: #e8c66a; font: 400 16px/1 "Limelight", serif; }
+.tz-card[data-t="grafiti"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.65)), url("./assets/tarz/grafiti-hero.webp") center / cover; color: #ff2d8f; font: 400 20px/1 "Rubik Spray Paint", sans-serif; }
+.tz-card[data-t="ukiyo"] { background: linear-gradient(transparent 40%, rgba(0,0,0,.65)), url("./assets/tarz/ukiyo-hero.webp") center / cover; color: #f6ecd4; font: 800 15px/1 "Shippori Mincho", serif; }
+
+/* ---------- vitrin çerçeveleri ---------- */
+:root[data-theme="cam"] { --tz-hero-border: 1px solid rgba(255, 255, 255, 0.45); }
+:root[data-theme="pas"] { --tz-hero-border: 8px solid #e3d3ab; --tz-hero-r: 0; --tz-hero-shadow: 0 8px 20px rgba(0, 0, 0, 0.7); }
+:root[data-theme="pas"] .page.home .page-title.greet { font-family: "Special Elite", serif; transform: rotate(-0.4deg); }
+:root[data-theme="anime"] { --tz-hero-border: 2px solid #3a2a55; --tz-hero-shadow: 0 4px 0 #3a2a55; }
+:root[data-theme="anime"] .page.home .page-title.greet { font-family: "Fredoka", sans-serif; }
+:root[data-theme="gotik"] { --tz-hero-border: 2px solid #8a828c; --tz-hero-r: 2px; --tz-hero-shadow: 0 0 0 4px #0c0a0b, 0 0 0 5px #4a4248, 0 10px 30px #000; }
+:root[data-theme="gotik"] .page.home .page-title.greet { font-family: "Pirata One", serif; font-size: 44px; font-weight: 400; }
+:root[data-theme="pop"] { --tz-hero-border: 4px solid #111; --tz-hero-r: 6px; --tz-hero-shadow: 6px 6px 0 #111; --tz-greet: #ffe500; }
+:root[data-theme="pop"] .page.home .page-title.greet { font: 400 48px/1 "Bangers", sans-serif; letter-spacing: 0.03em; -webkit-text-stroke: 2px #111; text-shadow: 4px 4px 0 #111; }
+:root[data-theme="kozmik"] { --tz-hero-border: 1px solid rgba(170, 140, 255, 0.6); --tz-hero-shadow: 0 0 30px rgba(140, 90, 255, 0.45); }
+:root[data-theme="kozmik"] .page.home .page-title.greet { font-weight: 800; text-shadow: 0 0 18px rgba(176, 107, 255, 0.9); }
+:root[data-theme="asit"] { --tz-hero-border: 2px solid #c6ff1f; --tz-hero-shadow: 0 0 22px rgba(198, 255, 31, 0.45); --tz-greet: #c6ff1f; }
+:root[data-theme="asit"] .page.home .page-title.greet { font-weight: 900; font-style: italic; }
+:root[data-theme="deco"] { --tz-hero-border: 1px solid #c79a3c; --tz-hero-r: 2px; --tz-hero-shadow: 0 0 0 5px #121110, 0 0 0 6px rgba(199, 154, 60, 0.6); --tz-greet: #f6e3a1; }
+:root[data-theme="deco"] .page.home .page-title.greet { font: 400 38px/1.1 "Limelight", serif; }
+:root[data-theme="grafiti"] { --tz-hero-r: 4px; --tz-hero-shadow: 6px 6px 0 #111; --tz-greet: #ff2d8f; }
+:root[data-theme="grafiti"] .page.home .page-title.greet { font: 400 46px/1 "Rubik Spray Paint", sans-serif; text-shadow: 3px 3px 0 #111, -1px -1px 0 #ffe500; }
+:root[data-theme="ukiyo"] { --tz-hero-border: 3px solid #3a3226; --tz-hero-r: 2px; --tz-hero-shadow: 0 0 0 4px #efe3c6, 0 0 0 6px #3a3226; --tz-greet: #f6ecd4; }
+:root[data-theme="ukiyo"] .page.home .page-title.greet { font-weight: 800; }

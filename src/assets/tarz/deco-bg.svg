@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120">
-<rect width="160" height="120" fill="#121110"/>
-<g fill="none" stroke="#b8933f" stroke-width="1" opacity=".28">
-<path d="M0 120 A80 80 0 0 1 160 120"/><path d="M14 120 A66 66 0 0 1 146 120"/><path d="M28 120 A52 52 0 0 1 132 120"/>
-<path d="M80 40 V120 M80 120 L30 62 M80 120 L130 62 M80 120 L50 48 M80 120 L110 48"/>
-<path d="M-80 60 A80 80 0 0 1 80 60 M80 60 A80 80 0 0 1 240 60" transform="translate(0 -60)"/>
-<path d="M0 0 L0 0" /></g></svg>
