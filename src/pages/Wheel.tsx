@@ -46,26 +46,29 @@ import { soloist, type QueueEntry } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
 import {
   addToSpotifyQueue,
-  cycleRepeat,
   next,
   player,
   playFromUpcoming,
   playSpotify,
   positionNow,
   prev,
+  refreshLiked,
   seek,
   setLiked,
   setSpotifyUpcoming,
   setVolume,
+  startRadio,
   toggleShuffle,
   togglePlay,
   useNow,
 } from "../lib/player";
+import { setFx } from "../lib/kaset";
+import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, TopHero, ago, releaseAt, type TopRange } from "./WheelExtras";
 import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { openMenu, toast, ui, type MenuItem } from "../lib/ui";
-import type { Playlist, Track } from "../lib/types";
+import type { AlbumRef, Playlist, Track } from "../lib/types";
 
 interface TrackRef {
   uri: string;
@@ -88,6 +91,10 @@ interface Row {
   qi?: number;
   /** çalma listesi satırı: sağ tıkta sabitle */
   pl?: Playlist;
+  /** yuvarlak kapak (sanatçı) */
+  round?: boolean;
+  /** kapak yerine simge (Bu şarkı, Ses efektleri) */
+  icon?: string;
   run: () => void;
 }
 
@@ -98,6 +105,9 @@ type Screen =
   | { kind: "now" }
   | { kind: "lyrics" }
   | { kind: "queue" }
+  | { kind: "info" }
+  | { kind: "fx" }
+  | { kind: "top"; what: "tracks" | "artists" }
   | { kind: "list"; id: string; title: string };
 
 interface ListData {
@@ -213,8 +223,6 @@ export function WheelView() {
   const tapes = useStore(kaset, (s) => s.library);
   const kq = useStore(kaset, (s) => ({ queue: s.queue, index: s.index }));
   const upcoming = useFilled(useStore(soloist, (s) => s.upcoming));
-  const mode = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat }));
-  const kmode = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat }));
   const sleepOn = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const vol = useStore(settings, (s) => s.volume);
   const quick = useStore(ui, (s) => s.quick);
@@ -327,6 +335,7 @@ export function WheelView() {
   const [search, setSearch] = useState<ListData | null>(null);
   const [sf, setSf] = useState<SearchFilter>("all");
   const [artTab, setArtTab] = useState<Record<string, ArtTab>>({});
+  const [topRange, setTopRange] = useState<TopRange>("short_term");
   const [artMeta, setArtMeta] = useState<Record<string, { uri: string; name: string; image?: string }>>({});
   const [lists, setLists] = useState<Record<string, ListData>>({});
   const [angle, setAngle] = useState(0);
@@ -723,16 +732,129 @@ export function WheelView() {
         }));
     });
 
-  function openList(id: string, title: string, load: (append: (rows: Row[]) => void) => Promise<Row[]>) {
+  // ---- Menünün ek ekranları ----
+
+  /** Son çalınanlar: her açılışta tazelenir; aynı şarkı bir kez (en son çalındığı an). */
+  const openRecent = () =>
+    openList(
+      "recent",
+      "Son çalınanlar",
+      async () => {
+        const seen = new Set<string>();
+        const items = (await sp.recentlyPlayed()).filter((x: { track: Track }) => !seen.has(x.track.uri) && (seen.add(x.track.uri), true));
+        const tracks: Track[] = items.map((x: { track: Track }) => x.track);
+        return items.map((x: { track: Track; played_at: string }, i: number) => ({
+          ...trackRows([x.track], () => playSpotify({ uris: tracks.map((t) => t.uri), startUri: x.track.uri }), i)[0],
+          value: ago(x.played_at),
+        }));
+      },
+      { fresh: true, empty: "Henüz dinleme geçmişi yok" },
+    );
+
+  /** Yeni çıkanlar: çok dinlediğin ve takip ettiğin sanatçıların son 4 aydaki albüm ve teklileri. */
+  const openNewReleases = () =>
+    openList(
+      "new",
+      "Yeni çıkanlar",
+      async () => {
+        const [top, fol] = await Promise.all([sp.topArtists("short_term").then((p) => p.items).catch(() => []), sp.followedArtists().catch(() => [])]);
+        const ids: string[] = [];
+        for (const a of [...top, ...fol]) if (a?.id && !ids.includes(a.id)) ids.push(a.id);
+        const pick = ids.slice(0, 32);
+        const since = Date.now() - 120 * 86400_000;
+        const found = new Map<string, { a: AlbumRef; at: number }>();
+        // aynı anda 4 istek: Spotify'ı boğmadan
+        let k = 0;
+        await Promise.all(
+          Array.from({ length: 4 }, async () => {
+            while (k < pick.length) {
+              const id = pick[k++];
+              const pg = await sp.artistLatest(id).catch(() => null);
+              for (const a of pg?.items ?? []) {
+                const at = a ? releaseAt(a.release_date) : null;
+                if (a && at && at >= since && !found.has(a.id)) found.set(a.id, { a, at });
+              }
+            }
+          }),
+        );
+        if (!found.size && !ids.length) throw new Error("Sanatçı bilgisi alınamadı");
+        return [...found.values()]
+          .sort((x, y) => y.at - x.at)
+          .slice(0, 60)
+          .map(({ a, at }) => ({
+            key: a.uri,
+            label: a.name,
+            sub: `${a.album_type === "single" ? "Tekli" : "Albüm"} · ${names(a.artists ?? [])}`,
+            cover: bestImage(a.images, 64),
+            value: ago(at, true),
+            more: true,
+            run: () => openAlbum(a.uri, a.name),
+          }));
+      },
+      { fresh: true, empty: "Son 4 ayda sevdiğin sanatçılardan yeni çıkan yok" },
+    );
+
+  /** Kayıtlı albümlerden rastgele birini çalar. */
+  const randomAlbum = async () => {
+    try {
+      const first = await sp.savedAlbums(0);
+      if (!first.total || !first.items.length) return toast("KAYITLI ALBÜM YOK", "info");
+      const k = Math.floor(Math.random() * first.total);
+      const pg = k < first.items.length ? first : await sp.savedAlbums(k - (k % 50)).catch(() => first);
+      const a = pg.items[Math.min(pg.items.length - 1, Math.max(0, k - pg.offset))] ?? first.items[0];
+      if (!a) return;
+      playSpotify({ contextUri: a.uri });
+      goNow();
+      toast(`ŞANSINA: ${a.name.toLocaleUpperCase("tr-TR")}`, "ok");
+    } catch {
+      toast("ALBÜMLER ALINAMADI", "error");
+    }
+  };
+
+  /** Çok dinlediklerin / favori sanatçıların: seçili dönemin listesini yükler. */
+  function loadTop(what: "tracks" | "artists", range: TopRange) {
+    const key = `top:${what}:${range}`;
+    if (lists[key] && !lists[key].error) return;
+    const title = what === "tracks" ? "Çok dinlediklerin" : "Favori sanatçıların";
+    setLists((m) => ({ ...m, [key]: { title, rows: [], loading: true } }));
+    const rank = (i: number) => `#${i + 1}`;
+    const job =
+      what === "tracks"
+        ? sp.topTracks(range).then((p) => {
+            const top = p.items.filter(Boolean) as Track[];
+            if (!top.length) return [];
+            return [
+              { key: "all", label: "Hepsini sırayla çal", sub: `${top.length} şarkı`, cover: bestImage(top[0].album?.images, 64), run: () => (playSpotify({ uris: top.map((t) => t.uri), startUri: top[0].uri }), goNow()) },
+              ...trackRows(top, (t) => playSpotify({ uris: top.map((x) => x.uri), startUri: t.uri })).map((r, i) => ({ ...r, value: rank(i) })),
+            ] as Row[];
+          })
+        : sp.topArtists(range).then((p) =>
+            p.items.filter(Boolean).map((a, i) => ({
+              key: a.uri,
+              label: a.name,
+              sub: a.genres?.length ? a.genres.slice(0, 2).join(", ") : "Sanatçı",
+              cover: bestImage(a.images, 64),
+              round: true,
+              value: rank(i),
+              more: true,
+              run: () => openArtist(a.uri, a.name),
+            })),
+          );
+    job
+      .then((rows) => setLists((m) => ({ ...m, [key]: { title, rows, loading: false, empty: "Bu dönem için yeterli dinleme yok" } })))
+      .catch((e) => setLists((m) => ({ ...m, [key]: { title, rows: [], loading: false, error: String((e as Error)?.message ?? e) } })));
+  }
+
+  function openList(id: string, title: string, load: (append: (rows: Row[]) => void) => Promise<Row[]>, opt: { fresh?: boolean; empty?: string } = {}) {
     setQ("");
     push({ kind: "list", id, title });
-    if (lists[id] && !lists[id].error) return;
+    if (!opt.fresh && lists[id] && !lists[id].error) return;
     setLists((m) => ({ ...m, [id]: { title, rows: [], loading: true } }));
     // ilk sayfa gelince liste açılır, kalan sayfalar arkadan eklenir
     const append = (more: Row[]) =>
       more.length && setLists((m) => (m[id] ? { ...m, [id]: { ...m[id], rows: [...m[id].rows, ...more] } } : m));
     load(append)
-      .then((rows) => setLists((m) => ({ ...m, [id]: { title, rows, loading: false } })))
+      .then((rows) => setLists((m) => ({ ...m, [id]: { title, rows, loading: false, empty: opt.empty } })))
       .catch((e) => setLists((m) => ({ ...m, [id]: { title, rows: [], loading: false, error: String((e as Error)?.message ?? e) } })));
   }
 
@@ -909,10 +1031,12 @@ export function WheelView() {
   };
 
   // ---- Menü ----
-  const shuffleOn = isK ? kmode.shuffle : mode.shuffle;
-  const repeat = isK ? (kmode.repeat === "all" ? "context" : kmode.repeat === "one" ? "track" : "off") : mode.repeat;
+  const fxMode = useStore(settings, (s) => s.fxMode);
+  const fxAmount = useStore(settings, (s) => s.fxAmount);
+  const likedMap = useStore(player, (s) => s.liked);
   const menuRows: Row[] = [
     { key: "now", label: "Şimdi çalıyor", more: true, run: goNow },
+    { key: "info", label: "Bu şarkı", more: true, run: () => push({ kind: "info" }) },
     { key: "pl", label: "Çalma listeleri", more: true, run: () => push({ kind: "playlists" }) },
     { key: "liked", label: "Beğenilenler", more: true, run: openLiked },
     { key: "albums", label: "Albümler", more: true, run: openAlbums },
@@ -921,12 +1045,66 @@ export function WheelView() {
     { key: "tapes", label: "Kasetler", more: true, run: () => push({ kind: "tapes" }) },
     { key: "queue", label: "Sırada", more: true, run: () => push({ kind: "queue" }) },
     { key: "lyrics", label: "Sözler", more: true, run: () => push({ kind: "lyrics" }) },
+    { key: "recent", label: "Son çalınanlar", more: true, run: openRecent },
+    { key: "toptr", label: "Çok dinlediklerin", more: true, run: () => push({ kind: "top", what: "tracks" }) },
+    { key: "topar", label: "Favori sanatçıların", more: true, run: () => push({ kind: "top", what: "artists" }) },
+    { key: "new", label: "Yeni çıkanlar", more: true, run: openNewReleases },
+    { key: "rand", label: "Şansına bir albüm", run: randomAlbum },
+    { key: "fx", label: "Ses efektleri", value: fxMode === "off" ? "" : FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR"), more: true, run: () => push({ kind: "fx" }) },
     { key: "search", label: "Ara", more: true, run: () => document.getElementById("wheel-search")?.focus() },
-    { key: "shuffle", label: "Karıştır", value: shuffleOn ? "AÇIK" : "KAPALI", run: toggleShuffle },
-    { key: "repeat", label: "Tekrar", value: repeat === "context" ? "LİSTE" : repeat === "track" ? "ŞARKI" : "KAPALI", run: cycleRepeat },
-    { key: "sleep", label: "Uyku zamanlayıcısı", value: sleepOn ? "AÇIK" : "", run: () => ui.set({ dialog: { kind: "sleep" } }) },
+    { key: "mini", label: "Mini oynatıcı", run: () => enterMini() },
     { key: "settings", label: "Ayarlar", more: true, run: () => ui.set({ quick: true }) },
     { key: "exit", label: "Normal görünüme dön", run: () => setSetting("wheelMode", false) },
+  ];
+
+  // Bu şarkı: çalan şarkıyla ilgili işler
+  const infoRows: Row[] = (() => {
+    const it = now.item;
+    if (!it) return [];
+    const isTrack = it.uri.startsWith("spotify:track:");
+    const isSp = it.uri.startsWith("spotify:");
+    const on = !!likedMap[it.uri];
+    const ar = it.artists.find((a) => a.uri?.startsWith("spotify:artist:"));
+    const al = it.album?.uri?.startsWith("spotify:album:") || it.album?.uri?.startsWith("spotify:show:") ? it.album : undefined;
+    const out: Row[] = [];
+    if (isSp) out.push({ key: "like", icon: "heart", label: on ? "Beğenilenlerden çıkar" : "Beğen", value: on ? "♥" : "♡", run: () => setLiked([it.uri], !on) });
+    if (isTrack) out.push({ key: "addpl", icon: "plus", label: "Bir listeye ekle", more: true, run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: [it.uri] } }) });
+    if (isTrack)
+      out.push({
+        key: "radio", icon: "queue",
+        label: "Bu şarkıdan radyo başlat",
+        sub: "Benzer şarkılarla ~60 şarkılık sıra kurar",
+        run: () =>
+          sp
+            .track(idFromUri(it.uri))
+            .then((t) => (t ? (toast("ÖNERİLEN SIRA KURULUYOR…", "info"), startRadio(t)) : toast("ŞARKI BİLGİSİ ALINAMADI", "error")))
+            .catch(() => toast("ŞARKI BİLGİSİ ALINAMADI", "error")),
+      });
+    out.push({ key: "lyr", icon: "lyrics", label: "Sözleri göster", more: true, run: () => push({ kind: "lyrics" }) });
+    if (ar) out.push({ key: "artist", icon: "mic", label: "Sanatçıya git", sub: ar.name, more: true, run: () => openArtist(ar.uri!, ar.name) });
+    if (al) out.push({ key: "album", icon: "disc", label: al.uri!.startsWith("spotify:show:") ? "Podcast'e git" : "Albüme git", sub: al.name, more: true, run: () => openAlbum(al.uri!, al.name) });
+    if (isSp) {
+      out.push({ key: "link", icon: "pin", label: "Bağlantıyı kopyala", run: () => copyLink(it.uri) });
+      out.push({ key: "web", icon: "external", label: "Spotify'da aç", run: () => openUrl(openLink(it.uri)) });
+    }
+    return out;
+  })();
+  // Bu şarkı ekranı açılınca beğeni durumu tazelensin
+  const infoUri = !searching && screen.kind === "info" ? now.item?.uri ?? "" : "";
+  useEffect(() => {
+    if (infoUri.startsWith("spotify:")) refreshLiked([infoUri]).catch(() => {});
+  }, [infoUri]);
+
+  // Ses efektleri: türler, ardından etki miktarı
+  const fxRows: Row[] = [
+    ...FX_LIST.map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
+    ...FX_AMOUNTS.map(([l, v, ic]) => ({
+      key: `a:${v}`,
+      icon: ic,
+      label: `Etki: ${l}`,
+      value: Math.abs(fxAmount - v) < 0.05 ? "●" : "",
+      run: () => setFx(fxMode === "off" ? "plak" : fxMode, v),
+    })),
   ];
 
   const playlistRows: Row[] = orderPlaylists(lib.playlists, pins).map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
@@ -960,6 +1138,19 @@ export function WheelView() {
   } else if (screen.kind === "queue") {
     title = "Sırada";
     rows = queueRows;
+  } else if (screen.kind === "info") {
+    title = "Bu şarkı";
+    rows = infoRows;
+  } else if (screen.kind === "fx") {
+    title = "Ses efektleri";
+    rows = fxRows;
+  } else if (screen.kind === "top") {
+    const d = lists[`top:${screen.what}:${topRange}`];
+    title = screen.what === "tracks" ? "Çok dinlediklerin" : "Favori sanatçıların";
+    emptyNote = d?.empty;
+    rows = d?.rows ?? [];
+    loading = d?.loading ?? true;
+    error = d?.error;
   } else if (screen.kind === "list") {
     const d = lists[artistId ? `${screen.id}:${tabOf(artistId)}` : screen.id];
     title = screen.title;
@@ -978,6 +1169,10 @@ export function WheelView() {
   useEffect(() => {
     if (artistId) loadArtistTab(artistId, tabOf(artistId));
   }, [artKey]);
+  const topWhat = !searching && screen.kind === "top" ? screen.what : null;
+  useEffect(() => {
+    if (topWhat) loadTop(topWhat, topRange);
+  }, [topWhat, topRange]);
 
   // ---- Sağ tık menüsü ----
   const rowMenu = (e: MouseEvent, r: Row) => {
@@ -1324,7 +1519,21 @@ export function WheelView() {
                     </button>
                   ))}
                 </div>
-              ) : special && screen.kind === "now" ? null : artistId ? (
+              ) : special && screen.kind === "now" ? null : screen.kind === "info" ? (
+                <InfoHero />
+              ) : screen.kind === "fx" ? (
+                <FxHero />
+              ) : screen.kind === "top" ? (
+                <TopHero
+                  what={screen.what}
+                  range={topRange}
+                  count={rows.filter((r) => r.key !== "all").length}
+                  onRange={(r) => {
+                    setTopRange(r);
+                    setSelAt(0);
+                  }}
+                />
+              ) : artistId ? (
                 <div class="wh-art">
                   <div class="wh-art-h">
                     <span class="wh-art-img">
@@ -1382,7 +1591,13 @@ export function WheelView() {
                         setSelAt(i);
                       }}
                     >
-                      {r.cover !== undefined || r.sub ? <Cover src={r.cover} size={26} label={r.label} /> : null}
+                      {r.icon ? (
+                        <span class="wl-ic">
+                          <Icon name={r.icon} size={14} />
+                        </span>
+                      ) : r.cover !== undefined || r.sub ? (
+                        <Cover src={r.cover} size={26} round={r.round} label={r.label} />
+                      ) : null}
                       <span class="tt">
                         <span class="t-name">{r.label}</span>
                         {r.track && r.track.artists.some((a) => a.uri?.startsWith("spotify:artist:")) && r.sub === names(r.track.artists) ? (

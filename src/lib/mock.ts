@@ -102,7 +102,11 @@ export async function mockApi(path: string, opts: any): Promise<unknown> {
     const t = tracks.find((x) => x.id === p.split("/")[2]) ?? tracks[0];
     return { ...t, popularity: 72, track_number: 4, album: { ...(t.album ?? albums[0]), release_date: "2004-05-12", album_type: "album", total_tracks: 11 } };
   }
-  if (p.match(/^\/artists\/[^/]+\/albums/)) return pageOf(albums);
+  if (p.match(/^\/artists\/[^/]+\/albums/)) {
+    // Yeni çıkanlar önizlemesi: sanatçıya göre değişen, yakın tarihli çıkışlar
+    const k = Number(p.split("/")[2].replace(/\D/g, "")) || 0;
+    return pageOf(albums.map((a, i) => ({ ...a, id: `${a.id}x${k}`, uri: `${a.uri}x${k}`, release_date: new Date(Date.now() - ((i * 7 + k * 5) % 160) * 86400_000).toISOString().slice(0, 10) })));
+  }
   if (p.startsWith("/artists/")) return artists.find((x) => x.id === p.split("/")[2]) ?? artists[0];
   if (p === "/search") {
     return {
