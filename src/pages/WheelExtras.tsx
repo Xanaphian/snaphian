@@ -232,11 +232,19 @@ export const fmtMin = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} sa ${m % 
 
 export const PROFILE_STYLES = ["Kartvizit", "Haftalık grafik", "Üye kartı", "Merkez", "Kaset etiketi", "Plak", "VU göstergesi", "Bilet", "Polaroid", "Sade"];
 
-type ProfProps = { v: number; name: string; avatar?: string; meta: string; st: ProfStats };
+type ProfProps = { v: number; name: string; avatar?: string; meta: string; st: ProfStats; onPhoto?: () => void; onMeta?: () => void };
 
 /** Profilim: üst şerit (fotoğraf, ad). Düzen 1..10. */
-export function ProfileHead({ v, name, avatar, meta, st }: ProfProps) {
-  const av = (size: number, round = true) => <Cover src={avatar} size={size} round={round} label={name} />;
+export function ProfileHead({ v, name, avatar, meta, st, onPhoto, onMeta }: ProfProps) {
+  // fotoğrafa tıklayınca yeni fotoğraf seçilir
+  const av = (size: number, round = true) => (
+    <button type="button" class={`wx-avbtn ${round ? "round" : ""}`} onClick={onPhoto} title="Profil fotoğrafını değiştir" disabled={!onPhoto}>
+      <Cover src={avatar} size={size} round={round} label={name} />
+      <span class="wx-avedit">
+        <Icon name="plus" size={14} />
+      </span>
+    </button>
+  );
   switch (v) {
     case 3:
       return (
@@ -256,7 +264,13 @@ export function ProfileHead({ v, name, avatar, meta, st }: ProfProps) {
         <div class="wx-hero wx-ph p4">
           <span class="wx-p4-av">{av(46)}</span>
           <b>{name}</b>
-          <span class="wx-m">{meta}</span>
+          {onMeta ? (
+            <button type="button" class="wx-m wx-metabtn" onClick={onMeta} title="Takip ve takipçiler">
+              {meta} ›
+            </button>
+          ) : (
+            <span class="wx-m">{meta}</span>
+          )}
         </div>
       );
     case 5:
