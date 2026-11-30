@@ -271,8 +271,8 @@ export const TARZ_PALETTES: Record<string, { seeds: RackSeeds; over?: Record<str
     over: { ...LIGHT_WELL("#fdf6ff", "#2d2342", "#7a4fd0"), ink: "#2d2342", "ink-hi": "#1f1733", "ink-2": "#3e3060", "ink-dim": "#6a5a8a", "face-vfd": "#6a3fc0", "face-hot": "#e0457f", "face-hot-glow": "none", emboss: "rgba(255,255,255,.6)", "lcd-1": "#ffe3f0", "lcd-2": "#ffc6dd", "lcd-ink": "#2d2342" },
   },
   gotik: {
-    seeds: { face: "#1d191b", vfd: "#e2d6dc", acc: "#9a1626", key: "#2c2629" },
-    over: { "vfd-glow": "rgba(200, 30, 50, 0.45)", "vfd-sub": "#b89aa4", "vfd-bg": "#0b090a", "lcd-1": "#d9c9a6", "lcd-2": "#bba57a", "lcd-ink": "#2a160e", "face-vfd": "#c9b8c0" },
+    seeds: { face: "#1a0609", vfd: "#f0dcdf", acc: "#c0142a", key: "#2a0a10" },
+    over: { "vfd-glow": "rgba(220, 20, 40, 0.6)", "vfd-sub": "#c98a94", "vfd-bg": "#0a0103", ink: "#f0dcdf", "ink-hi": "#fff0f2", "ink-2": "#e0c4c8", "ink-dim": "#b0707a", "face-hot": "#ff3a4e", "face-vfd": "#ff4a5e", "lcd-1": "#d9c9a6", "lcd-2": "#bba57a", "lcd-ink": "#2a160e" },
   },
   pop: {
     seeds: { face: "#1d6fe0", vfd: "#e8202a", acc: "#e8202a", key: "#ffe14a" },

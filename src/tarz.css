@@ -208,13 +208,13 @@
 :root.wheel-mode[data-wtarz="gotik"] {
   --tz-bg: url("./assets/tarz/gotik-bg.webp");
   --tz-hero: url("./assets/tarz/gotik-hero.webp");
-  --alu: linear-gradient(rgba(16, 13, 15, 0.82), rgba(10, 8, 9, 0.9)), url("./assets/tarz/gotik-bg.webp") center / 1000px auto;
-  --shadow: 0 0 0 1px #000, inset 0 0 0 1px rgba(160, 140, 150, 0.22), 0 10px 26px rgba(0, 0, 0, 0.8);
-  --tz-border: 1px solid #4a4248;
+  --alu: linear-gradient(rgba(10, 2, 4, 0.72), rgba(6, 1, 2, 0.8)), url("./assets/tarz/kit/gotik-body.webp") 0 0 / 260px;
+  --shadow: 0 0 0 1px #000, inset 0 0 0 1px rgba(200, 30, 50, 0.28), inset 0 0 40px rgba(120, 0, 16, 0.35), 0 10px 26px rgba(0, 0, 0, 0.85);
+  --tz-border: 1px solid #6a1420;
   --tz-r: 3px;
   --tz-wr: 2px;
-  --tz-wellb: #2e272b;
-  --tz-keybed: #070606;
+  --tz-wellb: #5a0f1a;
+  --tz-keybed: #070102;
   --tz-screw: conic-gradient(from 45deg, #8e1420 0 25%, transparent 0 50%, #8e1420 0 75%, transparent 0);
   --tz-screw-r: 0;
   --tz-screw-sh: none;
@@ -226,8 +226,8 @@
 }
 :root[data-theme="gotik"] :is(.topbar, .main.panel, .deck, .rk-mod)::before,
 :root[data-theme="gotik"] :is(.topbar, .main.panel, .deck, .rk-mod)::after { transform: rotate(45deg) scale(0.8); }
-:root[data-theme="gotik"] .rk-lcd { border: 1px solid #4a4248; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9); }
-:root[data-theme="gotik"] .rk-greet { font-size: 40px; letter-spacing: 1px; text-transform: none; color: #eadde2; text-shadow: 0 0 14px rgba(200, 30, 50, 0.55); }
+:root[data-theme="gotik"] .rk-lcd { border: 1px solid #7a1424; box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9), 0 0 24px rgba(160, 10, 30, 0.35); background: linear-gradient(90deg, rgba(6, 0, 2, 0.95) 0%, rgba(6, 0, 2, 0.6) 38%, transparent 62%), var(--tz-hero) right center / cover; }
+:root[data-theme="gotik"] .rk-greet { font-size: 40px; letter-spacing: 1px; text-transform: none; color: #f3dede; text-shadow: 0 0 18px rgba(220, 20, 40, 0.85), 0 2px 0 #000; }
 :root[data-theme="gotik"] .rk-mh h2,
 :root[data-theme="gotik"] .lib-head { font-weight: 700; letter-spacing: 3px; }
 :root[data-theme="gotik"] .hd-key { background: linear-gradient(#2c2629, #171315); color: #d9cfd6; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -3px 0 #000; font-weight: 700; letter-spacing: 2px; }
@@ -784,7 +784,7 @@
 :root[data-theme="deco"],
 :root.wheel-mode[data-wtarz="deco"] { --tz-rowb: 1px solid #6a5020; --tz-rowsh: inset 0 0 0 3px #0c0b0a, inset 0 0 0 4px rgba(199, 154, 60, 0.35); }
 :root[data-theme="gotik"],
-:root.wheel-mode[data-wtarz="gotik"] { --tz-rowb: 1px solid #3a3236; --tz-rowsh: 0 4px 12px rgba(0, 0, 0, 0.7); }
+:root.wheel-mode[data-wtarz="gotik"] { --tz-rowb: 1px solid #4a0e16; --tz-rowsh: 0 4px 12px rgba(0, 0, 0, 0.7), inset 3px 0 0 #8e1420; --tz-row: linear-gradient(90deg, rgba(60, 4, 12, 0.55), rgba(12, 2, 4, 0.75)); --tz-row-h: linear-gradient(90deg, rgba(110, 10, 24, 0.6), rgba(20, 2, 6, 0.8)); }
 :root[data-theme="kozmik"],
 :root.wheel-mode[data-wtarz="kozmik"] { --tz-rowb: 1px solid rgba(150, 120, 255, 0.35); --tz-rowsh: 0 0 12px rgba(140, 90, 255, 0.18); }
 :root[data-theme="grafiti"],
@@ -1240,7 +1240,7 @@
 :root[data-theme="orgu"] :is(.main.panel, .side-box, .right, .rk-mod) { outline: 3px dashed rgba(244, 227, 200, 0.55); outline-offset: -8px; }
 /* her satır başka renk keçe, kenarı dikişli */
 :root[data-theme="orgu"] .tl-row,
-:root[data-theme="orgu"] .side-list .lrow { outline: 2px dashed rgba(255, 240, 215, 0.6); outline-offset: -5px; }
+:root[data-theme="orgu"] .side-list .lrow { outline: 0; box-shadow: none; border-bottom: 1px dashed rgba(255, 240, 215, 0.16); border-radius: 0; }
 :root[data-theme="orgu"] .tl-row:nth-child(5n + 1) { --tz-row: linear-gradient(#7a2a34, #6a222c); }
 :root[data-theme="orgu"] .tl-row:nth-child(5n + 2) { --tz-row: linear-gradient(#2a5a7a, #224c6a); }
 :root[data-theme="orgu"] .tl-row:nth-child(5n + 3) { --tz-row: linear-gradient(#8a6420, #7a561a); }
@@ -2237,7 +2237,7 @@
 :root.wheel-mode[data-wtarz="cam"] { --tz-wring: url("./assets/tarz/kit/cam-wheel.webp"); --tz-vol: url("./assets/tarz/kit/cam-vol.webp"); --tz-wink: #fff; --tz-wink-dim: rgba(255,255,255,.75); --tz-wlab: #fff; --tz-wlab-sh: 0 1px 3px rgba(30,30,90,.7); --tz-wbtn: url("./assets/tarz/kit/cam-btn.webp"); }
 :root.wheel-mode[data-wtarz="pas"] { --tz-wring: url("./assets/tarz/kit/pas-wheel.webp"); --tz-vol: url("./assets/tarz/kit/pas-vol.webp"); --tz-wink: #f6e6cc; --tz-wink-dim: #c9a47a; --tz-wlab: #fff4dc; --tz-wlab-sh: 0 1px 2px #000, 0 0 6px #000; --tz-wbtn: url("./assets/tarz/kit/pas-btn.webp"); --tz-wbody: linear-gradient(rgba(30,18,10,.38),rgba(20,12,8,.5)), url("./assets/tarz/kit/pas-body.webp") 0 0 / 360px; }
 :root.wheel-mode[data-wtarz="anime"] { --tz-wring: url("./assets/tarz/kit/anime-wheel.webp"); --tz-vol: url("./assets/tarz/kit/anime-vol.webp"); --tz-wink: #3a2a55; --tz-wink-dim: #7a5a9a; --tz-wlab: #5a3a8a; --tz-wlab-sh: 0 0 4px #fff, 0 0 2px #fff; --tz-wbtn: url("./assets/tarz/kit/anime-btn.webp"); --tz-wbody: linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.12)), url("./assets/tarz/kit/anime-body.webp") center / cover; }
-:root.wheel-mode[data-wtarz="gotik"] { --tz-wring: url("./assets/tarz/kit/gotik-wheel.webp"); --tz-vol: url("./assets/tarz/kit/gotik-vol.webp"); --tz-wink: #eadfcc; --tz-wink-dim: #a89a88; --tz-wlab: #f0e4cc; --tz-wlab-sh: 0 1px 3px #000; --tz-wbtn: url("./assets/tarz/kit/gotik-btn.webp"); --tz-wbody: linear-gradient(rgba(8,6,8,.45),rgba(8,6,8,.55)), url("./assets/tarz/kit/gotik-body.webp") 0 0 / 300px; }
+:root.wheel-mode[data-wtarz="gotik"] { --tz-wring: url("./assets/tarz/kit/gotik-wheel.webp"); --tz-vol: url("./assets/tarz/kit/gotik-vol.webp"); --tz-wink: #f3dede; --tz-wink-dim: #c07a84; --tz-wlab: #ff6a78; --tz-wlab-sh: 0 1px 3px #000; --tz-wbtn: url("./assets/tarz/kit/gotik-btn.webp"); --tz-wbody: linear-gradient(rgba(8,1,3,.35),rgba(8,1,3,.45)), url("./assets/tarz/kit/gotik-body.webp") 0 0 / 260px; }
 :root.wheel-mode[data-wtarz="pop"] { --tz-wring: url("./assets/tarz/kit/pop-wheel.webp"); --tz-vol: url("./assets/tarz/kit/pop-vol.webp"); --tz-wink: #fff; --tz-wink-dim: #ffe14a; --tz-wlab: #111; --tz-wlab-sh: 0 0 3px #fff, 0 0 2px #fff; --tz-wbtn: url("./assets/tarz/kit/pop-btn.webp"); }
 :root.wheel-mode[data-wtarz="kozmik"] { --tz-wring: url("./assets/tarz/kit/kozmik-wheel.webp"); --tz-vol: url("./assets/tarz/kit/kozmik-vol.webp"); --tz-wink: #fff; --tz-wink-dim: #b8a8ff; --tz-wlab: #fff; --tz-wlab-sh: 0 0 6px #6a3aff, 0 1px 2px #000; --tz-wbtn: url("./assets/tarz/kit/kozmik-btn.webp"); --tz-wbody: url("./assets/tarz/kit/kozmik-body.webp") 0 0 / 420px; }
 :root.wheel-mode[data-wtarz="asit"] { --tz-wring: url("./assets/tarz/kit/asit-wheel.webp"); --tz-vol: url("./assets/tarz/kit/asit-vol.webp"); --tz-wink: #f4ffe0; --tz-wink-dim: #b48cff; --tz-wlab: #fff; --tz-wlab-sh: 0 1px 2px #000, 0 0 5px #000; --tz-wbtn: url("./assets/tarz/kit/asit-btn.webp"); --tz-wbody: linear-gradient(rgba(10,10,10,.32),rgba(10,10,10,.32)), url("./assets/tarz/kit/asit-body.webp") 0 0 / 420px; }
@@ -2295,7 +2295,7 @@
 :root.wheel-mode[data-wtarz="grafiti"] { --tz-wveil: rgba(14,14,14,.6); }
 :root.wheel-mode[data-wtarz="pas"] { --tz-wveil: rgba(20,12,8,.4); }
 :root.wheel-mode[data-wtarz="kozmik"] { --tz-wveil: rgba(10,8,30,.4); }
-:root.wheel-mode[data-wtarz="gotik"] { --tz-wveil: rgba(8,6,8,.3); }
+:root.wheel-mode[data-wtarz="gotik"] { --tz-wveil: rgba(8,1,3,.62); }
 :root.wheel-mode[data-wtarz="anime"] { --tz-wveil: rgba(255,255,255,.25); }
 :root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing.wh-wing { background: linear-gradient(var(--tz-wveil, transparent), var(--tz-wveil, transparent)), var(--tz-wbody, var(--alu)); }
 :root.wheel-mode[data-wtarz="ukiyo"] .wheel-app .wh-wing .wj-jam { background: rgba(246, 236, 212, 0.85); }
