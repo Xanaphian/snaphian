@@ -72,13 +72,29 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Spotify sınırı uygulamanın tüm kullanıcıları için ortak ve 30 saniyelik pencereyle sayılır.
 // 429 gelince Retry-After süresi boyunca HİÇ istek atmayız (eskiden her çağrı kendi başına
 // 10 sn sonra iki kez daha deniyordu; aynı anda 6 istek 18'e çıkıyor, ceza süresi uzuyordu).
-let blockedUntil = 0;
+// Spotify uzun ceza verebiliyor (QUOTA_EXCEEDED, Retry-After 8997 sn görüldü). Bekleme
+// uygulama yeniden açılınca da hatırlansın, yoksa açılışta yine istek atıp cezayı tazeleriz.
+const BLOCK_KEY = "naphian.spotifyBlockedUntil";
+let blockedUntil = (() => {
+  try {
+    const v = Number(localStorage.getItem(BLOCK_KEY));
+    return Number.isFinite(v) && v > Date.now() ? v : 0;
+  } catch {
+    return 0;
+  }
+})();
 let strikes = 0;
 let probedAt = 0;
 export const rateLimitedFor = () => Math.max(0, blockedUntil - Date.now());
 function limitError(): SpotifyError {
   const s = Math.ceil(rateLimitedFor() / 1000);
-  const msg = s > 1 ? `SPOTIFY ÇOK FAZLA İSTEK DEDİ, ${s > 90 ? `${Math.ceil(s / 60)} DK` : `${s} SN`} BEKLE` : trMessage(429, "");
+  const until = new Date(blockedUntil).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  const msg =
+    s > 600
+      ? `SPOTIFY İSTEK SINIRI DOLDU, ${Math.ceil(s / 60)} DK BEKLE (SAAT ${until})`
+      : s > 1
+        ? `SPOTIFY ÇOK FAZLA İSTEK DEDİ, ${s > 90 ? `${Math.ceil(s / 60)} DK` : `${s} SN`} BEKLE`
+        : trMessage(429, "");
   return new SpotifyError(429, "rate_limited", msg);
 }
 /** Aynı anda en çok bu kadar istek uçar; fazlası sıra bekler (ani patlamalar sınırı tetikliyor). */
@@ -163,6 +179,9 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
       strikes++;
       const wait = (Number.isFinite(sec) && sec > 0 ? sec : Math.min(60, 5 * 2 ** (strikes - 1))) * 1000;
       blockedUntil = Math.max(blockedUntil, Date.now() + wait);
+      try {
+        if (wait >= 60_000) localStorage.setItem(BLOCK_KEY, String(blockedUntil));
+      } catch {}
       logLine(`spotify 429 ${path} retry-after=${Number.isFinite(sec) && sec > 0 ? sec : "yok"} bekleme=${wait / 1000}s`);
       // Yalnız kısa cezada bir kez yeniden dene; uzunsa döngü başında hata olarak döner
       if (attempt < 1 && wait <= 3000) continue;
