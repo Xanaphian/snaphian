@@ -74,7 +74,7 @@ import { pickSquarePhoto } from "../lib/playlistCover";
 import { clearApiCache } from "../lib/spotify";
 import { history } from "../lib/history";
 import { dailyMix, weeklyDiscover } from "../lib/discover";
-import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
+import { bestImage, idFromUri, openLink, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { askConfirm, askText, go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
@@ -449,6 +449,8 @@ export function WheelView() {
   // İstek sınırına (429) takılmamak için yazmayı bitirmeyi bekleriz, ilk sayfayı tek istekle
   // alırız; sonraki 10'luklar yalnız kullanıcı listenin sonuna yaklaşınca, tek tek gelir (en çok 50).
   const searchMore = useRef<(() => void) | null>(null);
+  // Spotify "bekle" dediyse süre dolunca arama kendiliğinden yeniden denenir
+  const [searchRetry, setSearchRetry] = useState(0);
   useEffect(() => {
     const term = q.trim();
     searchMore.current = null;
@@ -458,6 +460,7 @@ export function WheelView() {
     }
     setSearch({ title: "ARA", rows: [], loading: true });
     let dead = false;
+    let retryT: ReturnType<typeof setTimeout> | undefined;
     const artistRow = (a: any): Row => ({ key: a.uri, label: a.name, sub: "Sanatçı", cover: bestImage(a.images, 64), more: true, run: () => openArtist(a.uri, a.name) });
     const albumRow = (a: any): Row => ({
       key: a.uri,
@@ -555,15 +558,18 @@ export function WheelView() {
         setSelAt(0);
         searchMore.current = () => void more();
       } catch (e) {
-        if (!dead) setSearch({ title: "ARA", rows: [], loading: false, error: String((e as Error)?.message ?? e) });
+        if (dead) return;
+        setSearch({ title: "ARA", rows: [], loading: false, error: String((e as Error)?.message ?? e) });
+        if ((e as SpotifyError)?.status === 429) retryT = setTimeout(() => setSearchRetry((n) => n + 1), Math.max(1000, rateLimitedFor() + 300));
       }
     }, 650);
     return () => {
       dead = true;
       searchMore.current = null;
       clearTimeout(t);
+      clearTimeout(retryT);
     };
-  }, [q, sf]);
+  }, [q, sf, searchRetry]);
 
   // ---- Liste açıcılar ----
   const trackRows = (tracks: Track[], play: (t: Track, i: number) => void, from = 0): Row[] =>

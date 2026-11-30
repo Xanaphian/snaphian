@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { bestImage, sp } from "../lib/spotify";
+import { bestImage, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
 import { Card, Empty, ErrorBox, Skeleton } from "../components/common";
 import { TrackList } from "../components/TrackList";
@@ -46,6 +46,7 @@ export function SearchPage({ q }: { q?: string }) {
   const [err, setErr] = useState<unknown>(null);
   const recent = useStore(settings, (s) => s.recentSearches);
   const lib = useStore(library, (s) => s.playlists);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     setErr(null);
@@ -57,6 +58,7 @@ export function SearchPage({ q }: { q?: string }) {
     }
     setLoading(true);
     let alive = true;
+    let retryT: number | undefined;
     const t = window.setTimeout(async () => {
       try {
         const types = tab === "all" ? ["track", "artist", "album", "playlist", "show"] : [tab];
@@ -78,6 +80,8 @@ export function SearchPage({ q }: { q?: string }) {
         });
       } catch (e) {
         if (alive) setErr(e);
+        // Spotify "bekle" dediyse süre dolunca kendiliğinden yeniden dene
+        if (alive && (e as SpotifyError)?.status === 429) retryT = window.setTimeout(() => setRetry((n) => n + 1), Math.max(1000, rateLimitedFor() + 300));
       } finally {
         if (alive) setLoading(false);
       }
@@ -85,8 +89,9 @@ export function SearchPage({ q }: { q?: string }) {
     return () => {
       alive = false;
       clearTimeout(t);
+      clearTimeout(retryT);
     };
-  }, [query, tab]);
+  }, [query, tab, retry]);
 
   // Son aramalar: yazarken her ara hâl ("rad", "radio"…) değil, yalnız üzerinde durulan ya da
   // sonucuna gidilen arama saklanır.

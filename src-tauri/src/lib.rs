@@ -118,6 +118,31 @@ fn auth_logout(s: S) -> Result<auth::AuthStatus, String> {
     Ok(s.auth.status())
 }
 
+/// Spotify'ın 429 yanıtındaki Retry-After başlığını okur. Arayüzün fetch'i bu başlığı
+/// göremiyor (CORS); kaç saniye beklenmesi gerektiğini buradan öğreniriz.
+/// Dönen değer: sınır yoksa 0, varsa beklenecek saniye; başlık yoksa None.
+#[tauri::command]
+async fn spotify_retry_after(token: String) -> Result<Option<u64>, String> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client
+        .get("https://api.spotify.com/v1/me")
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if resp.status().as_u16() != 429 {
+        return Ok(Some(0));
+    }
+    Ok(resp
+        .headers()
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<u64>().ok()))
+}
+
 #[tauri::command]
 async fn auth_token(s: S<'_>, force: Option<bool>) -> Result<String, String> {
     s.auth.token(force.unwrap_or(false)).await
@@ -725,6 +750,7 @@ pub fn run() {
             auth_cancel,
             auth_logout,
             auth_token,
+            spotify_retry_after,
             soloist_status,
             soloist_install,
             soloist_set_key,

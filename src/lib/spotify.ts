@@ -74,6 +74,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // 10 sn sonra iki kez daha deniyordu; aynı anda 6 istek 18'e çıkıyor, ceza süresi uzuyordu).
 let blockedUntil = 0;
 let strikes = 0;
+let probedAt = 0;
 export const rateLimitedFor = () => Math.max(0, blockedUntil - Date.now());
 function limitError(): SpotifyError {
   const s = Math.ceil(rateLimitedFor() / 1000);
@@ -151,7 +152,13 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
       continue;
     }
     if (res.status === 429) {
-      const sec = Number(res.headers.get("Retry-After"));
+      let sec = Number(res.headers.get("Retry-After"));
+      // Arayüz başlığı göremiyor (CORS): gerçek süreyi Rust tarafından bir kez sor
+      if (!(Number.isFinite(sec) && sec > 0) && Date.now() - probedAt > 30_000) {
+        probedAt = Date.now();
+        const real = await invoke<number | null>("spotify_retry_after", { token: tok }).catch(() => null);
+        if (typeof real === "number" && real > 0) sec = real;
+      }
       // Başlık okunamazsa üst üste gelen her 429'da bekleme ikiye katlanır (5 sn → 60 sn)
       strikes++;
       const wait = (Number.isFinite(sec) && sec > 0 ? sec : Math.min(60, 5 * 2 ** (strikes - 1))) * 1000;
