@@ -8,6 +8,7 @@ mod auth;
 mod discord;
 mod fetch;
 mod thumbbar;
+mod windowframe;
 mod tray;
 #[cfg(windows)]
 mod wincap;
@@ -576,6 +577,7 @@ pub fn run() {
             #[cfg(windows)]
             if let Some(h) = hwnd {
                 thumbbar::install(&handle, h);
+                windowframe::install(h);
             }
             Ok(())
         })
