@@ -45,7 +45,10 @@ interface ReqOpts {
 }
 
 const cache = new Map<string, { at: number; data: unknown }>();
-const CACHE_MS = 90_000;
+const CACHE_MS = 180_000;
+/** Arama, sanatçı, albüm gibi pek değişmeyen yanıtlar daha uzun tutulur. */
+const LONG_CACHE_MS = 15 * 60_000;
+const ttl = (url: string) => (/\/v1\/(search|artists|albums)\b/.test(url) ? LONG_CACHE_MS : CACHE_MS);
 export function clearApiCache(prefix?: string) {
   if (!prefix) cache.clear();
   else for (const k of cache.keys()) if (k.includes(prefix)) cache.delete(k);
@@ -56,7 +59,7 @@ const CACHE_MAX = 300;
 function pruneCache() {
   if (cache.size <= CACHE_MAX) return;
   const now = Date.now();
-  for (const [k, v] of cache) if (now - v.at >= CACHE_MS) cache.delete(k);
+  for (const [k, v] of cache) if (now - v.at >= ttl(k)) cache.delete(k);
   for (const k of cache.keys()) {
     if (cache.size <= CACHE_MAX) break;
     cache.delete(k);
@@ -64,6 +67,33 @@ function pruneCache() {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// ---- İstek sınırı (429) koruması ----
+// Spotify sınırı uygulamanın tüm kullanıcıları için ortak ve 30 saniyelik pencereyle sayılır.
+// 429 gelince Retry-After süresi boyunca HİÇ istek atmayız (eskiden her çağrı kendi başına
+// 10 sn sonra iki kez daha deniyordu; aynı anda 6 istek 18'e çıkıyor, ceza süresi uzuyordu).
+let blockedUntil = 0;
+let strikes = 0;
+export const rateLimitedFor = () => Math.max(0, blockedUntil - Date.now());
+function limitError(): SpotifyError {
+  const s = Math.ceil(rateLimitedFor() / 1000);
+  const msg = s > 1 ? `SPOTIFY ÇOK FAZLA İSTEK DEDİ, ${s > 90 ? `${Math.ceil(s / 60)} DK` : `${s} SN`} BEKLE` : trMessage(429, "");
+  return new SpotifyError(429, "rate_limited", msg);
+}
+/** Aynı anda en çok bu kadar istek uçar; fazlası sıra bekler (ani patlamalar sınırı tetikliyor). */
+const MAX_IN_FLIGHT = 4;
+let inFlight = 0;
+const waiters: (() => void)[] = [];
+async function slot(): Promise<() => void> {
+  if (inFlight >= MAX_IN_FLIGHT) await new Promise<void>((r) => waiters.push(r));
+  inFlight++;
+  return () => {
+    inFlight--;
+    waiters.shift()?.();
+  };
+}
+/** Aynı adrese aynı anda giden GET'ler tek istekte birleşir. */
+const pending = new Map<string, Promise<unknown>>();
 
 export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
   if (!isTauri) return mockApi(path, opts) as Promise<T>;
@@ -74,14 +104,30 @@ export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
     for (const [k, v] of Object.entries(opts.query)) if (v !== undefined && v !== null) u.searchParams.set(k, String(v));
     url = u.toString();
   }
+  if (method !== "GET") return send<T>(path, url, method, opts);
+  const p = pending.get(url);
+  if (p) return p as Promise<T>;
+  const run = send<T>(path, url, method, opts).finally(() => pending.delete(url));
+  pending.set(url, run);
+  return run;
+}
+
+async function send<T>(path: string, url: string, method: string, opts: ReqOpts): Promise<T> {
   const useCache = method === "GET" && opts.cache !== false;
   if (useCache) {
     const hit = cache.get(url);
-    if (hit && Date.now() - hit.at < CACHE_MS) return hit.data as T;
+    if (hit && Date.now() - hit.at < ttl(url)) return hit.data as T;
   }
   let tok = await token();
   for (let attempt = 0; attempt < 3; attempt++) {
+    // Ceza süresindeyken: kısa kaldıysa bekle, uzunsa hiç istek atmadan söyle
+    // (çal/duraklat gibi oynatıcı komutları yine de denenir: kullanıcı bastı)
+    if (rateLimitedFor() > 0 && !(method !== "GET" && path.startsWith("/me/player"))) {
+      if (rateLimitedFor() > 3000) throw limitError();
+      await sleep(rateLimitedFor());
+    }
     let res: Response;
+    const done = await slot();
     try {
       res = await fetch(url, {
         method,
@@ -92,20 +138,28 @@ export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       });
     } catch {
+      done();
       if (attempt < 2) {
         await sleep(800);
         continue;
       }
       throw new SpotifyError(0, "network", trMessage(0, ""));
     }
+    done();
     if (res.status === 401 && attempt === 0) {
       tok = await token(true);
       continue;
     }
-    if (res.status === 429 && attempt < 2) {
-      const wait = Math.min(10, Number(res.headers.get("Retry-After") ?? "2")) * 1000;
-      await sleep(wait);
-      continue;
+    if (res.status === 429) {
+      const sec = Number(res.headers.get("Retry-After"));
+      // Başlık okunamazsa üst üste gelen her 429'da bekleme ikiye katlanır (5 sn → 60 sn)
+      strikes++;
+      const wait = (Number.isFinite(sec) && sec > 0 ? sec : Math.min(60, 5 * 2 ** (strikes - 1))) * 1000;
+      blockedUntil = Math.max(blockedUntil, Date.now() + wait);
+      console.warn(`spotify 429 ${path} retry-after=${wait / 1000}s`);
+      // Yalnız kısa cezada bir kez yeniden dene; uzunsa döngü başında hata olarak döner
+      if (attempt < 1 && wait <= 3000) continue;
+      throw limitError();
     }
     if (res.status >= 500 && attempt < 1) {
       await sleep(1000);
@@ -119,6 +173,7 @@ export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
       } catch {}
       throw new SpotifyError(res.status, String(msg).slice(0, 200), trMessage(res.status, String(msg)));
     }
+    strikes = 0;
     // Çalma komutları (çal, aktar, sıraya ekle) kitaplığı değiştirmez: yalnız oynatıcı kayıtlarını at.
     if (method !== "GET") clearApiCache(path.startsWith("/me/player") ? "/me/player" : undefined);
     const text = await res.text();
