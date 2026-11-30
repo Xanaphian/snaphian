@@ -6,18 +6,23 @@
 //!
 //! Efektler gerçek cihazların ses zincirini taklit eder; karakter ton
 //! şekillendirmeden gelir, gürültü ve çıtırtı yalnız arkada, gerçekçi düzeydedir:
-//! - PLAK: sıcak alt-orta, yumuşak tiz düşüşü, alt frekanslar mono, çok hafif
-//!   dönüş salınımı, filtrelenmiş yüzey sesi, seyrek ve kısa çıtırtılar.
-//! - KASET: kafa tümseği, tizde dik düşüş, asimetrik bant doygunluğu (2. harmonik
-//!   sıcaklık), wow ve flutter, tize kaymış bant hışırtısı, hafif kanal geçişi.
+//! - PLAK: eski pikap. Lamba ön yükseltecinin sıcaklığı, öne çıkan orta, yuvarlak
+//!   tiz, daralan stereo, alt frekanslar mono, 33⅓ devirde dönüş salınımı, her
+//!   turda (1,8 sn) tekrar eden iğne "tık"ı, yüzey sesi ve çıtırtılar.
+//! - KASET: eski walkman. Kafa tümseği, boğuk tiz, bant doygunluğu ve bant
+//!   sıkışması, duyulur wow/flutter ve rastgele perde kayması, ÇOK'ta ara sıra
+//!   bant düşmesi (ses bir an çekilir), bant hışırtısı, kanal geçişi.
 //! - RADYO (AM): mono, 200 Hz–4 kHz bant, hoparlör rezonansı, güçlü sıkıştırma,
 //!   hafif doygunluk ve dalgalanan, banda sınırlı parazit.
 //! - SALON: oda yankısı.
-//! - BAS+: temiz alt yükseltme, çamur kesme, küçük hoparlörlerde de duyulsun diye
-//!   hafif bas harmonikleri; bozulma yok.
+//! - BAS+: güçlü alt yükseltme (60 Hz vuruşu + 100 Hz rafı), çamur kesme, tizde
+//!   hafif parlaklık ve küçük hoparlörlerde de duyulsun diye bas harmonikleri.
 //! - LO-FI: dar bant, yumuşak doygunluk, yavaş salınım, sıkıştırma, daraltılmış
 //!   stereo ve arkada hafif plak dokusu.
-//! Her efekt otomatik ses düzeyi eşitlemeyle çalışır: yükseklik değişmez.
+//! Her efekt otomatik ses düzeyi eşitlemeyle çalışır. Eşitleme orta ve tiz
+//! frekanslara bakar (kulak gibi): BAS+'ın eklediği bas geri alınmaz.
+//! ETKİ (amount): AZ 0,25 / ORTA 0,55 / ÇOK 1; PLAK, KASET ve BAS+ bu değeri
+//! doğrudan kullanır, böylece üç seviye birbirinden açıkça ayrılır.
 
 use std::f32::consts::TAU;
 
@@ -323,6 +328,19 @@ pub struct Fx {
     sig_rel: f32,
     ngate: f32,
     k_gate: f32,
+    /// Ses düzeyi eşitlemesi için kulak ağırlığı (giriş L/R, çıkış L/R).
+    wt: [Biquad; 4],
+    /// Çıkış sınırlayıcısının zarfı.
+    lim_env: f32,
+    lim_rel: f32,
+    /// Plak: bir sonraki dönüş tıkının zamanı.
+    rev_next: f64,
+    /// Kaset: rastgele perde kayması ve bant düşmesi.
+    drift: f32,
+    drift_to: f32,
+    drop: f32,
+    drop_to: f32,
+    drop_left: u32,
 }
 
 impl Fx {
@@ -350,6 +368,15 @@ impl Fx {
             sig_rel: (-1.0 / (sr * 0.04)).exp(),
             ngate: 0.0,
             k_gate: 1.0 / (sr * 0.08),
+            wt: [Biquad::new(); 4],
+            lim_env: 0.0,
+            lim_rel: (-1.0 / (sr * 0.12)).exp(),
+            rev_next: 1.8,
+            drift: 0.0,
+            drift_to: 0.0,
+            drop: 1.0,
+            drop_to: 1.0,
+            drop_left: 0,
         };
         fx.configure();
         fx
@@ -394,9 +421,15 @@ impl Fx {
         self.random() * 2.0 - 1.0
     }
 
-    /// Etki: AZ bile duyulsun diye 0..1 miktar 0,35..1 aralığına çekilir.
+    /// Etki gücü 0..1. PLAK, KASET ve BAS+ miktarı doğrudan kullanır (AZ/ORTA/ÇOK
+    /// açıkça farklı duyulsun); RADYO ve LO-FI'de AZ çok silik kalmasın diye
+    /// tabana biraz pay, SALON beğenildiği için eski aralığında.
     fn strength(&self) -> f32 {
-        0.35 + 0.65 * self.amount
+        match self.mode {
+            Mode::Plak | Mode::Kaset | Mode::Bas => self.amount,
+            Mode::Salon => 0.35 + 0.65 * self.amount,
+            _ => 0.1 + 0.9 * self.amount,
+        }
     }
 
     fn configure(&mut self) {
@@ -412,23 +445,24 @@ impl Fx {
             }
             match mode {
                 Mode::Plak => {
-                    f[0].set(Highpass, 22.0, 0.7, 0.0, sr);
-                    f[1].set(Lowshelf, 140.0, 0.7, 1.5 + 2.5 * s, sr); // sıcak alt
-                    f[2].set(Peaking, 2800.0, 0.8, -1.0 - 1.5 * s, sr); // yumuşak orta-tiz
-                    f[3].set(Lowpass, 15500.0 - 5000.0 * s, 0.6, 0.0, sr);
-                    f[4].set(Highshelf, 9000.0, 0.7, -1.0 - 2.0 * s, sr);
-                    // Yüzey sesi: orta-tizde, çok kısık
+                    f[0].set(Highpass, 30.0 + 15.0 * s, 0.7, 0.0, sr);
+                    f[1].set(Lowshelf, 160.0, 0.7, 2.0 + 3.0 * s, sr); // sıcak alt
+                    f[2].set(Peaking, 1200.0, 0.7, 1.0 + 3.0 * s, sr); // öne çıkan, "eski" orta
+                    f[3].set(Highshelf, 6000.0, 0.7, -2.0 - 5.0 * s, sr); // yuvarlak tiz
+                    f[4].set(Lowpass, 15000.0 - 8000.0 * s, 0.65, 0.0, sr);
+                    // Yüzey sesi: orta-tizde
                     c.noise_f[0].set(Highpass, 700.0, 0.7, 0.0, sr);
                     c.noise_f[1].set(Lowpass, 7000.0, 0.7, 0.0, sr);
                 }
                 Mode::Kaset => {
-                    f[0].set(Highpass, 32.0, 0.7, 0.0, sr);
-                    f[1].set(Peaking, 75.0, 1.1, 1.5 + 2.0 * s, sr); // kafa tümseği
-                    f[2].set(Lowpass, 14000.0 - 5500.0 * s, 0.7, 0.0, sr);
-                    f[3].set(Lowpass, 14000.0 - 5500.0 * s, 0.55, 0.0, sr); // dik tiz düşüşü
-                    f[4].set(Peaking, 3500.0, 0.9, -1.0 * s, sr);
-                    c.noise_f[0].set(Highpass, 2500.0, 0.7, 0.0, sr);
-                    c.noise_f[1].set(Lowpass, 11000.0 - 3000.0 * s, 0.7, 0.0, sr);
+                    f[0].set(Highpass, 35.0 + 25.0 * s, 0.7, 0.0, sr);
+                    f[1].set(Peaking, 85.0, 1.0, 2.0 + 4.0 * s, sr); // kafa tümseği
+                    f[2].set(Peaking, 1000.0, 0.7, 0.5 + 1.5 * s, sr); // dolgun orta
+                    f[3].set(Lowpass, 13000.0 - 6500.0 * s, 0.7, 0.0, sr);
+                    f[4].set(Lowpass, 13000.0 - 6500.0 * s, 0.55, 0.0, sr); // dik tiz düşüşü
+                    f[5].set(Highshelf, 4000.0, 0.7, -0.5 - 3.0 * s, sr); // boğukluk
+                    c.noise_f[0].set(Highpass, 2000.0, 0.7, 0.0, sr);
+                    c.noise_f[1].set(Lowpass, 12000.0 - 4000.0 * s, 0.7, 0.0, sr);
                 }
                 Mode::Radyo => {
                     f[0].set(Highpass, 170.0 + 130.0 * s, 0.75, 0.0, sr);
@@ -449,14 +483,15 @@ impl Fx {
                     }
                 }
                 Mode::Bas => {
-                    f[0].set(Lowshelf, 105.0, 0.7, 3.0 + 6.0 * s, sr);
-                    f[1].set(Peaking, 260.0, 1.0, -1.0 - 2.0 * s, sr); // çamuru kes
-                    f[2].set(Highpass, 24.0, 0.7, 0.0, sr); // duyulmayan alt-bas yük yapmasın
-                    f[3].set(Highshelf, 7000.0, 0.7, 1.0, sr); // netlik
+                    f[0].set(Lowshelf, 100.0, 0.7, 5.0 + 7.0 * s, sr); // AZ ~+7, ÇOK +12 dB
+                    f[1].set(Peaking, 55.0, 0.9, 2.0 + 3.0 * s, sr); // vuruş (kick)
+                    f[2].set(Peaking, 300.0, 1.0, -1.5 - 2.5 * s, sr); // çamuru kes
+                    f[3].set(Highpass, 25.0, 0.7, 0.0, sr); // duyulmayan alt-bas yük yapmasın
+                    f[4].set(Highshelf, 8000.0, 0.7, 1.0 + 1.5 * s, sr); // netlik
                     // Bas harmonikleri için: önce alt bandı ayır, sonra harmonikleri süz.
-                    f[4].set(Lowpass, 120.0, 0.7, 0.0, sr);
-                    f[5].set(Highpass, 90.0, 0.7, 0.0, sr);
-                    f[6].set(Lowpass, 450.0, 0.7, 0.0, sr);
+                    f[5].set(Lowpass, 120.0, 0.7, 0.0, sr);
+                    f[6].set(Highpass, 90.0, 0.7, 0.0, sr);
+                    f[7].set(Lowpass, 450.0, 0.7, 0.0, sr);
                 }
                 Mode::Lofi => {
                     f[0].set(Highpass, 110.0, 0.7, 0.0, sr);
@@ -474,8 +509,12 @@ impl Fx {
         for b in self.bass_lp.iter_mut() {
             b.set(Lowpass, 160.0, 0.7, 0.0, sr);
         }
+        for b in self.wt.iter_mut() {
+            b.set(Highpass, 250.0, 0.5, 0.0, sr);
+        }
         self.comp = match mode {
             Mode::Radyo => Comp::new(sr, 3.0, 180.0, -26.0, 5.0),
+            Mode::Kaset => Comp::new(sr, 15.0, 250.0, -20.0, 1.0 + 1.5 * s), // bant sıkışması
             Mode::Lofi => Comp::new(sr, 10.0, 220.0, -22.0, 2.5),
             _ => Comp::new(sr, 5.0, 150.0, -24.0, 1.0),
         };
@@ -508,6 +547,20 @@ impl Fx {
         tick * 3.0 + thump
     }
 
+    /// Plak: iğne her turda aynı çizikten geçer; iki kanala birden boğuk bir "tık".
+    fn rev_pop(&mut self, level: f32) {
+        if self.t < self.rev_next {
+            return;
+        }
+        self.rev_next += 1.8; // 33⅓ devir/dk
+        let amp = level * (0.8 + 0.4 * self.random());
+        let sign = if self.random() < 0.5 { -1.0 } else { 1.0 };
+        for c in self.ch.iter_mut() {
+            c.crackle.pop = amp;
+            c.crackle.pop_sign = sign;
+        }
+    }
+
     /// İç içe stereo örnekleri yerinde işler.
     pub fn process(&mut self, buf: &mut [f32]) {
         let sr = self.sr;
@@ -522,7 +575,6 @@ impl Fx {
             let t = self.t as f32;
             let s = self.strength();
             let (l, r) = (frame[0], frame[1]);
-            let pin = l * l + r * r;
             let (mut yl, mut yr) = (l, r);
             // Gürültü kapısı: giriş -60 dBFS'in altındaysa (duraklatıldı, şarkı yok)
             // efektin kendi gürültüsü yumuşakça kapanır.
@@ -533,52 +585,88 @@ impl Fx {
             let ng = self.ngate;
             match self.mode {
                 Mode::Plak => {
-                    // Alt frekanslar mono (plak kesiminde böyledir).
+                    // Alt frekanslar mono (plak kesiminde böyledir), stereo daralır.
                     let bl = self.bass_lp[0].run(l);
                     let br = self.bass_lp[1].run(r);
                     let bm = (bl + br) * 0.5;
-                    let ins = [l - bl + bm, r - br + bm];
-                    // Dönüş salınımı: ~%0,05–0,1 perde, fark edilmeyecek kadar ince.
-                    let wow = (0.00015 + 0.0002 * s) * sr * (TAU * 0.55 * t).sin();
+                    let (a, b) = (l - bl + bm, r - br + bm);
+                    let (mid, side) = ((a + b) * 0.5, (a - b) * 0.5 * (1.0 - 0.6 * s));
+                    let ins = [mid + side, mid - side];
+                    // 33⅓ devirde (0,555 Hz) dönüş salınımı: AZ %0,08, ÇOK %0,2 perde.
+                    let depth = 0.0004 + 0.0016 * s;
+                    let wow = depth / (TAU * 0.555) * sr * (TAU * 0.555 * t).sin();
+                    // Lamba ön yükselteci: asimetrik yumuşak doygunluk.
+                    let drive = 1.0 + 1.5 * s;
+                    let bias = 0.1;
+                    let norm = 1.0 / ((drive + bias).tanh() - bias.tanh());
+                    self.rev_pop(0.01 + 0.08 * s);
                     let mut out = [0.0; 2];
                     for c in 0..2 {
                         let white = self.white();
-                        let crack = self.crackle(c, 1.5 + 7.0 * s, 0.05 + 0.1 * s, 0.08 + 0.25 * s);
+                        let crack = self.crackle(c, 2.0 + 14.0 * s, 0.03 + 0.12 * s, 0.05 + 0.3 * s);
                         let ch = &mut self.ch[c];
-                        let mut y = ch.delay.run(ins[c], 0.003 * sr + wow);
-                        for b in ch.f[..5].iter_mut() {
+                        let mut y = ch.delay.run(ins[c], 0.006 * sr + wow);
+                        y = ch.f[0].run(y);
+                        y = ch.f[1].run(y);
+                        y = ((y * drive + bias).tanh() - bias.tanh()) * norm;
+                        for b in ch.f[2..5].iter_mut() {
                             y = b.run(y);
                         }
                         let hiss = ch.hiss(white);
-                        out[c] = y + (hiss * (0.004 + 0.006 * s) + crack) * ng;
+                        out[c] = y + (hiss * (0.003 + 0.009 * s) + crack) * ng;
                     }
                     yl = out[0];
                     yr = out[1];
                 }
                 Mode::Kaset => {
-                    // Wow (0,5 Hz) + flutter (6,5 Hz), gerçek bir kasetçalar ölçüsünde.
-                    let wow = (0.00012 + 0.00022 * s) * sr * (TAU * 0.5 * t).sin() + (0.00002 + 0.00003 * s) * sr * (TAU * 6.5 * t).sin();
-                    let drive = 1.1 + 1.6 * s;
-                    let bias = 0.12;
+                    // Wow (0,45 Hz) + flutter (7 Hz) + rastgele kayma: AZ %0,1, ÇOK %0,5
+                    // perde salınımı; eski walkman'in "dalgalanan" sesi.
+                    if self.random() < 1.5 / sr {
+                        self.drift_to = self.white();
+                    }
+                    self.drift += (self.drift_to - self.drift) * (1.0 / (sr * 0.7));
+                    let wd = 0.0008 + 0.0042 * s;
+                    let fd = 0.0002 + 0.0006 * s;
+                    let wow = (wd / (TAU * 0.45) * (TAU * 0.45 * t).sin() + fd / (TAU * 7.0) * (TAU * 7.0 * t).sin() + (0.0002 + 0.0008 * s) * self.drift) * sr;
+                    // Bant düşmesi: ORTA'dan itibaren ara sıra ses bir an çekilir.
+                    if self.drop_left > 0 {
+                        self.drop_left -= 1;
+                        if self.drop_left == 0 {
+                            self.drop_to = 1.0;
+                        }
+                    } else if s > 0.35 && self.random() < (s - 0.35) * 0.25 / sr {
+                        self.drop_left = ((0.05 + 0.15 * self.random()) * sr) as u32;
+                        self.drop_to = 1.0 - (0.25 + 0.35 * self.random()) * s;
+                    }
+                    self.drop += (self.drop_to - self.drop) * (1.0 / (sr * 0.012));
+                    let drive = 1.2 + 2.3 * s;
+                    let bias = 0.15;
                     let norm = 1.0 / ((drive + bias).tanh() - bias.tanh());
-                    let mut out = [0.0; 2];
+                    let mut sat = [0.0; 2];
                     let ins = [l, r];
                     for c in 0..2 {
-                        let white = self.white();
                         let ch = &mut self.ch[c];
-                        let mut y = ch.delay.run(ins[c], 0.004 * sr + wow);
+                        let mut y = ch.delay.run(ins[c], 0.006 * sr + wow);
                         y = ch.f[0].run(y);
                         y = ch.f[1].run(y);
                         // Bant doygunluğu: asimetrik, yumuşak (2. harmonik sıcaklık).
-                        y = ((y * drive + bias).tanh() - bias.tanh()) * norm;
-                        y = ch.f[2].run(y);
-                        y = ch.f[3].run(y);
-                        y = ch.f[4].run(y);
-                        let hiss = ch.hiss(white);
-                        out[c] = y + hiss * (0.006 + 0.01 * s) * ng;
+                        sat[c] = ((y * drive + bias).tanh() - bias.tanh()) * norm;
                     }
-                    // Hafif kanal geçişi (kafa ayarı)
-                    let x = 0.04 * s;
+                    // Bant sıkışması: yüksek yerler bastırılır, ses "dolu" duyulur.
+                    let g = self.comp.gain(sat[0].abs().max(sat[1].abs())) * self.drop;
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let white = self.white();
+                        let ch = &mut self.ch[c];
+                        let mut y = sat[c] * g;
+                        for b in ch.f[2..6].iter_mut() {
+                            y = b.run(y);
+                        }
+                        let hiss = ch.hiss(white);
+                        out[c] = y + hiss * (0.004 + 0.014 * s) * ng;
+                    }
+                    // Kanal geçişi (kafa ayarı)
+                    let x = 0.03 + 0.1 * s;
                     yl = out[0] * (1.0 - x) + out[1] * x;
                     yr = out[1] * (1.0 - x) + out[0] * x;
                 }
@@ -631,17 +719,17 @@ impl Fx {
                     let mut out = [0.0; 2];
                     for c in 0..2 {
                         let ch = &mut self.ch[c];
-                        let x = ins[c] * 0.7; // yükseltmeden önce pay bırak
-                        // Alt banttan hafif harmonikler: küçük hoparlörde de bas "duyulur".
-                        let sub = ch.f[4].run(x);
+                        let x = ins[c] * 0.6; // yükseltmeden önce pay bırak
+                        // Alt banttan harmonikler: küçük hoparlörde de bas "duyulur".
+                        let sub = ch.f[5].run(x);
                         let raw = (sub * 4.0).tanh() * 0.25 - sub + 0.5 * sub.abs();
-                        let h5 = ch.f[5].run(raw);
-                        let harm = ch.f[6].run(h5);
-                        let mut y = ch.f[0].run(x);
-                        y = ch.f[1].run(y);
-                        y = ch.f[2].run(y);
-                        y = ch.f[3].run(y);
-                        out[c] = y + harm * (0.4 + 0.6 * s);
+                        let h = ch.f[6].run(raw);
+                        let harm = ch.f[7].run(h);
+                        let mut y = x;
+                        for b in ch.f[..5].iter_mut() {
+                            y = b.run(y);
+                        }
+                        out[c] = y + harm * (0.5 + 1.0 * s);
                     }
                     yl = out[0];
                     yr = out[1];
@@ -672,11 +760,18 @@ impl Fx {
                 }
                 Mode::Off => {}
             }
-            let pout = yl * yl + yr * yr;
+            // Düzey eşitleme kulak gibi orta-tize bakar (250 Hz altı sayılmaz):
+            // BAS+'ın, PLAK'ın ve KASET'in eklediği bas geri alınmaz.
+            let (wl, wr) = (self.wt[0].run(l), self.wt[1].run(r));
+            let (vl, vr) = (self.wt[2].run(yl), self.wt[3].run(yr));
+            let pin = wl * wl + wr * wr;
+            let pout = vl * vl + vr * vr;
             self.e_in += (pin - self.e_in) * self.k_env;
             self.e_out += (pout - self.e_out) * self.k_env;
             if self.mode != Mode::Off && self.e_in > 1e-7 && self.e_out > 1e-9 {
-                let want = (self.e_in / self.e_out).sqrt().clamp(0.3, 4.0);
+                // BAS+ biraz pay bırakır ki büyüyen bas sınırlayıcıyı ezmesin.
+                let head = if self.mode == Mode::Bas { 0.8 } else { 1.0 };
+                let want = ((self.e_in / self.e_out).sqrt() * head).clamp(0.3, 4.0);
                 self.makeup += (want - self.makeup) * self.k_gain;
             } else if self.mode == Mode::Off {
                 self.makeup += (1.0 - self.makeup) * self.k_gain;
@@ -686,8 +781,13 @@ impl Fx {
                 frame[0] = yl * g;
                 frame[1] = yr * g;
             } else {
-                frame[0] = limit(yl * g);
-                frame[1] = limit(yr * g);
+                // Yumuşak sınırlayıcı: tepeler bozulmadan -1 dB'de tutulur.
+                let (ol, or) = (yl * g, yr * g);
+                let p = ol.abs().max(or.abs());
+                self.lim_env = if p > self.lim_env { p } else { p + (self.lim_env - p) * self.lim_rel };
+                let lg = if self.lim_env > 0.89 { 0.89 / self.lim_env } else { 1.0 };
+                frame[0] = limit(ol * lg);
+                frame[1] = limit(or * lg);
             }
         }
     }
@@ -786,6 +886,67 @@ mod tests {
         assert!(rms(&hi[22050..]) < rms(&lo2[22050..]) * 0.2);
         for f in lo.chunks_exact(2) {
             assert_eq!(f[0], f[1]);
+        }
+    }
+
+    /// Karışımdaki bir frekansın genliği (tam periyotlu bloklarda).
+    fn amp_at(v: &[f32], hz: f32) -> f32 {
+        let l: Vec<f32> = v.iter().step_by(2).copied().collect();
+        let (mut sc, mut cc) = (0f32, 0f32);
+        for (i, x) in l.iter().enumerate() {
+            let ph = TAU * hz * i as f32 / 44100.0;
+            sc += x * ph.sin();
+            cc += x * ph.cos();
+        }
+        2.0 * (sc * sc + cc * cc).sqrt() / l.len() as f32
+    }
+
+    #[test]
+    fn bas_grows_with_amount() {
+        // 60 Hz + 1 kHz karışımında basın ortaya oranı AZ < ORTA < ÇOK ve AZ bile
+        // en az 6 dB artmalı (eşitleme basa dokunmamalı).
+        let mix: Vec<f32> = (0..44100 * 3)
+            .flat_map(|i| {
+                let t = i as f32 / 44100.0;
+                let v = (TAU * 60.0 * t).sin() * 0.15 + (TAU * 1000.0 * t).sin() * 0.15;
+                [v, v]
+            })
+            .collect();
+        let ratio = |b: &[f32]| amp_at(&b[b.len() - 88200..], 60.0) / amp_at(&b[b.len() - 88200..], 1000.0);
+        let base = ratio(&mix);
+        let mut last = 0.0;
+        for a in [0.25, 0.55, 1.0] {
+            let mut fx = Fx::new(44100.0);
+            fx.set_now(Mode::Bas, a);
+            let mut b = mix.clone();
+            fx.process(&mut b);
+            let db = 20.0 * (ratio(&b) / base).log10();
+            assert!(db > last + 2.0 && db > 6.0, "etki {a}: bas +{db:.1} dB");
+            last = db;
+        }
+    }
+
+    #[test]
+    fn plak_and_kaset_change_with_amount() {
+        // Tiz (10 kHz) kaybı seviyeyle belirgin artmalı: AZ ile ÇOK arasında en az 6 dB.
+        for m in [Mode::Plak, Mode::Kaset] {
+            let mix: Vec<f32> = (0..44100 * 3)
+                .flat_map(|i| {
+                    let t = i as f32 / 44100.0;
+                    let v = (TAU * 1000.0 * t).sin() * 0.15 + (TAU * 10000.0 * t).sin() * 0.05;
+                    [v, v]
+                })
+                .collect();
+            let mut hi = Vec::new();
+            for a in [0.25, 1.0] {
+                let mut fx = Fx::new(44100.0);
+                fx.set_now(m, a);
+                let mut b = mix.clone();
+                fx.process(&mut b);
+                let tail = &b[b.len() - 88200..];
+                hi.push(20.0 * (amp_at(tail, 10000.0) / amp_at(tail, 1000.0)).log10());
+            }
+            assert!(hi[0] - hi[1] > 6.0, "{m:?}: AZ {:.1} dB, ÇOK {:.1} dB", hi[0], hi[1]);
         }
     }
 
