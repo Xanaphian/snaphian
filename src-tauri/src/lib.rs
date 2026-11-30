@@ -5,6 +5,7 @@
 //! etiketlerini okumak, Discord ve Windows medya kontrolleri.
 
 mod auth;
+mod autostart;
 mod discord;
 mod fetch;
 mod thumbbar;
@@ -566,6 +567,27 @@ fn set_close_to_tray(s: S, on: bool) {
     }
 }
 
+#[derive(Serialize)]
+struct AutostartInfo {
+    supported: bool,
+    enabled: bool,
+}
+
+/// Windows açılınca Naphian başlasın mı (Başlangıç uygulamaları kaydı).
+#[tauri::command]
+fn autostart_get() -> AutostartInfo {
+    AutostartInfo { supported: cfg!(windows), enabled: autostart::is_enabled() }
+}
+
+#[tauri::command]
+fn autostart_set(s: S, on: bool) -> Result<AutostartInfo, String> {
+    autostart::set(on).map_err(|e| {
+        store::log_line(&s.dirs, &format!("autostart: {e}"));
+        e
+    })?;
+    Ok(autostart_get())
+}
+
 #[tauri::command]
 fn app_quit(app: AppHandle) {
     tray::quit(&app);
@@ -646,6 +668,14 @@ pub fn run() {
                 thumbbar::install(&handle, h);
                 windowframe::install(h);
             }
+            // Pencere gizli oluşturulur (tauri.conf.json). Windows başlangıcında açıldıysa
+            // ekrana gelmesin, sağ alttaki simgede beklesin; simge yoksa yine de göster.
+            let tray_ok = handle.try_state::<App>().map_or(false, |s| s.tray.is_some());
+            if !(autostart::launched_at_login() && tray_ok) {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.show();
+                }
+            }
             Ok(())
         })
         .on_window_event(|w, ev| {
@@ -724,6 +754,8 @@ pub fn run() {
             media_update,
             tray_set_update,
             set_close_to_tray,
+            autostart_get,
+            autostart_set,
             app_quit,
         ])
         .build(tauri::generate_context!())

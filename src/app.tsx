@@ -30,6 +30,7 @@ import { enterMini } from "./lib/window";
 import { WheelView } from "./pages/Wheel";
 import { WheelMiniPlayer } from "./pages/WheelMiniPlayer";
 import { WheelSetup } from "./pages/WheelSetup";
+import { maybeAskAutostart } from "./lib/autostart";
 
 if (!isTauri) setMock(mockInvoke);
 
@@ -239,6 +240,13 @@ export function App() {
       setBooted(true);
     })();
   }, []);
+
+  // İlk açılışta (kurulum ekranı geçildikten sonra) bir kez "bilgisayar açılınca başlasın mı" sor.
+  useEffect(() => {
+    if (!booted || route.page === "setup") return;
+    const t = window.setTimeout(() => maybeAskAutostart(), 1500);
+    return () => clearTimeout(t);
+  }, [booted, route.page]);
 
   // Sayfa değişince kaydırmayı geri yükle
   useEffect(() => {
