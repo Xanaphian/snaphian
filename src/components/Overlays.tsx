@@ -322,7 +322,6 @@ function OwnApiDialog() {
   const close = (decided: boolean | null) => {
     if (busy === "login") invoke("auth_cancel").catch(() => {});
     if (decided) setSetting("ownApiAsked", true);
-    if (busy !== "login" && decided === null) setSetting("sharedByChoice", true);
     ui.set({ dialog: null });
   };
   const apply = async (f: () => Promise<AuthStatus>) => {
@@ -345,7 +344,6 @@ function OwnApiDialog() {
       const st = await invoke<AuthStatus>("auth_login");
       setAuth(st);
       setSetting("ownApiAsked", true);
-      setSetting("sharedByChoice", false);
       clearApiCache();
       loadLibrary(true);
       toast("KENDİ API'NLE BAĞLANDIN", "ok");
@@ -442,31 +440,8 @@ function OwnApiDialog() {
         ) : (
           <>
             <p class="oa-lead">
-              Naphian artık <b>herkesin kendi Spotify API'siyle</b> çalışıyor. Spotify istek sınırını <b>geliştirici hesabı başına</b> sayıyor: ortak bağlantıda biri sınırı doldurunca herkes saatlerce bekliyor ("ÇOK FAZLA İSTEK" hatası). Kendi API'nle sınır yalnız sana ait olur. Bağlayana kadar bu ekran her açılışta çıkar.
+              <b>Ortak Spotify bağlantısı kaldırıldı.</b> Spotify istek sınırını <b>geliştirici hesabı başına</b> sayıyor; ortak bağlantıda biri sınırı doldurunca herkes saatlerce bekliyordu ("ÇOK FAZLA İSTEK" hatası). Artık herkes kendi Spotify API'siyle çalışıyor: sınır yalnız sana ait. Spotify'a bağlanmak için aşağıdaki adımları yap; bağlayana kadar bu ekran her açılışta çıkar.
             </p>
-            <div class="oa-compare" aria-hidden="true">
-              <div class="oa-card warn">
-                <span class="oa-tag">ORTAK BAĞLANTI</span>
-                <span class="oa-dots">
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span class="oa-arrow">↓</span>
-                <span class="oa-quota">1 KOTA</span>
-                <span class="oa-note">biri doldurursa herkes bekler</span>
-              </div>
-              <div class="oa-card ok">
-                <span class="oa-tag">KENDİ API'N</span>
-                <span class="oa-dots">
-                  <i class="me" />
-                </span>
-                <span class="oa-arrow">↓</span>
-                <span class="oa-quota">SENİN KOTAN</span>
-                <span class="oa-note">başkası seni etkilemez</span>
-              </div>
-            </div>
             <div class="oa-need">Bir kereye mahsus, yaklaşık 5 dakika. Spotify <b>Premium</b> gerekir.</div>
             <ol class="oa-steps">
               {steps.map((st) => (
@@ -489,12 +464,9 @@ function OwnApiDialog() {
             </button>
           ) : (
             <>
-              <button class="btn sm" onClick={() => close(null)} title="Kendi API için Spotify Premium gerekir. Ayarlar > Spotify API'den sonra da bağlayabilirsin">
-                PREMIUM'UM YOK, ORTAK BAĞLANTIDA KAL
-              </button>
               <span class="grow" />
-              <button class="btn" onClick={() => close(false)} title="Bir dahaki açılışta yeniden çıkar">
-                ŞİMDİ DEĞİL
+              <button class="btn" onClick={() => close(false)} title="Spotify olmadan yalnız bilgisayardaki dosyalar (kasetler) çalar; bir dahaki açılışta yeniden çıkar">
+                ŞİMDİLİK SADECE KASETLER
               </button>
             </>
           )}

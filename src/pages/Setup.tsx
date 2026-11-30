@@ -1,4 +1,4 @@
-// İlk açılış sihirbazı: hoş geldin → Spotify API (kendi Client ID'n ya da ortak bağlantı) →
+// İlk açılış sihirbazı: hoş geldin → Spotify API (kendi Client ID'n) →
 // giriş → ses motoru → eşleştirme.
 import { useEffect, useState } from "preact/hooks";
 import { invoke, isTauri, listen, openUrl } from "../lib/tauri";
@@ -47,17 +47,8 @@ const AUTH_ERRORS: Record<string, string> = {
   open_browser: "TARAYICI AÇILAMADI",
   token_error: "SPOTIFY GİRİŞİ REDDETTİ. CLIENT ID VE YÖNLENDİRME ADRESİNİ KONTROL ET",
   user_not_registered:
-    "BU SPOTIFY HESABI UYGULAMANIN KULLANICI LİSTESİNDE YOK. KENDİ API'NSE: DEVELOPERS > UYGULAMAN > USER MANAGEMENT'A SPOTIFY E-POSTANI EKLE. ORTAK BAĞLANTIYSA ENES'TEN SENİ EKLEMESİNİ İSTE.",
+    "BU SPOTIFY HESABI UYGULAMANIN KULLANICI LİSTESİNDE YOK. DEVELOPERS > UYGULAMAN > USER MANAGEMENT'A SPOTIFY E-POSTANI EKLE.",
 };
-
-/** Gömülü iki kayıt varsa "1. API" / "2. API" arasında geç (oturum kapanır, yeniden giriş gerekir). */
-export async function switchApi(status: AuthStatus): Promise<AuthStatus> {
-  const n = status.api_slots ?? 1;
-  const next = ((status.api_slot ?? 1) % n) + 1;
-  resetRateLimit();
-  clearApiCache();
-  return invoke<AuthStatus>("auth_use_api", { slot: next });
-}
 
 export function authErrorText(e: unknown) {
   const s = String(e);
@@ -80,8 +71,8 @@ export const DEV_CREATE_URL = "https://developer.spotify.com/dashboard/create";
 export const DEFAULT_REDIRECT = "http://127.0.0.1:5589/callback";
 /** Spotify Client ID: 32 karakter harf-rakam (onaltılık). */
 export const looksLikeClientId = (s: string) => /^[0-9a-f]{32}$/i.test(s.trim());
-/** Kendi uygulamasının Client ID'si mi (gömülü ortak kayıtlardan biri değil)? */
-export const ownApi = (s: AuthStatus | null) => !!s?.client_id && !s.builtin;
+/** Kendi uygulamasının Client ID'si girilmiş mi? (Ortak bağlantı kaldırıldı.) */
+export const ownApi = (s: AuthStatus | null) => !!s?.client_id;
 
 /** Panodaki metin bir Client ID ise kaydeder. */
 export async function clientIdFromClipboard(): Promise<AuthStatus> {
@@ -94,8 +85,6 @@ export async function clientIdFromClipboard(): Promise<AuthStatus> {
   return invoke<AuthStatus>("auth_set_client_id", { clientId: id });
 }
 
-/** Ortak (gömülü) bağlantıya dön. */
-export const sharedApi = () => invoke<AuthStatus>("auth_use_api", { slot: 1 });
 
 /**
  * "Spotify API" adımı: herkesin kendi Spotify geliştirici uygulaması (Client ID) olsun diye.
@@ -107,8 +96,6 @@ export function OwnApiStep({ status, onChange }: { status: AuthStatus | null; on
   const [cid, setCid] = useState(ownApi(status) ? status!.client_id! : "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const shared = (status?.api_slots ?? 0) > 0;
-  const sharedOk = useStore(settings, (x) => x.sharedByChoice);
   useEffect(() => {
     if (ownApi(status)) setCid(status!.client_id!);
   }, [status?.client_id]);
@@ -120,7 +107,7 @@ export function OwnApiStep({ status, onChange }: { status: AuthStatus | null; on
       const st = await f();
       if (st.client_id !== before) (resetRateLimit(), clearApiCache());
       onChange(st);
-      if (ownApi(st)) (setCid(st.client_id ?? ""), setSetting("sharedByChoice", false));
+      if (ownApi(st)) setCid(st.client_id ?? "");
       toast(ok, "ok");
     } catch (e) {
       setErr(authErrorText(e));
@@ -136,12 +123,12 @@ export function OwnApiStep({ status, onChange }: { status: AuthStatus | null; on
   return (
     <div class="step-body">
       <p class="lead">
-        Kendi Spotify API'ni bağla: Spotify istek sınırını kişi başına sayar. Kendi API'nle sınırın yalnız sana ait olur, başkalarının kullanımı seni kilitlemez. Bir kereye mahsus, yaklaşık 5 dakika. Spotify <b>Premium</b> gerekir.
+        Spotify'a bağlanmak için kendi Spotify API'ni aç: Spotify istek sınırını geliştirici hesabı başına sayar, kendi API'nle sınır yalnız sana ait olur. Bir kereye mahsus, yaklaşık 5 dakika. Spotify <b>Premium</b> gerekir.
       </p>
       <div class="status-grid">
         <span>BAĞLANTI</span>
         <span class={ownApi(status) ? "ok" : "warn"}>
-          {ownApi(status) ? `KENDİ API'N · ${status!.client_id!.slice(0, 6)}…` : status?.builtin ? `ORTAK BAĞLANTI (${status.api_slot ?? 1}. API)` : "YOK"}
+          {ownApi(status) ? `KENDİ API'N · ${status!.client_id!.slice(0, 6)}…` : "YOK"}
         </span>
       </div>
       <ol class="steps-list">
@@ -182,24 +169,6 @@ export function OwnApiStep({ status, onChange }: { status: AuthStatus | null; on
       <p class="note">
         Girişte "kullanıcı listesinde yok" hatası alırsan: uygulamanın sayfasında <b>User Management</b>'a Spotify hesabının e-postasını ekle.
       </p>
-      {shared ? (
-        <div class="row gap wrap">
-          <span class="srow-hint">
-            {status?.builtin
-              ? "Premium'un yoksa ortak bağlantıyla devam edebilirsin, ama ortak bağlantıda yoğun kullanım herkesi saatlerce bekletebilir."
-              : "Premium'un yoksa ortak bağlantıya dönebilirsin. Ortak bağlantıda yoğun kullanım herkesi saatlerce bekletebilir."}
-          </span>
-          {status?.builtin ? (
-            <button class="btn sm" disabled={busy || sharedOk} onClick={() => setSetting("sharedByChoice", true)}>
-              {sharedOk ? "✓ ORTAK BAĞLANTIYLA DEVAM" : "PREMIUM'UM YOK, ORTAK BAĞLANTIYLA DEVAM"}
-            </button>
-          ) : (
-            <button class="btn sm" disabled={busy} onClick={async () => (await confirmSwitch()) && (setSetting("sharedByChoice", true), run(sharedApi, "ORTAK BAĞLANTIYA DÖNÜLDÜ"))}>
-              ORTAK BAĞLANTIYI KULLAN
-            </button>
-          )}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -207,56 +176,6 @@ export function OwnApiStep({ status, onChange }: { status: AuthStatus | null; on
 export function SpotifyAppStep({ status, onChange }: { status: AuthStatus | null; onChange: (s: AuthStatus) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (status?.builtin) {
-    const login = async () => {
-      setBusy(true);
-      setErr(null);
-      try {
-        onChange(await invoke<AuthStatus>("auth_login"));
-        toast("SPOTIFY GİRİŞİ TAMAM", "ok");
-        loadLibrary(true);
-      } catch (e) {
-        setErr(authErrorText(e));
-      }
-      setBusy(false);
-    };
-    return (
-      <div class="step-body">
-        <p class="lead">Tarayıcında Spotify'ın kendi giriş sayfası açılacak. Giriş yapıp "Kabul et"e basman yeterli, sonra buraya dönebilirsin.</p>
-        <div class="row gap">
-          <button class="btn primary big" disabled={busy} onClick={login}>
-            {busy ? "TARAYICIDA ONAY BEKLENİYOR…" : status.logged_in ? "TEKRAR GİRİŞ YAP" : "SPOTIFY İLE GİRİŞ YAP"}
-          </button>
-          {busy ? (
-            <button class="btn" onClick={() => invoke("auth_cancel")}>
-              VAZGEÇ
-            </button>
-          ) : null}
-        </div>
-        {status.logged_in ? <div class="ok-line">✓ SPOTIFY HESABINA BAĞLANDI{(status.api_slots ?? 1) > 1 ? ` (${status.api_slot}. API)` : ""}</div> : null}
-        {(status.api_slots ?? 1) > 1 ? (
-          <div class="row gap">
-            <span class="srow-hint">Bağlantı: {status.api_slot}. API. Hesabın hangi listedeyse girişte o seçilir.</span>
-            <button
-              class="btn sm"
-              disabled={busy}
-              onClick={async () => {
-                if (status.logged_in && !(await askConfirm(`${(status.api_slot ?? 1) % (status.api_slots ?? 1) + 1}. API'ye geçilsin mi? Oturum kapanır, yeniden giriş yaparsın.`, "GEÇ"))) return;
-                try {
-                  onChange(await switchApi(status));
-                } catch (e) {
-                  setErr(authErrorText(e));
-                }
-              }}
-            >
-              {(status.api_slot ?? 1) % (status.api_slots ?? 1) + 1}. API'YE GEÇ
-            </button>
-          </div>
-        ) : null}
-        {err ? <div class="err-line">{err}</div> : null}
-      </div>
-    );
-  }
   // Kendi API'n: Client ID önceki adımda (ya da Ayarlar > Spotify API'de) girildi, burada yalnız giriş.
   const login = async () => {
     setBusy(true);
@@ -459,7 +378,6 @@ export function SetupPage() {
   const [sol, setSol] = useState<SoloistStatus | null>(null);
   const loggedIn = useStore(soloist, (s) => s.loggedIn);
   const ls = useStore(settings, (x) => x.engine === "librespot");
-  const sharedOk = useStore(settings, (x) => x.sharedByChoice);
   useEffect(() => {
     invoke<AuthStatus>("auth_status").then(setAuth).catch(() => {});
     invoke<SoloistStatus>("soloist_status").then(setSol).catch(() => {});
@@ -471,7 +389,7 @@ export function SetupPage() {
   };
   const steps = ["HOŞ GELDİN", "SPOTIFY API", "SPOTIFY GİRİŞİ", "SES MOTORU", "EŞLEŞTİRME"];
   const last = steps.length - 1;
-  const canNext = step === 0 || (step === 1 && (ownApi(auth) || (!!auth?.builtin && sharedOk))) || (step === 2 && auth?.logged_in) || (step === 3 && (ls || (sol?.installed && sol?.has_key))) || step === last;
+  const canNext = step === 0 || (step === 1 && ownApi(auth)) || (step === 2 && auth?.logged_in) || (step === 3 && (ls || (sol?.installed && sol?.has_key))) || step === last;
   return (
     <div class="setup">
       <div class="setup-card panel">
@@ -492,7 +410,7 @@ export function SetupPage() {
             <p class="lead">Naphian, Spotify hesabınla çalışan retro hi-fi görünümlü bir müzik çalar. Bilgisayarındaki ses dosyalarını da "kaset" olarak çalabilir.</p>
             <ul class="check-list">
               <li>Spotify Premium hesabı (Spotify'ın geliştirici kuralı)</li>
-              <li>5 dakika: kendi Spotify API'ni (Client ID) açacağız, istek sınırın sana ait olsun{auth?.builtin ? " (Premium yoksa ortak bağlantıyla da geçebilirsin)" : ""}</li>
+              <li>5 dakika: kendi Spotify API'ni (Client ID) açacağız, istek sınırın sana ait olsun</li>
               {ls || sol?.builtin_key ? null : <li>Bir Soloist anahtarı oluşturacağız</li>}
               <li>İlk seferde telefonundaki Spotify'dan cihaz olarak "Naphian"ı seçmen gerekecek</li>
             </ul>
