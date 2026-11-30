@@ -1050,6 +1050,8 @@ export function WheelView() {
     clearInterval(hold.current.iv);
     hold.current = { n: 0 };
   };
+  // görünüm değişirken (Ctrl+J, mini) basılı tutma sürüyorsa sarma arka planda durmadan çalışmasın
+  useEffect(() => () => stopHold(), []);
   const angAt = (e: PointerEvent) => {
     const r = wheelRef.current!.getBoundingClientRect();
     return (Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
@@ -1424,7 +1426,12 @@ export function WheelView() {
               onPointerDown={onDown}
               onPointerMove={onMove}
               onPointerUp={onUp}
-              onPointerCancel={() => (drag.current = null)}
+              onPointerCancel={() => {
+                // basılı tutarken iptal olursa (dokunmatik, pencere odağı) sarma sürüp gitmesin
+                drag.current = null;
+                if (hold.current.iv) setPress(null);
+                stopHold();
+              }}
               onPointerLeave={() => setHz(null)}
               onWheel={onWheel}
               title="Çevir: gez · Ortası: seç"

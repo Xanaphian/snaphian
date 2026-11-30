@@ -8,6 +8,7 @@ import {
   prevKaset,
   seekKaset,
   setKasetStartHook,
+  setKasetEndHook,
   setKasetVolume,
   toggleKaset,
   coverSrc,
@@ -66,8 +67,17 @@ export function positionNow(): number {
 
 // Kaset başlayınca Spotify'ı duraklat.
 setKasetStartHook(() => {
-  if (soloist.get().status === "playing") send("pause");
+  const st = soloist.get().status;
+  if (st === "playing" || st === "buffering") send("pause");
   player.set({ source: "kaset" });
+});
+
+// Kaset kendiliğinden bitince "şarkı bitince dur" uygulanır.
+setKasetEndHook(() => {
+  if (!player.get().sleepEndOfTrack || player.get().source !== "kaset") return false;
+  player.set({ sleepEndOfTrack: false });
+  toast("UYKU ZAMANLAYICISI: MÜZİK DURDU", "info");
+  return true;
 });
 
 function useSpotify() {
@@ -231,6 +241,16 @@ export interface PlayRequest {
   positionMs?: number;
   /** Bu şarkıyla önerilen sıra (radyo) kurulsun: önce şarkı çalar, ardından ~60 öneri eklenir. */
   radio?: Track;
+}
+
+/**
+ * Başkasının listesi arka planda, ses kısıkken okunuyor (contextTracks.readSilently): çalan şarkı
+ * birkaç saniyeliğine değişip geri döner. Bu geçici değişim "şarkı bitince dur", bildirim ve
+ * kaldığı yer kaydı tarafından gerçek bir şarkı değişimi sanılmasın.
+ */
+let silentRead = false;
+export function setSilentRead(on: boolean) {
+  silentRead = on;
 }
 
 let radioSeq = 0;
@@ -562,23 +582,48 @@ export function setSleep(minutes: number | "end" | null) {
   toast(`${minutes} DAKİKA SONRA DURACAK`, "ok");
 }
 
+/** Spotify çalıyor mu (yükleniyor da sayılır: o arada duraklatma/çalma isteği kaybolmasın). */
+const spotifyBusy = () => {
+  const st = soloist.get().status;
+  return st === "playing" || st === "buffering";
+};
+
 export function stopAll() {
   pauseKaset();
-  if (soloist.get().status === "playing") send("pause");
+  if (spotifyBusy()) send("pause");
 }
 
 // Şarkı değişince "şarkı bitince dur" ayarını uygula.
 let lastUri = "";
+/** Önceki durum: şu ana kadar ilerlemiş konumu (sona gelmiş miydi) hesaplamak için. */
+let prevSoloist = soloist.get();
 soloist.sub(() => {
-  const uri = soloist.get().item?.uri ?? "";
+  const s = soloist.get();
+  if (silentRead) return; // geçici şarkı: önceki durum (prevSoloist, lastUri) korunur
+  const uri = s.item?.uri ?? "";
+  const pos = currentPosition(s);
+  const sleepNow = () => {
+    send("pause");
+    player.set({ sleepEndOfTrack: false });
+    toast("UYKU ZAMANLAYICISI: MÜZİK DURDU", "info");
+  };
   if (uri && uri !== lastUri) {
-    if (lastUri && player.get().sleepEndOfTrack && player.get().source === "spotify") {
-      send("pause");
-      player.set({ sleepEndOfTrack: false });
-      toast("UYKU ZAMANLAYICISI: MÜZİK DURDU", "info");
-    }
+    if (lastUri && player.get().sleepEndOfTrack && player.get().source === "spotify") sleepNow();
     lastUri = uri;
+  } else if (
+    // Şarkı tekrarında şarkı değişmez: sondan başa dönünce dur
+    uri &&
+    s.repeat === "track" &&
+    player.get().sleepEndOfTrack &&
+    player.get().source === "spotify" &&
+    s.item?.durationMs &&
+    prevSoloist.item?.uri === uri &&
+    currentPosition(prevSoloist) > s.item.durationMs - 5000 &&
+    pos < 3000
+  ) {
+    sleepNow();
   }
+  prevSoloist = s;
 });
 let lastKaset = "";
 kaset.sub(() => {
@@ -587,6 +632,7 @@ kaset.sub(() => {
     if (lastKaset && player.get().sleepEndOfTrack && player.get().source === "kaset") {
       pauseKaset();
       player.set({ sleepEndOfTrack: false });
+      toast("UYKU ZAMANLAYICISI: MÜZİK DURDU", "info");
     }
     lastKaset = id;
   }
@@ -676,7 +722,7 @@ function pushPresence() {
 let notifiedUri = "";
 async function notifySong() {
   const s = soloist.get();
-  if (!settings.get().notifySong || !s.item || s.item.uri === notifiedUri || s.status !== "playing") return;
+  if (silentRead || !settings.get().notifySong || !s.item || s.item.uri === notifiedUri || s.status !== "playing") return;
   notifiedUri = s.item.uri;
   if (document.hasFocus()) return;
   try {
@@ -710,7 +756,7 @@ function readResume(): Resume | null {
 
 /** Şu anki şarkıyı ve saniyesini sakla (güncelleme kurulmadan önce de çağrılır). */
 export function saveResume() {
-  if (resumePending) return; // önceki oturumun kaydı henüz kullanılmadı
+  if (resumePending || silentRead) return; // önceki oturumun kaydı henüz kullanılmadı / geçici şarkı
   const s = soloist.get();
   if (!s.item || player.get().source !== "spotify") return;
   // motor durduruldu/koptu: konum bilgisi bayat, son iyi kayıt kalsın
@@ -780,7 +826,8 @@ export function initPlayer() {
   if (isTauri) {
     listen<string>("media-key", (k) => {
       if (k === "toggle") togglePlay();
-      else if (k === "play") (player.get().source === "kaset" ? !kaset.get().playing : soloist.get().status !== "playing") && togglePlay();
+      // yüklenirken gelen "çal" tuşu duraklatmaya dönmesin
+      else if (k === "play") (player.get().source === "kaset" ? !kaset.get().playing : !spotifyBusy()) && togglePlay();
       else if (k === "pause") stopAll();
       else if (k === "next") next();
       else if (k === "prev") prev();

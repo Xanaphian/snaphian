@@ -494,7 +494,8 @@ export async function ensureSoloist(): Promise<void> {
     return;
   }
   wanted = true;
-  if (ws && ws.readyState === WebSocket.OPEN) return;
+  // Bağlantı kuruluyorsa (açılışta çal'a basınca) motoru ikinci kez başlatıp yarım bağlantıyı kesme
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
   if (starting) return starting;
   starting = (async () => {
     soloist.set({ phase: "starting", error: null });
