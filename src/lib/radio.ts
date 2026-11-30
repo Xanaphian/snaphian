@@ -10,7 +10,7 @@
 // Asıl yol Spotify'ın kendi otomatik oynatması (player.ts); bu liste yalnız o gelmezse kurulur.
 // Sonra sırayı dizer: aynı albümden iki şarkı art arda gelmez, aynı sanatçı art arda gelmez,
 // tohum sanatçı sıraya yayılır.
-import { sp } from "./spotify";
+import { recentRequests, sp } from "./spotify";
 import type { Artist, Track } from "./types";
 import { logLine } from "./tauri";
 
@@ -48,7 +48,7 @@ async function artistTracks(id: string, name: string, deep: boolean): Promise<Tr
   const top = await safe(sp.artistTop(id, name), [] as Track[]);
   if (!deep && top.length >= 5) return top;
   const q = `artist:"${name.replace(/"/g, "")}"`;
-  const pages = await Promise.all((deep ? [0, 10, 20] : [10]).map((off) => safe(sp.search(q, ["track"], off, 10), null as any)));
+  const pages = await Promise.all((deep ? [0, 10] : [10]).map((off) => safe(sp.search(q, ["track"], off, 10), null as any)));
   // Arama ada göre eşleştirir: "artist:Ece" başka Ece'leri de getirir. Yalnız bu sanatçının şarkıları kalsın.
   const more = pages
     .flatMap((p) => (p?.tracks?.items ?? []) as (Track | null)[])
@@ -64,7 +64,7 @@ async function genreArtists(genres: string[], skip: Set<string>): Promise<Artist
   if (!genres.length) return [];
   const set = new Set(genres);
   const pages = await Promise.all(
-    genres.slice(0, 2).flatMap((g) => [0, 10].map((off) => safe(sp.search(`genre:"${g.replace(/"/g, "")}"`, ["artist"], off, 10), null as any))),
+    genres.slice(0, 2).flatMap((g) => [0].map((off) => safe(sp.search(`genre:"${g.replace(/"/g, "")}"`, ["artist"], off, 10), null as any))),
   );
   const seen = new Set<string>();
   const out: { a: Artist; score: number }[] = [];
@@ -87,14 +87,18 @@ async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
   if (!main) return [];
   const seedIds = new Set(seedArtists.map((a) => a.id));
 
+  // Spotify kotayı istek sayısıyla ölçüyor ve dolunca saatlerce kilitliyor: son 10 dakikada
+  // çok istek gittiyse (art arda şarkı açılışı) sıra daha az istekle, yalnız temel kaynaklardan kurulur.
+  const busy = recentRequests(10 * 60_000) > 120;
   const [mainInfo, mainTracks, coTracks, topShort, topMid, topArtists, recent] = await Promise.all([
     safe(sp.artist(main.id), null as Artist | null),
     artistTracks(main.id, main.name, true),
-    Promise.all(seedArtists.slice(1).map((a) => artistTracks(a.id, a.name, false))).then((x) => x.flat()),
-    safe(sp.topTracks("short_term").then((p) => p.items.filter(Boolean) as Track[]), [] as Track[]),
-    safe(sp.topTracks("medium_term").then((p) => p.items.filter(Boolean) as Track[]), [] as Track[]),
-    safe(sp.topArtists("medium_term").then((p) => p.items.filter(Boolean) as Artist[]), [] as Artist[]),
-    safe(sp.recentlyPlayed().then((r: any[]) => r.map((x) => x.track as Track)), [] as Track[]),
+    busy ? Promise.resolve([] as Track[]) : Promise.all(seedArtists.slice(1, 3).map((a) => artistTracks(a.id, a.name, false))).then((x) => x.flat()),
+    // Kişisel listeler 30 dk önbellekte, son çalınanlar 10 dk: art arda kurulan sıralar yeniden sormaz.
+    busy ? Promise.resolve([] as Track[]) : safe(sp.topTracks("short_term").then((p) => p.items.filter(Boolean) as Track[]), [] as Track[]),
+    busy ? Promise.resolve([] as Track[]) : safe(sp.topTracks("medium_term").then((p) => p.items.filter(Boolean) as Track[]), [] as Track[]),
+    busy ? Promise.resolve([] as Artist[]) : safe(sp.topArtists("medium_term").then((p) => p.items.filter(Boolean) as Artist[]), [] as Artist[]),
+    busy ? Promise.resolve([] as Track[]) : safe(sp.recentlyPlayed(10 * 60_000).then((r: any[]) => r.map((x) => x.track as Track)), [] as Track[]),
   ]);
 
   const genres = (mainInfo?.genres ?? []).slice(0, 3);
@@ -114,7 +118,7 @@ async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
   const genreFriends = topArtists.filter((a) => !seedIds.has(a.id) && a.genres?.some((g) => genreSet.has(g)));
   const collabTop = [...collab.values()].sort((a, b) => b.n - a.n).slice(0, 6);
   const skip = new Set([...seedIds, ...collab.keys()]);
-  const gArtists = await safe(genreArtists(genres, skip), [] as Artist[]);
+  const gArtists = busy ? [] : await safe(genreArtists(genres, skip), [] as Artist[]);
   // Spotify'ın kendi otomatik oynatmasının seçtiği sanatçılar en isabetli "benzer sanatçı".
   const pickArtists = new Map<string, { id: string; name: string; n: number }>();
   for (const t of spotifyPicks) for (const a of t.artists) if (a.id && !seedIds.has(a.id) && !pickArtists.has(a.id)) pickArtists.set(a.id, { id: a.id, name: a.name, n: 0 });
@@ -125,7 +129,7 @@ async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
     ...gArtists.slice(0, 6).map((a) => ({ id: a.id, name: a.name, n: 0 })),
   ];
   const seenRel = new Set<string>();
-  const rel = relatedArtists.filter((a) => (seenRel.has(a.id) ? false : (seenRel.add(a.id), true))).slice(0, 10);
+  const rel = relatedArtists.filter((a) => (seenRel.has(a.id) ? false : (seenRel.add(a.id), true))).slice(0, busy ? 4 : 7);
 
   const relTracks = await Promise.all(rel.map((a) => artistTracks(a.id, a.name, false).then((ts) => ts.slice(0, 6)))).then((x) => x.flat());
 
@@ -137,7 +141,7 @@ async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
   let ring2: Track[] = [];
   const near = new Set([...seedIds, ...relIds]);
   const roughCount = spotifyPicks.length + mainTracks.length + coTracks.length + relTracks.length;
-  if (roughCount < RADIO_SIZE * 1.5) {
+  if (!busy && roughCount < RADIO_SIZE * 1.5) {
     const c2 = new Map<string, { id: string; name: string; n: number }>();
     for (const t of relTracks)
       for (const a of t.artists) {
@@ -146,7 +150,7 @@ async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
         c.n++;
         c2.set(a.id, c);
       }
-    const ring = [...c2.values()].sort((a, b) => b.n - a.n).slice(0, 5);
+    const ring = [...c2.values()].sort((a, b) => b.n - a.n).slice(0, 3);
     ring2 = await Promise.all(ring.map((a) => artistTracks(a.id, a.name, false).then((ts) => ts.slice(0, 4)))).then((x) => x.flat());
     ring.forEach((a) => near.add(a.id));
   }
