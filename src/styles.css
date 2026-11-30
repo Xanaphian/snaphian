@@ -10869,3 +10869,16 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .wx-ph.p10 { gap: 7px; padding: 5px 9px; }
 .wx-ph.p10 > b { font: 800 12px var(--f-ui); min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wx-band.b10 { padding: 4px 8px; text-align: center; font: 700 9.5px var(--f-ui); letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Profilim: fotoğrafa tıkla → yeni fotoğraf; liste · takipçi satırına tıkla → Takip */
+.wx-avbtn { position: relative; display: block; padding: 0; border: 0; background: none; box-shadow: none; min-width: 0; height: auto; cursor: pointer; border-radius: 4px; }
+.wx-avbtn.round { border-radius: 50%; }
+.wx-avbtn:disabled { cursor: default; }
+.wx-avedit {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit;
+  background: color-mix(in srgb, var(--vfd-bg) 55%, transparent); color: var(--vfd);
+  opacity: 0; transition: opacity 0.15s;
+}
+.wx-avbtn:not(:disabled):hover .wx-avedit, .wx-avbtn:focus-visible .wx-avedit { opacity: 1; }
+.wx-metabtn { padding: 1px 6px; border: 0; border-radius: 3px; background: none; box-shadow: none; min-width: 0; height: auto; color: inherit; font: inherit; cursor: pointer; }
+.wx-metabtn:hover { opacity: 1 !important; background: color-mix(in srgb, var(--vfd) 16%, transparent); }

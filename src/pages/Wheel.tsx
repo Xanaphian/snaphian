@@ -73,6 +73,7 @@ import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileBand, ProfileHead, TopHer
 import { pickSquarePhoto } from "../lib/playlistCover";
 import { clearApiCache } from "../lib/spotify";
 import { history } from "../lib/history";
+import { dailyMix, weeklyDiscover } from "../lib/discover";
 import { bestImage, idFromUri, openLink, sp } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
@@ -804,6 +805,42 @@ export function WheelView() {
       { fresh: true, empty: "Son 4 ayda sevdiğin sanatçılardan yeni çıkan yok" },
     );
 
+  /** Haftalık keşif / Günün karışımı: dinlediklerinden kurulan listeler (lib/discover.ts). */
+  const mixRows = (tracks: Track[], what: string, note: string, again: () => void): Row[] => [
+    {
+      key: "all",
+      icon: "play",
+      label: "Hepsini çal",
+      sub: `${tracks.length} şarkı · ${note}`,
+      run: () => (playSpotify({ uris: tracks.map((t) => t.uri), startUri: tracks[0]?.uri }), goNow()),
+    },
+    ...trackRows(tracks, (t) => playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri })),
+    { key: "again", icon: "refresh", label: `${what} yeniden kur`, sub: "Başka şarkılarla", run: again },
+  ];
+  const openWeekly = (fresh = false) =>
+    openList("weekly", "Haftalık keşif", async () => mixRows(await weeklyDiscover(fresh), "Keşfi", "her pazartesi yenilenir", () => openWeekly(true)), { fresh });
+  const openDaily = (fresh = false) =>
+    openList("daily", "Günün karışımı", async () => mixRows(await dailyMix(fresh), "Karışımı", "her gün yenilenir", () => openDaily(true)), { fresh });
+
+  /** Takip: Spotify takipçilerin kim olduğunu uygulamalara vermiyor; sayısı, takip ettiğin sanatçılar
+   *  ve Spotify'daki takipçi / takip sayfalarına bağlantı. */
+  const openFollow = () =>
+    openList(
+      "follow",
+      "Takip",
+      async () => {
+        const me = library.get().me;
+        const web = (path: string) => () => me && openUrl(`https://open.spotify.com/user/${encodeURIComponent(me.id)}/${path}`);
+        const arts = await sp.followedArtists().catch(() => []);
+        return [
+          { key: "fers", icon: "external", label: "Takipçilerin", value: followers !== undefined ? String(followers) : "", sub: "Kimler olduğu Spotify'da açılır", run: web("followers") },
+          { key: "fing", icon: "external", label: "Takip ettiğin kişiler", sub: "Spotify'da açılır", run: web("following") },
+          ...arts.map((a) => ({ key: a.uri, label: a.name, sub: "Takip ettiğin sanatçı", cover: bestImage(a.images, 64), round: true, more: true, run: () => openArtist(a.uri, a.name) })),
+        ] as Row[];
+      },
+      { fresh: true },
+    );
+
   /** Kayıtlı albümlerden rastgele birini çalar. */
   const randomAlbum = async () => {
     try {
@@ -1048,8 +1085,6 @@ export function WheelView() {
   useStore(settings, (s) => s.outputDevice);
   const likedMap = useStore(player, (s) => s.liked);
   const menuRows: Row[] = [
-    { key: "now", label: "Şimdi çalıyor", more: true, run: goNow },
-    { key: "info", label: "Bu şarkı", more: true, run: () => push({ kind: "info" }) },
     { key: "me", label: "Profilim", more: true, run: () => push({ kind: "profile" }) },
     { key: "pl", label: "Çalma listeleri", more: true, run: () => push({ kind: "playlists" }) },
     { key: "liked", label: "Beğenilenler", more: true, run: openLiked },
@@ -1059,6 +1094,8 @@ export function WheelView() {
     { key: "tapes", label: "Kasetler", more: true, run: () => push({ kind: "tapes" }) },
     { key: "queue", label: "Sırada", more: true, run: () => push({ kind: "queue" }) },
     { key: "lyrics", label: "Sözler", more: true, run: () => push({ kind: "lyrics" }) },
+    { key: "weekly", label: "Haftalık keşif", more: true, run: openWeekly },
+    { key: "daily", label: "Günün karışımı", more: true, run: openDaily },
     { key: "recent", label: "Son çalınanlar", more: true, run: openRecent },
     { key: "toptr", label: "Çok dinlediklerin", more: true, run: () => push({ kind: "top", what: "tracks" }) },
     { key: "topar", label: "Favori sanatçıların", more: true, run: () => push({ kind: "top", what: "artists" }) },
@@ -1621,7 +1658,7 @@ export function WheelView() {
               ) : special && screen.kind === "now" ? null : screen.kind === "info" ? (
                 <InfoHero />
               ) : screen.kind === "profile" ? (
-                <ProfileHead v={PROF || PROF_HEAD} name={myName || "Profilim"} avatar={myPhoto} meta={[`${myLists.length} liste`, followers !== undefined ? `${followers} takipçi` : null].filter(Boolean).join(" · ")} st={profSt!} />
+                <ProfileHead v={PROF || PROF_HEAD} name={myName || "Profilim"} avatar={myPhoto} meta={[`${myLists.length} liste`, followers !== undefined ? `${followers} takipçi` : null].filter(Boolean).join(" · ")} st={profSt!} onPhoto={changePhoto} onMeta={openFollow} />
               ) : screen.kind === "fx" ? (
                 <FxHero />
               ) : screen.kind === "top" ? (
