@@ -27,6 +27,11 @@ const FX_MODES: { id: FxMode; label: string }[] = [
   { id: "telefon", label: "TELEFON" },
   { id: "sualti", label: "SU ALTI" },
   { id: "oyun", label: "8-BIT" },
+  { id: "eko", label: "EKO" },
+  { id: "uzay", label: "UZAY" },
+  { id: "robot", label: "ROBOT" },
+  { id: "megafon", label: "MEGAFON" },
+  { id: "ruya", label: "RÜYA" },
 ];
 
 /** Çalan şarkının o anki söz satırı (yoksa boş). */

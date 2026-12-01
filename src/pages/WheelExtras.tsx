@@ -30,6 +30,11 @@ export const FX_LIST: { id: FxMode; icon: string; label: string; sub: string }[]
   { id: "telefon", icon: "podcast", label: "Telefon", sub: "Ahizeden gelen dar ses" },
   { id: "sualti", icon: "moon", label: "Su altı", sub: "Boğuk, dalgalanan, derin" },
   { id: "oyun", icon: "star", label: "8-bit", sub: "Eski oyun konsolu gibi" },
+  { id: "eko", icon: "repeat", label: "Eko", sub: "Bant yankısı, sesler tekrar eder" },
+  { id: "uzay", icon: "moon", label: "Uzay", sub: "Sağdan sola seken sonsuz yankı" },
+  { id: "robot", icon: "settings", label: "Robot", sub: "Metalik, mekanik ses" },
+  { id: "megafon", icon: "volume", label: "Megafon", sub: "Sert, bozuk, borulu" },
+  { id: "ruya", icon: "heart", label: "Rüya", sub: "Geniş koro, sisli yankı" },
 ];
 export const FX_AMOUNTS: [string, number, string][] = [
   ["Az", 0.25, "minus"],

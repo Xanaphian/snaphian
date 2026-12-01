@@ -45,6 +45,11 @@ pub enum Mode {
     Telefon,
     Sualti,
     Oyun,
+    Eko,
+    Uzay,
+    Robot,
+    Megafon,
+    Ruya,
 }
 
 impl Mode {
@@ -61,6 +66,11 @@ impl Mode {
             "telefon" => Mode::Telefon,
             "sualti" => Mode::Sualti,
             "oyun" => Mode::Oyun,
+            "eko" => Mode::Eko,
+            "uzay" => Mode::Uzay,
+            "robot" => Mode::Robot,
+            "megafon" => Mode::Megafon,
+            "ruya" => Mode::Ruya,
             _ => Mode::Off,
         }
     }
@@ -284,6 +294,9 @@ struct Channel {
     f: [Biquad; 8],
     noise_f: [Biquad; 2],
     delay: ModDelay,
+    /// Eko / Uzay: uzun yankı hattı ve geri besleme.
+    echo: ModDelay,
+    efb: f32,
     combs: Vec<Comb>,
     aps: Vec<Allpass>,
     pink: Pink,
@@ -305,6 +318,8 @@ impl Channel {
             f: [Biquad::new(); 8],
             noise_f: [Biquad::new(); 2],
             delay: ModDelay { buf: vec![0.0; (sr * 0.05).ceil() as usize], w: 0 },
+            echo: ModDelay { buf: vec![0.0; (sr * 1.2).ceil() as usize], w: 0 },
+            efb: 0.0,
             combs: [1116usize, 1188, 1277, 1356]
                 .iter()
                 .map(|l| Comb { buf: vec![0.0; (((l + spread) as f32) * s) as usize], i: 0, fb: 0.8, damp: 0.25, lp: 0.0 })
@@ -359,6 +374,8 @@ pub struct Fx {
     /// 8-bit: örnek tutma (örnekleme hızını düşürür).
     hold_n: i32,
     hold_v: [f32; 2],
+    /// Robot taşıyıcı evresi.
+    rph: f32,
     /// 16D (efektlerin üstüne açılıp kapanır): hedef, karışım ağırlığı (geçiş için),
     /// ayrı kanal zincirleri, yörüngedeki açı (radyan), kulak süzgeçlerinin durumu.
     d16: bool,
@@ -406,6 +423,7 @@ impl Fx {
             drop_left: 0,
             hold_n: 0,
             hold_v: [0.0; 2],
+            rph: 0.0,
             d16: false,
             d16_w: 0.0,
             sp: [Channel::new(sr, 2), Channel::new(sr, 3)],
@@ -658,8 +676,40 @@ impl Fx {
                     f[0].set(Highpass, 60.0, 0.7, 0.0, sr);
                     f[1].set(Highshelf, 5000.0, 0.7, 2.0, sr);
                 }
+                Mode::Eko => {
+                    f[5].set(Highpass, 250.0, 0.7, 0.0, sr);
+                    f[6].set(Lowpass, 3200.0 - 800.0 * s, 0.7, 0.0, sr);
+                }
+                Mode::Uzay => {
+                    f[5].set(Highpass, 300.0, 0.7, 0.0, sr);
+                    f[6].set(Lowpass, 5000.0, 0.7, 0.0, sr);
+                    for cb in c.combs.iter_mut() {
+                        cb.fb = 0.9 + 0.06 * s;
+                        cb.damp = 0.15;
+                    }
+                }
+                Mode::Robot => {
+                    f[0].set(Highpass, 120.0, 0.7, 0.0, sr);
+                    f[1].set(Peaking, 2000.0, 1.0, 3.0, sr);
+                }
+                Mode::Megafon => {
+                    f[0].set(Highpass, 700.0, 0.75, 0.0, sr);
+                    f[1].set(Highpass, 700.0, 0.75, 0.0, sr);
+                    f[2].set(Lowpass, 2600.0, 0.75, 0.0, sr);
+                    f[3].set(Lowpass, 2600.0, 0.75, 0.0, sr);
+                    f[4].set(Peaking, 1800.0, 1.0, 6.0, sr);
+                }
+                Mode::Ruya => {
+                    f[0].set(Lowpass, 7000.0 - 2000.0 * s, 0.7, 0.0, sr);
+                    f[1].set(Lowshelf, 200.0, 0.7, 2.0, sr);
+                    for cb in c.combs.iter_mut() {
+                        cb.fb = 0.88;
+                        cb.damp = 0.45;
+                    }
+                }
                 Mode::Off => {}
             }
+            c.efb = 0.0;
             c.crackle.tick.set(Bandpass, if mode == Mode::Lofi { 2200.0 } else { 3200.0 }, 0.9, 0.0, sr);
         }
         self.configure_spatial();
@@ -1018,6 +1068,109 @@ impl Fx {
                     yl = out[0];
                     yr = out[1];
                 }
+                Mode::Eko => {
+                    // Bant yankısı: tekrarlar her seferinde koyulaşır ve hafifçe sallanır.
+                    let ins = [l, r];
+                    let mut out = [0.0; 2];
+                    let d = ((0.3 + 0.1 * s) + 0.0015 * (TAU * 0.7 * t).sin()) * sr;
+                    for c in 0..2 {
+                        let ch = &mut self.ch[c];
+                        let tap = ch.echo.run(ins[c] + ch.efb, d);
+                        let a = ch.f[5].run(tap);
+                        let e = ch.f[6].run(a).tanh();
+                        ch.efb = e * (0.35 + 0.3 * s);
+                        out[c] = ins[c] + e * (0.4 + 0.2 * s);
+                    }
+                    yl = out[0];
+                    yr = out[1];
+                }
+                Mode::Uzay => {
+                    // Uzay: sağ-sol arasında seken yankı ve çok uzun, parlak hol.
+                    let mid = (l + r) * 0.5;
+                    let d = (0.38 + 0.1 * s) * sr;
+                    let (fa, fb_) = (self.ch[0].efb, self.ch[1].efb);
+                    let ta = self.ch[0].echo.run(mid + fb_, d);
+                    let tb = self.ch[1].echo.run(fa, d);
+                    let mut es = [0.0; 2];
+                    for (c, tap) in [ta, tb].into_iter().enumerate() {
+                        let ch = &mut self.ch[c];
+                        let a = ch.f[5].run(tap);
+                        es[c] = ch.f[6].run(a);
+                    }
+                    let fb = 0.45 + 0.25 * s;
+                    self.ch[0].efb = es[0].tanh() * fb;
+                    self.ch[1].efb = es[1].tanh() * fb;
+                    let ins = [l, r];
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let ch = &mut self.ch[c];
+                        let mut wet = 0.0;
+                        for cb in ch.combs.iter_mut() {
+                            wet += cb.run((ins[c] + es[c]) * 0.15);
+                        }
+                        for ap in ch.aps.iter_mut() {
+                            wet = ap.run(wet);
+                        }
+                        out[c] = ins[c] * (1.0 - 0.3 * s) + es[c] * 0.5 + wet * (0.3 + 0.3 * s);
+                    }
+                    yl = out[0];
+                    yr = out[1];
+                }
+                Mode::Robot => {
+                    // Robot: halka modülasyonu, metalik ve mekanik.
+                    self.rph += (50.0 + 60.0 * s) / sr;
+                    if self.rph >= 1.0 {
+                        self.rph -= 1.0;
+                    }
+                    let car = (TAU * self.rph).sin();
+                    let k = 0.6 + 0.4 * s;
+                    let ins = [l, r];
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let ch = &mut self.ch[c];
+                        let x = ins[c] * (1.0 - k) + ins[c] * car * k * 1.4;
+                        let a = ch.f[0].run(x);
+                        out[c] = ch.f[1].run(a);
+                    }
+                    yl = out[0];
+                    yr = out[1];
+                }
+                Mode::Megafon => {
+                    // Megafon: dar bant, sert bozulma.
+                    let ch = &mut self.ch[0];
+                    let mut y = (l + r) * 0.5;
+                    for b in ch.f[..4].iter_mut() {
+                        y = b.run(y);
+                    }
+                    let drive = 4.0 + 6.0 * s;
+                    y = (y * drive).tanh() / drive.tanh();
+                    y = ch.f[4].run(y);
+                    yl = y;
+                    yr = y;
+                }
+                Mode::Ruya => {
+                    // Rüya: geniş koro, yumuşak tiz, uzun ve sisli yankı.
+                    let ins = [l, r];
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let ch = &mut self.ch[c];
+                        let cf = c as f32;
+                        let d = (0.014 + 0.006 * (TAU * (0.5 + 0.13 * cf) * t + cf * 1.7).sin()) * sr;
+                        let mut y = (ins[c] + ch.delay.run(ins[c], d)) * 0.7;
+                        let a = ch.f[0].run(y);
+                        y = ch.f[1].run(a);
+                        let mut wet = 0.0;
+                        for cb in ch.combs.iter_mut() {
+                            wet += cb.run(y * 0.2);
+                        }
+                        for ap in ch.aps.iter_mut() {
+                            wet = ap.run(wet);
+                        }
+                        out[c] = y + wet * (0.35 + 0.3 * s);
+                    }
+                    yl = out[0];
+                    yr = out[1];
+                }
                 Mode::Off => {}
             }
             // 16D: seçili efektin üstüne uzamsal aşama (açılıp kapanırken yumuşak geçiş).
@@ -1318,7 +1471,7 @@ mod tests {
 
     #[test]
     fn every_mode_stays_finite_and_level_matched() {
-        for m in ["plak", "kaset", "radyo", "salon", "bas", "lofi", "gramofon", "konser", "telefon", "sualti", "oyun"] {
+        for m in ["plak", "kaset", "radyo", "salon", "bas", "lofi", "gramofon", "konser", "telefon", "sualti", "oyun", "eko", "uzay", "robot", "megafon", "ruya"] {
             for amount in [0.0, 0.5, 1.0] {
                 let mut fx = Fx::new(44100.0);
                 fx.set_now(Mode::parse(m), amount);
@@ -1462,7 +1615,7 @@ mod tests {
 
     #[test]
     fn d16_stays_level_matched_with_every_mode() {
-        for m in ["off", "plak", "kaset", "radyo", "salon", "bas", "lofi", "gramofon", "konser", "telefon", "sualti", "oyun"] {
+        for m in ["off", "plak", "kaset", "radyo", "salon", "bas", "lofi", "gramofon", "konser", "telefon", "sualti", "oyun", "eko", "uzay", "robot", "megafon", "ruya"] {
             let mut fx = Fx::new(44100.0);
             fx.set_now(Mode::parse(m), 0.55);
             fx.set_d16(true);
