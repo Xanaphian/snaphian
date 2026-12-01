@@ -23,6 +23,8 @@ mod settings;
 mod soloist;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod fxdsp;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod stems;
 mod soloist_fx;
 mod store;
 
@@ -282,6 +284,12 @@ fn urlencoding_decode(s: &str) -> String {
 #[tauri::command]
 fn fx_capture_dj(s: S, p: Vec<f32>) {
     s.soloist_fx.set_dj(&p);
+}
+
+/// Parçalar (vokal/davul/bas/diğer) değişti: kapalı olanların bit maskesi.
+#[tauri::command]
+fn fx_capture_stems(s: S, off: u32) {
+    s.soloist_fx.set_stems(off);
 }
 
 #[tauri::command]
@@ -845,6 +853,7 @@ pub fn run() {
             fx_capture_device,
             fx_capture_d16,
             fx_capture_dj,
+            fx_capture_stems,
             save_bytes,
             fx_capture_stop,
             audio_outputs,

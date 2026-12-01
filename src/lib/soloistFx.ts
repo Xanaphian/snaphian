@@ -11,6 +11,7 @@ import { engineName, soloist } from "./soloist";
 import { pushVizPcm, stopVizPcm } from "./kaset";
 import { toast } from "./ui";
 import { djActive, djArray, djfx } from "./djfx";
+import { stems } from "./stems";
 
 let ws: WebSocket | null = null;
 let active = false;
@@ -22,6 +23,8 @@ let warned = false;
 let sentFx = "";
 /** Yardımcı sürece en son bildirilen DJ mikseri. */
 let sentDj = "";
+/** Yardımcı sürece en son bildirilen kapalı parçalar. */
+let sentStems = -1;
 /** Son duyulur ses parçasının zamanı; Soloist çalarken uzun süre sessizlik gelirse yakalama bozuk demektir. */
 let lastLoud = 0;
 let playingSince = 0;
@@ -51,7 +54,7 @@ const wantKey = () => {
 function wanted(): boolean {
   const s = soloist.get();
   const { fxMode, outputDevice, fx16d } = settings.get();
-  return isTauri && engineName() === "soloist" && (fxMode !== "off" || fx16d || !!outputDevice || djActive()) && s.connected && s.loggedIn && s.port != null;
+  return isTauri && engineName() === "soloist" && (fxMode !== "off" || fx16d || !!outputDevice || djActive() || stems.get().off !== 0) && s.connected && s.loggedIn && s.port != null;
 }
 
 async function start() {
@@ -63,6 +66,8 @@ async function start() {
     sentFx = `${fxMode}:${fxAmount}:${fx16d}`;
     sentDj = djArray().join(" ");
     invoke("fx_capture_dj", { p: djArray() }).catch(() => {});
+    sentStems = stems.get().off;
+    invoke("fx_capture_stems", { off: sentStems }).catch(() => {});
     if (!wanted()) {
       await invoke("fx_capture_stop").catch(() => {});
       return;
@@ -130,7 +135,7 @@ function sync() {
   }
   const want = wanted();
   if (!want) {
-    if ((settings.get().fxMode === "off" && !settings.get().fx16d && !settings.get().outputDevice && !djActive()) || engineName() !== "soloist") failedFor = null;
+    if ((settings.get().fxMode === "off" && !settings.get().fx16d && !settings.get().outputDevice && !djActive() && !stems.get().off) || engineName() !== "soloist") failedFor = null;
     if (active || ws) stop();
     return;
   }
@@ -148,6 +153,10 @@ function sync() {
       sentDj = dj.join(" ");
       invoke("fx_capture_dj", { p: dj }).catch(() => {});
     }
+    if (stems.get().off !== sentStems) {
+      sentStems = stems.get().off;
+      invoke("fx_capture_stems", { off: sentStems }).catch(() => {});
+    }
     return;
   }
   if (failedFor === wantKey()) return;
@@ -159,5 +168,6 @@ export function initSoloistFx() {
   settings.sub(sync);
   soloist.sub(sync);
   djfx.sub(sync);
+  stems.sub(sync);
   sync();
 }

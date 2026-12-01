@@ -237,6 +237,17 @@ impl SoloistFx {
         }
     }
 
+    /// Parçalar değişti (kapalı olanların bit maskesi): yardımcı sürece bildir.
+    pub fn set_stems(&self, off: u32) {
+        use std::io::Write;
+        if let Some(run) = self.running.lock().unwrap().as_mut() {
+            if let Some(stdin) = run.stdin.as_mut() {
+                let _ = writeln!(stdin, "stems {off}");
+                let _ = stdin.flush();
+            }
+        }
+    }
+
     /// DJ mikseri (EQ, filtre, yankı…) değişti: yardımcı sürece bildir.
     pub fn set_dj(&self, p: &[f32]) {
         use std::io::Write;
@@ -334,7 +345,7 @@ fn spawn_restore(path: &Path, tries: u32) -> Option<std::process::Child> {
 /// ("-" ya da yoksa sistemin varsayılanı; varsayılan değişince onu izler)
 /// (arayüzden, WebView'den geçmez; ses önceliği MMCSS "Pro Audio"). Çalınan sesin bir
 /// kopyası görselleştirici için stdout'a yazılır (f32 LE, 44,1 kHz stereo).
-/// stdin satırları: "fx <mod> <miktar>", "dev [aygıt]", "d16 <0/1>", "dj <19 sayı>" (fxdsp::DjFx). stdin kapanınca durur, Soloist'in eski ses
+/// stdin satırları: "fx <mod> <miktar>", "dev [aygıt]", "d16 <0/1>", "stems <maske>", "dj <19 sayı>" (fxdsp::DjFx). stdin kapanınca durur, Soloist'in eski ses
 /// düzeyini geri koyar ve çıkar. Hazır olunca stderr'e "ready" yazar.
 pub fn capture_cli(args: &[String]) -> i32 {
     #[cfg(windows)]
@@ -353,9 +364,11 @@ pub fn capture_cli(args: &[String]) -> i32 {
         let d16 = Arc::new(AtomicBool::new(args.get(5).map(|a| a == "1").unwrap_or(false)));
         let fx_cmd: Arc<Mutex<Option<(String, f32)>>> = Arc::new(Mutex::new(None));
         let dj_cmd: Arc<Mutex<Option<[f32; crate::fxdsp::DJ_N]>>> = Arc::new(Mutex::new(None));
+        let stems_off = Arc::new(AtomicU32::new(0));
         let stop = Arc::new(AtomicBool::new(false));
         {
             let stop = stop.clone();
+            let stems_off = stems_off.clone();
             let fx_cmd = fx_cmd.clone();
             let dj_cmd = dj_cmd.clone();
             let device = device.clone();
@@ -372,6 +385,7 @@ pub fn capture_cli(args: &[String]) -> i32 {
                         }
                         Some("dev") => *device.lock().unwrap() = it.next().unwrap_or("").to_string(),
                         Some("d16") => d16.store(it.next() == Some("1"), Ordering::Relaxed),
+                        Some("stems") => stems_off.store(it.next().and_then(|v| v.parse().ok()).unwrap_or(0), Ordering::Relaxed),
                         Some("dj") => {
                             let mut p = crate::fxdsp::DJ_NEUTRAL;
                             for (i, v) in it.take(crate::fxdsp::DJ_N).enumerate() {
@@ -415,12 +429,14 @@ pub fn capture_cli(args: &[String]) -> i32 {
             let fx_cmd = fx_cmd.clone();
             let dj_cmd = dj_cmd.clone();
             let d16 = d16.clone();
+            let stems_off = stems_off.clone();
             std::thread::spawn(move || {
                 if !crate::wincap::audio_priority() {
                     eprintln!("audio priority: not available");
                 }
                 let mut fx = Fx::new(SR as f32);
                 let mut dj = crate::fxdsp::DjFx::new(SR as f32);
+                let mut stems = crate::stems::Stems::new(SR as f32);
                 fx.set_now(Mode::parse(&mode0), amount0);
                 fx.set_d16(d16.load(Ordering::Relaxed));
                 let mut filling = true;
@@ -459,6 +475,8 @@ pub fn capture_cli(args: &[String]) -> i32 {
                                 }
                             }
                         }
+                        stems.set(stems_off.load(Ordering::Relaxed));
+                        stems.process(buf);
                         fx.process(buf);
                         dj.process(buf);
                         let _ = viz_tx.try_send(buf.to_vec());
