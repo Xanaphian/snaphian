@@ -8,10 +8,11 @@
 // salınımı, her turda tekrar eden iğne tıkı). KASET: eski walkman (kafa tümseği,
 // boğuk tiz, bant sıkışması, duyulur wow/flutter, ara sıra bant düşmesi).
 // AudioWorklet içinde çalışır. Mesaj: { mode, amount } — amount 0..1.
-// 16D: sesi kafanın etrafında döndüren uzamsal efekt (orta kanal bir yörüngede döner:
-// kulaklar arası gecikme, düzey farkı, uzak kulakta tiz kısılması, arkada donuklaşma,
-// dönen sesin odası; yan bilgi geniş kalır; hafif parlaklık ve alt dolgusu).
-// Modlar: off, plak, kaset, radyo, salon, bas, lofi, d16
+// 16D (açık/kapalı, seçili efektin üstüne): sesi kafanın etrafında döndüren uzamsal
+// aşama (orta kanal bir yörüngede döner: kulaklar arası gecikme, düzey farkı, uzak
+// kulakta tiz kısılması, arkada donuklaşma, dönen sesin odası; yan bilgi geniş kalır;
+// hafif parlaklık ve alt dolgusu). Mesaj: { mode, amount, d16 }.
+// Modlar: off, plak, kaset, radyo, salon, bas, lofi
 
 const TAU = Math.PI * 2;
 
@@ -183,11 +184,14 @@ class DalgaFx extends AudioWorkletProcessor {
     this.limRel = Math.exp(-1 / (sampleRate * 0.12));
     // Plak dönüş tıkı; kaset perde kayması ve bant düşmesi
     this.revNext = 1.8;
+    this.d16 = false; this.d16w = 0;
+    this.sp = [new Channel(sampleRate, 2), new Channel(sampleRate, 3)];
     this.orbit = 0; this.earY = [0, 0]; this.earA = [0, 0]; this.earN = 0;
     this.drift = 0; this.driftTo = 0;
     this.drop = 1; this.dropTo = 1; this.dropLeft = 0;
     this.port.onmessage = (e) => {
-      const { mode, amount } = e.data || {};
+      const { mode, amount, d16 } = e.data || {};
+      if (typeof d16 === "boolean") this.d16 = d16;
       if (typeof amount === "number") this.amount = Math.max(0, Math.min(1, amount));
       if (typeof mode === "string" && mode !== this.mode) {
         this.next = mode;
@@ -208,7 +212,59 @@ class DalgaFx extends AudioWorkletProcessor {
     return 0.1 + 0.9 * a;
   }
 
+  // 16D aşamasının süzgeçleri (etki miktarına göre).
+  configureSpatial() {
+    const a = this.amount, sr = sampleRate;
+    for (const c of this.sp) {
+      c.f[0].set("highpass", 120, 0.7, 0, sr); // oda yankısı girişi
+      c.f[1].set("lowpass", 7000, 0.7, 0, sr);
+      c.f[2].set("highshelf", 7000, 0.7, 1.5 + 2 * a, sr); // parlaklık
+      c.f[3].set("lowshelf", 110, 0.7, 1 + 1.5 * a, sr); // alt dolgu
+      for (const cb of c.combs) { cb.fb = 0.70 + 0.10 * a; cb.damp = 0.35; }
+    }
+  }
+
+  // 16D aşaması: [l, r] → uzamsal [l, r].
+  spatial(l, r) {
+    const sr = sampleRate, a = this.amount;
+    const mid = (l + r) * 0.5, side = (l - r) * 0.5;
+    const m = this.sp[0].f[2].run(this.sp[0].f[3].run(mid));
+    // Yörünge: ÇOK'ta daha hızlı (≈ 11 sn → 6 sn) ve daha derin.
+    const depth = 0.55 + 0.45 * a;
+    this.orbit += TAU * (0.09 + 0.07 * a) / sr;
+    if (this.orbit > TAU) this.orbit -= TAU;
+    const sin = Math.sin(this.orbit), cos = Math.cos(this.orbit);
+    const back = Math.max(-cos, 0);
+    const itd = 0.00066 * sr, base = itd * 0.5 + 1;
+    const d = [base + itd * 0.5 * sin * depth, base - itd * 0.5 * sin * depth];
+    const ge = [Math.exp(-0.45 * depth * sin), Math.exp(0.45 * depth * sin)];
+    // Kafa gölgesi ve arka: uzak kulakta tiz kısılır (16 örnekte bir güncellenir).
+    if ((this.earN++ & 15) === 0) {
+      const far = [Math.max(sin, 0), Math.max(-sin, 0)];
+      for (let e = 0; e < 2; e++) {
+        const fc = 16000 * (1 - 0.75 * depth * far[e]) * (1 - 0.45 * depth * back);
+        this.earA[e] = Math.exp(-TAU * Math.min(fc, sr * 0.45) / sr);
+      }
+    }
+    const out = [0, 0];
+    for (let c = 0; c < 2; c++) {
+      const ch = this.sp[c];
+      const e = ch.delay.run(m, d[c]);
+      const k = this.earA[c];
+      this.earY[c] = k * this.earY[c] + (1 - k) * e;
+      const ear = this.earY[c] * ge[c] * (1 - 0.15 * back * depth);
+      // Dönen sesin odası: mesafe ve genişlik hissi.
+      const pre = ch.f[1].run(ch.f[0].run(ear)) * 0.2;
+      let wet = 0;
+      for (const cb of ch.combs) wet += cb.run(pre);
+      for (const ap of ch.aps) wet = ap.run(wet);
+      out[c] = ear + (c === 0 ? side : -side) * 1.15 + wet * (0.10 + 0.14 * a);
+    }
+    return out;
+  }
+
   configure() {
+    this.configureSpatial();
     const s = this.strength(), sr = sampleRate, mode = this.mode;
     for (const c of this.ch) {
       const f = c.f;
@@ -248,13 +304,6 @@ class DalgaFx extends AudioWorkletProcessor {
           f[0].set("highpass", 120, 0.7, 0, sr);
           f[1].set("lowpass", 7000, 0.7, 0, sr);
           for (const cb of c.combs) { cb.fb = 0.76 + 0.14 * s; cb.damp = 0.3; }
-          break;
-        case "d16":
-          f[0].set("highpass", 120, 0.7, 0, sr); // oda yankısı girişi
-          f[1].set("lowpass", 7000, 0.7, 0, sr);
-          f[2].set("highshelf", 7000, 0.7, 1.5 + 2 * s, sr); // parlaklık
-          f[3].set("lowshelf", 110, 0.7, 1 + 1.5 * s, sr); // alt dolgu
-          for (const cb of c.combs) { cb.fb = 0.70 + 0.10 * s; cb.damp = 0.35; }
           break;
         case "bas":
           f[0].set("lowshelf", 100, 0.7, 5 + 7 * s, sr); // AZ ~+7, ÇOK +12 dB
@@ -445,43 +494,6 @@ class DalgaFx extends AudioWorkletProcessor {
           yl = out[0]; yr = out[1];
           break;
         }
-        case "d16": {
-          const mid = (l + r) * 0.5, side = (l - r) * 0.5;
-          const m = this.ch[0].f[2].run(this.ch[0].f[3].run(mid));
-          // Yörünge: ÇOK'ta daha hızlı (≈ 11 sn → 6 sn) ve daha derin.
-          const depth = 0.55 + 0.45 * s;
-          this.orbit += TAU * (0.09 + 0.07 * s) / sr;
-          if (this.orbit > TAU) this.orbit -= TAU;
-          const sin = Math.sin(this.orbit), cos = Math.cos(this.orbit);
-          const back = Math.max(-cos, 0);
-          const itd = 0.00066 * sr, base = itd * 0.5 + 1;
-          const d = [base + itd * 0.5 * sin * depth, base - itd * 0.5 * sin * depth];
-          const ge = [Math.exp(-0.45 * depth * sin), Math.exp(0.45 * depth * sin)];
-          // Kafa gölgesi ve arka: uzak kulakta tiz kısılır (16 örnekte bir güncellenir).
-          if ((this.earN++ & 15) === 0) {
-            const far = [Math.max(sin, 0), Math.max(-sin, 0)];
-            for (let e = 0; e < 2; e++) {
-              const fc = 16000 * (1 - 0.75 * depth * far[e]) * (1 - 0.45 * depth * back);
-              this.earA[e] = Math.exp(-TAU * Math.min(fc, sr * 0.45) / sr);
-            }
-          }
-          const out = [0, 0];
-          for (let c = 0; c < 2; c++) {
-            const ch = this.ch[c];
-            const e = ch.delay.run(m, d[c]);
-            const a = this.earA[c];
-            this.earY[c] = a * this.earY[c] + (1 - a) * e;
-            const ear = this.earY[c] * ge[c] * (1 - 0.15 * back * depth);
-            // Dönen sesin odası: mesafe ve genişlik hissi.
-            const pre = ch.f[1].run(ch.f[0].run(ear)) * 0.2;
-            let wet = 0;
-            for (const cb of ch.combs) wet += cb.run(pre);
-            for (const ap of ch.aps) wet = ap.run(wet);
-            out[c] = ear + (c === 0 ? side : -side) * 1.15 + wet * (0.10 + 0.14 * s);
-          }
-          yl = out[0]; yr = out[1];
-          break;
-        }
         case "bas": {
           const ins = [l, r], out = [0, 0];
           for (let c = 0; c < 2; c++) {
@@ -520,6 +532,15 @@ class DalgaFx extends AudioWorkletProcessor {
         default:
           break;
       }
+      // 16D: seçili efektin üstüne uzamsal aşama (açılıp kapanırken yumuşak geçiş).
+      this.d16w += ((this.d16 ? 1 : 0) - this.d16w) * 0.0015;
+      if (this.d16w < 1e-3 && !this.d16) this.d16w = 0;
+      else {
+        const sp = this.spatial(yl, yr);
+        yl += (sp[0] - yl) * this.d16w;
+        yr += (sp[1] - yr) * this.d16w;
+      }
+      const active = this.mode !== "off" || this.d16w > 0;
       // Giriş ve çıkışın ortalama gücünü izle (orta-tiz ağırlıklı, 250 Hz altı
       // sayılmaz: eklenen bas geri alınmaz), aradaki farkı yavaşça kapat.
       const wl = this.wt[0].run(l), wr = this.wt[1].run(r);
@@ -527,13 +548,13 @@ class DalgaFx extends AudioWorkletProcessor {
       const pin = wl * wl + wr * wr, pout = vl * vl + vr * vr;
       this.eIn += (pin - this.eIn) * this.kEnv;
       this.eOut += (pout - this.eOut) * this.kEnv;
-      if (this.mode !== "off" && this.eIn > 1e-7 && this.eOut > 1e-9) {
+      if (active && this.eIn > 1e-7 && this.eOut > 1e-9) {
         const head = this.mode === "bas" ? 0.8 : 1; // büyüyen basa pay
         const want = Math.min(4, Math.max(0.3, Math.sqrt(this.eIn / this.eOut) * head));
         this.makeup += (want - this.makeup) * this.kGain;
-      } else if (this.mode === "off") this.makeup += (1 - this.makeup) * this.kGain;
+      } else if (!active) this.makeup += (1 - this.makeup) * this.kGain;
       const g = this.gain * this.makeup;
-      if (this.mode === "off") {
+      if (!active) {
         outL[i] = yl * g;
         if (outR) outR[i] = yr * g;
       } else {

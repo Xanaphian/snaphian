@@ -35,7 +35,7 @@ function fail(key: string, why: string) {
   logLine(`fx: Soloist sesi yakalanamadı: ${why}`);
   if (!warned) {
     warned = true;
-    const msg = settings.get().fxMode !== "off" ? "Efekt Soloist sesine uygulanamadı" : "Spotify sesi seçilen çıkışa yönlendirilemedi";
+    const msg = settings.get().fxMode !== "off" || settings.get().fx16d ? "Efekt Soloist sesine uygulanamadı" : "Spotify sesi seçilen çıkışa yönlendirilemedi";
     toast(`${msg}; şarkı varsayılan çıkışta normal çalmaya devam ediyor. Ayrıntı günlükte.`, "error", undefined, 7000);
   }
 }
@@ -47,17 +47,17 @@ const wantKey = () => {
 
 function wanted(): boolean {
   const s = soloist.get();
-  const { fxMode, outputDevice } = settings.get();
-  return isTauri && engineName() === "soloist" && (fxMode !== "off" || !!outputDevice) && s.connected && s.loggedIn && s.port != null;
+  const { fxMode, outputDevice, fx16d } = settings.get();
+  return isTauri && engineName() === "soloist" && (fxMode !== "off" || fx16d || !!outputDevice) && s.connected && s.loggedIn && s.port != null;
 }
 
 async function start() {
   busy = true;
   const key = wantKey();
   try {
-    const { fxMode, fxAmount, outputDevice } = settings.get();
-    const port = await invoke<number>("fx_capture_start", { mode: fxMode, amount: fxAmount, device: outputDevice });
-    sentFx = `${fxMode}:${fxAmount}`;
+    const { fxMode, fxAmount, outputDevice, fx16d } = settings.get();
+    const port = await invoke<number>("fx_capture_start", { mode: fxMode, amount: fxAmount, device: outputDevice, d16: fx16d });
+    sentFx = `${fxMode}:${fxAmount}:${fx16d}`;
     if (!wanted()) {
       await invoke("fx_capture_stop").catch(() => {});
       return;
@@ -125,17 +125,18 @@ function sync() {
   }
   const want = wanted();
   if (!want) {
-    if ((settings.get().fxMode === "off" && !settings.get().outputDevice) || engineName() !== "soloist") failedFor = null;
+    if ((settings.get().fxMode === "off" && !settings.get().fx16d && !settings.get().outputDevice) || engineName() !== "soloist") failedFor = null;
     if (active || ws) stop();
     return;
   }
   if (active) {
     // Efekt değişti: ses yardımcı süreçte işlendiği için ona bildir.
-    const { fxMode, fxAmount } = settings.get();
-    const k = `${fxMode}:${fxAmount}`;
+    const { fxMode, fxAmount, fx16d } = settings.get();
+    const k = `${fxMode}:${fxAmount}:${fx16d}`;
     if (k !== sentFx) {
       sentFx = k;
       invoke("fx_capture_set", { mode: fxMode, amount: fxAmount }).catch(() => {});
+      invoke("fx_capture_d16", { on: fx16d }).catch(() => {});
     }
     return;
   }

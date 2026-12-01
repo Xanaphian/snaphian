@@ -17,7 +17,7 @@ import { useStore as useUpd } from "../lib/store";
 import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { OwnApiStep, SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
-import { setFx } from "../lib/kaset";
+import { setFx, setFx16d } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
 import { getAutostart, setAutostart, type AutostartInfo } from "../lib/autostart";
 
@@ -125,7 +125,7 @@ function AutostartRow() {
 }
 
 function Sound() {
-  const st = useStore(settings, (s) => ({ fx: s.fxMode, amount: s.fxAmount, engine: s.engine }));
+  const st = useStore(settings, (s) => ({ fx: s.fxMode, amount: s.fxAmount, engine: s.engine, d16: s.fx16d }));
   const ls = st.engine === "librespot";
   return (
     <>
@@ -152,8 +152,11 @@ function Sound() {
         <SetRow title="Efekt" stack>
           <Segmented value={st.fx} options={FX_OPTS} onChange={(v) => setFx(v as FxMode)} />
         </SetRow>
-        <SetRow title="Etki miktarı" hint={st.fx === "off" ? "Önce bir efekt seç." : `%${Math.round(st.amount * 100)}`}>
-          <input type="range" min={0} max={100} disabled={st.fx === "off"} value={Math.round(st.amount * 100)} onChange={(e) => setFx(st.fx, Number((e.target as HTMLInputElement).value) / 100)} />
+        <SetRow title="16D" hint="Ses kafanın etrafında döner; seçili efektin (Salon vb.) üstüne eklenir. Kulaklıkla çok daha iyi duyulur.">
+          <Switch value={st.d16} onChange={(v) => setFx16d(v)} label="16D" />
+        </SetRow>
+        <SetRow title="Etki miktarı" hint={st.fx === "off" && !st.d16 ? "Önce bir efekt seç." : `%${Math.round(st.amount * 100)}`}>
+          <input type="range" min={0} max={100} disabled={st.fx === "off" && !st.d16} value={Math.round(st.amount * 100)} onChange={(e) => setFx(st.fx, Number((e.target as HTMLInputElement).value) / 100)} />
         </SetRow>
       </SetCard>
     </>

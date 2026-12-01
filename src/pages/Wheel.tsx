@@ -67,7 +67,7 @@ import {
   togglePlay,
   useNow,
 } from "../lib/player";
-import { setFx } from "../lib/kaset";
+import { setFx, setFx16d } from "../lib/kaset";
 import { outputChoices, outputLabel, outputs, refreshOutputs, setOutput } from "../lib/output";
 import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileBand, ProfileHead, TopHero, ago, profStats, releaseAt, type TopRange } from "./WheelExtras";
 import { pickSquarePhoto } from "../lib/playlistCover";
@@ -238,7 +238,7 @@ export function WheelView() {
   const sleepOn = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const vol = useStore(settings, (s) => s.volume);
   const quick = useStore(ui, (s) => s.quick);
-  const fxOn = useStore(settings, (s) => s.fxMode !== "off");
+  const fxOn = useStore(settings, (s) => s.fxMode !== "off" || s.fx16d);
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "" }));
   const isK = now.source === "kaset";
   const lsFx = true;
@@ -1127,6 +1127,7 @@ export function WheelView() {
   // ---- Menü ----
   const fxMode = useStore(settings, (s) => s.fxMode);
   const fxAmount = useStore(settings, (s) => s.fxAmount);
+  const fx16d = useStore(settings, (s) => s.fx16d);
   // Ses çıkışı satırları: aygıt listesi ya da seçim değişince yeniden çiz
   useStore(outputs, (s) => s.list);
   useStore(settings, (s) => s.outputDevice);
@@ -1265,7 +1266,7 @@ export function WheelView() {
 
   // Ses efektleri: türler, ardından etki miktarı
   const fxRows: Row[] = [
-    ...FX_LIST.filter((f) => f.id !== "d16").map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
+    ...FX_LIST.map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
     ...FX_AMOUNTS.map(([l, v, ic]) => ({
       key: `a:${v}`,
       icon: ic,
@@ -1273,8 +1274,9 @@ export function WheelView() {
       value: Math.abs(fxAmount - v) < 0.05 ? "●" : "",
       run: () => setFx(fxMode === "off" ? "plak" : fxMode, v),
     })),
-    // 16D: ses kafanın etrafında döner; Etki seviyesinin altında ayrı bir mod.
-    ...FX_LIST.filter((f) => f.id === "d16").map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
+    // 16D: ses kafanın etrafında döner; seçili efektin (Salon vb.) üstüne açılıp kapanır.
+    { key: "d16:0", icon: "power", label: "16D kapalı", sub: "Ses olduğu yerde", value: fx16d ? "" : "●", run: () => setFx16d(false) },
+    { key: "d16:1", icon: "refresh", label: "16D açık", sub: "Ses kafanın etrafında dönüyor", value: fx16d ? "●" : "", run: () => setFx16d(true) },
     // Ses çıkışı: tek satır, içine girince cihazlar (değiştirilmedikçe sistemin varsayılanı)
     ...(isTauri ? [{ key: "out", icon: "volume", label: "Ses çıkışı", value: outputLabel().toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "output" })) }] : []),
   ];

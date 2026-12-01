@@ -224,9 +224,9 @@ fn soloist_log_tail(s: S) -> String {
 // ---- Soloist sesinde efekt (uygulama sesi yakalama) ----
 
 #[tauri::command]
-async fn fx_capture_start(s: S<'_>, mode: String, amount: f32, device: Option<String>) -> Result<u16, String> {
+async fn fx_capture_start(s: S<'_>, mode: String, amount: f32, device: Option<String>, d16: Option<bool>) -> Result<u16, String> {
     let pid = s.soloist.pid().ok_or("fx_capture: soloist çalışmıyor")?;
-    let port = s.soloist_fx.start(pid, &mode, amount, device.as_deref().unwrap_or("")).await;
+    let port = s.soloist_fx.start(pid, &mode, amount, device.as_deref().unwrap_or(""), d16.unwrap_or(false)).await;
     match &port {
         Ok(p) => store::log_line(&s.dirs, &format!("fx: Soloist sesi yakalanıyor (pid {pid}, port {p})")),
         Err(e) => store::log_line(&s.dirs, &format!("fx: yakalama açılamadı: {e}")),
@@ -237,6 +237,11 @@ async fn fx_capture_start(s: S<'_>, mode: String, amount: f32, device: Option<St
 #[tauri::command]
 fn fx_capture_set(s: S, mode: String, amount: f32) {
     s.soloist_fx.set_fx(&mode, amount);
+}
+
+#[tauri::command]
+fn fx_capture_d16(s: S, on: bool) {
+    s.soloist_fx.set_d16(on);
 }
 
 #[tauri::command]
@@ -778,6 +783,7 @@ pub fn run() {
             fx_capture_start,
             fx_capture_set,
             fx_capture_device,
+            fx_capture_d16,
             fx_capture_stop,
             audio_outputs,
             audio_allow_labels,
