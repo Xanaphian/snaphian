@@ -3,7 +3,7 @@ import { createStore } from "./store";
 import { invoke } from "./tauri";
 import { THEMES } from "./themes";
 
-export type FxMode = "off" | "plak" | "kaset" | "radyo" | "salon" | "bas" | "lofi";
+export type FxMode = "off" | "plak" | "kaset" | "radyo" | "salon" | "bas" | "lofi" | "d16";
 
 export interface Settings {
   theme: string;

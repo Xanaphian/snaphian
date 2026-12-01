@@ -141,13 +141,37 @@ export function outputChoices(): { id: string; label: string; sub?: string; on: 
   return out;
 }
 
-/** Açılır menüye eklenecek "Ses çıkışı" bölümü. */
-export function outputMenuItems(): MenuItem[] {
+function setMenuItems(items: MenuItem[]) {
+  const m = ui.get().menu;
+  if (m) ui.set({ menu: { ...m, items } });
+}
+
+/** "Ses çıkışı" alt menüsü: üstte geri satırı, altında Sistem varsayılanı ve aygıtlar. */
+function outputSubmenu(back: () => MenuItem[]): MenuItem[] {
+  return [
+    { label: "‹ Geri", raw: true, stay: true, run: () => setMenuItems(back()) },
+    { label: "", sep: true },
+    ...outputChoices().map((c) => ({ label: (c.on ? "● " : "  ") + c.label, raw: true, run: () => setOutput(c.id) })),
+  ];
+}
+
+/** Efekt menüsüne eklenecek tek satır: "Ses çıkışı ›". Aygıtlar tıklayınca alt menüde açılır. */
+export function outputMenuItems(back: () => MenuItem[]): MenuItem[] {
   if (!isTauri) return [];
   return [
     { label: "", sep: true },
-    { label: "Ses çıkışı", raw: true, disabled: true },
-    ...outputChoices().map((c) => ({ label: (c.on ? "● " : "  ") + c.label, raw: true, run: () => setOutput(c.id) })),
+    {
+      label: "Ses çıkışı  ›",
+      raw: true,
+      stay: true,
+      run: () => {
+        setMenuItems(outputSubmenu(back));
+        // Yeni takılan aygıt görünsün: liste tazelenince alt menü hâlâ açıksa yeniden çiz.
+        refreshOutputs().then(() => {
+          if (ui.get().menu?.items[0]?.label === "‹ Geri") setMenuItems(outputSubmenu(back));
+        });
+      },
+    },
   ];
 }
 

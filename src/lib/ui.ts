@@ -47,6 +47,8 @@ export interface MenuItem {
   danger?: boolean;
   disabled?: boolean;
   sep?: boolean;
+  /** Tıklayınca menü kapanmaz (alt menü açan satırlar). */
+  stay?: boolean;
   /** Etiket olduğu gibi gösterilir (cümle düzenine çevrilmez; aygıt adları gibi). */
   raw?: boolean;
 }

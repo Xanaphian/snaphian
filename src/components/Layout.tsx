@@ -545,20 +545,24 @@ const FX: { id: FxMode; label: string }[] = [
   { id: "salon", label: "SALON" },
   { id: "bas", label: "BAS+" },
   { id: "lofi", label: "LO-FI" },
+  { id: "d16", label: "16D" },
 ];
 
 /** Kaset efekti (EQ) menüsü: deck ve Çark görünümü ortak kullanır. */
 function fxMenuItems(): MenuItem[] {
   const { fxMode: fx, fxAmount: amount } = settings.get();
   return [
-    ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
+    ...FX.filter((f) => f.id !== "d16").map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
     { label: "", sep: true },
     ...[
       ["AZ", 0.25],
       ["ORTA", 0.55],
       ["ÇOK", 1],
     ].map(([l, v]) => ({ label: (Math.abs(amount - (v as number)) < 0.05 ? "● " : "  ") + "ETKİ: " + l, run: () => setFx(fx, v as number) })),
-    ...outputMenuItems(),
+    // 16D: ses kafanın etrafında döner; Etki seviyesinin altında ayrı bir mod.
+    { label: "", sep: true },
+    { label: (fx === "d16" ? "● " : "  ") + "16D", run: () => setFx("d16") },
+    ...outputMenuItems(fxMenuItems),
   ];
 }
 
