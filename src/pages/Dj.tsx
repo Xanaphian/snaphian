@@ -16,6 +16,7 @@ import { DJ_NEUTRAL, MACROS, djfx, resetDj, setDj, setMacro, type DjParams } fro
 import { soloist } from "../lib/soloist";
 import { settings, setSetting, type FxMode } from "../lib/settings";
 import { importSearch, kaset, setFx, setFx16d } from "../lib/kaset";
+import { closeB, deckB, mixGains, setBaseVol, setBassCut, setMix, setRateB } from "../lib/deckB";
 import { idFromUri } from "../lib/spotify";
 import { fmtTime } from "../lib/format";
 import { Spectrum } from "../components/Visualizer";
@@ -106,7 +107,11 @@ function useFit() {
 export function DjView() {
   const scale = useFit();
   const now = useNow();
-  const vol = useStore(settings, (s) => s.volume);
+  const settingsVol = useStore(settings, (s) => s.volume);
+  const rmx = useStore(deckB, (s) => ({ on: s.on, mix: s.mix, base: s.baseVol, has: !!s.track }));
+  // remiks açıkken ses düğmeleri iki şarkının ortak düzeyini ayarlar
+  const vol = rmx.on ? rmx.base : settingsVol;
+  const setVol = (v: number) => (deckB.get().on ? setBaseVol(v) : setVolume(v));
   const fx = useStore(settings, (s) => ({ mode: s.fxMode, amount: s.fxAmount, d16: s.fx16d }));
   const shuffle = useStore(soloist, (s) => s.shuffle);
   const repeat = useStore(soloist, (s) => s.repeat);
@@ -158,6 +163,7 @@ export function DjView() {
       document.documentElement.classList.remove("dj-mode");
       // DJ görünümünden çıkınca mikser nötre dönsün (normal görünümde ses değişmiş kalmasın)
       resetDj();
+      closeB();
     };
   }, []);
 
@@ -173,7 +179,7 @@ export function DjView() {
   useEffect(() => setLoop(null), [uri]);
 
   // ---- ekran gezintisi ----
-  const listTab = tab === "lib" || tab === "search";
+  const listTab = tab === "lib" || tab === "search" || tab === "remix";
   const move = (d: number) => {
     if (listTab) setSel((s) => Math.max(0, Math.min(rows.current.length - 1, s + d)));
     else {
@@ -273,10 +279,10 @@ export function DjView() {
   const toggleMute = () => {
     if (vol > 0) {
       setUnmute(vol);
-      setVolume(0);
+      setVol(0);
       osd("SES KAPALI");
     } else {
-      setVolume(unmute || 60);
+      setVol(unmute || 60);
       setUnmute(0);
       osd("SES AÇIK");
     }
@@ -392,6 +398,9 @@ export function DjView() {
     setPadMode({ l: "fx", r: "cue" });
     setJogSec(DEF_JOG);
     setListStep(DEF_STEP);
+    setMix(0.5);
+    setRateB(1);
+    setBassCut(false);
     osd("HER ŞEY VARSAYILANA DÖNDÜ");
   };
   const download = async () => {
@@ -400,8 +409,10 @@ export function DjView() {
     try {
       const { renderCurrentKaset, renderKaset } = await import("../lib/djRender");
       let path: string | null;
+      const B = deckB.get();
+      const remix = B.on && B.track && B.link ? { track: B.track, link: B.link, rate: B.rate, gainA: mixGains(B.mix).a, gainB: mixGains(B.mix).b, bassCut: B.bassCut } : undefined;
       if (now.source === "kaset" && kaset.get().current) {
-        path = await renderCurrentKaset(stage);
+        path = remix ? await renderKaset(kaset.get().current!, stage, remix) : await renderCurrentKaset(stage);
       } else {
         // Spotify akışı kopya korumalı (DRM), kaydedilemez. Aynı şarkıyı adıyla YouTube'da bulup
         // Kasetler'e indiriyoruz; efektli hali o dosyadan işleniyor.
@@ -413,7 +424,7 @@ export function DjView() {
         const t = await importSearch(q);
         if (!t) throw new Error("YouTube'da bu şarkı bulunamadı");
         toast(`"${t.title}" Kasetler'e eklendi. Şimdi efektli hali kaydediliyor.`, "info", undefined, 5000);
-        path = await renderKaset(t, stage);
+        path = await renderKaset(t, stage, remix);
       }
       if (path) toast(`Kaydedildi: ${path}`, "ok", undefined, 6000);
     } catch (e) {
@@ -526,6 +537,9 @@ export function DjView() {
         </button>
         <button class="dj-tkey" onClick={download} title="Çalan şarkıyı şu anki efektleriyle MP3 olarak kaydet (Spotify şarkısı önce YouTube üzerinden Kasetlere iner)">
           <Icon name="folder" size={13} /> {busy || "Bu haliyle indir"}
+        </button>
+        <button class={`dj-tkey ${rmx.on ? "on" : ""}`} onClick={() => setTab("remix")} title="Remiks: çalan şarkının üstüne ikinci bir şarkı çal (B deck)">
+          <Icon name="shuffle" size={13} /> Remiks
         </button>
         <span class="dj-gap" />
         <button class="dj-tkey" onClick={() => setSetting("wheelMode", true)} title="Çark (MP3) görünümüne geç">
@@ -657,9 +671,14 @@ export function DjView() {
           <Btn x={602} y={451} w={18} h={12} cls="orange" on={p.mid <= -29} title="Orta kesici (kill)" tip="ORTA" onClick={() => kill("mid")} />
           <Btn x={625} y={451} w={18} h={12} cls="orange" on={p.hi <= -29} title="Tiz kesici (kill)" tip="TİZ" onClick={() => kill("hi")} />
           <Btn x={673} y={451} w={28} h={14} cls="orange" title="EQ, filtre ve kazancı sıfırla" tip="EQ SIFIRLA" onClick={() => (setDj({ lo: 0, mid: 0, hi: 0, filter: 0, res: DJ_NEUTRAL.res, gain: 0 }), osd("EQ SIFIRLANDI"))} />
-          <Fader x={546} y={490} len={90} value={vol / 100} cap={capCh} capW={32} capH={14.5} title="1. kanal: ses" tip="SES" tipSide="left" onChange={(v) => (setVolume(v * 100), osd(`SES ${Math.round(v * 100)}`))} />
+          <Fader x={546} y={490} len={90} value={vol / 100} cap={capCh} capW={32} capH={14.5} title="1. kanal: ses" tip="SES" tipSide="left" onChange={(v) => (setVol(v * 100), osd(`SES ${Math.round(v * 100)}`))} />
           <Fader x={673.5} y={490} len={90} value={p.echo} cap={capCh} capW={32} capH={14.5} title="2. kanal: yankı miktarı" tip="YANKI" tipSide="right" onChange={(v) => (setDj({ echo: v < 0.03 ? 0 : v }), osd(`YANKI ${pctS(v)}`))} />
-          <Fader x={563.5} y={628.5} len={92.5} horiz value={(p.pan + 1) / 2} cap={capXf} capW={17} capH={36.5} title="Crossfader: balans (sol hoparlör ↔ sağ hoparlör) · ortada ikisi eşit" tip="BALANS" onChange={(v) => { const b = Math.abs(v - 0.5) < 0.05 ? 0 : v * 2 - 1; setDj({ pan: b }); osd(b === 0 ? "BALANS: ORTA" : b < 0 ? `BALANS: SOL ${pctS(-b)}` : `BALANS: SAĞ ${pctS(b)}`); }} />
+          <Fader x={563.5} y={628.5} len={92.5} horiz value={rmx.on ? rmx.mix : (p.pan + 1) / 2} cap={capXf} capW={17} capH={36.5} title={rmx.on ? "Crossfader (remiks): solda yalnız A, sağda yalnız B, ortada ikisi" : "Crossfader: balans (sol hoparlör ↔ sağ hoparlör) · ortada ikisi eşit"} tip={rmx.on ? "A ↔ B" : "BALANS"} onChange={(v) => {
+            if (deckB.get().on) {
+              const m = Math.abs(v - 0.5) < 0.04 ? 0.5 : v;
+              setMix(m);
+              return osd(m < 0.03 ? "YALNIZ A" : m > 0.97 ? "YALNIZ B" : m === 0.5 ? "A + B" : m < 0.5 ? `A ↔ B · A AĞIR` : `A ↔ B · B AĞIR`);
+            } const b = Math.abs(v - 0.5) < 0.05 ? 0 : v * 2 - 1; setDj({ pan: b }); osd(b === 0 ? "BALANS: ORTA" : b < 0 ? `BALANS: SOL ${pctS(-b)}` : `BALANS: SAĞ ${pctS(b)}`); }} />
           {/* BEAT FX sütunu */}
           <Knob x={747} y={231} r={12} label="YANKI SÜRESİ" value={(p.echoMs - 60) / 1440} def={(DJ_NEUTRAL.echoMs - 60) / 1440} onChange={(v) => setDj({ echoMs: Math.round(60 + v * 1440) })} show={(v) => `${Math.round(60 + v * 1440)} ms`} tipSide="right" />
           <Btn x={736} y={282} w={18} h={10} cls="orange" title="Yankı süresi ÷2" tip="YARI" tipSide="above" onClick={() => (setDj({ echoMs: djfx.get().p.echoMs / 2 }), osd(`YANKI ${Math.round(djfx.get().p.echoMs)} ms`))} />
