@@ -47,7 +47,7 @@ function Tip({ x, y, text, side = "below" }: { x: number; y: number; text?: stri
   const on = useStore(djUi, (s) => s.explain);
   if (!on || !text) return null;
   return (
-    <span class={`dj-tip ${side}`} style={{ left: `${x}px`, top: `${y}px` }}>
+    <span class={`dj-tip dj-tip-${side}`} style={{ left: `${x}px`, top: `${y}px` }}>
       {text}
     </span>
   );

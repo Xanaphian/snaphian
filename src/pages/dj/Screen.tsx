@@ -2,7 +2,7 @@
 // fareyle tıklanır ve kaydırılır; sağ çeneyle de gezilir. Büyüt tuşuyla mikserin üstüne açılır.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useStore } from "../../lib/store";
-import { playSpotify, seek, useNow } from "../../lib/player";
+import { next, playSpotify, prev, seek, togglePlay, useNow } from "../../lib/player";
 import { settings } from "../../lib/settings";
 import { library } from "../../lib/library";
 import { kaset, playKaset, coverSrc, setFx, setFx16d } from "../../lib/kaset";
@@ -327,6 +327,17 @@ function NowScreen({ pos, dur, fxLabel, vol, onLib }: { pos: number; dur: number
       </div>
       <div class="dj-times">
         <span>{fmtTime(pos)}</span>
+        <span class="dj-tr">
+          <button onClick={() => prev()} title="Önceki şarkı" tabIndex={-1}>
+            <Icon name="prev" size={11} />
+          </button>
+          <button class="pp" onClick={() => togglePlay()} title={now.playing ? "Duraklat" : "Çal"} tabIndex={-1}>
+            <Icon name={now.playing ? "pause" : "play"} size={13} />
+          </button>
+          <button onClick={() => next()} title="Sonraki şarkı" tabIndex={-1}>
+            <Icon name="next" size={11} />
+          </button>
+        </span>
         <span>−{fmtTime(Math.max(0, dur - pos))}</span>
       </div>
     </div>

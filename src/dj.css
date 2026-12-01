@@ -202,7 +202,7 @@ html.dj-mode body {
 .dj-prog { position: relative; height: 6px; border-radius: 3px; background: #1a1d25; cursor: pointer; }
 .dj-prog i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #ff7a1a, #ffc46b); }
 .dj-ph { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: #fff; box-shadow: 0 0 5px #fff; }
-.dj-times { display: flex; justify-content: space-between; font: 600 10px "Share Tech Mono", monospace; color: #9aa4b2; }
+.dj-times { display: flex; justify-content: space-between; align-items: center; font: 600 10px "Share Tech Mono", monospace; color: #9aa4b2; }
 
 /* açılış */
 .dj-boot {
@@ -389,9 +389,33 @@ html.no-motion .dj-btn.play.on { animation: none; }
   font: 700 7.5px/10px "Barlow Condensed", sans-serif; letter-spacing: 0.04em; white-space: nowrap;
   box-shadow: 0 0 0 0.5px rgba(255, 196, 107, 0.35);
 }
-.dj-tip.above { transform: translate(-50%, -100%); }
-.dj-tip.left { transform: translate(-100%, -50%); }
-.dj-tip.right { transform: translate(0, -50%); }
-.dj-tip.inside { transform: translate(-50%, -50%); background: rgba(8, 10, 14, 0.7); max-width: 44px; overflow: hidden; text-overflow: ellipsis; }
+.dj-tip.dj-tip-above { transform: translate(-50%, -100%); }
+.dj-tip.dj-tip-left { transform: translate(-100%, -50%); }
+.dj-tip.dj-tip-right { transform: translate(0, -50%); }
+.dj-tip.dj-tip-inside { transform: translate(-50%, -50%); background: rgba(8, 10, 14, 0.7); max-width: 44px; overflow: hidden; text-overflow: ellipsis; }
 .dj-tkey.on { background: linear-gradient(180deg, #ffb04d, #ff8a1f); color: #1a0f04; border-color: #ff9b2f; }
 .dj-gap { flex: 1; }
+
+/* Çalıyor ekranında çal/duraklat */
+.dj-tr { display: flex; align-items: center; gap: 6px; }
+.dj-tr button {
+  display: grid; place-items: center; width: 22px; height: 18px; padding: 0; border: 1px solid #343a47; border-radius: 3px;
+  background: #171a21; color: #d0d6df; cursor: pointer;
+}
+.dj-tr button:hover { border-color: #5a6475; color: #fff; }
+.dj-tr button.pp { width: 34px; height: 22px; border-color: #ff9b2f; background: linear-gradient(180deg, #ffb04d, #ff8a1f); color: #1a0f04; }
+.dj-screen.big .dj-tr button { width: 30px; height: 24px; }
+.dj-screen.big .dj-tr button.pp { width: 46px; height: 30px; }
+/* uygulama temalarının stilleri DJ etiketlerine sızmasın */
+.dj-app .dj-tip { margin: 0; border: 0; min-width: 0; width: auto; height: auto; display: block; text-transform: none; }
+/* DJ görünümünde bildirimler de DJ stilinde (seçili tarzın yazı tipi/dokusu gelmesin) */
+html.dj-mode .toasts .toast {
+  max-width: 420px; padding: 8px 12px; border-radius: 4px; border: 1px solid #343a47;
+  background: #0b0d12 !important; background-image: none !important; color: #e6ebf2 !important;
+  font: 600 13px/1.35 "Barlow Condensed", sans-serif !important; letter-spacing: 0.02em; text-shadow: none !important;
+  box-shadow: 0 0 0 1px #000, 0 10px 30px rgba(0, 0, 0, 0.7) !important;
+}
+html.dj-mode .toasts .toast::before, html.dj-mode .toasts .toast::after { display: none !important; }
+html.dj-mode .toasts .toast.ok { border-color: #1f6f5a; color: #6ff0c8 !important; }
+html.dj-mode .toasts .toast.error { border-color: #7a2a20; color: #ff8d6e !important; }
+html.dj-mode .toasts .toast.info { border-color: #ff9b2f; }
