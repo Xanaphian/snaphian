@@ -6,6 +6,7 @@ import { Spectrum, VuMeters, posTickMs } from "./Visualizer";
 import { useStore } from "../lib/store";
 import { go, goBack, goForward, openMenu, ui, type MenuItem, type Route } from "../lib/ui";
 import { outputMenuItems, refreshOpenMenu } from "../lib/output";
+import { STEMS, setStems, stems, stemsLabel, toggleStem } from "../lib/stems";
 import { library, loadLibrary } from "../lib/library";
 import { bestImage, idFromUri, sp } from "../lib/spotify";
 import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, toggleShuffle, togglePlay, useNow, refreshLiked } from "../lib/player";
@@ -564,6 +565,29 @@ const FX: { id: FxMode; label: string }[] = [
   { id: "ruya", label: "RÜYA" },
 ];
 
+function setMenu(items: MenuItem[]) {
+  const m = ui.get().menu;
+  if (m) ui.set({ menu: { ...m, items } });
+}
+
+/** "Parçalar" alt menüsü: tikli olanlar duyulur, tıklayınca susar/açılır (menü açık kalır). */
+function stemsMenuItems(): MenuItem[] {
+  const off = stems.get().off;
+  const redo = (f: () => void) => () => {
+    f();
+    setMenu(stemsMenuItems());
+  };
+  return [
+    { label: "‹ Geri", raw: true, stay: true, run: () => setMenu(fxMenuItems()) },
+    { label: "", sep: true },
+    ...STEMS.map((s) => ({ label: (off & s.bit ? "☐ " : "☑ ") + s.label, raw: true, stay: true, run: redo(() => toggleStem(s.bit)) })),
+    { label: "", sep: true },
+    { label: (off === 1 ? "● " : "  ") + "Karaoke (vokalsiz)", raw: true, stay: true, run: redo(() => setStems(off === 1 ? 0 : 1)) },
+    { label: (off === 14 ? "● " : "  ") + "Yalnız vokal", raw: true, stay: true, run: redo(() => setStems(off === 14 ? 0 : 14)) },
+    { label: (off === 0 ? "● " : "  ") + "Hepsini aç", raw: true, stay: true, run: redo(() => setStems(0)) },
+  ];
+}
+
 /** Kaset efekti (EQ) menüsü: deck ve Çark görünümü ortak kullanır. */
 function fxMenuItems(): MenuItem[] {
   const { fxMode: fx, fxAmount: amount, fx16d: d16 } = settings.get();
@@ -579,6 +603,8 @@ function fxMenuItems(): MenuItem[] {
     { label: "", sep: true },
     { label: (d16 ? "  " : "● ") + "16D kapalı", run: () => setFx16d(false) },
     { label: (d16 ? "● " : "  ") + "16D açık", run: () => setFx16d(true) },
+    { label: "", sep: true },
+    { label: "Parçalar  ›" + (stems.get().off ? `  (${stemsLabel()})` : ""), raw: true, stay: true, run: () => setMenu(stemsMenuItems()) },
     ...outputMenuItems(fxMenuItems),
   ];
 }

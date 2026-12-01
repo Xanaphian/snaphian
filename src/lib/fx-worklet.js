@@ -156,6 +156,126 @@ class Channel {
   }
 }
 
+// Parçalar (vokal / davul / bas / diğer müzik): gerçek zamanlı spektral ayırma.
+// Her 512 örnekte 2048'lik pencerenin tayfı çıkarılır; her frekans için dört maske
+// (toplamı 1) hesaplanır: bas = alt frekanslar, davul = ani ve geniş bantlı sesler
+// (dikey/yatay medyan, HPSS), vokal = ortada duran, kalıcı ve ses bandındaki kısım,
+// diğer = kalan. Kapatılan parçaların maskesi çıkarılır. Gecikme 2048 örnek (~46 ms).
+// fxdsp.rs içindeki stems.rs ile aynı; birini değiştirirken ötekini de değiştir.
+const ST_N = 2048, ST_H = 512, ST_B = ST_N / 2 + 1, ST_HIST = 7, ST_V = 8;
+class Stems {
+  constructor(sr) {
+    this.off = 0; this.w = 0; this.live = false; this.prime = 0;
+    this.kW = 1 / (sr * 0.03);
+    this.win = new Float32Array(ST_N);
+    for (let i = 0; i < ST_N; i++) this.win[i] = 0.5 - 0.5 * Math.cos((TAU * i) / ST_N);
+    this.inL = new Float32Array(ST_N); this.inR = new Float32Array(ST_N);
+    this.oL = new Float32Array(ST_N); this.oR = new Float32Array(ST_N);
+    this.pos = 0; this.cnt = 0;
+    this.re = new Float32Array(ST_N); this.im = new Float32Array(ST_N);
+    this.br = new Uint16Array(ST_N);
+    const bits = Math.log2(ST_N);
+    for (let i = 0; i < ST_N; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); this.br[i] = r; }
+    this.cs = new Float32Array(ST_N / 2); this.sn = new Float32Array(ST_N / 2);
+    for (let k = 0; k < ST_N / 2; k++) { this.cs[k] = Math.cos((TAU * k) / ST_N); this.sn[k] = Math.sin((TAU * k) / ST_N); }
+    this.mag = new Float32Array(ST_B); this.cen = new Float32Array(ST_B); this.gain = new Float32Array(ST_B);
+    this.gPrev = new Float32Array(ST_B).fill(1);
+    this.hist = Array.from({ length: ST_HIST }, () => new Float32Array(ST_B)); this.hi = 0;
+    this.tv = new Float32Array(2 * ST_V + 1); this.th = new Float32Array(ST_HIST);
+    // Frekans bantları: bas 100 Hz altı tam, 180 Hz üstü yok; vokal 200..6000 Hz (kenarlar yumuşak)
+    this.bassM = new Float32Array(ST_B); this.vocB = new Float32Array(ST_B);
+    for (let k = 0; k < ST_B; k++) {
+      const f = (k * sr) / ST_N;
+      this.bassM[k] = f <= 100 ? 1 : f >= 180 ? 0 : (180 - f) / 80;
+      this.vocB[k] = f < 150 ? 0 : f < 200 ? (f - 150) / 50 : f <= 6000 ? 1 : f < 9000 ? (9000 - f) / 3000 : 0;
+    }
+  }
+  reset() {
+    this.inL.fill(0); this.inR.fill(0); this.oL.fill(0); this.oR.fill(0);
+    for (const h of this.hist) h.fill(0);
+    this.gPrev.fill(1); this.cnt = 0; this.prime = ST_N;
+  }
+  fft(re, im, inv) {
+    const n = ST_N, br = this.br;
+    for (let i = 0; i < n; i++) {
+      const j = br[i];
+      if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+    }
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let i = 0; i < n; i += size) {
+        for (let j = 0; j < half; j++) {
+          const k = j * step, wr = this.cs[k], wi = inv ? this.sn[k] : -this.sn[k];
+          const a = i + j, b = a + half;
+          const xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+        }
+      }
+    }
+  }
+  static median(a, n) {
+    for (let i = 1; i < n; i++) { const v = a[i]; let j = i - 1; while (j >= 0 && a[j] > v) { a[j + 1] = a[j]; j--; } a[j + 1] = v; }
+    return a[n >> 1];
+  }
+  frame() {
+    const N = ST_N, re = this.re, im = this.im, win = this.win, off = this.off;
+    for (let j = 0; j < N; j++) { const i = (this.pos + j) % N; re[j] = this.inL[i] * win[j]; im[j] = this.inR[i] * win[j]; }
+    this.fft(re, im, false);
+    const h = this.hist[this.hi];
+    this.hi = (this.hi + 1) % ST_HIST;
+    for (let k = 0; k < ST_B; k++) {
+      // L ve R aynı FFT'den: Z = L + iR
+      const m = (N - k) % N;
+      const zr = re[k], zi = im[k], cr = re[m], ci = -im[m];
+      const lr = (zr + cr) * 0.5, li = (zi + ci) * 0.5, rr = (zi - ci) * 0.5, ri = -(zr - cr) * 0.5;
+      const P = lr * lr + li * li + rr * rr + ri * ri;
+      const mg = Math.sqrt(P);
+      this.mag[k] = mg; h[k] = mg;
+      const cross = (2 * (lr * rr + li * ri)) / (P + 1e-12);
+      this.cen[k] = Math.min(1, Math.max(0, (cross - 0.6) / 0.35));
+    }
+    for (let k = 0; k < ST_B; k++) {
+      let n = 0;
+      for (let q = Math.max(0, k - ST_V); q <= Math.min(ST_B - 1, k + ST_V); q++) this.tv[n++] = this.mag[q];
+      const V = Stems.median(this.tv, n);
+      for (let q = 0; q < ST_HIST; q++) this.th[q] = this.hist[q][k];
+      const H = Stems.median(this.th, ST_HIST);
+      const p = (V * V) / (V * V + H * H + 1e-12);
+      const mb = this.bassM[k];
+      const pd = p * (1 - 0.4 * mb);
+      const mBass = mb * (1 - pd), mDrum = pd;
+      const rest = 1 - mBass - mDrum;
+      const mVoc = rest * this.cen[k] * this.vocB[k], mOth = rest - mVoc;
+      const g = (off & 1 ? 0 : mVoc) + (off & 2 ? 0 : mDrum) + (off & 4 ? 0 : mBass) + (off & 8 ? 0 : mOth);
+      this.gain[k] = 0.7 * g + 0.3 * this.gPrev[k];
+      this.gPrev[k] = g;
+    }
+    for (let k = 0; k < N; k++) { const g = this.gain[k <= N / 2 ? k : N - k]; re[k] *= g; im[k] *= g; }
+    this.fft(re, im, true);
+    const sc = 1 / (N * 1.5);
+    for (let j = 0; j < N; j++) { const i = (this.pos + j) % N; this.oL[i] += re[j] * win[j] * sc; this.oR[i] += im[j] * win[j] * sc; }
+  }
+  /** Bir örnek çifti işler; sonuç this.l / this.r. */
+  run(l, r) {
+    const on = this.off !== 0;
+    if (!this.live) {
+      if (!on) { this.l = l; this.r = r; return; }
+      this.live = true; this.reset();
+    }
+    const p = this.pos;
+    const wl = this.oL[p], wr = this.oR[p];
+    this.oL[p] = 0; this.oR[p] = 0;
+    this.inL[p] = l; this.inR[p] = r;
+    this.pos = (p + 1) % ST_N;
+    if (++this.cnt === ST_H) { this.cnt = 0; this.frame(); }
+    if (this.prime > 0) this.prime--;
+    else this.w += ((on ? 1 : 0) - this.w) * this.kW * 3;
+    if (!on && this.w < 1e-3) { this.w = 0; this.live = false; }
+    this.l = l + (wl - l) * this.w;
+    this.r = r + (wr - r) * this.w;
+  }
+}
+
 class DalgaFx extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -195,8 +315,10 @@ class DalgaFx extends AudioWorkletProcessor {
     // 8-bit: örnek tutma (örnekleme hızını düşürür)
     this.holdN = 0; this.holdV = [0, 0];
     this.rph = 0; // robot taşıyıcı evresi
+    this.stems = new Stems(sampleRate);
     this.port.onmessage = (e) => {
-      const { mode, amount, d16 } = e.data || {};
+      const { mode, amount, d16, stems } = e.data || {};
+      if (typeof stems === "number") this.stems.off = stems & 15;
       if (typeof d16 === "boolean") this.d16 = d16;
       if (typeof amount === "number") this.amount = Math.max(0, Math.min(1, amount));
       if (typeof mode === "string" && mode !== this.mode) {
@@ -459,7 +581,8 @@ class DalgaFx extends AudioWorkletProcessor {
       this.t += 1 / sr;
       const t = this.t;
       const s = this.strength();
-      const l = inL[i], r = inR[i];
+      this.stems.run(inL[i], inR[i]);
+      const l = this.stems.l, r = this.stems.r;
       let yl = l, yr = r;
       const lvl = Math.max(Math.abs(l), Math.abs(r));
       this.sigEnv = lvl > this.sigEnv ? lvl : this.sigEnv * this.sigRel;
@@ -763,7 +886,7 @@ class DalgaFx extends AudioWorkletProcessor {
         yl += (sp[0] - yl) * this.d16w;
         yr += (sp[1] - yr) * this.d16w;
       }
-      const active = this.mode !== "off" || this.d16w > 0;
+      const active = this.mode !== "off" || this.d16w > 0 || this.stems.live;
       // Giriş ve çıkışın ortalama gücünü izle (orta-tiz ağırlıklı, 250 Hz altı
       // sayılmaz: eklenen bas geri alınmaz), aradaki farkı yavaşça kapat.
       const wl = this.wt[0].run(l), wr = this.wt[1].run(r);

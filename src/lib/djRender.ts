@@ -9,6 +9,7 @@ import { kaset, type KasetTrack } from "./kaset";
 import { settings } from "./settings";
 import { createDjChain } from "./djfx";
 import fxUrl from "./fx-worklet.js?url";
+import { stems } from "./stems";
 
 export type RenderProgress = (stage: "okunuyor" | "işleniyor" | "mp3" | "kaydediliyor", pct: number) => void;
 
@@ -97,10 +98,11 @@ export async function renderKaset(t: KasetTrack, onStage: RenderProgress, b?: Re
   srcA.connect(src);
   const { fxMode, fxAmount, fx16d, volume } = settings.get();
   let head: AudioNode = src;
-  if (fxMode !== "off" || fx16d) {
+  const stemsOff = stems.get().off;
+  if (fxMode !== "off" || fx16d || stemsOff) {
     await ctx.audioWorklet.addModule(fxUrl);
     const fx = new AudioWorkletNode(ctx, "dalga-fx", { outputChannelCount: [2] });
-    fx.port.postMessage({ mode: fxMode, amount: fxAmount, d16: fx16d });
+    fx.port.postMessage({ mode: fxMode, amount: fxAmount, d16: fx16d, stems: stemsOff });
     // mesaj işlenene kadar çok kısa bir an
     await new Promise((r) => setTimeout(r, 30));
     src.connect(fx);
