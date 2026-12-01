@@ -11115,3 +11115,20 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .hx-scale button.on { height: 34px; background: #ff4a3a; box-shadow: 0 0 6px #ff4a3a; }
 .hx-dn { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
 .hx-dn b { font: 15px var(--f-vfd); color: var(--vfd); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Çark: basılı tutup çevirince yüzey parmakla birlikte döner (çizgiler ve nokta görünür) */
+.wheel-app .wh-wheel .wh-ring {
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--wlabel, #fff) 28%, transparent) 0 1.2deg, transparent 1.2deg 10deg);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.wheel-app .wh-wheel.turning .wh-ring { opacity: 0.9; transition: opacity 0.08s; }
+.wheel-app .wh-wheel .wh-grip {
+  display: block;
+  top: 4px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  background: color-mix(in srgb, var(--wlabel, #fff) 70%, transparent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--wlabel, #fff) 50%, transparent);
+}

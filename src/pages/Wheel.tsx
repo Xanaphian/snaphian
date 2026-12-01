@@ -1483,6 +1483,8 @@ export function WheelView() {
   };
   const quadAt = (a: number) => (a >= -135 && a < -45 ? "menu" : a >= -45 && a < 45 ? "next" : a >= 45 && a < 135 ? "play" : "prev");
   const [hz, setHz] = useState<string | null>(null);
+  // basılı tutup çevirirken çarkın yüzeyi döndüğü görünsün
+  const [turning, setTurning] = useState(false);
   const onDown = (e: PointerEvent) => {
     const t = e.target as HTMLElement;
     if (t.closest(".wh-center")) return;
@@ -1527,6 +1529,7 @@ export function WheelView() {
     d.last = a;
     d.acc += delta;
     setAngle((x) => x + delta);
+    if (!turning && Math.abs(delta) > 0.5) setTurning(true);
     while (Math.abs(d.acc) >= STEP_DEG) {
       if (!hold.current.iv) clearTimeout(hold.current.t);
       d.moved = true;
@@ -1538,6 +1541,7 @@ export function WheelView() {
   const onUp = (e: PointerEvent) => {
     const d = drag.current;
     drag.current = null;
+    setTurning(false);
     if (hold.current.iv) setPress(null);
     stopHold();
     const zone = d?.zone;
@@ -1869,7 +1873,7 @@ export function WheelView() {
             </div>
 
             <div
-              class="wh-wheel"
+              class={`wh-wheel ${turning ? "turning" : ""}`}
               ref={wheelRef}
               onPointerDown={onDown}
               onPointerMove={onMove}
@@ -1877,6 +1881,7 @@ export function WheelView() {
               onPointerCancel={() => {
                 // basılı tutarken iptal olursa (dokunmatik, pencere odağı) sarma sürüp gitmesin
                 drag.current = null;
+                setTurning(false);
                 if (hold.current.iv) setPress(null);
                 stopHold();
               }}
