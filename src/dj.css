@@ -1,0 +1,326 @@
+/* DJ görünümü: tek, sabit görünüm (tarzlardan etkilenmez). Görsel src/assets/dj/body.webp,
+   üstüne ekran, dönen çene plakaları, sürgü kapakları, döner düğmeler ve tıklanır alanlar. */
+html.dj-mode,
+html.dj-mode body {
+  background: radial-gradient(120% 90% at 50% 40%, #1b1c20 0%, #0b0b0d 60%, #050506 100%);
+}
+.dj-app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: "Barlow Condensed", "IBM Plex Mono", sans-serif;
+  color: #e9e6df;
+  user-select: none;
+  overflow: hidden;
+}
+.dj-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  width: min(100%, 1220px);
+  padding: 0 12px;
+}
+.dj-brand {
+  font-family: "Orbitron", sans-serif;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.32em;
+  color: #8d8a84;
+  margin-right: auto;
+}
+.dj-tkey {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid #2c2d31;
+  background: linear-gradient(180deg, #26272b, #18191c);
+  color: #cfccc4;
+  font: 600 12px "Barlow Condensed", sans-serif;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.dj-tkey:hover { border-color: #ffb347; color: #ffd08a; }
+.dj-stage { position: relative; flex: none; }
+.dj-dev {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  border-radius: 10px;
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.7));
+}
+.dj-body {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  border-radius: 10px;
+}
+
+/* ---- ekran ---- */
+.dj-screen {
+  position: absolute;
+  left: 440px;
+  top: 9px;
+  width: 340px;
+  height: 190px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #07080b;
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 18px rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+}
+.dj-glass {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 38%, transparent 38.5%);
+}
+.dj-sh {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0 6px;
+  background: linear-gradient(180deg, #1d2027, #12141a);
+  border-bottom: 1px solid #2a2e38;
+  font: 700 10px "Barlow Condensed", sans-serif;
+  letter-spacing: 0.08em;
+}
+.dj-sh-t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #ffc46b; }
+.dj-sh-r { display: flex; gap: 7px; color: #8fa0b5; font-weight: 600; }
+.dj-sh-r em { font-style: normal; color: #5fe1ff; }
+.dj-back {
+  width: 15px;
+  height: 13px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 3px;
+  background: #2a2f3a;
+  color: #dfe6f0;
+  cursor: pointer;
+  padding: 0;
+}
+.dj-list { flex: 1; overflow-y: auto; scrollbar-width: none; padding: 2px 0; }
+.dj-list::-webkit-scrollbar { display: none; }
+.dj-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 22px;
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: #d9dde4;
+  text-align: left;
+  cursor: pointer;
+  font: 500 11px "Barlow Condensed", sans-serif;
+}
+.dj-row.sel { background: linear-gradient(90deg, #ff9b2f, #ff7a1a); color: #1a0f04; }
+.dj-row.sel small { color: #3a2006; }
+.dj-ri { width: 18px; height: 18px; flex: none; border-radius: 2px; background: #1c1f26; overflow: hidden; }
+.dj-ri img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dj-rt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.1; }
+.dj-rt b, .dj-rt small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dj-rt b { font-weight: 700; }
+.dj-rt small { font-size: 9.5px; color: #7f8a99; }
+.dj-dot { width: 6px; height: 6px; border-radius: 50%; background: #5fe1ff; box-shadow: 0 0 6px #5fe1ff; flex: none; }
+.dj-row.sel .dj-dot { background: #1a0f04; box-shadow: none; }
+.dj-more { color: #6c7584; font-size: 13px; }
+.dj-row.sel .dj-more { color: #1a0f04; }
+.dj-empty { padding: 16px; text-align: center; color: #66707e; }
+.dj-q {
+  width: calc(100% - 12px);
+  margin: 3px 6px 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 3px;
+  border: 1px solid #ff9b2f;
+  background: #0e1015;
+  color: #fff;
+  font: 500 11px "Barlow Condensed", sans-serif;
+  outline: none;
+}
+.dj-osd {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 3px;
+  background: rgba(8, 10, 14, 0.92);
+  border: 1px solid #ff9b2f;
+  color: #ffc46b;
+  font: 700 11px "Barlow Condensed", sans-serif;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: dj-osd 0.15s ease-out;
+}
+@keyframes dj-osd { from { opacity: 0; transform: translate(-50%, 4px); } }
+
+/* çalan şarkı */
+.dj-now { flex: 1; display: flex; flex-direction: column; padding: 7px 9px 6px; gap: 5px; min-height: 0; }
+.dj-now.empty { align-items: center; justify-content: center; text-align: center; gap: 4px; cursor: pointer; }
+.dj-now.empty b { font-size: 13px; color: #ffc46b; }
+.dj-now.empty small { color: #7f8a99; font-size: 10px; max-width: 240px; }
+.dj-now-top { display: flex; gap: 8px; min-height: 0; }
+.dj-art {
+  width: 74px;
+  height: 74px;
+  flex: none;
+  border-radius: 3px;
+  overflow: hidden;
+  background: #151820;
+  display: grid;
+  place-items: center;
+  color: #3a4150;
+  box-shadow: 0 0 0 1px #000, 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+.dj-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dj-meta { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.dj-meta small { font: 700 8.5px "Orbitron", sans-serif; letter-spacing: 0.2em; color: #5fe1ff; }
+.dj-meta b { font: 700 16px/1.05 "Barlow Condensed", sans-serif; color: #fff; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dj-meta span { font-size: 12px; color: #ffc46b; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dj-meta em { font-style: normal; font-size: 10px; color: #737d8b; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dj-wave { height: 34px; border-radius: 2px; background: #0b0d12; overflow: hidden; }
+.dj-wave canvas, .dj-spec { width: 100% !important; height: 34px !important; display: block; }
+.dj-prog { position: relative; height: 6px; border-radius: 3px; background: #1a1d25; cursor: pointer; }
+.dj-prog i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #ff7a1a, #ffc46b); }
+.dj-ph { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: #fff; box-shadow: 0 0 5px #fff; }
+.dj-times { display: flex; justify-content: space-between; font: 600 10px "Share Tech Mono", monospace; color: #9aa4b2; }
+
+/* açılış */
+.dj-boot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: radial-gradient(80% 80% at 50% 40%, #121722, #06070a);
+}
+.dj-boot-logo {
+  font: 800 22px "Orbitron", sans-serif;
+  letter-spacing: 0.3em;
+  color: #ffc46b;
+  text-shadow: 0 0 14px rgba(255, 160, 60, 0.6);
+  animation: dj-in 0.5s ease-out;
+}
+@keyframes dj-in { from { opacity: 0; letter-spacing: 0.6em; } }
+.dj-boot-lines { display: flex; flex-direction: column; gap: 1px; font: 400 10px "Share Tech Mono", monospace; color: #6fd7ff; min-height: 64px; }
+.dj-boot-bar { width: 150px; height: 3px; border-radius: 2px; background: #1a1f2a; overflow: hidden; }
+.dj-boot-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff7a1a, #ffc46b); transition: width 0.3s; }
+
+/* ---- çeneler ---- */
+.dj-jog { position: absolute; border-radius: 50%; cursor: grab; touch-action: none; }
+.dj-jog.touch { cursor: grabbing; }
+.dj-plat, .dj-plat-in { position: absolute; inset: 0; border-radius: 50%; }
+.dj-plat-in.spin { animation: dj-spin 1.8s linear infinite; }
+@keyframes dj-spin { to { transform: rotate(360deg); } }
+.dj-plat-in::before {
+  /* plağın ince yivleri ve ışık */
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px), conic-gradient(from 20deg, transparent 0 40deg, rgba(255, 255, 255, 0.06) 60deg, transparent 90deg 220deg, rgba(255, 255, 255, 0.05) 240deg, transparent 270deg);
+}
+.dj-jog.touch .dj-plat-in::before { box-shadow: 0 0 0 2px rgba(95, 225, 255, 0.35), 0 0 24px rgba(95, 225, 255, 0.25); }
+.dj-mark {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 4px;
+  height: 26px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fff, #ffc46b);
+  box-shadow: 0 0 8px rgba(255, 200, 120, 0.8);
+}
+.dj-cap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  background: #0b0b0c;
+  box-shadow: 0 0 0 3px #111, 0 0 0 4px #2b2b2e, inset 0 0 12px rgba(0, 0, 0, 0.9);
+}
+.dj-cap img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.dj-cap::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #eee, #888 60%, #333);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
+}
+.dj-cap-empty { position: absolute; inset: 0; background: conic-gradient(#1a1a1c, #2a2a2e, #1a1a1c, #2a2a2e, #1a1a1c); }
+.dj-cap:hover { box-shadow: 0 0 0 3px #111, 0 0 0 4px #ffb347, inset 0 0 12px rgba(0, 0, 0, 0.9); }
+
+/* ---- sürgüler ---- */
+.dj-fader { position: absolute; cursor: ns-resize; touch-action: none; }
+.dj-fader-track { position: absolute; inset: 0; }
+.dj-fcap { position: absolute; transform: translate(-50%, -50%); pointer-events: none; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7)); }
+.dj-fader:hover .dj-fcap { filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7)) brightness(1.25); }
+
+/* ---- düğmeler ---- */
+.dj-knob {
+  position: absolute;
+  border-radius: 50%;
+  cursor: ns-resize;
+  touch-action: none;
+  background-repeat: no-repeat;
+}
+.dj-knob:hover { box-shadow: 0 0 0 1.5px rgba(255, 180, 71, 0.6), 0 0 10px rgba(255, 180, 71, 0.35); }
+.dj-btn {
+  position: absolute;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.dj-btn.round { border-radius: 50%; }
+.dj-btn:hover { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.45); }
+.dj-btn:active { background: rgba(255, 255, 255, 0.22); }
+.dj-btn.on { background: rgba(255, 255, 255, 0.16); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.8), 0 0 12px rgba(255, 255, 255, 0.55); }
+.dj-btn.cue.on, .dj-btn.amber.on, .dj-btn.orange.on { box-shadow: 0 0 0 2px #ffc46b, 0 0 14px rgba(255, 170, 60, 0.8); background: rgba(255, 196, 107, 0.2); }
+.dj-btn.play.on { box-shadow: 0 0 0 2px #7ff3ff, 0 0 18px rgba(95, 225, 255, 0.85); background: rgba(95, 225, 255, 0.14); animation: dj-pulse 1s ease-in-out infinite; }
+@keyframes dj-pulse { 50% { box-shadow: 0 0 0 2px #7ff3ff, 0 0 8px rgba(95, 225, 255, 0.4); } }
+.dj-btn.cyan.on, .dj-btn.blue.on { box-shadow: 0 0 0 2px #7ff3ff, 0 0 14px rgba(95, 225, 255, 0.85); background: rgba(95, 225, 255, 0.18); }
+.dj-btn.red.on { box-shadow: 0 0 0 2px #ff6b6b, 0 0 14px rgba(255, 80, 80, 0.8); }
+.dj-btn.pad { border-radius: 5px; }
+.dj-btn.pad:active { background: rgba(255, 255, 255, 0.45); }
+.dj-btn.pad.on { background: rgba(255, 255, 255, 0.28); box-shadow: 0 0 0 2px #fff, 0 0 16px rgba(255, 255, 255, 0.75); }
+.dj-btn.pmode.on { box-shadow: 0 0 0 1.5px #fff, 0 0 10px rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.25); }
+
+/* VU ışıkları: boyalı ışıkların üstüne müziğe göre parlama */
+.dj-vu { position: absolute; pointer-events: none; mix-blend-mode: screen; opacity: 0.55; }
+.dj-vu canvas, .dj-vu-c { width: 100% !important; height: 100% !important; display: block; }
+
+html.no-motion .dj-plat-in.spin,
+html.no-motion .dj-btn.play.on { animation: none; }

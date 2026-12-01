@@ -1154,6 +1154,7 @@ export function WheelView() {
     { key: "search", label: "Ara", more: true, run: () => document.getElementById("wheel-search")?.focus() },
     { key: "mini", label: "Mini oynatıcı", run: () => enterMini() },
     { key: "settings", label: "Ayarlar", more: true, run: () => ui.set({ quick: true }) },
+    { key: "dj", label: "DJ görünümü", run: () => setSetting("djMode", true) },
     { key: "exit", label: "Normal görünüme dön", run: () => setSetting("wheelMode", false) },
   ];
 

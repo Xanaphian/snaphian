@@ -28,7 +28,7 @@ import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, Switch, perfHint } from "./S
 /** Sağ üstteki dişliden açılan hızlı ayarlar paneli. */
 export function QuickSettings() {
   const open = useStore(ui, (s) => s.quick);
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, perf: s.perf, discord: s.discordEnabled, notify: s.notifySong, wheel: s.wheelMode, rackPal: s.rackPalette }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, fx: s.fxMode, perf: s.perf, discord: s.discordEnabled, notify: s.notifySong, wheel: s.wheelMode, dj: s.djMode, rackPal: s.rackPalette }));
   const sk = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "" }));
   const phase = useStore(soloist, (s) => s.phase);
   const ref = useRef<HTMLDivElement>(null);
@@ -172,6 +172,10 @@ export function QuickSettings() {
         <label class="qs-sw">
           <span>Çark görünümü (deneysel)</span>
           <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
+        </label>
+        <label class="qs-sw">
+          <span>DJ görünümü (deneysel)</span>
+          <Switch label="DJ görünümü" value={st.dj} onChange={(v) => setSetting("djMode", v)} />
         </label>
         <label class="qs-sw">
           <span>Hareketli süslemeler</span>
