@@ -6,7 +6,6 @@ import {
   editTrack,
   enqueueKaset,
   importPaths,
-  importUrl,
   kaset,
   playKaset,
   pruneMissing,
@@ -19,88 +18,19 @@ import { Cover, Empty } from "../components/common";
 import { BigCassette } from "../components/Hifi";
 import { Icon } from "../components/Icon";
 import { fmtTime, fmtTotal, plural } from "../lib/format";
-import { isTauri, listen } from "../lib/tauri";
+import { isTauri } from "../lib/tauri";
 import { askConfirm, askText, openMenu, toast, toastError } from "../lib/ui";
 import { player } from "../lib/player";
-
-const URL_ERRORS: Record<string, string> = {
-  bad_url: "Bu bir bağlantı değil. https:// ile başlayan bir adres yapıştır.",
-  not_audio_page: "Bu bağlantı bir web sayfası, ses dosyası değil. Dosyanın kendisine giden bağlantıyı (…mp3, …flac) yapıştır.",
-  not_audio: "Bu bağlantıda bir ses dosyası bulunamadı.",
-  too_big: "Dosya çok büyük (en çok 600 MB).",
-  http_status: "Sunucu dosyayı vermedi",
-  media_private: "Bu şarkı özel ya da giriş istiyor, indirilemedi.",
-  media_unavailable: "Bu şarkı artık yok ya da kaldırılmış.",
-  media_geo: "Bu şarkı bulunduğun ülkede indirilemiyor.",
-  windows_only: "Bağlantıdan MP3 indirme şimdilik sadece Windows'ta çalışır.",
-  network: "Bağlantı kurulamadı. İnternetini kontrol et.",
-};
-
-function urlErrorText(e: unknown) {
-  const s = String(e);
-  if (s.startsWith("streaming_site:")) {
-    const name = s.split(":")[1];
-    return `${name} bağlantıları desteklenmiyor: bu servis şarkıları kopya korumalı yayınlıyor ya da indirmeye izin vermiyor. Doğrudan bir ses dosyası bağlantısı (mp3, flac, m4a…) yapıştır.`;
-  }
-  if (s.startsWith("media_failed:")) return `İndirilemedi: ${s.slice(13)}`;
-  for (const [k, v] of Object.entries(URL_ERRORS)) if (s.startsWith(k)) return k === "http_status" ? `${v} (${s.split(":")[1]}).` : v;
-  return s.slice(0, 200);
-}
-
-const STAGE_TEXT: Record<string, string> = {
-  tools: "İlk kullanım: indirme araçları kuruluyor",
-  download: "İndiriliyor",
-  convert: "MP3'e çevriliyor…",
-};
+import { linkJob, runLinkImport } from "../lib/linkImport";
 
 /** "Bağlantıdan ekle": YouTube / SoundCloud ya da doğrudan ses dosyası bağlantısını MP3 olarak indirip kasetlere ekler. */
 function LinkImport({ tape }: { tape: Tape | null }) {
   const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [pct, setPct] = useState<number | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [stage, setStage] = useState<string | null>(null);
-  useEffect(() => {
-    const uns: (() => void)[] = [];
-    let dead = false;
-    const add = (p: Promise<() => void>) => p.then((u) => (dead ? u() : uns.push(u)));
-    add(listen<{ received: number; total: number | null }>("kaset-download", (p) => setPct(p.total ? Math.round((p.received / p.total) * 100) : null)));
-    add(listen<{ stage: string; pct: number | null }>("kaset-stage", (p) => {
-      setStage(p.stage);
-      setPct(p.pct == null ? null : Math.round(p.pct));
-    }));
-    return () => {
-      dead = true;
-      uns.forEach((u) => u());
-    };
-  }, []);
+  const job = useStore(linkJob, (x) => x);
   const go = async (e: Event) => {
     e.preventDefault();
-    const u = url.trim();
-    if (!u || busy) return;
-    if (!isTauri) {
-      toast("TARAYICI ÖNİZLEMESİNDE İNDİRME YOK", "info");
-      return;
-    }
-    setBusy(true);
-    setErr(null);
-    setPct(null);
-    setStage(null);
-    try {
-      const r = await importUrl(u);
-      if (r.added.length) {
-        if (tape) await saveTapes(kaset.get().library.tapes.map((t) => (t.id === tape.id ? { ...t, track_ids: [...t.track_ids, ...r.added.map((a) => a.id)] } : t)));
-        toast(`"${r.added[0].title}" KASETLERE EKLENDİ`.toLocaleUpperCase("tr-TR"), "ok");
-        setUrl("");
-      } else setErr("Dosya indi ama okunamadı ya da zaten ekli.");
-    } catch (e) {
-      setErr(urlErrorText(e));
-    }
-    setBusy(false);
-    setPct(null);
-    setStage(null);
+    if (await runLinkImport(url, tape?.id ?? null)) setUrl("");
   };
-  const label = stage && STAGE_TEXT[stage] ? `${STAGE_TEXT[stage]}${stage !== "convert" && pct !== null ? ` %${pct}` : ""}` : pct !== null ? `İndiriliyor %${pct}` : "İndiriliyor…";
   return (
     <form class="link-import" onSubmit={go}>
       <div class="link-row">
@@ -110,15 +40,15 @@ function LinkImport({ tape }: { tape: Tape | null }) {
           class="input"
           placeholder="Bağlantıdan ekle: YouTube / SoundCloud linkini ya da ses dosyası adresini yapıştır"
           value={url}
-          disabled={busy}
+          disabled={job.busy}
           onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
           spellcheck={false}
         />
-        <button class="btn primary" disabled={busy || !url.trim()}>
-          {busy ? label : "MP3 olarak ekle"}
+        <button class="btn primary" disabled={job.busy || !url.trim()}>
+          {job.busy ? job.label : "MP3 olarak ekle"}
         </button>
       </div>
-      {err ? <div class="link-err">{err}</div> : null}
+      {job.err ? <div class="link-err">{job.err}</div> : null}
     </form>
   );
 }
