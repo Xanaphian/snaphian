@@ -8694,7 +8694,9 @@ html.wheel-mode .ctx-menu {
 }
 :root .wheel-app .sk-alu .wh-wheel {
   background:
-    repeating-conic-gradient(rgba(255, 255, 255, 0.08) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg),
+    /* --a: çevirme açısı (Wheel.tsx); yalnız doku döner, ışık yerinde kalır */
+    repeating-conic-gradient(from var(--a, 0deg), rgba(255, 255, 255, 0.08) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg),
+    conic-gradient(from var(--a, 0deg), rgba(255, 255, 255, 0.035) 0 9deg, transparent 21deg 97deg, rgba(0, 0, 0, 0.03) 110deg 121deg, transparent 135deg 203deg, rgba(255, 255, 255, 0.03) 214deg 223deg, transparent 236deg 300deg, rgba(0, 0, 0, 0.025) 312deg 326deg, transparent 340deg),
     radial-gradient(circle at 50% 38%, var(--sk-wheel-hi, color-mix(in srgb, var(--sk-wheel), white 65%)), var(--sk-wheel) 70%, color-mix(in srgb, var(--sk-wheel), black 7%));
 }
 :root .wheel-app .sk-alu .wh-center {

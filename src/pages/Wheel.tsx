@@ -1870,6 +1870,7 @@ export function WheelView() {
 
             <div
               class="wh-wheel"
+              style={{ "--a": `${angle}deg` }}
               ref={wheelRef}
               onPointerDown={onDown}
               onPointerMove={onMove}
@@ -1877,7 +1878,7 @@ export function WheelView() {
               onPointerCancel={() => {
                 // basılı tutarken iptal olursa (dokunmatik, pencere odağı) sarma sürüp gitmesin
                 drag.current = null;
-                if (hold.current.iv) setPress(null);
+                            if (hold.current.iv) setPress(null);
                 stopHold();
               }}
               onPointerLeave={() => setHz(null)}
