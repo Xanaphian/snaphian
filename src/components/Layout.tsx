@@ -7,6 +7,7 @@ import { useStore } from "../lib/store";
 import { go, goBack, goForward, openMenu, ui, type MenuItem, type Route } from "../lib/ui";
 import { outputMenuItems, refreshOpenMenu } from "../lib/output";
 import { STEMS, setStems, stems, stemsLabel, toggleStem } from "../lib/stems";
+import { aiLabel } from "../lib/stemsAi";
 import { library, loadLibrary } from "../lib/library";
 import { bestImage, idFromUri, sp } from "../lib/spotify";
 import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, toggleShuffle, togglePlay, useNow, refreshLiked } from "../lib/player";
@@ -580,6 +581,7 @@ function stemsMenuItems(): MenuItem[] {
   return [
     { label: "‹ Geri", raw: true, stay: true, run: () => setMenu(fxMenuItems()) },
     { label: "", sep: true },
+    ...(aiLabel() ? [{ label: "Yapay zekâ: " + aiLabel(), raw: true, disabled: true }] : []),
     ...STEMS.map((s) => ({ label: (off & s.bit ? "☐ " : "☑ ") + s.label, raw: true, stay: true, run: redo(() => toggleStem(s.bit)) })),
     { label: "", sep: true },
     { label: (off === 1 ? "● " : "  ") + "Karaoke (vokalsiz)", raw: true, stay: true, run: redo(() => setStems(off === 1 ? 0 : 1)) },

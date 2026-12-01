@@ -257,8 +257,8 @@ fn save_bytes(request: tauri::ipc::Request<'_>) -> Result<(), String> {
     let path = request.headers().get("x-path").and_then(|v| v.to_str().ok()).ok_or("save_bytes: yol yok")?;
     let path = urlencoding_decode(path);
     let path = std::path::PathBuf::from(path);
-    if path.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("mp3")) != Some(true) {
-        return Err("save_bytes: yalnız .mp3 yazılır".into());
+    if !matches!(path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref(), Some("mp3") | Some("wav")) {
+        return Err("save_bytes: yalnız .mp3 ve .wav yazılır".into());
     }
     std::fs::write(&path, data).map_err(|e| format!("kaydedilemedi: {e}"))
 }
@@ -627,6 +627,42 @@ async fn kaset_import_search(app: tauri::AppHandle, s: S<'_>, query: String) -> 
     tokio::task::block_in_place(|| kaset.import(vec![path.display().to_string()]))
 }
 
+/// Parçalara ayırma modeli (HT-Demucs, ONNX, ~166 MB): yoksa bir kez indirir, yolunu döndürür.
+const STEMS_MODEL_URL: &str = "https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx";
+
+#[tauri::command]
+async fn stems_model(app: tauri::AppHandle, s: S<'_>) -> Result<String, String> {
+    let dir = s.dirs.data.join("modeller");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("htdemucs_fp16weights.onnx");
+    let ok = std::fs::metadata(&path).map(|m| m.len() > 100_000_000).unwrap_or(false);
+    if !ok {
+        store::log_line(&s.dirs, "parçalar: model indiriliyor");
+        ytdl::http_download_stage(&app, STEMS_MODEL_URL, &path, "model").await?;
+    }
+    Ok(path.display().to_string())
+}
+
+/// Ayrılmış parçaların (vokal, davul, bas, diğer) saklandığı klasör. Her şarkı 4 WAV
+/// (~150 MB) tuttuğu için yalnız son ayrılan 12 şarkı saklanır; eskiler silinir.
+#[tauri::command]
+fn stems_dir(s: S) -> Result<String, String> {
+    let dir = s.dirs.cache.join("parcalar");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    if let Ok(rd) = std::fs::read_dir(&dir) {
+        let mut files: Vec<(std::time::SystemTime, std::path::PathBuf)> = rd
+            .flatten()
+            .filter(|e| e.path().extension().map(|x| x == "wav").unwrap_or(false))
+            .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+            .collect();
+        files.sort_by(|a, b| b.0.cmp(&a.0));
+        for (_, p) in files.into_iter().skip(12 * 4) {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+    Ok(dir.display().to_string())
+}
+
 #[tauri::command]
 fn kaset_remove(s: S, ids: Vec<String>) -> Result<kaset::Library, String> {
     s.kaset.remove(ids)
@@ -870,6 +906,8 @@ pub fn run() {
             kaset_import,
             kaset_import_url,
             kaset_import_search,
+            stems_model,
+            stems_dir,
             kaset_remove,
             kaset_edit,
             kaset_save_tapes,

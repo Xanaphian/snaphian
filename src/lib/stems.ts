@@ -1,6 +1,5 @@
 // Parçalar: şarkının vokal, davul, bas ve diğer müzik kısımlarını ayrı ayrı susturma.
-// Ayırma ses motorunda yapılır (fx-worklet.js ve Rust stems.rs içindeki Stems): kasetlerde
-// WebView'de, Soloist (Spotify) şarkılarında yardımcı süreçte. Seçim kaydedilmez; uygulama
+// Ayırma yapay zekâ ile yapılır (stemsAi.ts, HT-Demucs). Seçim kaydedilmez; uygulama
 // her açılışta bütün parçalar açık başlar (vokalsiz kaldığını unutup şaşırmayasın diye).
 import { createStore } from "./store";
 

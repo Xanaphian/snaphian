@@ -45,6 +45,11 @@ fn exe(dir: &Path, name: &str) -> PathBuf {
 }
 
 async fn http_download(app: &AppHandle, url: &str, dest: &Path) -> Result<(), String> {
+    http_download_stage(app, url, dest, "tools").await
+}
+
+/// Dosyayı indirir; ilerlemeyi "kaset-stage" olayıyla `stage` adıyla bildirir.
+pub async fn http_download_stage(app: &AppHandle, url: &str, dest: &Path, stage: &'static str) -> Result<(), String> {
     let http = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .user_agent("Naphian")
@@ -77,7 +82,7 @@ async fn http_download(app: &AppHandle, url: &str, dest: &Path) -> Result<(), St
         }
         if got - last > 512 * 1024 {
             last = got;
-            emit(app, "tools", total.map(|t| got as f32 / t as f32 * 100.0));
+            emit(app, stage, total.map(|t| got as f32 / t as f32 * 100.0));
         }
     }
     drop(file);
