@@ -13,6 +13,7 @@ import "@fontsource/pixelify-sans/600.css";
 import "./styles.css";
 import "./tarz-fonts";
 import "./tarz.css";
+import "./dj.css";
 import { App } from "./app";
 
 render(<App />, document.getElementById("app")!);

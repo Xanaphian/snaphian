@@ -904,11 +904,163 @@ impl Fx {
     }
 }
 
+
+// ---- DJ mikseri: 3 bantlı EQ, renk filtresi, yankı, flanger, bit ezici ----
+// Efektlerden (Fx) sonra, ayrı bir aşama olarak çalışır. Aynı zincirin tarayıcı karşılığı
+// src/lib/djfx.ts'tedir (kaset ve librespot); ikisi birlikte değiştirilmeli.
+// Parametreler: [alçak dB, orta dB, tiz dB, filtre -1..1 (eksi: alçak geçiren, artı: yüksek geçiren),
+// yankı 0..1, yankı süresi ms, flanger 0..1, bit ezici 0..1]. Hepsi nötrdeyken ses değişmez.
+
+pub const DJ_NEUTRAL: [f32; 8] = [0.0, 0.0, 0.0, 0.0, 0.0, 375.0, 0.0, 0.0];
+
+pub struct DjFx {
+    sr: f32,
+    p: [f32; 8],
+    eq: [[Biquad; 3]; 2],
+    filt: [Biquad; 2],
+    filt_on: bool,
+    echo: [ModDelay; 2],
+    echo_fb: [f32; 2],
+    echo_time: f32,
+    flang: [ModDelay; 2],
+    flang_fb: [f32; 2],
+    phase: f32,
+    hold: [f32; 2],
+    hold_n: f32,
+}
+
+pub fn dj_filter_freq(f: f32) -> (bool, f32) {
+    // eksi: 20 kHz'den 180 Hz'e alçak geçiren; artı: 20 Hz'den 6 kHz'e yüksek geçiren
+    if f < 0.0 {
+        (true, 20000.0 * (180.0f32 / 20000.0).powf(-f))
+    } else {
+        (false, 20.0 * (6000.0f32 / 20.0).powf(f))
+    }
+}
+
+impl DjFx {
+    pub fn new(sr: f32) -> Self {
+        let md = |secs: f32| ModDelay { buf: vec![0.0; (sr * secs) as usize + 4], w: 0 };
+        let mut d = Self {
+            sr,
+            p: DJ_NEUTRAL,
+            eq: [[Biquad::new(); 3]; 2],
+            filt: [Biquad::new(); 2],
+            filt_on: false,
+            echo: [md(2.1), md(2.1)],
+            echo_fb: [0.0; 2],
+            echo_time: 375.0,
+            flang: [md(0.02), md(0.02)],
+            flang_fb: [0.0; 2],
+            phase: 0.0,
+            hold: [0.0; 2],
+            hold_n: 0.0,
+        };
+        d.set(DJ_NEUTRAL);
+        d
+    }
+
+    pub fn active(&self) -> bool {
+        let p = self.p;
+        p[0].abs() > 0.05 || p[1].abs() > 0.05 || p[2].abs() > 0.05 || p[3].abs() > 0.02 || p[4] > 0.005 || p[6] > 0.005 || p[7] > 0.005
+    }
+
+    pub fn set(&mut self, p: [f32; 8]) {
+        let mut p = p;
+        p[0] = p[0].clamp(-30.0, 9.0);
+        p[1] = p[1].clamp(-30.0, 9.0);
+        p[2] = p[2].clamp(-30.0, 9.0);
+        p[3] = p[3].clamp(-1.0, 1.0);
+        p[4] = p[4].clamp(0.0, 1.0);
+        p[5] = p[5].clamp(60.0, 2000.0);
+        p[6] = p[6].clamp(0.0, 1.0);
+        p[7] = p[7].clamp(0.0, 1.0);
+        let sr = self.sr;
+        for ch in self.eq.iter_mut() {
+            ch[0].set(Kind::Lowshelf, 250.0, 0.7, p[0], sr);
+            ch[1].set(Kind::Peaking, 1000.0, 0.8, p[1], sr);
+            ch[2].set(Kind::Highshelf, 4000.0, 0.7, p[2], sr);
+        }
+        self.filt_on = p[3].abs() > 0.02;
+        if self.filt_on {
+            let (lp, f) = dj_filter_freq(p[3]);
+            let q = 0.8 + 0.9 * p[3].abs();
+            for b in self.filt.iter_mut() {
+                b.set(if lp { Kind::Lowpass } else { Kind::Highpass }, f, q, 0.0, sr);
+            }
+        }
+        self.p = p;
+    }
+
+    /// İç içe stereo örnekleri yerinde işler.
+    pub fn process(&mut self, buf: &mut [f32]) {
+        if !self.active() && self.echo_fb[0].abs() < 1e-6 && self.echo_fb[1].abs() < 1e-6 {
+            return;
+        }
+        let p = self.p;
+        let sr = self.sr;
+        let eq_on = p[0].abs() > 0.05 || p[1].abs() > 0.05 || p[2].abs() > 0.05;
+        let echo = p[4];
+        let fb = 0.3 + 0.45 * echo;
+        let fl = p[6];
+        let crush = p[7];
+        let step = 1.0 + crush * 18.0;
+        let levels = 2f32.powf(15.0 - 11.0 * crush);
+        for frame in buf.chunks_exact_mut(2) {
+            // yankı süresi değişirken kayarak (pitch kayması kısa)
+            self.echo_time += (p[5] - self.echo_time) * 0.0008;
+            self.phase += 0.22 / sr;
+            if self.phase > 1.0 {
+                self.phase -= 1.0;
+            }
+            let lfo = 0.5 - 0.5 * (self.phase * TAU).cos();
+            self.hold_n += 1.0;
+            let take = self.hold_n >= step;
+            if take {
+                self.hold_n -= step;
+            }
+            for c in 0..2 {
+                let mut x = frame[c];
+                if eq_on {
+                    for b in self.eq[c].iter_mut() {
+                        x = b.run(x);
+                    }
+                }
+                if self.filt_on {
+                    x = self.filt[c].run(x);
+                }
+                if crush > 0.005 {
+                    if take {
+                        self.hold[c] = (x * levels).round() / levels;
+                    }
+                    x += (self.hold[c] - x) * crush.min(1.0);
+                }
+                if fl > 0.005 {
+                    let d = (0.0008 + 0.0052 * lfo) * sr;
+                    let y = self.flang[c].run(x + self.flang_fb[c] * 0.55 * fl, d);
+                    self.flang_fb[c] = y;
+                    x = x * (1.0 - 0.35 * fl) + y * 0.7 * fl;
+                }
+                // yankı: kapanınca kuyruğu doğal sönsün
+                let d = self.echo_time * sr / 1000.0 * if c == 1 { 1.0 } else { 0.997 };
+                let y = self.echo[c].run(x + self.echo_fb[c] * fb, d);
+                self.echo_fb[c] = if y.abs() < 1e-6 { 0.0 } else { y };
+                x += y * (0.15 + 0.6 * echo) * if echo > 0.005 { 1.0 } else { 0.0 };
+                if echo <= 0.005 {
+                    // yankı kapalı: tampon boşalsın
+                    self.echo_fb[c] *= 0.9;
+                }
+                frame[c] = limit(x);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn sine(n: usize, hz: f32) -> Vec<f32> {
+    pub(super) fn sine(n: usize, hz: f32) -> Vec<f32> {
         (0..n)
             .flat_map(|i| {
                 let v = (i as f32 / 44100.0 * hz * TAU).sin() * 0.5;
@@ -1158,6 +1310,23 @@ mod report {
             let sil = &l[44100 * 3 + 4410..];
             let noise = (sil.iter().map(|x| (*x as f64).powi(2)).sum::<f64>() / sil.len() as f64).sqrt();
             println!("{m:6} out rms {total:.3}  non-fundamental {:.1} dB  noise floor {:.1} dBFS", 20.0 * (resid / fund).log10(), 20.0 * noise.max(1e-9).log10());
+        }
+    }
+
+    #[test]
+    fn dj_neutral_is_transparent_and_active_stays_finite() {
+        let mut dj = DjFx::new(44100.0);
+        let src = super::tests::sine(4410, 440.0);
+        let mut b = src.clone();
+        dj.process(&mut b);
+        for (a, b) in src.iter().zip(&b) {
+            assert!((a - b).abs() < 1e-6);
+        }
+        for p in [[-30.0, 0.0, 6.0, -0.8, 1.0, 250.0, 1.0, 1.0], [9.0, -30.0, -30.0, 0.9, 0.5, 1500.0, 0.3, 0.2]] {
+            dj.set(p);
+            let mut b = super::tests::sine(44100, 220.0);
+            dj.process(&mut b);
+            assert!(b.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
         }
     }
 }

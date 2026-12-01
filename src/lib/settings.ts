@@ -68,6 +68,8 @@ export interface Settings {
   wheelScale: number;
   /** Playlists panelinde en üste sabitlenen çalma listeleri (id), son sabitlenen başta */
   wheelPins: string[];
+  /** "DJ" görünümü: iki çenesi, mikseri ve pedleri olan kontrolcü; ortadaki ekranda uygulama. Çarkla birlikte açık olmaz. */
+  djMode: boolean;
   /** Naphian'da gösterilen profil fotoğrafı (data: JPEG); boşsa Spotify'daki */
   profilePhoto: string;
   /** Naphian'da gösterilen ad; boşsa Spotify'daki */
@@ -134,6 +136,7 @@ export const defaults: Settings = {
   wheelMiniStyle: 1,
   wheelScale: 1,
   wheelPins: [],
+  djMode: false,
   profilePhoto: "",
   profileName: "",
 };
@@ -176,6 +179,9 @@ export async function loadSettings() {
 
 /** Ayarı hemen uygula, diske 400 ms sonra toplu yaz. */
 export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
+  // Çark ve DJ ayrı arayüzler: biri açılınca öteki kapanır.
+  if (key === "wheelMode" && value === true && settings.get().djMode) setSetting("djMode", false);
+  if (key === "djMode" && value === true && settings.get().wheelMode) setSetting("wheelMode", false);
   settings.set({ [key]: value } as Partial<Settings>);
   if (!loaded) return;
   pending[key] = value;

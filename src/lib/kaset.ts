@@ -1,6 +1,7 @@
 // Kaset çalar: bilgisayardaki ses dosyalarını WebView içinde çalar.
 // Ses yolu: <audio> → AudioWorklet (efektler) → Analyser (görselleştirici) → hoparlör
 import { createStore } from "./store";
+import { createDjChain } from "./djfx";
 import { fileSrc, invoke, isTauri, logLine } from "./tauri";
 import { settings, setSetting, type FxMode } from "./settings";
 import fxUrl from "./fx-worklet.js?url";
@@ -202,7 +203,10 @@ async function ensureGraph() {
     analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
     analyser.smoothingTimeConstant = 0.72;
-    bus.connect(analyser);
+    // DJ mikseri (EQ, filtre, yankı…): nötrde sesi değiştirmez
+    const dj = createDjChain(ctx);
+    bus.connect(dj.input);
+    dj.output.connect(analyser);
     analyser.connect(ctx.destination);
     try {
       await ctx.audioWorklet.addModule(fxUrl);

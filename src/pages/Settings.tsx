@@ -32,12 +32,17 @@ const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
 ];
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, radio: s.radioOnPlay }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay }));
   return (
     <>
       <SetCard title="Çark görünümü" hint="Ortada çarkla sürülen taşınabilir bir çalar; solda listeler, sağda çalan şarkı. Ctrl+J ile aç/kapat.">
         <SetRow title="Çark görünümü (deneysel)">
           <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
+        </SetRow>
+      </SetCard>
+      <SetCard title="DJ görünümü" hint="İki çeneli, mikserli, pedli bir DJ kontrolcüsü; ortadaki ekranda çalan şarkı ve listeler. Çeneler sarar, pedler efekt ve hot cue, mikserde EQ, filtre, yankı, flanger. Ctrl+Shift+J ile aç/kapat.">
+        <SetRow title="DJ görünümü (deneysel)">
+          <Switch label="DJ görünümü" value={st.dj} onChange={(v) => setSetting("djMode", v)} />
         </SetRow>
       </SetCard>
       <SetCard title="Tarz" hint="Bütün arayüzün görünümü: arka plan, paneller, butonlar, çalar çubuğu, yazı tipi ve süslemeler. Hepsi Hi-Fi Raf düzenini kullanır. Tarzlar normal görünümde geçerlidir; çark açıksa seçince normal görünüme geçilir.">

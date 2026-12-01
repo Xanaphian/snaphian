@@ -246,6 +246,11 @@ fn fx_capture_d16(s: S, on: bool) {
 }
 
 #[tauri::command]
+fn fx_capture_dj(s: S, p: Vec<f32>) {
+    s.soloist_fx.set_dj(&p);
+}
+
+#[tauri::command]
 fn fx_capture_device(s: S, device: String) {
     s.soloist_fx.set_device(&device);
 }
@@ -790,6 +795,7 @@ pub fn run() {
             fx_capture_set,
             fx_capture_device,
             fx_capture_d16,
+            fx_capture_dj,
             fx_capture_stop,
             audio_outputs,
             audio_allow_labels,

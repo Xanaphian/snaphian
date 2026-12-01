@@ -10,6 +10,7 @@ import { settings } from "./settings";
 import { engineName, soloist } from "./soloist";
 import { pushVizPcm, stopVizPcm } from "./kaset";
 import { toast } from "./ui";
+import { djActive, djArray, djfx } from "./djfx";
 
 let ws: WebSocket | null = null;
 let active = false;
@@ -19,6 +20,8 @@ let failedFor: string | null = null;
 let warned = false;
 /** Yardımcı sürece en son bildirilen efekt ("mod:miktar"). */
 let sentFx = "";
+/** Yardımcı sürece en son bildirilen DJ mikseri. */
+let sentDj = "";
 /** Son duyulur ses parçasının zamanı; Soloist çalarken uzun süre sessizlik gelirse yakalama bozuk demektir. */
 let lastLoud = 0;
 let playingSince = 0;
@@ -48,7 +51,7 @@ const wantKey = () => {
 function wanted(): boolean {
   const s = soloist.get();
   const { fxMode, outputDevice, fx16d } = settings.get();
-  return isTauri && engineName() === "soloist" && (fxMode !== "off" || fx16d || !!outputDevice) && s.connected && s.loggedIn && s.port != null;
+  return isTauri && engineName() === "soloist" && (fxMode !== "off" || fx16d || !!outputDevice || djActive()) && s.connected && s.loggedIn && s.port != null;
 }
 
 async function start() {
@@ -58,6 +61,8 @@ async function start() {
     const { fxMode, fxAmount, outputDevice, fx16d } = settings.get();
     const port = await invoke<number>("fx_capture_start", { mode: fxMode, amount: fxAmount, device: outputDevice, d16: fx16d });
     sentFx = `${fxMode}:${fxAmount}:${fx16d}`;
+    sentDj = djArray(djfx.get()).join(" ");
+    invoke("fx_capture_dj", { p: djArray(djfx.get()) }).catch(() => {});
     if (!wanted()) {
       await invoke("fx_capture_stop").catch(() => {});
       return;
@@ -125,7 +130,7 @@ function sync() {
   }
   const want = wanted();
   if (!want) {
-    if ((settings.get().fxMode === "off" && !settings.get().fx16d && !settings.get().outputDevice) || engineName() !== "soloist") failedFor = null;
+    if ((settings.get().fxMode === "off" && !settings.get().fx16d && !settings.get().outputDevice && !djActive()) || engineName() !== "soloist") failedFor = null;
     if (active || ws) stop();
     return;
   }
@@ -138,6 +143,11 @@ function sync() {
       invoke("fx_capture_set", { mode: fxMode, amount: fxAmount }).catch(() => {});
       invoke("fx_capture_d16", { on: fx16d }).catch(() => {});
     }
+    const dj = djArray(djfx.get());
+    if (dj.join(" ") !== sentDj) {
+      sentDj = dj.join(" ");
+      invoke("fx_capture_dj", { p: dj }).catch(() => {});
+    }
     return;
   }
   if (failedFor === wantKey()) return;
@@ -148,5 +158,6 @@ export function initSoloistFx() {
   if (!isTauri) return;
   settings.sub(sync);
   soloist.sub(sync);
+  djfx.sub(sync);
   sync();
 }

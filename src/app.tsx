@@ -28,6 +28,7 @@ import { mockInvoke } from "./lib/mockInvoke";
 import { DeckView, MiniPlayer } from "./pages/Deck";
 import { enterMini } from "./lib/window";
 import { WheelView } from "./pages/Wheel";
+import { DjView } from "./pages/Dj";
 import { WheelMiniPlayer } from "./pages/WheelMiniPlayer";
 import { WheelSetup } from "./pages/WheelSetup";
 import { maybeAskAutostart } from "./lib/autostart";
@@ -111,6 +112,11 @@ function useShortcuts() {
         if (ui.get().view !== "mini") ui.set({ view: ui.get().view === "deck" ? "app" : "deck" });
         return;
       }
+      if (ctrl && e.shiftKey && (e.key === "j" || e.key === "J")) {
+        e.preventDefault();
+        if (ui.get().view !== "mini" && ui.get().route.page !== "setup") setSetting("djMode", !settings.get().djMode);
+        return;
+      }
       if (ctrl && !e.shiftKey && (e.key === "j" || e.key === "J")) {
         e.preventDefault();
         // mini oynatıcıda ve kurulumda görünüm değişmez (pencere boyu karışmasın)
@@ -184,6 +190,7 @@ export function App() {
   const rightW = useStore(settings, (s) => s.rightWidth);
   const deckZ = useStore(settings, (s) => s.deckScale || 1);
   const wheel = useStore(settings, (s) => s.wheelMode);
+  const dj = useStore(settings, (s) => s.djMode);
   useShortcuts();
 
   useEffect(() => {
@@ -350,6 +357,20 @@ export function App() {
       <>
         {theme.animated && st.perf !== "eco" ? <WaveBackground /> : null}
         <SetupPage />
+        <Toasts />
+      </>
+    );
+  }
+
+  if (dj) {
+    return (
+      <>
+        <NowUriBridge />
+        <DjView />
+        <ContextMenu />
+        <Dialogs />
+        <CommandPalette />
+        <UpdateBanner />
         <Toasts />
       </>
     );

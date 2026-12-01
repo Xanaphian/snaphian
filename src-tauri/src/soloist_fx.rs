@@ -237,6 +237,18 @@ impl SoloistFx {
         }
     }
 
+    /// DJ mikseri (EQ, filtre, yankı…) değişti: yardımcı sürece bildir.
+    pub fn set_dj(&self, p: &[f32]) {
+        use std::io::Write;
+        if let Some(run) = self.running.lock().unwrap().as_mut() {
+            if let Some(stdin) = run.stdin.as_mut() {
+                let line: Vec<String> = p.iter().take(8).map(|v| format!("{v}")).collect();
+                let _ = writeln!(stdin, "dj {}", line.join(" "));
+                let _ = stdin.flush();
+            }
+        }
+    }
+
     /// Çıkış aygıtı değişti ("" = sistemin varsayılanı): yardımcı sürece bildir.
     pub fn set_device(&self, device: &str) {
         use std::io::Write;
@@ -322,7 +334,7 @@ fn spawn_restore(path: &Path, tries: u32) -> Option<std::process::Child> {
 /// ("-" ya da yoksa sistemin varsayılanı; varsayılan değişince onu izler)
 /// (arayüzden, WebView'den geçmez; ses önceliği MMCSS "Pro Audio"). Çalınan sesin bir
 /// kopyası görselleştirici için stdout'a yazılır (f32 LE, 44,1 kHz stereo).
-/// stdin satırları: "fx <mod> <miktar>", "dev [aygıt]", "d16 <0/1>". stdin kapanınca durur, Soloist'in eski ses
+/// stdin satırları: "fx <mod> <miktar>", "dev [aygıt]", "d16 <0/1>", "dj <8 sayı>" (fxdsp::DjFx). stdin kapanınca durur, Soloist'in eski ses
 /// düzeyini geri koyar ve çıkar. Hazır olunca stderr'e "ready" yazar.
 pub fn capture_cli(args: &[String]) -> i32 {
     #[cfg(windows)]
@@ -340,10 +352,12 @@ pub fn capture_cli(args: &[String]) -> i32 {
         let device: Arc<Mutex<String>> = Arc::new(Mutex::new(args.get(4).filter(|d| d.as_str() != "-").cloned().unwrap_or_default()));
         let d16 = Arc::new(AtomicBool::new(args.get(5).map(|a| a == "1").unwrap_or(false)));
         let fx_cmd: Arc<Mutex<Option<(String, f32)>>> = Arc::new(Mutex::new(None));
+        let dj_cmd: Arc<Mutex<Option<[f32; 8]>>> = Arc::new(Mutex::new(None));
         let stop = Arc::new(AtomicBool::new(false));
         {
             let stop = stop.clone();
             let fx_cmd = fx_cmd.clone();
+            let dj_cmd = dj_cmd.clone();
             let device = device.clone();
             let d16 = d16.clone();
             std::thread::spawn(move || {
@@ -358,6 +372,15 @@ pub fn capture_cli(args: &[String]) -> i32 {
                         }
                         Some("dev") => *device.lock().unwrap() = it.next().unwrap_or("").to_string(),
                         Some("d16") => d16.store(it.next() == Some("1"), Ordering::Relaxed),
+                        Some("dj") => {
+                            let mut p = crate::fxdsp::DJ_NEUTRAL;
+                            for (i, v) in it.take(8).enumerate() {
+                                if let Ok(v) = v.parse::<f32>() {
+                                    p[i] = v;
+                                }
+                            }
+                            *dj_cmd.lock().unwrap() = Some(p);
+                        }
                         _ => {}
                     }
                 }
@@ -390,12 +413,14 @@ pub fn capture_cli(args: &[String]) -> i32 {
             let stop = stop.clone();
             let queue = queue.clone();
             let fx_cmd = fx_cmd.clone();
+            let dj_cmd = dj_cmd.clone();
             let d16 = d16.clone();
             std::thread::spawn(move || {
                 if !crate::wincap::audio_priority() {
                     eprintln!("audio priority: not available");
                 }
                 let mut fx = Fx::new(SR as f32);
+                let mut dj = crate::fxdsp::DjFx::new(SR as f32);
                 fx.set_now(Mode::parse(&mode0), amount0);
                 fx.set_d16(d16.load(Ordering::Relaxed));
                 let mut filling = true;
@@ -407,6 +432,9 @@ pub fn capture_cli(args: &[String]) -> i32 {
                             fx.set(Mode::parse(&m), a);
                         }
                         fx.set_d16(d16.load(Ordering::Relaxed));
+                        if let Some(p) = dj_cmd.lock().unwrap().take() {
+                            dj.set(p);
+                        }
                         {
                             let mut q = queue.lock().unwrap();
                             if q.len() > MAX {
@@ -432,6 +460,7 @@ pub fn capture_cli(args: &[String]) -> i32 {
                             }
                         }
                         fx.process(buf);
+                        dj.process(buf);
                         let _ = viz_tx.try_send(buf.to_vec());
                         if last_report.elapsed() > std::time::Duration::from_secs(30) && (underruns > 0 || trims > 0) {
                             eprintln!("queue: {underruns} underruns, {trims} trims in 30 s");
