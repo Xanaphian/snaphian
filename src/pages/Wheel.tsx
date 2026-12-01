@@ -1293,18 +1293,36 @@ export function WheelView() {
   const playlistRows: Row[] = orderPlaylists(lib.playlists, pins).map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
 
   const job = useStore(linkJob, (x) => x);
-  const tapeRows: Row[] = [
-    {
-      key: "link",
-      label: job.busy ? job.label : "Linkten MP3 ekle",
-      sub: job.busy ? "Lütfen bekle" : job.err ?? "YouTube / SoundCloud linki yapıştır",
-      more: !job.busy,
-      run: async () => {
-        if (job.busy) return;
-        const v = await askText("YouTube / SoundCloud linki", "");
-        if (v?.trim()) runLinkImport(v);
-      },
+  const linkRow: Row = {
+    key: "link",
+    label: job.busy ? job.label : "Linkten MP3 ekle",
+    sub: job.busy ? "Lütfen bekle" : job.err ?? "YouTube / SoundCloud linki yapıştır",
+    more: !job.busy,
+    run: async () => {
+      if (job.busy) return;
+      const v = await askText("YouTube / SoundCloud linki", "");
+      if (v?.trim()) runLinkImport(v, screen.kind === "list" && screen.id.startsWith("tape:") && screen.id !== "tape:all" ? screen.id.slice(5) : null);
     },
+  };
+  // Kaset listesi her çizimde kitaplıktan taze kurulur (yeni indirilen şarkı hemen görünsün).
+  const tapeTrackRows = (id: string | null): Row[] => {
+    const ids = id ? tapes.tapes.find((t) => t.id === id)?.track_ids ?? [] : tapes.tracks.map((t) => t.id);
+    return ids
+      .map((tid) => tapes.tracks.find((t) => t.id === tid))
+      .filter(Boolean)
+      .map((t) => ({
+        key: t!.id,
+        label: t!.title,
+        sub: t!.artist,
+        cover: coverSrc(t!),
+        run: () => {
+          playKaset(ids, t!.id, id);
+          goNow();
+        },
+      }));
+  };
+  const tapeRows: Row[] = [
+    linkRow,
     { key: "all", label: "Bütün dosyalar", sub: `${tapes.tracks.length} şarkı`, more: true, run: () => openTape(null, "Bütün dosyalar") },
     ...tapes.tapes.map((t) => ({ key: t.id, label: t.name, sub: `${t.track_ids.length} şarkı`, more: true, run: () => openTape(t.id, t.name) })),
   ];
@@ -1353,6 +1371,9 @@ export function WheelView() {
     rows = d?.rows ?? [];
     loading = d?.loading ?? true;
     error = d?.error;
+  } else if (screen.kind === "list" && screen.id.startsWith("tape:")) {
+    title = screen.title;
+    rows = [linkRow, ...tapeTrackRows(screen.id === "tape:all" ? null : screen.id.slice(5))];
   } else if (screen.kind === "list") {
     const d = lists[artistId ? `${screen.id}:${tabOf(artistId)}` : screen.id];
     title = screen.title;
