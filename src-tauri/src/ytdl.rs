@@ -218,6 +218,31 @@ async fn run_ytdlp(app: &AppHandle, tools: &Path, dir: &Path, url: &str) -> Resu
     Ok(Run { path, error })
 }
 
+/// `dir` içindeki mp3 dosyaları ve değişme zamanları (yt-dlp'nin yazdığı yol okunamazsa yeni dosyayı bulmak için).
+fn mp3_snapshot(dir: &Path) -> std::collections::HashMap<PathBuf, std::time::SystemTime> {
+    let mut m = std::collections::HashMap::new();
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.extension().and_then(|x| x.to_str()).map_or(false, |x| x.eq_ignore_ascii_case("mp3")) {
+                if let Ok(t) = e.metadata().and_then(|md| md.modified()) {
+                    m.insert(p, t);
+                }
+            }
+        }
+    }
+    m
+}
+
+/// Çalıştırmadan önce yoktu ya da sonradan değişti: yeni inen MP3.
+fn newest_new_mp3(dir: &Path, before: &std::collections::HashMap<PathBuf, std::time::SystemTime>) -> Option<PathBuf> {
+    mp3_snapshot(dir)
+        .into_iter()
+        .filter(|(p, t)| before.get(p).map_or(true, |b| t > b))
+        .max_by_key(|(_, t)| *t)
+        .map(|(p, _)| p)
+}
+
 /// yt-dlp'yi kendi kendine günceller (site değişince eski sürümler bozulur).
 async fn self_update(tools: &Path) {
     let mut cmd = Command::new(exe(tools, "yt-dlp"));
@@ -240,16 +265,22 @@ pub async fn download(app: &AppHandle, tools: &Path, dir: &Path, url: &str) -> R
     ensure_tools(app, tools).await?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     emit(app, "download", Some(0.0));
+    let before = mp3_snapshot(dir);
     let mut run = run_ytdlp(app, tools, dir, url).await?;
+    // Yazdırılan yol bazen dönüştürme öncesi uzantıyı gösterir: yoksa klasördeki yeni MP3'ü bul.
+    if !run.path.as_ref().map_or(false, |p| p.is_file() && p.extension().map_or(false, |e| e.eq_ignore_ascii_case("mp3"))) {
+        run.path = newest_new_mp3(dir, &before);
+    }
     if run.path.is_none() {
         // Eski yt-dlp sürümü siteyi çözemiyor olabilir: güncelle ve bir kez daha dene.
         self_update(tools).await;
         emit(app, "download", Some(0.0));
         run = run_ytdlp(app, tools, dir, url).await?;
+        run.path = newest_new_mp3(dir, &before);
     }
     match run.path {
         Some(p) => Ok(p),
-        None => Err(classify_error(&run.error.unwrap_or_else(|| "bilinmeyen hata".into()))),
+        None => Err(classify_error(&run.error.unwrap_or_else(|| "yt-dlp bir MP3 üretmedi (ffmpeg ya da site sorunu)".into()))),
     }
 }
 

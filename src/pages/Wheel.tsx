@@ -77,6 +77,7 @@ import { dailyMix, weeklyDiscover } from "../lib/discover";
 import { bestImage, idFromUri, openLink, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
+import { linkJob, runLinkImport } from "../lib/linkImport";
 import { askConfirm, askText, go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
 import type { AlbumRef, Playlist, Track } from "../lib/types";
 
@@ -1291,7 +1292,19 @@ export function WheelView() {
 
   const playlistRows: Row[] = orderPlaylists(lib.playlists, pins).map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
 
+  const job = useStore(linkJob, (x) => x);
   const tapeRows: Row[] = [
+    {
+      key: "link",
+      label: job.busy ? job.label : "Linkten MP3 ekle",
+      sub: job.busy ? "Lütfen bekle" : job.err ?? "YouTube / SoundCloud linki yapıştır",
+      more: !job.busy,
+      run: async () => {
+        if (job.busy) return;
+        const v = await askText("YouTube / SoundCloud linki", "");
+        if (v?.trim()) runLinkImport(v);
+      },
+    },
     { key: "all", label: "Bütün dosyalar", sub: `${tapes.tracks.length} şarkı`, more: true, run: () => openTape(null, "Bütün dosyalar") },
     ...tapes.tapes.map((t) => ({ key: t.id, label: t.name, sub: `${t.track_ids.length} şarkı`, more: true, run: () => openTape(t.id, t.name) })),
   ];
