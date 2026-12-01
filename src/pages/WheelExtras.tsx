@@ -25,7 +25,6 @@ export const FX_LIST: { id: FxMode; icon: string; label: string; sub: string }[]
   { id: "salon", icon: "home", label: "Salon", sub: "Geniş oda, yankılı" },
   { id: "bas", icon: "volume", label: "Bas+", sub: "Güçlü alt frekanslar" },
   { id: "lofi", icon: "moon", label: "Lo-fi", sub: "Boğuk, sakin, çalışırken" },
-  { id: "d16", icon: "refresh", label: "16D", sub: "Ses kafanın etrafında dönüyor" },
 ];
 export const FX_AMOUNTS: [string, number, string][] = [
   ["Az", 0.25, "minus"],

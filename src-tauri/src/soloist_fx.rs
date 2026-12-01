@@ -56,7 +56,7 @@ impl SoloistFx {
 
     /// Soloist'in sesini yakalamaya başlar ve WebSocket portunu döndürür.
     #[cfg(windows)]
-    pub async fn start(&self, pid: u32, mode: &str, amount: f32, device: &str) -> Result<u16, String> {
+    pub async fn start(&self, pid: u32, mode: &str, amount: f32, device: &str, d16: bool) -> Result<u16, String> {
         use futures_util::{SinkExt, StreamExt};
         use std::io::{BufRead, Read};
         use std::os::windows::process::CommandExt;
@@ -72,6 +72,7 @@ impl SoloistFx {
                     drop(r);
                     self.set_fx(mode, amount);
                     self.set_device(device);
+                    self.set_d16(d16);
                     return Ok(port);
                 }
             }
@@ -93,6 +94,7 @@ impl SoloistFx {
             .arg(mode)
             .arg(amount.to_string())
             .arg(if device.is_empty() { "-" } else { device })
+            .arg(if d16 { "1" } else { "0" })
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -209,7 +211,7 @@ impl SoloistFx {
     }
 
     #[cfg(not(windows))]
-    pub async fn start(&self, _pid: u32, _mode: &str, _amount: f32, _device: &str) -> Result<u16, String> {
+    pub async fn start(&self, _pid: u32, _mode: &str, _amount: f32, _device: &str, _d16: bool) -> Result<u16, String> {
         Err("fx_capture_unsupported".into())
     }
 
@@ -219,6 +221,17 @@ impl SoloistFx {
         if let Some(run) = self.running.lock().unwrap().as_mut() {
             if let Some(stdin) = run.stdin.as_mut() {
                 let _ = writeln!(stdin, "fx {mode} {amount}");
+                let _ = stdin.flush();
+            }
+        }
+    }
+
+    /// 16D açıldı/kapandı: yardımcı sürece bildir.
+    pub fn set_d16(&self, on: bool) {
+        use std::io::Write;
+        if let Some(run) = self.running.lock().unwrap().as_mut() {
+            if let Some(stdin) = run.stdin.as_mut() {
+                let _ = writeln!(stdin, "d16 {}", if on { 1 } else { 0 });
                 let _ = stdin.flush();
             }
         }
@@ -304,12 +317,12 @@ fn spawn_restore(path: &Path, tries: u32) -> Option<std::process::Child> {
 
 // ---- Yardımcı süreç ----
 
-/// `--fx-capture <pid> <dosya> [mod] [miktar] [aygıt]`: Retrofy'nin yolu. Soloist'in sesini
+/// `--fx-capture <pid> <dosya> [mod] [miktar] [aygıt] [16d: 0/1]`: Retrofy'nin yolu. Soloist'in sesini
 /// yakalar, efekti burada uygular ve sesi doğrudan seçilen çıkış aygıtına çalar
 /// ("-" ya da yoksa sistemin varsayılanı; varsayılan değişince onu izler)
 /// (arayüzden, WebView'den geçmez; ses önceliği MMCSS "Pro Audio"). Çalınan sesin bir
 /// kopyası görselleştirici için stdout'a yazılır (f32 LE, 44,1 kHz stereo).
-/// stdin satırları: "fx <mod> <miktar>", "dev [aygıt]". stdin kapanınca durur, Soloist'in eski ses
+/// stdin satırları: "fx <mod> <miktar>", "dev [aygıt]", "d16 <0/1>". stdin kapanınca durur, Soloist'in eski ses
 /// düzeyini geri koyar ve çıkar. Hazır olunca stderr'e "ready" yazar.
 pub fn capture_cli(args: &[String]) -> i32 {
     #[cfg(windows)]
@@ -325,12 +338,14 @@ pub fn capture_cli(args: &[String]) -> i32 {
         let mode0 = args.get(2).cloned().unwrap_or_else(|| "off".into());
         let amount0: f32 = args.get(3).and_then(|a| a.parse().ok()).unwrap_or(0.5);
         let device: Arc<Mutex<String>> = Arc::new(Mutex::new(args.get(4).filter(|d| d.as_str() != "-").cloned().unwrap_or_default()));
+        let d16 = Arc::new(AtomicBool::new(args.get(5).map(|a| a == "1").unwrap_or(false)));
         let fx_cmd: Arc<Mutex<Option<(String, f32)>>> = Arc::new(Mutex::new(None));
         let stop = Arc::new(AtomicBool::new(false));
         {
             let stop = stop.clone();
             let fx_cmd = fx_cmd.clone();
             let device = device.clone();
+            let d16 = d16.clone();
             std::thread::spawn(move || {
                 for line in std::io::stdin().lock().lines() {
                     let Ok(line) = line else { break };
@@ -342,6 +357,7 @@ pub fn capture_cli(args: &[String]) -> i32 {
                             *fx_cmd.lock().unwrap() = Some((m, a));
                         }
                         Some("dev") => *device.lock().unwrap() = it.next().unwrap_or("").to_string(),
+                        Some("d16") => d16.store(it.next() == Some("1"), Ordering::Relaxed),
                         _ => {}
                     }
                 }
@@ -374,12 +390,14 @@ pub fn capture_cli(args: &[String]) -> i32 {
             let stop = stop.clone();
             let queue = queue.clone();
             let fx_cmd = fx_cmd.clone();
+            let d16 = d16.clone();
             std::thread::spawn(move || {
                 if !crate::wincap::audio_priority() {
                     eprintln!("audio priority: not available");
                 }
                 let mut fx = Fx::new(SR as f32);
                 fx.set_now(Mode::parse(&mode0), amount0);
+                fx.set_d16(d16.load(Ordering::Relaxed));
                 let mut filling = true;
                 let (mut underruns, mut trims) = (0u32, 0u32);
                 let mut last_report = std::time::Instant::now();
@@ -388,6 +406,7 @@ pub fn capture_cli(args: &[String]) -> i32 {
                         if let Some((m, a)) = fx_cmd.lock().unwrap().take() {
                             fx.set(Mode::parse(&m), a);
                         }
+                        fx.set_d16(d16.load(Ordering::Relaxed));
                         {
                             let mut q = queue.lock().unwrap();
                             if q.len() > MAX {

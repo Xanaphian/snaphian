@@ -207,7 +207,7 @@ async function ensureGraph() {
     try {
       await ctx.audioWorklet.addModule(fxUrl);
       fxNode = new AudioWorkletNode(ctx, "dalga-fx", { outputChannelCount: [2] });
-      fxNode.port.postMessage({ mode: settings.get().fxMode, amount: settings.get().fxAmount });
+      fxNode.port.postMessage({ mode: settings.get().fxMode, amount: settings.get().fxAmount, d16: settings.get().fx16d });
     } catch (e) {
       logLine(`fx worklet failed: ${e}`);
     }
@@ -226,7 +226,7 @@ async function ensureGraph() {
     } catch (e) {
       logLine(`pcm worklet failed: ${e}`);
     }
-    wire(settings.get().fxMode !== "off");
+    wire(settings.get().fxMode !== "off" || settings.get().fx16d);
     // Spotify çalmayı telefondan başlatınca tarayıcı motoru sesi kullanıcı dokunuşu olmadan
     // açmayabilir: ilk tıklamada ses motorunu uyandır.
     const wake = () => {
@@ -385,7 +385,14 @@ export function setFx(mode: FxMode, amount = settings.get().fxAmount) {
   setSetting("fxMode", mode);
   setSetting("fxAmount", amount);
   fxNode?.port.postMessage({ mode, amount });
-  wire(mode !== "off");
+  wire(mode !== "off" || settings.get().fx16d);
+}
+
+/** 16D'yi aç/kapat (seçili efektin üstüne). */
+export function setFx16d(on: boolean) {
+  setSetting("fx16d", on);
+  fxNode?.port.postMessage({ d16: on });
+  wire(settings.get().fxMode !== "off" || on);
 }
 
 export function setKasetVolume(v: number) {

@@ -3,7 +3,7 @@ import { createStore } from "./store";
 import { invoke } from "./tauri";
 import { THEMES } from "./themes";
 
-export type FxMode = "off" | "plak" | "kaset" | "radyo" | "salon" | "bas" | "lofi" | "d16";
+export type FxMode = "off" | "plak" | "kaset" | "radyo" | "salon" | "bas" | "lofi";
 
 export interface Settings {
   theme: string;
@@ -11,6 +11,8 @@ export interface Settings {
   volume: number; // 0..100 (Spotify ve kaset ortak)
   fxMode: FxMode;
   fxAmount: number; // 0..1
+  /** 16D: sesi kafanın etrafında döndürür; seçili efektin (Salon vb.) üstüne açılıp kapanır. */
+  fx16d: boolean;
   /** Ses çıkış aygıtının Windows kimliği; "" = sistemin varsayılanı (varsayılan değişince onu izler). */
   outputDevice: string;
   /** Seçilen aygıtın adı (aygıt takılı değilken de gösterebilmek için). */
@@ -90,6 +92,7 @@ export const defaults: Settings = {
   volume: 70,
   fxMode: "off",
   fxAmount: 0.5,
+  fx16d: false,
   outputDevice: "",
   outputName: "",
   // Spotify bazı hesaplarda librespot'a şarkı anahtarı vermiyor; varsayılan resmi motor.

@@ -10,7 +10,7 @@ import { library, loadLibrary } from "../lib/library";
 import { bestImage, idFromUri, sp } from "../lib/spotify";
 import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, toggleShuffle, togglePlay, useNow, refreshLiked } from "../lib/player";
 import { soloist } from "../lib/soloist";
-import { kaset, setFx } from "../lib/kaset";
+import { kaset, setFx, setFx16d } from "../lib/kaset";
 import { settings, setSetting, type FxMode } from "../lib/settings";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
@@ -545,23 +545,23 @@ const FX: { id: FxMode; label: string }[] = [
   { id: "salon", label: "SALON" },
   { id: "bas", label: "BAS+" },
   { id: "lofi", label: "LO-FI" },
-  { id: "d16", label: "16D" },
 ];
 
 /** Kaset efekti (EQ) menüsü: deck ve Çark görünümü ortak kullanır. */
 function fxMenuItems(): MenuItem[] {
-  const { fxMode: fx, fxAmount: amount } = settings.get();
+  const { fxMode: fx, fxAmount: amount, fx16d: d16 } = settings.get();
   return [
-    ...FX.filter((f) => f.id !== "d16").map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
+    ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
     { label: "", sep: true },
     ...[
       ["AZ", 0.25],
       ["ORTA", 0.55],
       ["ÇOK", 1],
     ].map(([l, v]) => ({ label: (Math.abs(amount - (v as number)) < 0.05 ? "● " : "  ") + "ETKİ: " + l, run: () => setFx(fx, v as number) })),
-    // 16D: ses kafanın etrafında döner; Etki seviyesinin altında ayrı bir mod.
+    // 16D: ses kafanın etrafında döner; seçili efektin (Salon vb.) üstüne açılıp kapanır.
     { label: "", sep: true },
-    { label: (fx === "d16" ? "● " : "  ") + "16D", run: () => setFx("d16") },
+    { label: (d16 ? "  " : "● ") + "16D kapalı", run: () => setFx16d(false) },
+    { label: (d16 ? "● " : "  ") + "16D açık", run: () => setFx16d(true) },
     ...outputMenuItems(fxMenuItems),
   ];
 }
