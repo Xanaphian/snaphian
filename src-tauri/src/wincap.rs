@@ -280,10 +280,12 @@ pub fn render(stop: &AtomicBool, device: &std::sync::Mutex<String>, mut pull: im
     let _com = Com::init();
     unsafe {
         let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(|e| format!("enumerator: {e}"))?;
-        let (dev, opened) = pick_output(&en, &device.lock().unwrap().clone())?;
-        eprintln!("output: {}", device_name(&dev).unwrap_or_else(|| opened.clone()));
+        let want = device.lock().unwrap().clone();
+        let (dev, picked) = pick_output(&en, &want)?;
+        // Seçim değişikliği bu kimlikle karşılaştırılır (açılış başarısız olup varsayılana
+        // düşsek bile döngüye girmesin).
+        let opened = picked.clone();
         let mut checked = std::time::Instant::now();
-        let client: IAudioClient = dev.Activate(CLSCTX_ALL, None).map_err(|e| format!("Activate: {e}"))?;
         let format = WAVEFORMATEX {
             wFormatTag: WAVE_FORMAT_IEEE_FLOAT,
             nChannels: 2,
@@ -293,16 +295,35 @@ pub fn render(stop: &AtomicBool, device: &std::sync::Mutex<String>, mut pull: im
             wBitsPerSample: 32,
             cbSize: 0,
         };
-        client
-            .Initialize(
-                AUDCLNT_SHAREMODE_SHARED,
-                AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
-                40 * REFTIMES_PER_MS,
-                0,
-                &format,
-                None,
-            )
-            .map_err(|e| format!("render Initialize: {e}"))?;
+        let open = |dev: &IMMDevice| -> std::result::Result<IAudioClient, String> {
+            let client: IAudioClient = dev.Activate(CLSCTX_ALL, None).map_err(|e| format!("Activate: {e}"))?;
+            client
+                .Initialize(
+                    AUDCLNT_SHAREMODE_SHARED,
+                    AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+                    40 * REFTIMES_PER_MS,
+                    0,
+                    &format,
+                    None,
+                )
+                .map_err(|e| format!("render Initialize: {e}"))?;
+            Ok(client)
+        };
+        eprintln!("output: {}", device_name(&dev).unwrap_or_else(|| picked.clone()));
+        let client = match open(&dev) {
+            Ok(c) => c,
+            Err(e) => {
+                // Seçilen aygıt açılamıyorsa (çok kanallı sanal kablo, başka uygulamanın
+                // tekel kullanımı…) sessiz kalmak yerine sistemin varsayılanına düş.
+                let def = en.GetDefaultAudioEndpoint(eRender, eConsole).map_err(|_| e.clone())?;
+                if device_id(&def).as_deref() == Some(picked.as_str()) {
+                    return Err(e);
+                }
+                eprintln!("output: seçilen aygıt açılamadı ({e}); varsayılana dönülüyor");
+                eprintln!("output: {}", device_name(&def).unwrap_or_default());
+                open(&def)?
+            }
+        };
         let size = client.GetBufferSize().map_err(|e| format!("GetBufferSize: {e}"))?;
         let event = CreateEventW(None, false, false, PCWSTR::null()).map_err(|e| format!("event: {e}"))?;
         client.SetEventHandle(event).map_err(|e| format!("render SetEventHandle: {e}"))?;

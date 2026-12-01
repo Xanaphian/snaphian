@@ -17,6 +17,10 @@
 //! - SALON: oda yankısı.
 //! - BAS+: güçlü alt yükseltme (60 Hz vuruşu + 100 Hz rafı), çamur kesme, tizde
 //!   hafif parlaklık ve küçük hoparlörlerde de duyulsun diye bas harmonikleri.
+//! - 16D: sesi kafanın etrafında döndüren uzamsal (8D/16D tarzı) efekt. Orta kanal
+//!   (ses kaynağı) bir yörüngede döner: kulaklar arası gecikme (ITD), düzey farkı
+//!   (ILD), uzaktaki kulakta kafa gölgesi (tiz kısılır), arkadayken donuklaşma ve
+//!   dönen sesin odası; yan bilgi geniş kalır. Hafif parlaklık ve alt dolgusu ekler.
 //! - LO-FI: dar bant, yumuşak doygunluk, yavaş salınım, sıkıştırma, daraltılmış
 //!   stereo ve arkada hafif plak dokusu.
 //! Her efekt otomatik ses düzeyi eşitlemeyle çalışır. Eşitleme orta ve tiz
@@ -35,6 +39,7 @@ pub enum Mode {
     Salon,
     Bas,
     Lofi,
+    D16,
 }
 
 impl Mode {
@@ -46,6 +51,7 @@ impl Mode {
             "salon" => Mode::Salon,
             "bas" => Mode::Bas,
             "lofi" => Mode::Lofi,
+            "d16" => Mode::D16,
             _ => Mode::Off,
         }
     }
@@ -341,6 +347,11 @@ pub struct Fx {
     drop: f32,
     drop_to: f32,
     drop_left: u32,
+    /// 16D: yörüngedeki açı (radyan), kulak süzgeçlerinin durumu ve katsayıları.
+    orbit: f32,
+    ear_y: [f32; 2],
+    ear_a: [f32; 2],
+    ear_n: u32,
 }
 
 impl Fx {
@@ -377,6 +388,10 @@ impl Fx {
             drop: 1.0,
             drop_to: 1.0,
             drop_left: 0,
+            orbit: 0.0,
+            ear_y: [0.0; 2],
+            ear_a: [0.0; 2],
+            ear_n: 0,
         };
         fx.configure();
         fx
@@ -480,6 +495,16 @@ impl Fx {
                     for cb in c.combs.iter_mut() {
                         cb.fb = 0.76 + 0.14 * s;
                         cb.damp = 0.3;
+                    }
+                }
+                Mode::D16 => {
+                    f[0].set(Highpass, 120.0, 0.7, 0.0, sr); // oda yankısı girişi
+                    f[1].set(Lowpass, 7000.0, 0.7, 0.0, sr);
+                    f[2].set(Highshelf, 7000.0, 0.7, 1.5 + 2.0 * s, sr); // parlaklık
+                    f[3].set(Lowshelf, 110.0, 0.7, 1.0 + 1.5 * s, sr); // alt dolgu
+                    for cb in c.combs.iter_mut() {
+                        cb.fb = 0.70 + 0.10 * s;
+                        cb.damp = 0.35;
                     }
                 }
                 Mode::Bas => {
@@ -714,6 +739,62 @@ impl Fx {
                     yl = out[0];
                     yr = out[1];
                 }
+                Mode::D16 => {
+                    let (mid, side) = ((l + r) * 0.5, (l - r) * 0.5);
+                    // Kaynak (orta kanal) hafif parlatılıp alt dolgusu eklenir.
+                    let m = {
+                        let c0 = &mut self.ch[0];
+                        let a = c0.f[3].run(mid);
+                        c0.f[2].run(a)
+                    };
+                    // Yörünge: ÇOK'ta daha hızlı (≈ 11 sn → 6 sn) ve daha derin.
+                    let depth = 0.55 + 0.45 * s;
+                    self.orbit += TAU * (0.09 + 0.07 * s) / sr;
+                    if self.orbit > TAU {
+                        self.orbit -= TAU;
+                    }
+                    let (sin, cos) = self.orbit.sin_cos();
+                    let back = (-cos).max(0.0);
+                    // Kulak başına: gecikme (ITD), düzey (ILD)
+                    let itd = 0.00066 * sr;
+                    let base = itd * 0.5 + 1.0;
+                    let dl = base + itd * 0.5 * sin * depth;
+                    let dr = base - itd * 0.5 * sin * depth;
+                    let ge = [(-0.45 * depth * sin).exp(), (0.45 * depth * sin).exp()];
+                    // Kafa gölgesi ve arka: uzak kulakta tiz kısılır (16 örnekte bir güncellenir).
+                    if self.ear_n % 16 == 0 {
+                        let far = [sin.max(0.0), (-sin).max(0.0)];
+                        for e in 0..2 {
+                            let fc = 16000.0 * (1.0 - 0.75 * depth * far[e]) * (1.0 - 0.45 * depth * back);
+                            self.ear_a[e] = (-TAU * fc.min(sr * 0.45) / sr).exp();
+                        }
+                    }
+                    self.ear_n = self.ear_n.wrapping_add(1);
+                    let d = [dl, dr];
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let e = self.ch[c].delay.run(m, d[c]);
+                        let a = self.ear_a[c];
+                        self.ear_y[c] = a * self.ear_y[c] + (1.0 - a) * e;
+                        let ear = self.ear_y[c] * ge[c] * (1.0 - 0.15 * back * depth);
+                        let ch = &mut self.ch[c];
+                        // Dönen sesin odası: mesafe ve genişlik hissi.
+                        let p0 = ch.f[0].run(ear);
+                        let pre = ch.f[1].run(p0) * 0.2;
+                        let mut wet = 0.0;
+                        for cb in ch.combs.iter_mut() {
+                            wet += cb.run(pre);
+                        }
+                        for ap in ch.aps.iter_mut() {
+                            wet = ap.run(wet);
+                        }
+                        let w = 0.10 + 0.14 * s;
+                        let sd = if c == 0 { side } else { -side };
+                        out[c] = ear + sd * 1.15 + wet * w;
+                    }
+                    yl = out[0];
+                    yr = out[1];
+                }
                 Mode::Bas => {
                     let ins = [l, r];
                     let mut out = [0.0; 2];
@@ -823,7 +904,7 @@ mod tests {
 
     #[test]
     fn every_mode_stays_finite_and_level_matched() {
-        for m in ["plak", "kaset", "radyo", "salon", "bas", "lofi"] {
+        for m in ["plak", "kaset", "radyo", "salon", "bas", "lofi", "d16"] {
             for amount in [0.0, 0.5, 1.0] {
                 let mut fx = Fx::new(44100.0);
                 fx.set_now(Mode::parse(m), amount);
@@ -924,6 +1005,32 @@ mod tests {
             assert!(db > last + 2.0 && db > 6.0, "etki {a}: bas +{db:.1} dB");
             last = db;
         }
+    }
+
+    #[test]
+    fn d16_orbits_the_sound_around_the_head() {
+        // Tek (mono) kaynak: 16D'de ses sağdan sola gezer. Yarım saniyelik pencerelerde
+        // sol/sağ düzey farkı iki yönde de belirgin (en az 3 dB) sapmalı.
+        let mix: Vec<f32> = (0..44100 * 14)
+            .flat_map(|i| {
+                let t = i as f32 / 44100.0;
+                let v = (TAU * 300.0 * t).sin() * 0.2 + (TAU * 1500.0 * t).sin() * 0.15;
+                [v, v]
+            })
+            .collect();
+        let mut fx = Fx::new(44100.0);
+        fx.set_now(Mode::D16, 1.0);
+        let mut b = mix.clone();
+        fx.process(&mut b);
+        assert!(b.iter().all(|s| s.is_finite() && s.abs() <= 1.0));
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for w in b[44100 * 2..].chunks(44100) {
+            let (l, r): (Vec<f32>, Vec<f32>) = w.chunks_exact(2).map(|f| (f[0], f[1])).unzip();
+            let db = 20.0 * (rms(&l) / rms(&r)).log10();
+            lo = lo.min(db);
+            hi = hi.max(db);
+        }
+        assert!(lo < -3.0 && hi > 3.0, "ses dönmüyor: L/R {lo:.1}..{hi:.1} dB");
     }
 
     #[test]

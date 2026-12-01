@@ -60,7 +60,7 @@ export function ContextMenu() {
             class={`ctx-item ${it.danger ? "danger" : ""}`}
             disabled={it.disabled}
             onClick={() => {
-              closeMenu();
+              if (!it.stay) closeMenu();
               it.run?.();
             }}
           >

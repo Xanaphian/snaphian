@@ -68,7 +68,7 @@ import {
   useNow,
 } from "../lib/player";
 import { setFx } from "../lib/kaset";
-import { outputChoices, outputs, refreshOutputs, setOutput } from "../lib/output";
+import { outputChoices, outputLabel, outputs, refreshOutputs, setOutput } from "../lib/output";
 import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileBand, ProfileHead, TopHero, ago, profStats, releaseAt, type TopRange } from "./WheelExtras";
 import { pickSquarePhoto } from "../lib/playlistCover";
 import { clearApiCache } from "../lib/spotify";
@@ -118,6 +118,7 @@ type Screen =
   | { kind: "info" }
   | { kind: "profile" }
   | { kind: "fx" }
+  | { kind: "output" }
   | { kind: "top"; what: "tracks" | "artists" }
   | { kind: "list"; id: string; title: string };
 
@@ -1264,7 +1265,7 @@ export function WheelView() {
 
   // Ses efektleri: türler, ardından etki miktarı
   const fxRows: Row[] = [
-    ...FX_LIST.map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
+    ...FX_LIST.filter((f) => f.id !== "d16").map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
     ...FX_AMOUNTS.map(([l, v, ic]) => ({
       key: `a:${v}`,
       icon: ic,
@@ -1272,18 +1273,19 @@ export function WheelView() {
       value: Math.abs(fxAmount - v) < 0.05 ? "●" : "",
       run: () => setFx(fxMode === "off" ? "plak" : fxMode, v),
     })),
-    // Ses çıkışı: kulaklık, hoparlör… (değiştirilmedikçe sistemin varsayılanı)
-    ...(isTauri
-      ? outputChoices().map((c) => ({
-          key: `o:${c.id}`,
-          icon: "volume",
-          label: c.id ? `Çıkış: ${c.label}` : "Çıkış: Sistem varsayılanı",
-          sub: c.sub,
-          value: c.on ? "●" : "",
-          run: () => setOutput(c.id),
-        }))
-      : []),
+    // 16D: ses kafanın etrafında döner; Etki seviyesinin altında ayrı bir mod.
+    ...FX_LIST.filter((f) => f.id === "d16").map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
+    // Ses çıkışı: tek satır, içine girince cihazlar (değiştirilmedikçe sistemin varsayılanı)
+    ...(isTauri ? [{ key: "out", icon: "volume", label: "Ses çıkışı", value: outputLabel().toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "output" })) }] : []),
   ];
+  const outputRows: Row[] = outputChoices().map((c) => ({
+    key: `o:${c.id}`,
+    icon: c.id ? "volume" : "power",
+    label: c.label,
+    sub: c.sub,
+    value: c.on ? "●" : "",
+    run: () => setOutput(c.id),
+  }));
 
   const playlistRows: Row[] = orderPlaylists(lib.playlists, pins).map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
 
@@ -1326,6 +1328,9 @@ export function WheelView() {
   } else if (screen.kind === "fx") {
     title = "Ses efektleri";
     rows = fxRows;
+  } else if (screen.kind === "output") {
+    title = "Ses çıkışı";
+    rows = outputRows;
   } else if (screen.kind === "top") {
     const d = lists[`top:${screen.what}:${topRange}`];
     title = screen.what === "tracks" ? "Çok dinlediklerin" : "Favori sanatçıların";

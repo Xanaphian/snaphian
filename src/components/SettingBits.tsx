@@ -69,6 +69,7 @@ export const FX_OPTS = [
   ["salon", "Salon"],
   ["bas", "Bas+"],
   ["lofi", "Lo-fi"],
+  ["d16", "16D"],
 ] as const;
 
 export function perfHint(p: string) {
