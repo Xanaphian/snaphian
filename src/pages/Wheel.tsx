@@ -70,6 +70,7 @@ import {
 import { setFx, setFx16d } from "../lib/kaset";
 import { outputChoices, outputLabel, outputs, refreshOutputs, setOutput } from "../lib/output";
 import { STEMS, setStems, stems, stemsLabel, toggleStem } from "../lib/stems";
+import { ai, aiLabel } from "../lib/stemsAi";
 import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileBand, ProfileHead, TopHero, ago, profStats, releaseAt, type TopRange } from "./WheelExtras";
 import { pickSquarePhoto } from "../lib/playlistCover";
 import { clearApiCache } from "../lib/spotify";
@@ -1132,6 +1133,7 @@ export function WheelView() {
   const fxAmount = useStore(settings, (s) => s.fxAmount);
   const fx16d = useStore(settings, (s) => s.fx16d);
   const stemsOff = useStore(stems, (s) => s.off);
+  const aiSt = useStore(ai, (s) => s);
   // Ses çıkışı satırları: aygıt listesi ya da seçim değişince yeniden çiz
   useStore(outputs, (s) => s.list);
   useStore(settings, (s) => s.outputDevice);
@@ -1288,6 +1290,7 @@ export function WheelView() {
     ...(isTauri ? [{ key: "out", icon: "volume", label: "Ses çıkışı", value: outputLabel().toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "output" })) }] : []),
   ];
   const stemRows: Row[] = [
+    ...(aiLabel(aiSt) ? [{ key: "st:ai", icon: "refresh", label: "Yapay zekâ", sub: aiLabel(aiSt), value: "", run: () => {} }] : []),
     ...STEMS.map((st) => ({ key: `st:${st.id}`, icon: st.icon, label: st.label, sub: (stemsOff & st.bit) ? "Kapalı, duyulmuyor" : st.sub, value: (stemsOff & st.bit) ? "" : "✓", run: () => toggleStem(st.bit) })),
     { key: "st:kar", icon: "mic", label: "Karaoke", sub: "Yalnız vokal kapalı", value: stemsOff === 1 ? "●" : "", run: () => setStems(stemsOff === 1 ? 0 : 1) },
     { key: "st:voc", icon: "mic", label: "Yalnız vokal", sub: "Müzik kapalı, şarkıcı kalır", value: stemsOff === 14 ? "●" : "", run: () => setStems(stemsOff === 14 ? 0 : 14) },

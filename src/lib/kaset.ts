@@ -4,7 +4,6 @@ import { createStore } from "./store";
 import { createDjChain } from "./djfx";
 import { fileSrc, invoke, isTauri, logLine } from "./tauri";
 import { settings, setSetting, type FxMode } from "./settings";
-import { stems } from "./stems";
 import fxUrl from "./fx-worklet.js?url";
 import pcmUrl from "./pcm-worklet.js?url";
 
@@ -232,7 +231,7 @@ async function ensureGraph() {
     try {
       await ctx.audioWorklet.addModule(fxUrl);
       fxNode = new AudioWorkletNode(ctx, "dalga-fx", { outputChannelCount: [2] });
-      fxNode.port.postMessage({ mode: settings.get().fxMode, amount: settings.get().fxAmount, d16: settings.get().fx16d, stems: stems.get().off });
+      fxNode.port.postMessage({ mode: settings.get().fxMode, amount: settings.get().fxAmount, d16: settings.get().fx16d });
     } catch (e) {
       logLine(`fx worklet failed: ${e}`);
     }
@@ -263,17 +262,8 @@ async function ensureGraph() {
   return graphReady;
 }
 
-/** Efekt yolu gerekli mi: efekt, 16D ya da kapalı bir parça (vokal, davul…) varsa. */
-const needFx = () => settings.get().fxMode !== "off" || settings.get().fx16d || stems.get().off !== 0;
-
-let sentStems = 0;
-stems.sub(() => {
-  const off = stems.get().off;
-  if (off === sentStems) return;
-  sentStems = off;
-  fxNode?.port.postMessage({ stems: off });
-  wire(needFx());
-});
+/** Efekt yolu gerekli mi: efekt ya da 16D açıksa. */
+const needFx = () => settings.get().fxMode !== "off" || settings.get().fx16d;
 
 /** Kaynağı efektli ya da efektsiz yola bağla. */
 function wire(fx: boolean) {
@@ -430,6 +420,29 @@ export function setFx16d(on: boolean) {
   setSetting("fx16d", on);
   fxNode?.port.postMessage({ d16: on });
   wire(needFx());
+}
+
+/** Çalan kasetin kaynağını değiştir (yer ve çalma durumu korunur). `null` asıl dosyaya döner.
+ *  Parçalar (stemsAi.ts) seçili parçaların karışımını böyle çalar. */
+export function swapKasetSrc(url: string | null) {
+  const t = kaset.get().current;
+  if (!t || !isTauri) return;
+  const a = el();
+  const want = url ?? fileSrc(t.path);
+  if (a.src === want) return;
+  const at = a.currentTime;
+  const was = !a.paused;
+  a.src = want;
+  const go = () => {
+    a.removeEventListener("loadedmetadata", go);
+    try {
+      a.currentTime = at;
+    } catch {
+      /* yükleme yarıda kaldı */
+    }
+    if (was) a.play().catch(() => {});
+  };
+  a.addEventListener("loadedmetadata", go);
 }
 
 export function setKasetVolume(v: number) {
