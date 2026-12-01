@@ -61,8 +61,8 @@ async function start() {
     const { fxMode, fxAmount, outputDevice, fx16d } = settings.get();
     const port = await invoke<number>("fx_capture_start", { mode: fxMode, amount: fxAmount, device: outputDevice, d16: fx16d });
     sentFx = `${fxMode}:${fxAmount}:${fx16d}`;
-    sentDj = djArray(djfx.get()).join(" ");
-    invoke("fx_capture_dj", { p: djArray(djfx.get()) }).catch(() => {});
+    sentDj = djArray().join(" ");
+    invoke("fx_capture_dj", { p: djArray() }).catch(() => {});
     if (!wanted()) {
       await invoke("fx_capture_stop").catch(() => {});
       return;
@@ -143,7 +143,7 @@ function sync() {
       invoke("fx_capture_set", { mode: fxMode, amount: fxAmount }).catch(() => {});
       invoke("fx_capture_d16", { on: fx16d }).catch(() => {});
     }
-    const dj = djArray(djfx.get());
+    const dj = djArray();
     if (dj.join(" ") !== sentDj) {
       sentDj = dj.join(" ");
       invoke("fx_capture_dj", { p: dj }).catch(() => {});

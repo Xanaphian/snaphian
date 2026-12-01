@@ -245,6 +245,40 @@ fn fx_capture_d16(s: S, on: bool) {
     s.soloist_fx.set_d16(on);
 }
 
+/// DJ görünümünde "bu haliyle indir": arayüzde işlenip MP3'e çevrilen şarkıyı, kullanıcının kaydet
+/// penceresinde seçtiği yere yazar. Gövde ham baytlardır, yol "x-path" başlığında (URI kodlu).
+#[tauri::command]
+fn save_bytes(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("save_bytes: ham veri bekleniyordu".into());
+    };
+    let path = request.headers().get("x-path").and_then(|v| v.to_str().ok()).ok_or("save_bytes: yol yok")?;
+    let path = urlencoding_decode(path);
+    let path = std::path::PathBuf::from(path);
+    if path.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("mp3")) != Some(true) {
+        return Err("save_bytes: yalnız .mp3 yazılır".into());
+    }
+    std::fs::write(&path, data).map_err(|e| format!("kaydedilemedi: {e}"))
+}
+
+fn urlencoding_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Some(v) = std::str::from_utf8(&b[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 #[tauri::command]
 fn fx_capture_dj(s: S, p: Vec<f32>) {
     s.soloist_fx.set_dj(&p);
@@ -796,6 +830,7 @@ pub fn run() {
             fx_capture_device,
             fx_capture_d16,
             fx_capture_dj,
+            save_bytes,
             fx_capture_stop,
             audio_outputs,
             audio_allow_labels,

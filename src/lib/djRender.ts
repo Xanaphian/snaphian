@@ -1,0 +1,109 @@
+// DJ görünümünde "bu haliyle indir": çalan kaset şarkısını (bilgisayardaki dosya) seçili ses efekti
+// ve DJ mikseri ayarlarıyla baştan sona işler, MP3'e çevirir ve kullanıcının seçtiği yere kaydeder.
+// İşleme gerçek zamanlı değildir (OfflineAudioContext): 4 dakikalık şarkı birkaç saniyede biter.
+// Spotify şarkıları kopya korumalı (DRM) ve Spotify kuralları kaydetmeye izin vermediği için
+// indirilmez; yalnız kendi dosyaların.
+import { Mp3Encoder } from "@breezystack/lamejs";
+import { fileSrc, isTauri } from "./tauri";
+import { kaset } from "./kaset";
+import { settings } from "./settings";
+import { createDjChain } from "./djfx";
+import fxUrl from "./fx-worklet.js?url";
+
+export type RenderProgress = (stage: "okunuyor" | "işleniyor" | "mp3" | "kaydediliyor", pct: number) => void;
+
+function encodeMp3(buf: AudioBuffer, onPct: (p: number) => void): Uint8Array {
+  const sr = buf.sampleRate;
+  const enc = new Mp3Encoder(2, sr, 256);
+  const L = buf.getChannelData(0);
+  const R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
+  const block = 1152 * 8;
+  const parts: Uint8Array[] = [];
+  const toI16 = (src: Float32Array, a: number, b: number) => {
+    const out = new Int16Array(b - a);
+    for (let i = a; i < b; i++) {
+      const v = Math.max(-1, Math.min(1, src[i]));
+      out[i - a] = v < 0 ? v * 0x8000 : v * 0x7fff;
+    }
+    return out;
+  };
+  for (let i = 0; i < L.length; i += block) {
+    const e = Math.min(L.length, i + block);
+    const mp3 = enc.encodeBuffer(toI16(L, i, e), toI16(R, i, e));
+    if (mp3.length) parts.push(new Uint8Array(mp3));
+    if ((i / block) % 40 === 0) onPct(i / L.length);
+  }
+  const end = enc.flush();
+  if (end.length) parts.push(new Uint8Array(end));
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
+}
+
+const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) || "naphian";
+
+/** Çalan kaset şarkısını efektleriyle işleyip MP3 olarak kaydeder. Kaydedilen yolu döndürür (iptalde null). */
+export async function renderCurrentKaset(onStage: RenderProgress): Promise<string | null> {
+  const t = kaset.get().current;
+  if (!t) throw new Error("Çalan kaset şarkısı yok");
+  let target: string | null = null;
+  if (isTauri) {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    target = await save({ title: "Bu haliyle kaydet", defaultPath: `${safeName(`${t.artist} - ${t.title}`)} (DJ).mp3`, filters: [{ name: "MP3", extensions: ["mp3"] }] });
+    if (!target) return null;
+    if (!/\.mp3$/i.test(target)) target += ".mp3";
+  }
+  onStage("okunuyor", 0);
+  const raw = await (await fetch(fileSrc(t.path))).arrayBuffer();
+  const sr = 44100;
+  const tmp = new OfflineAudioContext(2, 1, sr);
+  const decoded = await tmp.decodeAudioData(raw);
+  // yankı ve oda kuyruğu kesilmesin
+  const tail = 3;
+  const ctx = new OfflineAudioContext(2, Math.ceil((decoded.duration + tail) * sr), sr);
+  const src = ctx.createBufferSource();
+  src.buffer = decoded;
+  const { fxMode, fxAmount, fx16d, volume } = settings.get();
+  let head: AudioNode = src;
+  if (fxMode !== "off" || fx16d) {
+    await ctx.audioWorklet.addModule(fxUrl);
+    const fx = new AudioWorkletNode(ctx, "dalga-fx", { outputChannelCount: [2] });
+    fx.port.postMessage({ mode: fxMode, amount: fxAmount, d16: fx16d });
+    // mesaj işlenene kadar çok kısa bir an
+    await new Promise((r) => setTimeout(r, 30));
+    src.connect(fx);
+    head = fx;
+  }
+  const dj = createDjChain(ctx, { live: false });
+  head.connect(dj.input);
+  const vol = ctx.createGain();
+  // ses düğmesi kaydı etkilemez; yalnız taşmaya karşı küçük pay
+  vol.gain.value = 0.98;
+  void volume;
+  dj.output.connect(vol).connect(ctx.destination);
+  src.start(0);
+  onStage("işleniyor", 0);
+  const out = await ctx.startRendering();
+  dj.dispose();
+  onStage("mp3", 0);
+  await new Promise((r) => setTimeout(r, 0));
+  const mp3 = encodeMp3(out, (p) => onStage("mp3", p));
+  onStage("kaydediliyor", 1);
+  if (!isTauri) {
+    const url = URL.createObjectURL(new Blob([mp3 as BlobPart], { type: "audio/mpeg" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${safeName(`${t.artist} - ${t.title}`)} (DJ).mp3`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return a.download;
+  }
+  const { invoke: rawInvoke } = await import("@tauri-apps/api/core");
+  await rawInvoke("save_bytes", mp3, { headers: { "x-path": encodeURIComponent(target!) } });
+  return target;
+}
