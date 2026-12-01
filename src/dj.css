@@ -419,3 +419,43 @@ html.dj-mode .toasts .toast::before, html.dj-mode .toasts .toast::after { displa
 html.dj-mode .toasts .toast.ok { border-color: #1f6f5a; color: #6ff0c8 !important; }
 html.dj-mode .toasts .toast.error { border-color: #7a2a20; color: #ff8d6e !important; }
 html.dj-mode .toasts .toast.info { border-color: #ff9b2f; }
+
+/* REMİKS sekmesi */
+.dj-tab { gap: 2px; font-size: 8.5px; letter-spacing: 0.03em; }
+.dj-screen.big .dj-tab { font-size: 11.5px; gap: 4px; }
+.dj-rmx .dj-chips { margin: 3px 0; }
+.dj-rmx-head { display: flex; align-items: center; gap: 6px; margin: 2px 0; font: 600 10px "Barlow Condensed", sans-serif; color: #aab4c2; min-width: 0; }
+.dj-rmx-b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dj-rmx-b b { color: #5fe1ff; }
+.dj-rmx-head em { font-style: normal; color: #ffc46b; white-space: nowrap; }
+.dj-rmx-q { display: flex; gap: 4px; align-items: center; margin-bottom: 3px; }
+.dj-rmx-q .dj-q { flex: 1; min-width: 0; margin: 0; }
+.dj-chip:disabled { opacity: 0.45; cursor: default; }
+.dj-screen.big .dj-rmx-head { font-size: 12.5px; }
+
+/* DJ görünümünde açılan pencereler, menüler, düğmeler: DJ paletinde (tarz sızmaz; app.tsx DJ'de temayı sabitler) */
+:root.dj-mode[data-theme] {
+  --bg: #0b0b0d; --panel: #111318; --panel-2: #0c0e12; --panel-3: #181b22;
+  --edge: #2a2f3a; --edge-hi: rgba(255, 255, 255, 0.05);
+  --text: #e6ebf2; --text-dim: #8592a4;
+  --vfd: #ffb04d; --vfd-dim: #3a2810; --vfd-bg: #07080b; --vfd-glow: rgba(255, 155, 47, 0.35);
+  --accent: #ff9b2f; --accent-ink: #1a0f04;
+  --key: #1a1d24; --key-hi: #232833; --key-text: #e6ebf2; --sel: rgba(255, 155, 47, 0.14);
+}
+html.dj-mode .modal {
+  border: 1px solid #2a2f3a; border-radius: 6px; background: linear-gradient(180deg, #16181e, #0e1015) !important;
+  box-shadow: 0 0 0 1px #000, 0 24px 60px rgba(0, 0, 0, 0.8) !important; font-family: "Barlow Condensed", sans-serif;
+}
+html.dj-mode .modal::before, html.dj-mode .modal::after, html.dj-mode .ctx-menu::before, html.dj-mode .ctx-menu::after { display: none !important; }
+html.dj-mode .modal-head { font: 700 12px "Barlow Condensed", sans-serif !important; letter-spacing: 0.12em; color: #ffc46b; border-bottom-color: #2a2f3a; }
+html.dj-mode .modal .btn, html.dj-mode .ctx-menu button {
+  font-family: "Barlow Condensed", sans-serif !important; font-weight: 700; letter-spacing: 0.06em; text-shadow: none !important;
+}
+html.dj-mode .modal .btn {
+  background: #1a1d24 !important; background-image: none !important; color: #e6ebf2 !important;
+  border: 1px solid #343a47 !important; border-radius: 4px !important; box-shadow: none !important;
+}
+html.dj-mode .modal .btn:hover { border-color: #ff9b2f !important; color: #ffd08a !important; }
+html.dj-mode .modal .btn.primary { background: linear-gradient(180deg, #ffb04d, #ff8a1f) !important; color: #1a0f04 !important; border-color: #ff9b2f !important; }
+html.dj-mode .ctx-menu { background: #111318 !important; background-image: none !important; border: 1px solid #2a2f3a !important; border-radius: 5px; }
+html.dj-mode .ctx-menu button:hover { background: #ff9b2f !important; color: #1a0f04 !important; }

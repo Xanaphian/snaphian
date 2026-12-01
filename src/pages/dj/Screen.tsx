@@ -14,14 +14,16 @@ import { FX_LIST } from "../WheelExtras";
 import { DJ_NEUTRAL, MACROS, djEffective, djfx, djRange, resetDj, setDj, setMacro, type DjKey } from "../../lib/djfx";
 import type { Track } from "../../lib/types";
 import { osd } from "./parts";
+import { RemixScreen } from "./Remix";
 
-export type Tab = "now" | "lib" | "search" | "fx" | "mix";
+export type Tab = "now" | "lib" | "search" | "fx" | "mix" | "remix";
 export const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "now", label: "ÇALIYOR", icon: "disc" },
   { id: "lib", label: "KİTAPLIK", icon: "library" },
   { id: "search", label: "ARA", icon: "search" },
   { id: "fx", label: "EFEKT", icon: "fx" },
   { id: "mix", label: "MİKSER", icon: "settings" },
+  { id: "remix", label: "REMİKS", icon: "shuffle" },
 ];
 
 export type LibPlace = { k: "home" } | { k: "lists" } | { k: "pl"; id: string; uri: string; name: string } | { k: "liked" } | { k: "tapes" } | { k: "tape"; id: string | null; name: string };
@@ -111,12 +113,17 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
         return;
       }
       const t = setTimeout(() => {
-        sp.search(qq, ["track"], 0, 20)
-          .then((r) => set(trackRows(r.tracks?.items ?? [], (x) => playSpotify({ uris: [x.uri], radio: x }))))
-          .catch(() => set([{ key: "err", label: "Arama yapılamadı", run: () => {} }]));
+        // Spotify geliştirici modunda aramada en çok 10 sonuç veriyor (fazlası "Invalid limit" hatası)
+        sp.search(qq, ["track"], 0, 10)
+          .then((r) => {
+            const rows = trackRows(r.tracks?.items ?? [], (x) => playSpotify({ uris: [x.uri], radio: x }));
+            set(rows.length ? rows : [{ key: "none", label: "Sonuç yok", sub: "Başka bir ad dene", run: () => {} }]);
+          })
+          .catch((e) => set([{ key: "err", label: "Arama yapılamadı", sub: e instanceof Error ? e.message.toLocaleLowerCase("tr-TR") : String(e), run: () => {} }]));
       }, 350);
       return () => ((dead = true), clearTimeout(t));
     }
+    if (tab === "remix") return; // satırları remiks ekranı kendisi verir
     if (tab !== "lib") {
       set([]);
       return;
@@ -219,6 +226,8 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
               </button>
             ))}
           </div>
+        ) : tab === "remix" ? (
+          <RemixScreen sel={sel} setSel={setSel} rowsOut={rowsOut} />
         ) : tab === "fx" ? (
           <div class="dj-list dj-pad-s">
             <div class="dj-sec">SES EFEKTİ</div>

@@ -291,7 +291,9 @@ export function App() {
     };
   }, [route]);
 
-  const theme = themeById(st.theme);
+  const djOn = useStore(settings, (s) => s.djMode);
+  // DJ görünümü tek, sabit görünümdür: seçili tarzın dokuları ve renkleri pencerelere, menülere sızmasın
+  const theme = themeById(djOn ? "gece" : st.theme);
   useEffect(() => {
     document.documentElement.dataset.theme = theme.id;
     document.documentElement.classList.toggle("light", !!theme.light);

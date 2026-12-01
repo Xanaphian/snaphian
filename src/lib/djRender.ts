@@ -54,12 +54,23 @@ export async function renderCurrentKaset(onStage: RenderProgress): Promise<strin
   return renderKaset(t, onStage);
 }
 
-/** Verilen kaset şarkısını şu anki efektlerle işleyip MP3 olarak kaydeder. */
-export async function renderKaset(t: KasetTrack, onStage: RenderProgress): Promise<string | null> {
+/** Remikste B deck: hangi şarkı, A'ya göre nerede, hangi hızda ve düzeyde. */
+export interface RemixB {
+  track: KasetTrack;
+  /** A'nın `aMs` anında B `bMs` noktasındaydı. */
+  link: { aMs: number; bMs: number };
+  rate: number;
+  gainA: number;
+  gainB: number;
+  bassCut: boolean;
+}
+
+/** Verilen kaset şarkısını şu anki efektlerle işleyip MP3 olarak kaydeder; `b` verilirse üstüne B deck'i karıştırır. */
+export async function renderKaset(t: KasetTrack, onStage: RenderProgress, b?: RemixB): Promise<string | null> {
   let target: string | null = null;
   if (isTauri) {
     const { save } = await import("@tauri-apps/plugin-dialog");
-    target = await save({ title: "Bu haliyle kaydet", defaultPath: `${safeName(`${t.artist} - ${t.title}`)} (DJ).mp3`, filters: [{ name: "MP3", extensions: ["mp3"] }] });
+    target = await save({ title: "Bu haliyle kaydet", defaultPath: `${safeName(b ? `${t.title} x ${b.track.title}` : `${t.artist} - ${t.title}`)} (${b ? "Remiks" : "DJ"}).mp3`, filters: [{ name: "MP3", extensions: ["mp3"] }] });
     if (!target) return null;
     if (!/\.mp3$/i.test(target)) target += ".mp3";
   }
@@ -68,11 +79,22 @@ export async function renderKaset(t: KasetTrack, onStage: RenderProgress): Promi
   const sr = 44100;
   const tmp = new OfflineAudioContext(2, 1, sr);
   const decoded = await tmp.decodeAudioData(raw);
+  // B deck: A'nın zaman çizgisinde B'nin başladığı an (eksi ise B ortasından girer)
+  let decB: AudioBuffer | null = null;
+  let t0 = 0;
+  if (b) {
+    decB = await tmp.decodeAudioData(await (await fetch(fileSrc(b.track.path))).arrayBuffer());
+    t0 = b.link.aMs / 1000 - b.link.bMs / 1000 / b.rate;
+  }
   // yankı ve oda kuyruğu kesilmesin
   const tail = 3;
-  const ctx = new OfflineAudioContext(2, Math.ceil((decoded.duration + tail) * sr), sr);
-  const src = ctx.createBufferSource();
-  src.buffer = decoded;
+  const total = Math.max(decoded.duration, decB ? t0 + decB.duration / b!.rate : 0);
+  const ctx = new OfflineAudioContext(2, Math.ceil((total + tail) * sr), sr);
+  const srcA = ctx.createBufferSource();
+  srcA.buffer = decoded;
+  const src = ctx.createGain();
+  src.gain.value = b ? b.gainA : 1;
+  srcA.connect(src);
   const { fxMode, fxAmount, fx16d, volume } = settings.get();
   let head: AudioNode = src;
   if (fxMode !== "off" || fx16d) {
@@ -86,12 +108,26 @@ export async function renderKaset(t: KasetTrack, onStage: RenderProgress): Promi
   }
   const dj = createDjChain(ctx, { live: false });
   head.connect(dj.input);
+  if (b && decB) {
+    // canlıdaki gibi: B ses efektine (plak, kaset…) girmez, DJ mikserine doğrudan girer
+    const sb = ctx.createBufferSource();
+    sb.buffer = decB;
+    sb.playbackRate.value = b.rate;
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = b.bassCut ? 220 : 20;
+    const gb = ctx.createGain();
+    gb.gain.value = b.gainB;
+    sb.connect(hp).connect(gb).connect(dj.input);
+    if (t0 >= 0) sb.start(t0);
+    else sb.start(0, -t0 * b.rate);
+  }
   const vol = ctx.createGain();
   // ses düğmesi kaydı etkilemez; yalnız taşmaya karşı küçük pay
   vol.gain.value = 0.98;
   void volume;
   dj.output.connect(vol).connect(ctx.destination);
-  src.start(0);
+  srcA.start(0);
   onStage("işleniyor", 0);
   const out = await ctx.startRendering();
   dj.dispose();

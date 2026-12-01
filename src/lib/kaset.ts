@@ -191,6 +191,18 @@ let vizAnalyser: AnalyserNode | null = null;
 let vizLiveUntil = 0;
 let pcmVolume = settings.get().volume / 100;
 let wiredFx: boolean | null = null;
+let djIn: AudioNode | null = null;
+/** Kasetten başka bir kaynak (DJ'nin B deck'i) çalarken ses motoru uyumasın. */
+let extraLive: () => boolean = () => false;
+export function setKasetExtraLive(fn: () => boolean) {
+  extraLive = fn;
+}
+/** DJ'nin B deck'i için: ses motorunu kurar, DJ mikserinin girişini döndürür (efekt ve EQ ikisine birden uygulanır). */
+export async function mixInput(): Promise<{ ctx: AudioContext; input: AudioNode }> {
+  await ensureGraph();
+  if (ctx!.state === "suspended") await ctx!.resume().catch(() => {});
+  return { ctx: ctx!, input: djIn! };
+}
 let sleepTimer: number | undefined;
 
 /**
@@ -213,6 +225,7 @@ async function ensureGraph() {
     // DJ mikseri (EQ, filtre, yankı…): nötrde sesi değiştirmez
     const dj = createDjChain(ctx);
     bus.connect(dj.input);
+    djIn = dj.input;
     dj.output.connect(analyser);
     analyser.connect(ctx.destination);
     try {
@@ -241,7 +254,7 @@ async function ensureGraph() {
     // Spotify çalmayı telefondan başlatınca tarayıcı motoru sesi kullanıcı dokunuşu olmadan
     // açmayabilir: ilk tıklamada ses motorunu uyandır.
     const wake = () => {
-      if (ctx?.state === "suspended" && (pcmLive() || kaset.get().playing)) ctx.resume().catch(() => {});
+      if (ctx?.state === "suspended" && (pcmLive() || kaset.get().playing || extraLive())) ctx.resume().catch(() => {});
     };
     window.addEventListener("pointerdown", wake, true);
     window.addEventListener("keydown", wake, true);
@@ -291,7 +304,7 @@ function scheduleSleep(paused: boolean) {
     return;
   }
   sleepTimer = window.setTimeout(() => {
-    if (ctx && !kaset.get().playing && !pcmLive() && ctx.state === "running") ctx.suspend().catch(() => {});
+    if (ctx && !kaset.get().playing && !pcmLive() && !extraLive() && ctx.state === "running") ctx.suspend().catch(() => {});
   }, 4000);
 }
 
