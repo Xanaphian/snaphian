@@ -552,6 +552,11 @@ const FX: { id: FxMode; label: string }[] = [
   { id: "salon", label: "SALON" },
   { id: "bas", label: "BAS+" },
   { id: "lofi", label: "LO-FI" },
+  { id: "gramofon", label: "GRAMOFON" },
+  { id: "konser", label: "KONSER" },
+  { id: "telefon", label: "TELEFON" },
+  { id: "sualti", label: "SU ALTI" },
+  { id: "oyun", label: "8-BIT" },
 ];
 
 /** Kaset efekti (EQ) menüsü: deck ve Çark görünümü ortak kullanır. */
