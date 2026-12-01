@@ -79,6 +79,13 @@ export async function importUrl(url: string) {
   return r;
 }
 
+/** Adıyla YouTube'da arar (ilk sonuç), MP3 olarak indirip Kasetler'e ekler; eklenen (ya da zaten olan) şarkıyı döndürür. */
+export async function importSearch(query: string): Promise<KasetTrack | null> {
+  const r = await invoke<{ added: KasetTrack[]; skipped: string[]; library: KasetLibrary }>("kaset_import_search", { query });
+  kaset.set({ library: r.library });
+  return r.added[0] ?? r.library.tracks.find((t) => r.skipped.includes(t.path)) ?? null;
+}
+
 export async function removeTracks(ids: string[]) {
   if (kaset.get().current && ids.includes(kaset.get().current!.id)) stopKaset();
   const lib = await invoke<KasetLibrary>("kaset_remove", { ids });

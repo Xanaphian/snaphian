@@ -15,7 +15,7 @@ import { enterMini } from "../lib/window";
 import { DJ_NEUTRAL, MACROS, djfx, resetDj, setDj, setMacro, type DjParams } from "../lib/djfx";
 import { soloist } from "../lib/soloist";
 import { settings, setSetting, type FxMode } from "../lib/settings";
-import { kaset, setFx, setFx16d } from "../lib/kaset";
+import { importSearch, kaset, setFx, setFx16d } from "../lib/kaset";
 import { idFromUri } from "../lib/spotify";
 import { fmtTime } from "../lib/format";
 import { Spectrum } from "../components/Visualizer";
@@ -396,14 +396,25 @@ export function DjView() {
   };
   const download = async () => {
     if (busy) return;
-    if (now.source !== "kaset" || !kaset.get().current) {
-      toast("Spotify şarkıları kopya korumalı (DRM) olduğu için kaydedilemiyor. Bilgisayarındaki şarkıları (Kasetler) efektleriyle MP3 olarak kaydedebilirsin.", "info", undefined, 7000);
-      osd("YALNIZ KASET ŞARKILARI KAYDEDİLİR");
-      return;
-    }
+    const stage = (st: string, p: number) => setBusy(st === "mp3" ? `MP3 %${Math.round(p * 100)}` : st.toLocaleUpperCase("tr-TR"));
     try {
-      const { renderCurrentKaset } = await import("../lib/djRender");
-      const path = await renderCurrentKaset((st, p) => setBusy(st === "mp3" ? `MP3 %${Math.round(p * 100)}` : st.toLocaleUpperCase("tr-TR")));
+      const { renderCurrentKaset, renderKaset } = await import("../lib/djRender");
+      let path: string | null;
+      if (now.source === "kaset" && kaset.get().current) {
+        path = await renderCurrentKaset(stage);
+      } else {
+        // Spotify akışı kopya korumalı (DRM), kaydedilemez. Aynı şarkıyı adıyla YouTube'da bulup
+        // Kasetler'e indiriyoruz; efektli hali o dosyadan işleniyor.
+        const it = now.item;
+        if (!it) return osd("ÇALAN ŞARKI YOK");
+        const q = `${it.artists.map((a) => a.name).join(", ")} - ${it.name}`;
+        setBusy("YOUTUBE'DA ARANIYOR");
+        osd("YOUTUBE'DAN KASETE İNDİRİLİYOR");
+        const t = await importSearch(q);
+        if (!t) throw new Error("YouTube'da bu şarkı bulunamadı");
+        toast(`"${t.title}" Kasetler'e eklendi. Şimdi efektli hali kaydediliyor.`, "info", undefined, 5000);
+        path = await renderKaset(t, stage);
+      }
       if (path) toast(`Kaydedildi: ${path}`, "ok", undefined, 6000);
     } catch (e) {
       toast(`Kaydedilemedi: ${e}`, "error");
@@ -513,7 +524,7 @@ export function DjView() {
         <button class="dj-tkey" onClick={defaults} title="Bütün efektleri ve ayarları ilk haline döndür">
           <Icon name="refresh" size={13} /> Varsayılan
         </button>
-        <button class="dj-tkey" onClick={download} title="Çalan şarkıyı şu anki efektleriyle MP3 olarak kaydet (yalnız kasetler)">
+        <button class="dj-tkey" onClick={download} title="Çalan şarkıyı şu anki efektleriyle MP3 olarak kaydet (Spotify şarkısı önce YouTube üzerinden Kasetlere iner)">
           <Icon name="folder" size={13} /> {busy || "Bu haliyle indir"}
         </button>
         <span class="dj-gap" />
@@ -600,7 +611,7 @@ export function DjView() {
           <Btn x={819} y={214} w={20} h={12} cls="orange" on={tab === "fx"} title="Efekt sekmesi" tip="EFEKTLER" onClick={() => setTab("fx")} />
           <Btn x={860} y={214} w={20} h={12} cls="orange" on={tab === "mix"} title="Mikser sekmesi" tip="MİKSER" onClick={() => setTab("mix")} />
           <Btn x={1179} y={214} w={20} h={12} cls="cyan" on={big} title="Ekranı büyüt / küçült" tip="BÜYÜT" tipSide="left" onClick={() => setBig(!big)} />
-          <Btn x={819} y={255} r={11} on={!!busy} title="Bu haliyle indir: çalan kaset şarkısını efektleriyle MP3 kaydet" tip="İNDİR" onClick={download} />
+          <Btn x={819} y={255} r={11} on={!!busy} title="Bu haliyle indir: çalan şarkıyı efektleriyle MP3 kaydet (Spotify şarkısı önce YouTube üzerinden Kasetlere iner)" tip="İNDİR" onClick={download} />
           <Btn x={819} y={316} w={20} h={12} cls="red" title="Varsayılan: bütün efektleri ve ayarları ilk haline döndür" tip="VARSAYILAN" onClick={defaults} />
           <Btn x={1167} y={300} w={14} h={14} cls="cyan" on={!!freeze.current} title="Yankıyı dondur: son duyulanı sonsuz yankıda tut" tip="DONDUR" tipSide="above" onClick={toggleFreeze} />
           <Btn x={1190} y={300} w={14} h={14} cls="amber" title="Tap tempo: şarkının vuruşuna göre birkaç kez bas; yankı ve gate tempoya oturur" tip="TAP" tipSide="right" onClick={tap} />

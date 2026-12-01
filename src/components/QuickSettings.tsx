@@ -114,6 +114,16 @@ export function QuickSettings() {
           >
             <Icon name="panel" size={13} /> Normal
           </button>
+          <button
+            class="wset-key"
+            onClick={() => {
+              ui.set({ quick: false });
+              setSetting("djMode", true);
+            }}
+            title="DJ paneline geç (Ctrl+Shift+J)"
+          >
+            <Icon name="disc" size={13} /> DJ panel
+          </button>
           {/* pencere tuşları çarkta yok; küçültme ve kapatma buradan */}
           <button class="wset-key wset-ic" onClick={() => winAct("minimize")} title="Pencereyi küçült">
             <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" stroke-width="1.4" /></svg>

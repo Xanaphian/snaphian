@@ -5,7 +5,7 @@
 // indirilmez; yalnız kendi dosyaların.
 import { Mp3Encoder } from "@breezystack/lamejs";
 import { fileSrc, isTauri } from "./tauri";
-import { kaset } from "./kaset";
+import { kaset, type KasetTrack } from "./kaset";
 import { settings } from "./settings";
 import { createDjChain } from "./djfx";
 import fxUrl from "./fx-worklet.js?url";
@@ -51,6 +51,11 @@ const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g,
 export async function renderCurrentKaset(onStage: RenderProgress): Promise<string | null> {
   const t = kaset.get().current;
   if (!t) throw new Error("Çalan kaset şarkısı yok");
+  return renderKaset(t, onStage);
+}
+
+/** Verilen kaset şarkısını şu anki efektlerle işleyip MP3 olarak kaydeder. */
+export async function renderKaset(t: KasetTrack, onStage: RenderProgress): Promise<string | null> {
   let target: string | null = null;
   if (isTauri) {
     const { save } = await import("@tauri-apps/plugin-dialog");

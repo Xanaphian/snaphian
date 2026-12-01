@@ -521,7 +521,14 @@ export function TopBar() {
         <div class="clock lcd" title="Saat">
           {clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
         </div>
-        <button class={`tb-gear tb-ui ${s.route.page === "settings" && (s.route as { tab?: string }).tab === "gorunum" ? "on" : ""}`} onClick={() => go({ page: "settings", tab: "gorunum" })} title="Arayüzler: tarz ve görünüm">
+        <button class={`tb-gear tb-ui ${s.route.page === "settings" && (s.route as { tab?: string }).tab === "gorunum" ? "on" : ""}`} onClick={(e) =>
+            openMenu(e as MouseEvent, [
+              { label: "TARZ VE GÖRÜNÜM", run: () => go({ page: "settings", tab: "gorunum" }) },
+              { label: "", sep: true },
+              { label: "ÇARK GÖRÜNÜMÜ  (CTRL+J)", run: () => setSetting("wheelMode", true) },
+              { label: "DJ PANEL  (CTRL+SHIFT+J)", run: () => setSetting("djMode", true) },
+            ])
+          } title="Arayüzler: tarz ve görünüm, çark, DJ panel">
           <Icon name="palette" size={18} />
         </button>
         <button class={`tb-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Ayarlar (Ctrl+,)" aria-expanded={quick}>

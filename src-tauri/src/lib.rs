@@ -604,6 +604,21 @@ async fn kaset_import_url(app: tauri::AppHandle, s: S<'_>, url: String) -> Resul
     tokio::task::block_in_place(|| kaset.import(vec![path.display().to_string()]))
 }
 
+/// Spotify şarkısının kendisi kaydedilemez (DRM). Bunun yerine aynı şarkıyı adıyla YouTube'da
+/// arar (ilk sonuç), yt-dlp ile MP3 olarak indirir ve Kasetler'e ekler.
+#[tauri::command]
+async fn kaset_import_search(app: tauri::AppHandle, s: S<'_>, query: String) -> Result<kaset::ImportResult, String> {
+    let q: String = query.chars().filter(|c| !c.is_control()).collect::<String>().trim().chars().take(200).collect();
+    if q.is_empty() {
+        return Err("Aranacak şarkı adı boş".into());
+    }
+    let dir = s.dirs.data.join("indirilenler");
+    let path = ytdl::download(&app, &s.dirs.data.join("araclar"), &dir, &format!("ytsearch1:{q}")).await?;
+    store::log_line(&s.dirs, &format!("kaset arama ile indirildi: {}", path.display()));
+    let kaset = &s.kaset;
+    tokio::task::block_in_place(|| kaset.import(vec![path.display().to_string()]))
+}
+
 #[tauri::command]
 fn kaset_remove(s: S, ids: Vec<String>) -> Result<kaset::Library, String> {
     s.kaset.remove(ids)
@@ -845,6 +860,7 @@ pub fn run() {
             kaset_list,
             kaset_import,
             kaset_import_url,
+            kaset_import_search,
             kaset_remove,
             kaset_edit,
             kaset_save_tapes,
