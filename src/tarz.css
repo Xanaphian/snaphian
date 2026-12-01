@@ -2299,3 +2299,11 @@
 :root.wheel-mode[data-wtarz="anime"] { --tz-wveil: rgba(255,255,255,.25); }
 :root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing.wh-wing { background: linear-gradient(var(--tz-wveil, transparent), var(--tz-wveil, transparent)), var(--tz-wbody, var(--alu)); }
 :root.wheel-mode[data-wtarz="ukiyo"] .wheel-app .wh-wing .wj-jam { background: rgba(246, 236, 212, 0.85); }
+/* Çark tarzı seçilmemişse (normal MP3) ana ekranın tarz yazı tipi çarka sızmasın */
+:root.wheel-mode.tarz:is(:not([data-wtarz]), [data-wtarz=""]) {
+  --f-ui: "Barlow Condensed", "IBM Plex Mono", sans-serif;
+  --f-vfd: "Share Tech Mono", "VT323", monospace;
+  --f-label: "Orbitron", "Silkscreen", sans-serif;
+  --f-head: "Barlow Condensed", "IBM Plex Mono", sans-serif;
+}
+:root.wheel-mode.tarz:is(:not([data-wtarz]), [data-wtarz=""]) body { font-size: 15px; }
