@@ -113,9 +113,13 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
         return;
       }
       const t = setTimeout(() => {
-        sp.search(qq, ["track"], 0, 20)
-          .then((r) => set(trackRows(r.tracks?.items ?? [], (x) => playSpotify({ uris: [x.uri], radio: x }))))
-          .catch(() => set([{ key: "err", label: "Arama yapılamadı", run: () => {} }]));
+        // Spotify geliştirici modunda aramada en çok 10 sonuç veriyor (fazlası "Invalid limit" hatası)
+        sp.search(qq, ["track"], 0, 10)
+          .then((r) => {
+            const rows = trackRows(r.tracks?.items ?? [], (x) => playSpotify({ uris: [x.uri], radio: x }));
+            set(rows.length ? rows : [{ key: "none", label: "Sonuç yok", sub: "Başka bir ad dene", run: () => {} }]);
+          })
+          .catch((e) => set([{ key: "err", label: "Arama yapılamadı", sub: e instanceof Error ? e.message.toLocaleLowerCase("tr-TR") : String(e), run: () => {} }]));
       }, 350);
       return () => ((dead = true), clearTimeout(t));
     }
