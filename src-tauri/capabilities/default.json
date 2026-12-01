@@ -46,6 +46,7 @@
       ]
     },
     "dialog:allow-open",
+    "dialog:allow-save",
     "process:allow-restart",
     "process:allow-exit",
     "updater:default"

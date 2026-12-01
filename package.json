@@ -1,7 +1,7 @@
 {
   "name": "dalga",
   "private": true,
-  "version": "0.8.112",
+  "version": "0.8.113",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
     "@fontsource/bangers": "^5.3.0",
     "@fontsource/barlow-condensed": "^5.3.0",
     "@fontsource/caveat": "^5.3.0",
