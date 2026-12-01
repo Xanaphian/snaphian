@@ -1,7 +1,7 @@
 //! Bağlantıdan kaset ekleme: doğrudan ses dosyası bağlantılarını (mp3, m4a, flac, ogg,
 //! wav, opus) indirir. Drive ve Dropbox paylaşım bağlantılarını indirme bağlantısına
-//! çevirir. Akış servislerini (YouTube, Spotify, Apple Music, SoundCloud…) bilerek
-//! desteklemez: bunlar kopya korumalı ya da kullanım şartları indirmeyi yasaklıyor.
+//! çevirir. YouTube ve SoundCloud ytdl.rs ile işlenir;
+//! Spotify, Apple Music gibi kopya korumalı servisler bilerek desteklenmez.
 
 use futures_util::StreamExt;
 use serde::Serialize;
@@ -21,14 +21,10 @@ struct Progress {
 
 /// Desteklenmeyen akış servisleri: (alan adı parçası, kullanıcıya gösterilecek ad).
 const STREAMING: &[(&str, &str)] = &[
-    ("youtube.com", "YouTube"),
-    ("youtu.be", "YouTube"),
     ("spotify.com", "Spotify"),
     ("spotify.link", "Spotify"),
     ("music.apple.com", "Apple Music"),
     ("itunes.apple.com", "Apple Music"),
-    ("soundcloud.com", "SoundCloud"),
-    ("on.soundcloud.com", "SoundCloud"),
     ("deezer.com", "Deezer"),
     ("tidal.com", "Tidal"),
     ("music.amazon.", "Amazon Music"),
@@ -200,11 +196,8 @@ mod tests {
 
     #[test]
     fn rejects_streaming_sites() {
-        assert_eq!(normalize("https://www.youtube.com/watch?v=x").unwrap_err(), "streaming_site:YouTube");
-        assert_eq!(normalize("https://youtu.be/x").unwrap_err(), "streaming_site:YouTube");
         assert_eq!(normalize("https://open.spotify.com/track/x").unwrap_err(), "streaming_site:Spotify");
         assert_eq!(normalize("https://music.apple.com/tr/album/x").unwrap_err(), "streaming_site:Apple Music");
-        assert_eq!(normalize("https://soundcloud.com/a/b").unwrap_err(), "streaming_site:SoundCloud");
         assert!(normalize("ftp://x/y.mp3").is_err());
         assert!(normalize("https://example.com/a.mp3").is_ok());
     }

@@ -9,6 +9,7 @@ mod autostart;
 mod childjob;
 mod discord;
 mod fetch;
+mod ytdl;
 mod thumbbar;
 mod windowframe;
 mod tray;
@@ -553,7 +554,12 @@ async fn kaset_import(s: S<'_>, paths: Vec<String>) -> Result<kaset::ImportResul
 #[tauri::command]
 async fn kaset_import_url(app: tauri::AppHandle, s: S<'_>, url: String) -> Result<kaset::ImportResult, String> {
     let dir = s.dirs.data.join("indirilenler");
-    let path = fetch::download(&app, &url, &dir).await?;
+    let path = if ytdl::is_media_url(&url) {
+        // YouTube / SoundCloud: yt-dlp + ffmpeg ile MP3'e çevirerek indir.
+        ytdl::download(&app, &s.dirs.data.join("araclar"), &dir, &url).await?
+    } else {
+        fetch::download(&app, &url, &dir).await?
+    };
     store::log_line(&s.dirs, &format!("kaset url indirildi: {}", path.display()));
     let kaset = &s.kaset;
     tokio::task::block_in_place(|| kaset.import(vec![path.display().to_string()]))

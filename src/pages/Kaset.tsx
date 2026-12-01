@@ -29,6 +29,10 @@ const URL_ERRORS: Record<string, string> = {
   not_audio: "Bu bağlantıda bir ses dosyası bulunamadı.",
   too_big: "Dosya çok büyük (en çok 600 MB).",
   http_status: "Sunucu dosyayı vermedi",
+  media_private: "Bu şarkı özel ya da giriş istiyor, indirilemedi.",
+  media_unavailable: "Bu şarkı artık yok ya da kaldırılmış.",
+  media_geo: "Bu şarkı bulunduğun ülkede indirilemiyor.",
+  windows_only: "Bağlantıdan MP3 indirme şimdilik sadece Windows'ta çalışır.",
   network: "Bağlantı kurulamadı. İnternetini kontrol et.",
 };
 
@@ -38,23 +42,36 @@ function urlErrorText(e: unknown) {
     const name = s.split(":")[1];
     return `${name} bağlantıları desteklenmiyor: bu servis şarkıları kopya korumalı yayınlıyor ya da indirmeye izin vermiyor. Doğrudan bir ses dosyası bağlantısı (mp3, flac, m4a…) yapıştır.`;
   }
+  if (s.startsWith("media_failed:")) return `İndirilemedi: ${s.slice(13)}`;
   for (const [k, v] of Object.entries(URL_ERRORS)) if (s.startsWith(k)) return k === "http_status" ? `${v} (${s.split(":")[1]}).` : v;
   return s.slice(0, 200);
 }
 
-/** "Bağlantıdan ekle": doğrudan ses dosyası bağlantısını indirip kasetlere ekler. */
+const STAGE_TEXT: Record<string, string> = {
+  tools: "İlk kullanım: indirme araçları kuruluyor",
+  download: "İndiriliyor",
+  convert: "MP3'e çevriliyor…",
+};
+
+/** "Bağlantıdan ekle": YouTube / SoundCloud ya da doğrudan ses dosyası bağlantısını MP3 olarak indirip kasetlere ekler. */
 function LinkImport({ tape }: { tape: Tape | null }) {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [pct, setPct] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [stage, setStage] = useState<string | null>(null);
   useEffect(() => {
-    let un: (() => void) | undefined;
+    const uns: (() => void)[] = [];
     let dead = false;
-    listen<{ received: number; total: number | null }>("kaset-download", (p) => setPct(p.total ? Math.round((p.received / p.total) * 100) : null)).then((u) => (dead ? u() : (un = u)));
+    const add = (p: Promise<() => void>) => p.then((u) => (dead ? u() : uns.push(u)));
+    add(listen<{ received: number; total: number | null }>("kaset-download", (p) => setPct(p.total ? Math.round((p.received / p.total) * 100) : null)));
+    add(listen<{ stage: string; pct: number | null }>("kaset-stage", (p) => {
+      setStage(p.stage);
+      setPct(p.pct == null ? null : Math.round(p.pct));
+    }));
     return () => {
       dead = true;
-      un?.();
+      uns.forEach((u) => u());
     };
   }, []);
   const go = async (e: Event) => {
@@ -68,6 +85,7 @@ function LinkImport({ tape }: { tape: Tape | null }) {
     setBusy(true);
     setErr(null);
     setPct(null);
+    setStage(null);
     try {
       const r = await importUrl(u);
       if (r.added.length) {
@@ -80,7 +98,9 @@ function LinkImport({ tape }: { tape: Tape | null }) {
     }
     setBusy(false);
     setPct(null);
+    setStage(null);
   };
+  const label = stage && STAGE_TEXT[stage] ? `${STAGE_TEXT[stage]}${stage !== "convert" && pct !== null ? ` %${pct}` : ""}` : pct !== null ? `İndiriliyor %${pct}` : "İndiriliyor…";
   return (
     <form class="link-import" onSubmit={go}>
       <div class="link-row">
@@ -88,14 +108,14 @@ function LinkImport({ tape }: { tape: Tape | null }) {
         <Icon name="external" />
         <input
           class="input"
-          placeholder="Bağlantıdan ekle: ses dosyası adresini yapıştır (…/sarki.mp3, Drive, Dropbox)"
+          placeholder="Bağlantıdan ekle: YouTube / SoundCloud linkini ya da ses dosyası adresini yapıştır"
           value={url}
           disabled={busy}
           onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
           spellcheck={false}
         />
         <button class="btn primary" disabled={busy || !url.trim()}>
-          {busy ? (pct !== null ? `İndiriliyor %${pct}` : "İndiriliyor…") : "İndir ve ekle"}
+          {busy ? label : "MP3 olarak ekle"}
         </button>
       </div>
       {err ? <div class="link-err">{err}</div> : null}
@@ -388,7 +408,7 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
         <Empty icon="tape" title={tape ? "BU KASET BOŞ" : "HENÜZ KASET YOK"}>
           {tape
             ? "Tümü sekmesinde şarkılara sağ tıklayıp bu kasete ekleyebilirsin."
-            : "mp3, m4a, flac, wav, ogg dosyalarını bu pencereye sürükle ya da Dosya ekle'ye bas. Ad, sanatçı ve kapak dosyanın içinden okunur; dosyalar kopyalanmaz."}
+            : "mp3, m4a, flac, wav, ogg dosyalarını bu pencereye sürükle, Dosya ekle'ye bas ya da yukarıya bir YouTube / SoundCloud linki yapıştır. Ad, sanatçı ve kapak dosyanın içinden okunur; dosyalar kopyalanmaz."}
         </Empty>
       ) : (
         <div class="tracklist kaset-list" tabIndex={0}>
