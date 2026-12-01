@@ -74,6 +74,11 @@ export const FX_OPTS = [
   ["telefon", "Telefon"],
   ["sualti", "Su altı"],
   ["oyun", "8-bit"],
+  ["eko", "Eko"],
+  ["uzay", "Uzay"],
+  ["robot", "Robot"],
+  ["megafon", "Megafon"],
+  ["ruya", "Rüya"],
 ] as const;
 
 export function perfHint(p: string) {

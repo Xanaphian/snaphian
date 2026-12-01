@@ -138,6 +138,9 @@ class Channel {
     this.f = Array.from({ length: 8 }, () => new Biquad());
     this.nf = [new Biquad(), new Biquad()];
     this.delay = new ModDelay(Math.ceil(sr * 0.05));
+    // Eko / Uzay: uzun yankı hattı ve geri besleme
+    this.echo = new ModDelay(Math.ceil(sr * 1.2));
+    this.efb = 0;
     const s = sr / 44100;
     const spread = seed * 23;
     this.combs = [1116, 1188, 1277, 1356].map((l) => new Comb(Math.floor((l + spread) * s), 0.8, 0.25));
@@ -191,6 +194,7 @@ class DalgaFx extends AudioWorkletProcessor {
     this.drop = 1; this.dropTo = 1; this.dropLeft = 0;
     // 8-bit: örnek tutma (örnekleme hızını düşürür)
     this.holdN = 0; this.holdV = [0, 0];
+    this.rph = 0; // robot taşıyıcı evresi
     this.port.onmessage = (e) => {
       const { mode, amount, d16 } = e.data || {};
       if (typeof d16 === "boolean") this.d16 = d16;
@@ -362,9 +366,35 @@ class DalgaFx extends AudioWorkletProcessor {
           f[0].set("highpass", 60, 0.7, 0, sr);
           f[1].set("highshelf", 5000, 0.7, 2, sr); // cızırtılı parlaklık
           break;
+        case "eko":
+          f[5].set("highpass", 250, 0.7, 0, sr); // tekrarlar incelir
+          f[6].set("lowpass", 3200 - 800 * s, 0.7, 0, sr); // bant gibi koyulaşır
+          break;
+        case "uzay":
+          f[5].set("highpass", 300, 0.7, 0, sr);
+          f[6].set("lowpass", 5000, 0.7, 0, sr);
+          for (const cb of c.combs) { cb.fb = 0.9 + 0.06 * s; cb.damp = 0.15; }
+          break;
+        case "robot":
+          f[0].set("highpass", 120, 0.7, 0, sr);
+          f[1].set("peaking", 2000, 1, 3, sr);
+          break;
+        case "megafon":
+          f[0].set("highpass", 700, 0.75, 0, sr);
+          f[1].set("highpass", 700, 0.75, 0, sr);
+          f[2].set("lowpass", 2600, 0.75, 0, sr);
+          f[3].set("lowpass", 2600, 0.75, 0, sr);
+          f[4].set("peaking", 1800, 1, 6, sr); // boru tınısı
+          break;
+        case "ruya":
+          f[0].set("lowpass", 7000 - 2000 * s, 0.7, 0, sr);
+          f[1].set("lowshelf", 200, 0.7, 2, sr);
+          for (const cb of c.combs) { cb.fb = 0.88; cb.damp = 0.45; }
+          break;
         default:
           break;
       }
+      c.efb = 0;
       c.tick.set("bandpass", mode === "lofi" ? 2200 : 3200, 0.9, 0, sr);
     }
     for (const b of this.bassLp) b.set("lowpass", 160, 0.7, 0, sr);
@@ -641,6 +671,83 @@ class DalgaFx extends AudioWorkletProcessor {
           for (let c = 0; c < 2; c++) {
             const ch = this.ch[c];
             out[c] = ch.f[1].run(ch.f[0].run(this.holdV[c]));
+          }
+          yl = out[0]; yr = out[1];
+          break;
+        }
+        case "eko": {
+          // Bant yankısı: tekrarlar her seferinde koyulaşır ve hafifçe sallanır.
+          const ins = [l, r], out = [0, 0];
+          const d = ((0.3 + 0.1 * s) + 0.0015 * Math.sin(TAU * 0.7 * t)) * sr;
+          for (let c = 0; c < 2; c++) {
+            const ch = this.ch[c];
+            const tap = ch.echo.run(ins[c] + ch.efb, d);
+            const e = Math.tanh(ch.f[6].run(ch.f[5].run(tap)));
+            ch.efb = e * (0.35 + 0.3 * s);
+            out[c] = ins[c] + e * (0.4 + 0.2 * s);
+          }
+          yl = out[0]; yr = out[1];
+          break;
+        }
+        case "uzay": {
+          // Uzay: sağ-sol arasında seken yankı ve çok uzun, parlak hol.
+          const [a, b] = this.ch;
+          const mid = (l + r) * 0.5;
+          const d = (0.38 + 0.1 * s) * sr;
+          const ta = a.echo.run(mid + b.efb, d), tb = b.echo.run(a.efb, d);
+          const ea = a.f[6].run(a.f[5].run(ta)), eb = b.f[6].run(b.f[5].run(tb));
+          const fb = 0.45 + 0.25 * s;
+          a.efb = Math.tanh(ea) * fb;
+          b.efb = Math.tanh(eb) * fb;
+          const ins = [l, r], es = [ea, eb], out = [0, 0];
+          for (let c = 0; c < 2; c++) {
+            const ch = this.ch[c];
+            let wet = 0;
+            for (const cb of ch.combs) wet += cb.run((ins[c] + es[c]) * 0.15);
+            for (const ap of ch.aps) wet = ap.run(wet);
+            out[c] = ins[c] * (1 - 0.3 * s) + es[c] * 0.5 + wet * (0.3 + 0.3 * s);
+          }
+          yl = out[0]; yr = out[1];
+          break;
+        }
+        case "robot": {
+          // Robot: halka modülasyonu, metalik ve mekanik.
+          this.rph += (50 + 60 * s) / sr;
+          if (this.rph >= 1) this.rph -= 1;
+          const car = Math.sin(TAU * this.rph);
+          const k = 0.6 + 0.4 * s;
+          const ins = [l, r], out = [0, 0];
+          for (let c = 0; c < 2; c++) {
+            const ch = this.ch[c];
+            const x = ins[c] * (1 - k) + ins[c] * car * k * 1.4;
+            out[c] = ch.f[1].run(ch.f[0].run(x));
+          }
+          yl = out[0]; yr = out[1];
+          break;
+        }
+        case "megafon": {
+          // Megafon: dar bant, sert bozulma.
+          const ch = this.ch[0];
+          let y = (l + r) * 0.5;
+          for (let k = 0; k < 4; k++) y = ch.f[k].run(y);
+          const drive = 4 + 6 * s;
+          y = Math.tanh(y * drive) / Math.tanh(drive);
+          y = ch.f[4].run(y);
+          yl = y; yr = y;
+          break;
+        }
+        case "ruya": {
+          // Rüya: geniş koro, yumuşak tiz, uzun ve sisli yankı.
+          const ins = [l, r], out = [0, 0];
+          for (let c = 0; c < 2; c++) {
+            const ch = this.ch[c];
+            const d = (0.014 + 0.006 * Math.sin(TAU * (0.5 + 0.13 * c) * t + c * 1.7)) * sr;
+            let y = (ins[c] + ch.delay.run(ins[c], d)) * 0.7;
+            y = ch.f[1].run(ch.f[0].run(y));
+            let wet = 0;
+            for (const cb of ch.combs) wet += cb.run(y * 0.2);
+            for (const ap of ch.aps) wet = ap.run(wet);
+            out[c] = y + wet * (0.35 + 0.3 * s);
           }
           yl = out[0]; yr = out[1];
           break;
