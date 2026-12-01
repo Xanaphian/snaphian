@@ -189,6 +189,8 @@ class DalgaFx extends AudioWorkletProcessor {
     this.orbit = 0; this.earY = [0, 0]; this.earA = [0, 0]; this.earN = 0;
     this.drift = 0; this.driftTo = 0;
     this.drop = 1; this.dropTo = 1; this.dropLeft = 0;
+    // 8-bit: örnek tutma (örnekleme hızını düşürür)
+    this.holdN = 0; this.holdV = [0, 0];
     this.port.onmessage = (e) => {
       const { mode, amount, d16 } = e.data || {};
       if (typeof d16 === "boolean") this.d16 = d16;
@@ -324,6 +326,42 @@ class DalgaFx extends AudioWorkletProcessor {
           c.nf[0].set("highpass", 900, 0.7, 0, sr);
           c.nf[1].set("lowpass", 5000, 0.7, 0, sr);
           break;
+        case "gramofon":
+          f[0].set("highpass", 280 + 100 * s, 0.75, 0, sr);
+          f[1].set("highpass", 280 + 100 * s, 0.75, 0, sr);
+          f[2].set("lowpass", 4200 - 1200 * s, 0.75, 0, sr);
+          f[3].set("lowpass", 4200 - 1200 * s, 0.75, 0, sr);
+          f[4].set("peaking", 900, 1.4, 4 + 3 * s, sr); // boru (horn) tınısı
+          f[5].set("peaking", 2400, 2, 3, sr);
+          c.nf[0].set("highpass", 1000, 0.7, 0, sr);
+          c.nf[1].set("lowpass", 5000, 0.7, 0, sr);
+          break;
+        case "konser":
+          f[0].set("lowshelf", 90, 0.7, 2 + 3 * s, sr); // salonu dolduran bas
+          f[1].set("highshelf", 9000, 0.7, 1.5 + 2 * s, sr); // canlı parlaklık
+          f[2].set("highpass", 150, 0.7, 0, sr); // yankı girişi
+          f[3].set("lowpass", 9000, 0.7, 0, sr);
+          for (const cb of c.combs) { cb.fb = 0.86 + 0.08 * s; cb.damp = 0.2; }
+          break;
+        case "telefon":
+          f[0].set("highpass", 400, 0.75, 0, sr);
+          f[1].set("highpass", 400, 0.75, 0, sr);
+          f[2].set("lowpass", 3200 - 500 * s, 0.75, 0, sr);
+          f[3].set("lowpass", 3200 - 500 * s, 0.75, 0, sr);
+          f[4].set("peaking", 1500, 1.2, 6, sr); // kulaklık hoparlörü
+          c.nf[0].set("highpass", 500, 0.7, 0, sr);
+          c.nf[1].set("lowpass", 3000, 0.7, 0, sr);
+          break;
+        case "sualti":
+          f[0].set("lowpass", 700 - 350 * s, 0.9, 0, sr);
+          f[1].set("lowpass", 700 - 350 * s, 0.9, 0, sr);
+          f[2].set("lowshelf", 120, 0.7, 4, sr);
+          for (const cb of c.combs) { cb.fb = 0.8; cb.damp = 0.6; }
+          break;
+        case "oyun":
+          f[0].set("highpass", 60, 0.7, 0, sr);
+          f[1].set("highshelf", 5000, 0.7, 2, sr); // cızırtılı parlaklık
+          break;
         default:
           break;
       }
@@ -335,6 +373,7 @@ class DalgaFx extends AudioWorkletProcessor {
       mode === "radyo" ? new Comp(sr, 3, 180, -26, 5)
       : mode === "lofi" ? new Comp(sr, 10, 220, -22, 2.5)
       : mode === "kaset" ? new Comp(sr, 15, 250, -20, 1 + 1.5 * s) // bant sıkışması
+      : mode === "telefon" ? new Comp(sr, 3, 150, -28, 6)
       : new Comp(sr, 5, 150, -24, 1);
   }
 
@@ -527,6 +566,83 @@ class DalgaFx extends AudioWorkletProcessor {
           }
           const g = this.comp.gain(Math.max(Math.abs(out[0]), Math.abs(out[1])));
           yl = out[0] * g; yr = out[1] * g;
+          break;
+        }
+        case "gramofon": {
+          // 78 devirlik taş plak: mono, dar bant, borulu ses, bol çıtırtı.
+          const m = (l + r) * 0.5;
+          const wow = (0.0003 + 0.0007 * s) / (TAU * 1.3) * sr * Math.sin(TAU * 1.3 * t);
+          const drive = 1.5 + 2 * s;
+          const crack = this.crackle(0, 6 + 20 * s, 0.05 + 0.12 * s, 0.2 + 0.5 * s);
+          const ch = this.ch[0];
+          let y = ch.delay.run(m, 0.006 * sr + wow);
+          y = ch.f[0].run(y);
+          y = ch.f[1].run(y);
+          y = Math.tanh(y * drive) / Math.tanh(drive);
+          for (let k = 2; k < 6; k++) y = ch.f[k].run(y);
+          y += (ch.hiss(Math.random() * 2 - 1) * (0.006 + 0.012 * s) + crack) * ng;
+          yl = y; yr = y;
+          break;
+        }
+        case "konser": {
+          // Büyük konser salonu: geniş, uzun yankı, parlak ve dolu.
+          const mid = (l + r) * 0.5, side = (l - r) * 0.5 * (1 + 0.5 * s);
+          const ins = [mid + side, mid - side], out = [0, 0];
+          for (let c = 0; c < 2; c++) {
+            const ch = this.ch[c];
+            const x = ch.f[1].run(ch.f[0].run(ins[c]));
+            const pre = ch.f[3].run(ch.f[2].run(ins[c])) * 0.2;
+            let wet = 0;
+            for (const cb of ch.combs) wet += cb.run(pre);
+            for (const ap of ch.aps) wet = ap.run(wet);
+            const mix = 0.3 + 0.35 * s;
+            out[c] = x * (1 - mix * 0.4) + wet * mix;
+          }
+          yl = out[0]; yr = out[1];
+          break;
+        }
+        case "telefon": {
+          const ch = this.ch[0];
+          let y = (l + r) * 0.5;
+          for (let k = 0; k < 5; k++) y = ch.f[k].run(y);
+          y *= this.comp.gain(Math.abs(y));
+          const drive = 2 + 3 * s;
+          y = Math.tanh(y * drive) / Math.tanh(drive);
+          y += ch.hiss(Math.random() * 2 - 1) * (0.003 + 0.006 * s) * ng;
+          yl = y; yr = y;
+          break;
+        }
+        case "sualti": {
+          // Su altı: boğuk, dalgalanan perde, koyu yankı.
+          const ins = [l, r], out = [0, 0];
+          for (let c = 0; c < 2; c++) {
+            const ch = this.ch[c];
+            const wob = (0.002 + (0.002 + 0.004 * s) * (0.5 + 0.5 * Math.sin(TAU * (0.27 + 0.05 * c) * t))) * sr;
+            let y = ch.delay.run(ins[c], wob);
+            for (let k = 0; k < 3; k++) y = ch.f[k].run(y);
+            let wet = 0;
+            for (const cb of ch.combs) wet += cb.run(y * 0.2);
+            for (const ap of ch.aps) wet = ap.run(wet);
+            out[c] = y + wet * (0.25 + 0.25 * s);
+          }
+          yl = out[0]; yr = out[1];
+          break;
+        }
+        case "oyun": {
+          // 8-bit oyun konsolu: bit derinliği ve örnekleme hızı düşer.
+          const q = Math.pow(2, 7 - 4 * s);
+          const hold = 2 + Math.round(6 * s);
+          if (this.holdN-- <= 0) {
+            this.holdN = hold - 1;
+            this.holdV[0] = Math.round(l * q) / q;
+            this.holdV[1] = Math.round(r * q) / q;
+          }
+          const out = [0, 0];
+          for (let c = 0; c < 2; c++) {
+            const ch = this.ch[c];
+            out[c] = ch.f[1].run(ch.f[0].run(this.holdV[c]));
+          }
+          yl = out[0]; yr = out[1];
           break;
         }
         default:

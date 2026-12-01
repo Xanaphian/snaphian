@@ -10079,6 +10079,10 @@ html.wheel-mode .ctx-menu {
 :root .wset .seg button { height: 24px; padding: 0 7px; font-size: 9px; letter-spacing: 0.5px; }
 .wset-key { height: 26px; padding: 0 9px; font-size: 9.5px; letter-spacing: 0.04em; }
 .wset-x { width: 24px; height: 24px; }
+.wset-views { display: flex; flex-direction: column; gap: 3px; }
+.wset-views .wset-key { height: 19px; padding: 0 8px; font-size: 8.5px; justify-content: flex-start; }
+.wset-views .wset-key svg { width: 11px; height: 11px; }
+.wset-views .wset-key:active { transform: translateY(1px); }
 
 /* Playlists satırları: numara yok, kapak ve yazı büyük; basılı tutup sürükleyerek sıralama */
 .wlb-row { gap: 12px; padding: 7px 8px; user-select: none; }
@@ -11117,3 +11121,9 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .hx-scale button.on { height: 34px; background: #ff4a3a; box-shadow: 0 0 6px #ff4a3a; }
 .hx-dn { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
 .hx-dn b { font: 15px var(--f-vfd); color: var(--vfd); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* renk örnekleri iki sıra: şerit dar pencerede de tek satırda kalsın */
+:root .wset-cols { flex-wrap: wrap; max-width: calc(7 * 16px + 6 * 3px); }
+:root .wset .wset-cols .wsk-c { width: 16px; height: 16px; }
+:root .wset-row { align-items: center; }
+:root .wset-tarz { min-width: 0; width: 140px; }
+:root.wheel-mode .qset.wset { align-items: center; }

@@ -25,6 +25,11 @@ export const FX_LIST: { id: FxMode; icon: string; label: string; sub: string }[]
   { id: "salon", icon: "home", label: "Salon", sub: "Geniş oda, yankılı" },
   { id: "bas", icon: "volume", label: "Bas+", sub: "Güçlü alt frekanslar" },
   { id: "lofi", icon: "moon", label: "Lo-fi", sub: "Boğuk, sakin, çalışırken" },
+  { id: "gramofon", icon: "disc", label: "Gramofon", sub: "78 devirlik taş plak, borulu ses" },
+  { id: "konser", icon: "mic", label: "Konser", sub: "Büyük salon, geniş ve canlı" },
+  { id: "telefon", icon: "podcast", label: "Telefon", sub: "Ahizeden gelen dar ses" },
+  { id: "sualti", icon: "moon", label: "Su altı", sub: "Boğuk, dalgalanan, derin" },
+  { id: "oyun", icon: "star", label: "8-bit", sub: "Eski oyun konsolu gibi" },
 ];
 export const FX_AMOUNTS: [string, number, string][] = [
   ["Az", 0.25, "minus"],

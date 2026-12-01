@@ -40,6 +40,11 @@ pub enum Mode {
     Salon,
     Bas,
     Lofi,
+    Gramofon,
+    Konser,
+    Telefon,
+    Sualti,
+    Oyun,
 }
 
 impl Mode {
@@ -51,6 +56,11 @@ impl Mode {
             "salon" => Mode::Salon,
             "bas" => Mode::Bas,
             "lofi" => Mode::Lofi,
+            "gramofon" => Mode::Gramofon,
+            "konser" => Mode::Konser,
+            "telefon" => Mode::Telefon,
+            "sualti" => Mode::Sualti,
+            "oyun" => Mode::Oyun,
             _ => Mode::Off,
         }
     }
@@ -346,6 +356,9 @@ pub struct Fx {
     drop: f32,
     drop_to: f32,
     drop_left: u32,
+    /// 8-bit: örnek tutma (örnekleme hızını düşürür).
+    hold_n: i32,
+    hold_v: [f32; 2],
     /// 16D (efektlerin üstüne açılıp kapanır): hedef, karışım ağırlığı (geçiş için),
     /// ayrı kanal zincirleri, yörüngedeki açı (radyan), kulak süzgeçlerinin durumu.
     d16: bool,
@@ -391,6 +404,8 @@ impl Fx {
             drop: 1.0,
             drop_to: 1.0,
             drop_left: 0,
+            hold_n: 0,
+            hold_v: [0.0; 2],
             d16: false,
             d16_w: 0.0,
             sp: [Channel::new(sr, 2), Channel::new(sr, 3)],
@@ -601,6 +616,48 @@ impl Fx {
                     c.noise_f[0].set(Highpass, 900.0, 0.7, 0.0, sr);
                     c.noise_f[1].set(Lowpass, 5000.0, 0.7, 0.0, sr);
                 }
+                Mode::Gramofon => {
+                    f[0].set(Highpass, 280.0 + 100.0 * s, 0.75, 0.0, sr);
+                    f[1].set(Highpass, 280.0 + 100.0 * s, 0.75, 0.0, sr);
+                    f[2].set(Lowpass, 4200.0 - 1200.0 * s, 0.75, 0.0, sr);
+                    f[3].set(Lowpass, 4200.0 - 1200.0 * s, 0.75, 0.0, sr);
+                    f[4].set(Peaking, 900.0, 1.4, 4.0 + 3.0 * s, sr); // boru (horn) tınısı
+                    f[5].set(Peaking, 2400.0, 2.0, 3.0, sr);
+                    c.noise_f[0].set(Highpass, 1000.0, 0.7, 0.0, sr);
+                    c.noise_f[1].set(Lowpass, 5000.0, 0.7, 0.0, sr);
+                }
+                Mode::Konser => {
+                    f[0].set(Lowshelf, 90.0, 0.7, 2.0 + 3.0 * s, sr);
+                    f[1].set(Highshelf, 9000.0, 0.7, 1.5 + 2.0 * s, sr);
+                    f[2].set(Highpass, 150.0, 0.7, 0.0, sr);
+                    f[3].set(Lowpass, 9000.0, 0.7, 0.0, sr);
+                    for cb in c.combs.iter_mut() {
+                        cb.fb = 0.86 + 0.08 * s;
+                        cb.damp = 0.2;
+                    }
+                }
+                Mode::Telefon => {
+                    f[0].set(Highpass, 400.0, 0.75, 0.0, sr);
+                    f[1].set(Highpass, 400.0, 0.75, 0.0, sr);
+                    f[2].set(Lowpass, 3200.0 - 500.0 * s, 0.75, 0.0, sr);
+                    f[3].set(Lowpass, 3200.0 - 500.0 * s, 0.75, 0.0, sr);
+                    f[4].set(Peaking, 1500.0, 1.2, 6.0, sr);
+                    c.noise_f[0].set(Highpass, 500.0, 0.7, 0.0, sr);
+                    c.noise_f[1].set(Lowpass, 3000.0, 0.7, 0.0, sr);
+                }
+                Mode::Sualti => {
+                    f[0].set(Lowpass, 700.0 - 350.0 * s, 0.9, 0.0, sr);
+                    f[1].set(Lowpass, 700.0 - 350.0 * s, 0.9, 0.0, sr);
+                    f[2].set(Lowshelf, 120.0, 0.7, 4.0, sr);
+                    for cb in c.combs.iter_mut() {
+                        cb.fb = 0.8;
+                        cb.damp = 0.6;
+                    }
+                }
+                Mode::Oyun => {
+                    f[0].set(Highpass, 60.0, 0.7, 0.0, sr);
+                    f[1].set(Highshelf, 5000.0, 0.7, 2.0, sr);
+                }
                 Mode::Off => {}
             }
             c.crackle.tick.set(Bandpass, if mode == Mode::Lofi { 2200.0 } else { 3200.0 }, 0.9, 0.0, sr);
@@ -616,6 +673,7 @@ impl Fx {
             Mode::Radyo => Comp::new(sr, 3.0, 180.0, -26.0, 5.0),
             Mode::Kaset => Comp::new(sr, 15.0, 250.0, -20.0, 1.0 + 1.5 * s), // bant sıkışması
             Mode::Lofi => Comp::new(sr, 10.0, 220.0, -22.0, 2.5),
+            Mode::Telefon => Comp::new(sr, 3.0, 150.0, -28.0, 6.0),
             _ => Comp::new(sr, 5.0, 150.0, -24.0, 1.0),
         };
     }
@@ -857,6 +915,108 @@ impl Fx {
                     let g = self.comp.gain(out[0].abs().max(out[1].abs()));
                     yl = out[0] * g;
                     yr = out[1] * g;
+                }
+                Mode::Gramofon => {
+                    // 78 devirlik taş plak: mono, dar bant, borulu ses, bol çıtırtı.
+                    let m = (l + r) * 0.5;
+                    let wow = (0.0003 + 0.0007 * s) / (TAU * 1.3) * sr * (TAU * 1.3 * t).sin();
+                    let drive = 1.5 + 2.0 * s;
+                    let white = self.white();
+                    let crack = self.crackle(0, 6.0 + 20.0 * s, 0.05 + 0.12 * s, 0.2 + 0.5 * s);
+                    let ch = &mut self.ch[0];
+                    let mut y = ch.delay.run(m, 0.006 * sr + wow);
+                    y = ch.f[0].run(y);
+                    y = ch.f[1].run(y);
+                    y = (y * drive).tanh() / drive.tanh();
+                    for b in ch.f[2..6].iter_mut() {
+                        y = b.run(y);
+                    }
+                    let hiss = ch.hiss(white);
+                    y += (hiss * (0.006 + 0.012 * s) + crack) * ng;
+                    yl = y;
+                    yr = y;
+                }
+                Mode::Konser => {
+                    // Büyük konser salonu: geniş, uzun yankı, parlak ve dolu.
+                    let (mid, side) = ((l + r) * 0.5, (l - r) * 0.5 * (1.0 + 0.5 * s));
+                    let ins = [mid + side, mid - side];
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let ch = &mut self.ch[c];
+                        let x0 = ch.f[0].run(ins[c]);
+                        let x = ch.f[1].run(x0);
+                        let p0 = ch.f[2].run(ins[c]);
+                        let pre = ch.f[3].run(p0) * 0.2;
+                        let mut wet = 0.0;
+                        for cb in ch.combs.iter_mut() {
+                            wet += cb.run(pre);
+                        }
+                        for ap in ch.aps.iter_mut() {
+                            wet = ap.run(wet);
+                        }
+                        let mix = 0.3 + 0.35 * s;
+                        out[c] = x * (1.0 - mix * 0.4) + wet * mix;
+                    }
+                    yl = out[0];
+                    yr = out[1];
+                }
+                Mode::Telefon => {
+                    let white = self.white();
+                    let ch = &mut self.ch[0];
+                    let mut y = (l + r) * 0.5;
+                    for b in ch.f[..5].iter_mut() {
+                        y = b.run(y);
+                    }
+                    let g = self.comp.gain(y.abs());
+                    y *= g;
+                    let drive = 2.0 + 3.0 * s;
+                    y = (y * drive).tanh() / drive.tanh();
+                    let ch = &mut self.ch[0];
+                    let hiss = ch.hiss(white);
+                    y += hiss * (0.003 + 0.006 * s) * ng;
+                    yl = y;
+                    yr = y;
+                }
+                Mode::Sualti => {
+                    // Su altı: boğuk, dalgalanan perde, koyu yankı.
+                    let ins = [l, r];
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let ch = &mut self.ch[c];
+                        let wob = (0.002 + (0.002 + 0.004 * s) * (0.5 + 0.5 * (TAU * (0.27 + 0.05 * c as f32) * t).sin())) * sr;
+                        let mut y = ch.delay.run(ins[c], wob);
+                        for b in ch.f[..3].iter_mut() {
+                            y = b.run(y);
+                        }
+                        let mut wet = 0.0;
+                        for cb in ch.combs.iter_mut() {
+                            wet += cb.run(y * 0.2);
+                        }
+                        for ap in ch.aps.iter_mut() {
+                            wet = ap.run(wet);
+                        }
+                        out[c] = y + wet * (0.25 + 0.25 * s);
+                    }
+                    yl = out[0];
+                    yr = out[1];
+                }
+                Mode::Oyun => {
+                    // 8-bit oyun konsolu: bit derinliği ve örnekleme hızı düşer.
+                    let q = 2f32.powf(7.0 - 4.0 * s);
+                    let hold = 2 + (6.0 * s).round() as i32;
+                    self.hold_n -= 1;
+                    if self.hold_n < 0 {
+                        self.hold_n = hold - 1;
+                        self.hold_v = [(l * q).round() / q, (r * q).round() / q];
+                    }
+                    let mut out = [0.0; 2];
+                    for c in 0..2 {
+                        let ch = &mut self.ch[c];
+                        let a = ch.f[0].run(self.hold_v[c]);
+                        out[c] = ch.f[1].run(a);
+                    }
+                    yl = out[0];
+                    yr = out[1];
                 }
                 Mode::Off => {}
             }
@@ -1158,7 +1318,7 @@ mod tests {
 
     #[test]
     fn every_mode_stays_finite_and_level_matched() {
-        for m in ["plak", "kaset", "radyo", "salon", "bas", "lofi"] {
+        for m in ["plak", "kaset", "radyo", "salon", "bas", "lofi", "gramofon", "konser", "telefon", "sualti", "oyun"] {
             for amount in [0.0, 0.5, 1.0] {
                 let mut fx = Fx::new(44100.0);
                 fx.set_now(Mode::parse(m), amount);
@@ -1176,7 +1336,7 @@ mod tests {
     #[test]
     fn noise_stays_in_the_background() {
         // Sessizlikte efektin kendi gürültüsü (hışırtı, çıtırtı) kısık kalmalı.
-        for m in ["plak", "kaset", "radyo", "lofi"] {
+        for m in ["plak", "kaset", "radyo", "lofi", "gramofon", "telefon"] {
             let mut fx = Fx::new(44100.0);
             fx.set_now(Mode::parse(m), 1.0);
             let mut b = vec![0f32; 44100 * 2 * 2];
@@ -1189,7 +1349,7 @@ mod tests {
     #[test]
     fn silent_when_paused() {
         // Şarkı çalarken gürültü var, duraklayınca (sessiz giriş) tamamen susar.
-        for m in ["plak", "kaset", "radyo", "lofi"] {
+        for m in ["plak", "kaset", "radyo", "lofi", "gramofon", "telefon"] {
             let mut fx = Fx::new(44100.0);
             fx.set_now(Mode::parse(m), 1.0);
             let mut b = sine(44100, 440.0);
@@ -1302,7 +1462,7 @@ mod tests {
 
     #[test]
     fn d16_stays_level_matched_with_every_mode() {
-        for m in ["off", "plak", "kaset", "radyo", "salon", "bas", "lofi"] {
+        for m in ["off", "plak", "kaset", "radyo", "salon", "bas", "lofi", "gramofon", "konser", "telefon", "sualti", "oyun"] {
             let mut fx = Fx::new(44100.0);
             fx.set_now(Mode::parse(m), 0.55);
             fx.set_d16(true);
