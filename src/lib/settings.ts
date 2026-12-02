@@ -175,6 +175,9 @@ export async function loadSettings() {
     settings.set({ ...defaults });
   }
   loaded = true;
+  // Erişim kodu yalnız ilk kez kuranlardan istenir: ayar dosyası doluysa (eski kurulum) kod sorulmaz.
+  // İlk kurulumda 'false' diske yazılır ki sonraki açılışta eski kurulum sanılmasın.
+  if (!raw || typeof raw.accessOk !== "boolean") setSetting("accessOk", !!raw && Object.keys(raw).length > 0);
   // 0.8.77: varsayılan görünüm çark oldu. Görünüm seçimi diske yalnız değiştirilince yazılıyordu;
   // daha önce kullanılmış bir kurulumda (ayar dosyası dolu) kayıt yoksa kişi hep normal görünümdeydi,
   // o öyle kalsın. Boş dosya = yeni kurulum: çarkla açılır. İkisi de bir kez diske yazılır ki
