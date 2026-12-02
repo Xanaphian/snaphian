@@ -5,7 +5,7 @@ import { settings, setSetting } from "../lib/settings";
 import { WheelSkinPicker } from "../components/WheelSkinPicker";
 import { THEMES } from "../lib/themes";
 import { RackPalettePicker } from "../components/RackPalette";
-import { invoke, isTauri, openUrl } from "../lib/tauri";
+import { invoke, isTauri } from "../lib/tauri";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
 import { askConfirm, go, toast, toastError } from "../lib/ui";
 import { library, loadLibrary } from "../lib/library";
@@ -400,27 +400,16 @@ function Account() {
 }
 
 function Connections() {
-  const st = useStore(settings, (s) => ({ id: s.discordAppId, on: s.discordEnabled, notify: s.notifySong }));
+  const st = useStore(settings, (s) => ({ id: s.discordAppId, on: s.discordOn, notify: s.notifySong }));
   return (
     <>
-      <SetCard title='Discord "Dinliyor" durumu' hint="Arkadaşların Discord'da ne dinlediğini görür.">
+      <SetCard title='Discord "Dinliyor" durumu' hint={"Discord profilinde Spotify gibi \u201CNaphian dinliyor\u201D kartı görünür: kapak, şarkı, sanatçı ve ilerleme çubuğu."}>
         <SetRow title="Discord'da çalan şarkıyı göster">
-          <Switch label="Discord'da göster" value={st.on} onChange={(v) => setSetting("discordEnabled", v)} />
+          <Switch label="Discord'da göster" value={st.on} onChange={(v) => setSetting("discordOn", v)} />
         </SetRow>
-        <SetRow title="Discord Application ID" hint="Bir kez ayarlaman yeterli. Adımlar aşağıda." stack>
-          <input class="input mono" placeholder="Örnek: 1234567890123456789" value={st.id} onInput={(e) => setSetting("discordAppId", (e.target as HTMLInputElement).value.trim())} />
+        <SetRow title="Kendi Discord uygulamam (isteğe bağlı)" hint="Boş bırakırsan Naphian'ın kendi uygulaması kullanılır; kartta &quot;Naphian dinliyor&quot; görünür." stack>
+          <input class="input mono" placeholder="Application ID (boş bırakabilirsin)" value={st.id} onInput={(e) => setSetting("discordAppId", (e.target as HTMLInputElement).value.trim())} />
         </SetRow>
-        <ol class="steps-list">
-          <li>
-            <button class="btn sm" onClick={() => openUrl("https://discord.com/developers/applications")}>
-              Discord Developer Portal ↗
-            </button>{" "}
-            sayfasında <b>New Application</b> de, adını <b>Naphian</b> koy.
-          </li>
-          <li>
-            <b>Application ID</b>'yi kopyalayıp yukarıya yapıştır. Discord'da "Naphian dinliyor" olarak görünür.
-          </li>
-        </ol>
       </SetCard>
       <SetCard title="Bildirimler" hint="Windows ses kutusu, kilit ekranı ve klavyedeki medya tuşları her zaman çalışır.">
         <SetRow title="Şarkı değişince bildirim" hint="Yalnızca Naphian penceresi arka plandayken gösterilir.">

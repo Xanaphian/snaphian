@@ -1,5 +1,5 @@
-//! Discord "Dinliyor" durumu (isteğe bağlı). Kullanıcı Discord Developer
-//! Portal'dan kendi uygulama kimliğini girer. Discord kapalıysa sessizce
+//! Discord "Dinliyor" durumu. Varsayılan olarak Naphian'ın kendi uygulama
+//! kimliği kullanılır; isteyen kendi kimliğini girebilir. Discord kapalıysa sessizce
 //! bekler, açılınca tekrar bağlanır.
 
 use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
@@ -101,8 +101,13 @@ fn worker(rx: Receiver<Msg>) {
                 let state = clip(&p.artist, 120);
                 let large_text = p.album.as_deref().map(|a| clip(a, 120));
                 let mut assets = activity::Assets::new();
-                if let Some(url) = &p.cover_url {
-                    assets = assets.large_image(url);
+                // Kapak yoksa (kaset) uygulama logosu ("logo" varlığı) büyük görsel olur.
+                // Kapak varsa logo küçük rozet olarak köşede durur.
+                match &p.cover_url {
+                    Some(url) => {
+                        assets = assets.large_image(url).small_image("logo").small_text("Naphian");
+                    }
+                    None => assets = assets.large_image("logo"),
                 }
                 if let Some(t) = &large_text {
                     assets = assets.large_text(t);
