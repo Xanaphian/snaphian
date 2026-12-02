@@ -35,6 +35,9 @@ export interface Settings {
   closeToTrayReset: boolean;
   /** "Bilgisayar açılınca başlasın mı" bir kez soruldu mu (asıl kayıt Windows'ta) */
   autostartAsked: boolean;
+  /** Anonim kullanım sayacı (rastgele kurulum kimliği, kişisel veri yok) */
+  usageStats: boolean;
+  installId: string;
   /** "Kendi Spotify API'n" penceresi gösterildi ve kullanıcı karar verdi (bağladı ya da ortakta kaldı). */
   ownApiAsked: boolean;
   /** Premium yok: ortak bağlantıyla kalmayı bilerek seçti (kendi API penceresi artık çıkmaz). */
@@ -108,6 +111,8 @@ export const defaults: Settings = {
   closeToTray: false,
   closeToTrayReset: false,
   autostartAsked: false,
+  usageStats: true,
+  installId: "",
   ownApiAsked: false,
   sharedByChoice: false,
   sideCover: true,
@@ -145,6 +150,18 @@ export const settings = createStore<Settings>({ ...defaults });
 let loaded = false;
 let saveTimer: number | undefined;
 let pending: Partial<Settings> = {};
+
+/** Günde en çok bir kez anonim "açıldım" bildirimi; kapalıysa hiçbir şey gitmez. */
+export function pingUsage() {
+  const s = settings.get();
+  if (!s.usageStats) return;
+  if (!s.installId) setSetting("installId", crypto.randomUUID());
+  const id = settings.get().installId;
+  const day = new Date().toISOString().slice(0, 10);
+  if (localStorage.getItem("usagePing") === day) return;
+  localStorage.setItem("usagePing", day);
+  invoke("usage_ping", { id }).catch(() => {});
+}
 
 export async function loadSettings() {
   let raw: Partial<Settings> | null = null;
