@@ -7,7 +7,7 @@ import { ui } from "./ui";
 import { KNOB_DRAG_CLASS } from "./knobDrag";
 
 /** Bu öğeler saydam zemindir: üstlerindeki tıklama arkaya geçer. */
-const EMPTY = ".wheel-app, .wh-stage, .wh-rig, .wh-top, .wh-top-r, .wmp-root, .wmp";
+const EMPTY = ".wheel-app, .wh-stage, .wh-rig, .wh-top, .wh-top-r, .wmp-root, .wmp, .dj-app, .dj-stage, .dj-dev, .dj-top";
 
 function isEmpty(el: Element | null): boolean {
   if (!el || el === document.documentElement || el === document.body) return true;

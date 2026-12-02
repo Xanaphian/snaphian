@@ -30,6 +30,8 @@ import body from "../assets/dj/body.webp";
 import capCh from "../assets/dj/cap-ch.webp";
 import capTempo from "../assets/dj/cap-tempo.webp";
 import capXf from "../assets/dj/cap-xf.webp";
+import { prepareScratch, releaseScratch, scratchEnd, scratchFlick, scratchStart, scratchTo } from "../lib/scratch";
+import { dragWindow, startClickThrough } from "../lib/clickThrough";
 
 const PAD_X = { l: [144, 195, 248, 300], r: [920, 972, 1024, 1076] };
 const PAD_Y = [574, 625];
@@ -214,23 +216,50 @@ export function DjView() {
   const scrubFrom = useRef(0);
   const lastSeek = useRef(0);
   const target = (total: number) => Math.max(0, Math.min(dur - 500, scrubFrom.current + (total / 360) * jogSec * 1000));
+  // Çene çevrilirken ses eli izler (scratch): kasette gerçek ses ileri-geri okunur, Spotify'da
+  // el hızına göre sarma sesi çıkar. Bırakınca şarkı o yerden sürer.
+  const scratching = useRef(false);
   const turnL = (_d: number, total: number) => {
     if (!dur) return;
-    if (scrub === null) scrubFrom.current = positionNow();
+    if (!scratching.current) {
+      scratching.current = true;
+      scrubFrom.current = positionNow();
+      void scratchStart(scrubFrom.current);
+    }
     const t = target(total);
     setScrub(t);
+    scratchTo(t);
     osd(`${total >= 0 ? "▶▶" : "◀◀"} ${fmtTime(t)}`);
+    // Spotify'da ara ara gerçekten de atla (kasette ses zaten elden geliyor)
     const n = performance.now();
-    if (n - lastSeek.current > 300) {
+    if (now.source !== "kaset" && n - lastSeek.current > 400) {
       lastSeek.current = n;
       seek(t);
     }
   };
   const endL = (total: number) => {
+    if (!scratching.current) return setScrub(null);
+    scratching.current = false;
+    scratchEnd();
     if (!dur || !total) return setScrub(null);
     seek(target(total));
     setTimeout(() => setScrub(null), 250);
   };
+  /** Fare tekerleği: her tıkta kısa, duyulur bir sarma. */
+  const wheelL = (d: number) => {
+    if (!dur) return;
+    const from = positionNow();
+    const to = Math.max(0, Math.min(dur - 500, from + d * 1500));
+    void scratchFlick(from, to);
+    seek(to);
+    osd(`${d > 0 ? "▶▶" : "◀◀"} ${fmtTime(to)}`);
+  };
+  useEffect(() => {
+    if (now.source === "kaset") prepareScratch();
+  }, [uri, now.source]);
+  useEffect(() => () => releaseScratch(), []);
+  // arka plan yok: saydam yerlerdeki tıklama arkadaki pencereye geçer (Çark görünümündeki gibi)
+  useEffect(() => startClickThrough(), []);
   // ---- sağ çene: ekranda gez ----
   const acc = useRef(0);
   const turnR = (d: number) => {
@@ -527,31 +556,33 @@ export function DjView() {
 
   return (
     <div class={`dj-app ${explain ? "explain" : ""}`}>
-      <div class="dj-top">
-        <span class="dj-brand">NAPHIAN · DJ</span>
-        <button class={`dj-tkey ${explain ? "on" : ""}`} onClick={() => setExplain(!explain)} title="Her tuşun altında ne işe yaradığını yaz">
-          <Icon name="lyrics" size={13} /> Açıklayıcı mod {explain ? "açık" : "kapalı"}
-        </button>
-        <button class="dj-tkey" onClick={defaults} title="Bütün efektleri ve ayarları ilk haline döndür">
-          <Icon name="refresh" size={13} /> Varsayılan
-        </button>
-        <button class="dj-tkey" onClick={download} title="Çalan şarkıyı şu anki efektleriyle MP3 olarak kaydet (Spotify şarkısı önce YouTube üzerinden Kasetlere iner)">
-          <Icon name="folder" size={13} /> {busy || "Bu haliyle indir"}
-        </button>
-        <button class={`dj-tkey ${rmx.on ? "on" : ""}`} onClick={() => setTab("remix")} title="Remiks: çalan şarkının üstüne ikinci bir şarkı çal (B deck)">
-          <Icon name="shuffle" size={13} /> Remiks
-        </button>
-        <span class="dj-gap" />
-        <button class="dj-tkey" onClick={() => setSetting("wheelMode", true)} title="Çark (MP3) görünümüne geç">
-          <Icon name="disc" size={13} /> Çark
-        </button>
-        <button class="dj-tkey" onClick={() => setSetting("djMode", false)} title="Normal görünüme dön">
-          <Icon name="panel" size={13} /> Normal
-        </button>
-      </div>
       <div class="dj-stage" style={{ width: `${W * scale}px`, height: `${H * scale}px` }}>
         <div class="dj-dev" style={{ width: `${W}px`, height: `${H}px`, transform: `scale(${scale})` }}>
-          <img class="dj-body" src={body} alt="" draggable={false} />
+          <img class="dj-body" src={body} alt="" draggable={false} onPointerDown={dragWindow} title="Sürükleyerek pencereyi taşı" />
+          {/* üst tuşlar: ekran kulesinin iki yanında, cihazın üstündeki boşlukta */}
+          <div class="dj-top dj-top-l" onPointerDown={(e) => e.target === e.currentTarget && dragWindow(e)}>
+            <button class={`dj-tkey ${explain ? "on" : ""}`} onClick={() => setExplain(!explain)} title="Her tuşun altında ne işe yaradığını yaz">
+              <Icon name="lyrics" size={13} /> Açıklama {explain ? "açık" : ""}
+            </button>
+            <button class="dj-tkey" onClick={defaults} title="Bütün efektleri ve ayarları ilk haline döndür">
+              <Icon name="refresh" size={13} /> Varsayılan
+            </button>
+            <button class="dj-tkey" onClick={download} title="Çalan şarkıyı şu anki efektleriyle MP3 olarak kaydet (Spotify şarkısı önce YouTube üzerinden Kasetlere iner)">
+              <Icon name="folder" size={13} /> {busy || "İndir"}
+            </button>
+            <button class={`dj-tkey ${rmx.on ? "on" : ""}`} onClick={() => setTab("remix")} title="Remiks: çalan şarkının üstüne ikinci bir şarkı çal (B deck)">
+              <Icon name="shuffle" size={13} /> Remiks
+            </button>
+              </div>
+          <div class="dj-top dj-top-r" onPointerDown={(e) => e.target === e.currentTarget && dragWindow(e)}>
+            <span class="dj-brand">NAPHIAN · DJ</span>
+            <button class="dj-tkey" onClick={() => setSetting("wheelMode", true)} title="Çark (MP3) görünümüne geç">
+              <Icon name="disc" size={13} /> Çark
+            </button>
+            <button class="dj-tkey" onClick={() => setSetting("djMode", false)} title="Normal görünüme dön">
+              <Icon name="panel" size={13} /> Normal
+            </button>
+          </div>
 
           {/* VU ışıkları müziğe göre */}
           <div class="dj-vu" style={{ left: "581px", top: "268px", width: "58px", height: "120px" }}>
@@ -562,7 +593,7 @@ export function DjView() {
           </div>
 
           {/* ================= SOL DECK: çalma ================= */}
-          <Jog side="l" spin={now.playing && motion} cover={now.item?.cover} onTurn={turnL} onEnd={endL} onCap={togglePlay} onWheel={(d) => nudge(d * 5)} title="Sol çene: çevirerek şarkıda ileri/geri sar · göbek: çal/duraklat" tip="SAR · göbek: ÇAL" />
+          <Jog side="l" spin={now.playing && motion} cover={now.item?.cover} onTurn={turnL} onEnd={endL} onCap={togglePlay} onWheel={wheelL} title="Sol çene: elle çevir, ses eli izler (scratch) · bırakınca oradan sürer · göbek: çal/duraklat" tip="SAR · göbek: ÇAL" />
           <Btn x={62} y={549} r={27} cls="cue" title="CUE: şarkının başına dön" tip="BAŞA DÖN" tipSide="inside" onClick={() => (seek(0), osd("CUE · BAŞA"))} />
           <Btn x={62} y={622} r={27} cls="play" on={now.playing} title="PLAY: çal / duraklat" tip="ÇAL/DUR" tipSide="inside" onClick={togglePlay} />
           <Fader x={398} y={462} len={171} value={pct} cap={capTempo} capW={28.5} capH={32.5} title="Şarkıda konum: sürükleyerek atla" tip="KONUM" tipSide="left" onChange={(v) => dur && (setScrub(v * dur), osd(fmtTime(v * dur)))} onEnd={(v) => (dur && seek(v * dur), setTimeout(() => setScrub(null), 250))} />
