@@ -3,7 +3,7 @@ import { ProfilePage } from "./pages/Profile";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "./lib/store";
 import { go, goBack, goForward, routeKey, ui, type Route, replaceRoute } from "./lib/ui";
-import { loadSettings, settings, setSetting } from "./lib/settings";
+import { loadSettings, pingUsage, settings, setSetting } from "./lib/settings";
 import { invoke, isTauri, setMock } from "./lib/tauri";
 import { loadLibrary } from "./lib/library";
 import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
@@ -245,6 +245,7 @@ export function App() {
       startEnergyLoop();
       loadKaset();
       startAutoUpdate();
+      pingUsage();
       {
         // X düğmesi tepsiye mi gizlesin, kapatsın mı: Rust tarafına bildir.
         let tray = settings.get().closeToTray;
