@@ -30,8 +30,8 @@ import body from "../assets/dj/body.webp";
 import capCh from "../assets/dj/cap-ch.webp";
 import capTempo from "../assets/dj/cap-tempo.webp";
 import capXf from "../assets/dj/cap-xf.webp";
-import { prepareScratch, releaseScratch, scratchEnd, scratchFlick, scratchStart, scratchTo } from "../lib/scratch";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
+import { invoke, isTauri } from "../lib/tauri";
 
 const PAD_X = { l: [144, 195, 248, 300], r: [920, 972, 1024, 1076] };
 const PAD_Y = [574, 625];
@@ -216,23 +216,19 @@ export function DjView() {
   const scrubFrom = useRef(0);
   const lastSeek = useRef(0);
   const target = (total: number) => Math.max(0, Math.min(dur - 500, scrubFrom.current + (total / 360) * jogSec * 1000));
-  // Çene çevrilirken ses eli izler (scratch): kasette gerçek ses ileri-geri okunur, Spotify'da
-  // el hızına göre sarma sesi çıkar. Bırakınca şarkı o yerden sürer.
+  // Çene çevrilirken şarkı sessizce eli izler (sürekli sarma); bırakınca o yerden sürer.
   const scratching = useRef(false);
   const turnL = (_d: number, total: number) => {
     if (!dur) return;
     if (!scratching.current) {
       scratching.current = true;
       scrubFrom.current = positionNow();
-      void scratchStart(scrubFrom.current);
     }
     const t = target(total);
     setScrub(t);
-    scratchTo(t);
     osd(`${total >= 0 ? "▶▶" : "◀◀"} ${fmtTime(t)}`);
-    // Spotify'da ara ara gerçekten de atla (kasette ses zaten elden geliyor)
     const n = performance.now();
-    if (now.source !== "kaset" && n - lastSeek.current > 400) {
+    if (n - lastSeek.current > 250) {
       lastSeek.current = n;
       seek(t);
     }
@@ -240,26 +236,27 @@ export function DjView() {
   const endL = (total: number) => {
     if (!scratching.current) return setScrub(null);
     scratching.current = false;
-    scratchEnd();
     if (!dur || !total) return setScrub(null);
     seek(target(total));
     setTimeout(() => setScrub(null), 250);
   };
-  /** Fare tekerleği: her tıkta kısa, duyulur bir sarma. */
+  /** Fare tekerleği: her tıkta 1,5 sn sar. */
   const wheelL = (d: number) => {
     if (!dur) return;
-    const from = positionNow();
-    const to = Math.max(0, Math.min(dur - 500, from + d * 1500));
-    void scratchFlick(from, to);
+    const to = Math.max(0, Math.min(dur - 500, positionNow() + d * 1500));
     seek(to);
     osd(`${d > 0 ? "▶▶" : "◀◀"} ${fmtTime(to)}`);
   };
-  useEffect(() => {
-    if (now.source === "kaset") prepareScratch();
-  }, [uri, now.source]);
-  useEffect(() => () => releaseScratch(), []);
   // arka plan yok: saydam yerlerdeki tıklama arkadaki pencereye geçer (Çark görünümündeki gibi)
-  useEffect(() => startClickThrough(), []);
+  useEffect(() => {
+    // Windows'un pencere kenarlığı ve gölgesi de kalksın (saydam çizgiler), Çark'taki gibi
+    if (isTauri) invoke("window_bare", { bare: true }).catch(() => {});
+    const stop = startClickThrough();
+    return () => {
+      stop();
+      if (isTauri) invoke("window_bare", { bare: false }).catch(() => {});
+    };
+  }, []);
   // ---- sağ çene: ekranda gez ----
   const acc = useRef(0);
   const turnR = (d: number) => {
@@ -593,7 +590,7 @@ export function DjView() {
           </div>
 
           {/* ================= SOL DECK: çalma ================= */}
-          <Jog side="l" spin={now.playing && motion} cover={now.item?.cover} onTurn={turnL} onEnd={endL} onCap={togglePlay} onWheel={wheelL} title="Sol çene: elle çevir, ses eli izler (scratch) · bırakınca oradan sürer · göbek: çal/duraklat" tip="SAR · göbek: ÇAL" />
+          <Jog side="l" spin={now.playing && motion} cover={now.item?.cover} onTurn={turnL} onEnd={endL} onCap={togglePlay} onWheel={wheelL} title="Sol çene: elle çevir, şarkı ileri-geri sarılır · bırakınca oradan sürer · göbek: çal/duraklat" tip="SAR · göbek: ÇAL" />
           <Btn x={62} y={549} r={27} cls="cue" title="CUE: şarkının başına dön" tip="BAŞA DÖN" tipSide="inside" onClick={() => (seek(0), osd("CUE · BAŞA"))} />
           <Btn x={62} y={622} r={27} cls="play" on={now.playing} title="PLAY: çal / duraklat" tip="ÇAL/DUR" tipSide="inside" onClick={togglePlay} />
           <Fader x={398} y={462} len={171} value={pct} cap={capTempo} capW={28.5} capH={32.5} title="Şarkıda konum: sürükleyerek atla" tip="KONUM" tipSide="left" onChange={(v) => dur && (setScrub(v * dur), osd(fmtTime(v * dur)))} onEnd={(v) => (dur && seek(v * dur), setTimeout(() => setScrub(null), 250))} />
