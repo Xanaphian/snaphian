@@ -1,11 +1,12 @@
 // DJ ekranının REMİKS sekmesi: B deck'e ikinci şarkıyı yükle, A ile üst üste çal.
-// Üstte B'nin denetimleri (çal, baştan birlikte, tempo eşle, hız, karışım, bas kes, otomatik geçiş),
-// altta B'ye yüklenecek kasetler ve Spotify/YouTube'dan şarkı getirme.
+// Üstte B'nin denetimleri: çalma (çal, birlikte başlat, tempo eşle, ton koru, fren), döngü ve anlık
+// işaretler, B'nin sesi (vokalsiz / vokal öne, EQ, filtre, yankı, hol), geçiş biçimleri ve efekt
+// sesleri; altta B'ye yüklenecek kasetler ve Spotify/YouTube'dan şarkı getirme.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useStore } from "../../lib/store";
 import { seek } from "../../lib/player";
 import { coverSrc, importSearch, kaset } from "../../lib/kaset";
-import { autoFade, deckB, loadB, nudgeB, restartBoth, seekB, setBassCut, setMix, setRateB, setRemix, syncTempo, toggleB } from "../../lib/deckB";
+import { FADE_STYLES, autoFade, brakeB, deckB, hitCue, loadB, nudgeB, playPad, resetFxB, restartBoth, seekB, setBassCut, setFade, setFxB, setKeyLock, setLoop, setMix, setRateB, setRemix, syncTempo, toggleB, type Pad } from "../../lib/deckB";
 import { fmtTime } from "../../lib/format";
 import { Icon } from "../../components/Icon";
 import { osd } from "./parts";
@@ -78,9 +79,120 @@ export function RemixScreen({ sel, setSel, rowsOut }: { sel: number; setSel: (n:
             <button class={`dj-chip ${b.bassCut ? "on" : ""}`} onClick={() => (setBassCut(!b.bassCut), osd(b.bassCut ? "B BAS AÇIK" : "B BAS KESİK"))} title="B'nin basını kes: iki bas üst üste binip çamurlaşmasın">
               B BAS KES
             </button>
-            <button class="dj-chip" onClick={() => osd(autoFade() ? "OTOMATİK GEÇİŞ → B" : "OTOMATİK GEÇİŞ → A")} title="8 saniyede öbür şarkıya yumuşak geçiş">
-              OTOMATİK GEÇİŞ
+            <button class={`dj-chip ${b.keyLock ? "on" : ""}`} onClick={() => (setKeyLock(!b.keyLock), osd(b.keyLock ? "TON SERBEST" : "TON KORUNUYOR"))} title="Ton koru: hızı değiştirince şarkının perdesi değişmesin">
+              TON KORU
             </button>
+            <button class="dj-chip" onClick={() => (brakeB(), osd("FREN"))} title="Plak freni: B yavaşlayarak durur">
+              FREN
+            </button>
+          </div>
+          <div class="dj-sec">DÖNGÜ · {b.bpmB ? `${Math.round(b.bpmB * b.rate)} BPM` : "tempo ölçülüyor"} · ANLIK İŞARETLER</div>
+          <div class="dj-chips">
+            {[1, 2, 4, 8, 16].map((n) => (
+              <button key={n} class={`dj-chip ${b.loop?.beats === n ? "on" : ""}`} onClick={() => osd(setLoop(n) ? `DÖNGÜ ${n} VURUŞ` : "DÖNGÜ KAPALI")} title={`Şu andan başlayarak ${n} vuruşu tekrar et (yine basınca çık)`}>
+                {n === 1 ? "1 VURUŞ" : n}
+              </button>
+            ))}
+            <span class="dj-rmx-gap" />
+            {b.cues.map((c, i) => (
+              <button
+                key={`c${i}`}
+                class={`dj-chip ${c != null ? "on" : ""}`}
+                onClick={() => {
+                  const was = c;
+                  const v = hitCue(i);
+                  osd(was == null ? `İŞARET ${i + 1} KONDU · ${fmtTime(v ?? 0)}` : `İŞARET ${i + 1}`);
+                }}
+                onContextMenu={(e) => (e.preventDefault(), hitCue(i, true), osd(`İŞARET ${i + 1} SİLİNDİ`))}
+                title={c == null ? "Boş işaret: basınca şimdiki yer kaydedilir" : `${fmtTime(c)} · basınca oraya atla · sağ tık: sil`}
+              >
+                {c == null ? `+${i + 1}` : `▶${i + 1}`}
+              </button>
+            ))}
+          </div>
+          <div class="dj-sec">B'NİN SESİ</div>
+          <div class="dj-chips">
+            {(
+              [
+                [0, "NORMAL", "B olduğu gibi"],
+                [1, "VOKALSİZ", "Ortadaki vokal silinir (karaoke); bas ve davul kalır"],
+                [2, "VOKAL ÖNE", "Ortadaki ses (vokal) öne çıkar, yanlardaki çalgılar azalır"],
+              ] as const
+            ).map(([v, l, tip]) => (
+              <button key={l} class={`dj-chip ${b.voice === v ? "on" : ""}`} onClick={() => (setFxB({ voice: v }), osd(`B: ${l}`))} title={tip}>
+                {l}
+              </button>
+            ))}
+            <button class="dj-chip" onClick={() => (resetFxB(), osd("B SESİ SIFIRLANDI"))} title="EQ, filtre, yankı ve holü sıfırla">
+              SIFIRLA
+            </button>
+          </div>
+          {(
+            [
+              ["eqLow", "Bas", -24, 6],
+              ["eqMid", "Orta", -24, 6],
+              ["eqHigh", "Tiz", -24, 6],
+            ] as const
+          ).map(([k, l, lo, hi]) => (
+            <div key={k} class={`dj-mx ${b[k] !== 0 ? "on" : ""}`}>
+              <span class="dj-mx-l">B {l}</span>
+              <input type="range" min={lo} max={hi} step={0.5} value={b[k]} onInput={(e) => setFxB({ [k]: Number((e.target as HTMLInputElement).value) })} onDblClick={() => setFxB({ [k]: 0 })} title="Çift tık: sıfır · en solda kesik" />
+              <span class="dj-mx-v">{b[k] <= -23.5 ? "KESİK" : `${b[k] > 0 ? "+" : ""}${b[k]} dB`}</span>
+            </div>
+          ))}
+          <div class={`dj-mx ${Math.abs(b.filter) > 0.02 ? "on" : ""}`}>
+            <span class="dj-mx-l">B filtre</span>
+            <input type="range" min={-1} max={1} step={0.01} value={b.filter} onInput={(e) => setFxB({ filter: Number((e.target as HTMLInputElement).value) })} onDblClick={() => setFxB({ filter: 0 })} title="Sola: boğuk · sağa: ince · çift tık: kapalı" />
+            <span class="dj-mx-v">{Math.abs(b.filter) < 0.02 ? "kapalı" : b.filter < 0 ? `boğuk %${Math.round(-b.filter * 100)}` : `ince %${Math.round(b.filter * 100)}`}</span>
+          </div>
+          <div class={`dj-mx ${b.echo > 0 ? "on" : ""}`}>
+            <span class="dj-mx-l">B yankı</span>
+            <input type="range" min={0} max={1} step={0.01} value={b.echo} onInput={(e) => setFxB({ echo: Number((e.target as HTMLInputElement).value) })} onDblClick={() => setFxB({ echo: 0 })} />
+            <span class="dj-mx-v">
+              {[0.25, 0.5, 0.75, 1].map((v) => (
+                <button key={v} class={`dj-mini ${b.echoBeat === v ? "on" : ""}`} onClick={() => setFxB({ echoBeat: v })} title="Yankı aralığı (vuruş)">
+                  {v === 0.25 ? "¼" : v === 0.5 ? "½" : v === 0.75 ? "¾" : "1"}
+                </button>
+              ))}
+            </span>
+          </div>
+          <div class={`dj-mx ${b.reverb > 0 ? "on" : ""}`}>
+            <span class="dj-mx-l">B hol</span>
+            <input type="range" min={0} max={1} step={0.01} value={b.reverb} onInput={(e) => setFxB({ reverb: Number((e.target as HTMLInputElement).value) })} onDblClick={() => setFxB({ reverb: 0 })} />
+            <span class="dj-mx-v">%{Math.round(b.reverb * 100)}</span>
+          </div>
+          <div class="dj-sec">GEÇİŞ · {FADE_STYLES.find((f) => f.id === b.fadeStyle)?.tip}</div>
+          <div class="dj-chips">
+            {FADE_STYLES.map((f) => (
+              <button key={f.id} class={`dj-chip ${b.fadeStyle === f.id ? "on" : ""}`} onClick={() => setFade({ fadeStyle: f.id })} title={f.tip}>
+                {f.label}
+              </button>
+            ))}
+            {[4, 8, 16].map((n) => (
+              <button key={n} class={`dj-chip ${b.fadeSec === n ? "on" : ""}`} onClick={() => setFade({ fadeSec: n })} title={`${n} saniyede geç`} disabled={b.fadeStyle === "kes"}>
+                {n} SN
+              </button>
+            ))}
+            <button class="dj-chip go" onClick={() => osd(autoFade() ? "GEÇİŞ → B" : "GEÇİŞ → A")} title="Seçili biçimde öbür şarkıya geç">
+              GEÇ {b.mix < 0.5 ? "→ B" : "→ A"}
+            </button>
+          </div>
+          <div class="dj-sec">EFEKT SESLERİ</div>
+          <div class="dj-chips">
+            {(
+              [
+                ["korna", "KORNA"],
+                ["siren", "SİREN"],
+                ["lazer", "LAZER"],
+                ["alkis", "ALKIŞ"],
+                ["bom", "BOM"],
+                ["rewind", "GERİ SAR"],
+              ] as [Pad, string][]
+            ).map(([p, l]) => (
+              <button key={p} class="dj-chip pad" onClick={() => void playPad(p)} title="Mikserin üstüne kısa efekt sesi">
+                {l}
+              </button>
+            ))}
           </div>
           <div class="dj-mx on">
             <span class="dj-mx-l">B konumu</span>

@@ -32,7 +32,7 @@ const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
 ];
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay }));
   return (
     <>
       <SetCard title="Çark görünümü" hint="Ortada çarkla sürülen taşınabilir bir çalar; solda listeler, sağda çalan şarkı. Ctrl+J ile aç/kapat.">
@@ -93,6 +93,9 @@ function Appearance() {
           <Switch label="Kapatınca arkada çalmaya devam et" value={st.tray} onChange={(v) => setSetting("closeToTray", v)} />
         </SetRow>
         <AutostartRow />
+        <SetRow title="Anonim kullanım sayacı" hint="Günde bir kez rastgele bir kimlik, sürüm ve işletim sistemi gönderir. Ad, hesap, müzik bilgisi gönderilmez. Kaç kişinin kullandığını görmeye yarar.">
+          <Switch label="Anonim kullanım sayacı" value={st.usage} onChange={(v) => setSetting("usageStats", v)} />
+        </SetRow>
       </SetCard>
       <SetCard title="Çalma">
         <SetRow title="Önerilen sıra" hint="Aramadan ya da bir listeden tek şarkı açınca Spotify'daki gibi 60 şarkılık karışık bir sıra kurulur. Aynı albümden şarkılar art arda gelmez. Albüm ve çalma listeleri kendi sırasıyla çalar.">

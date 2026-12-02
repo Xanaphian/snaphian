@@ -422,6 +422,11 @@ export function setFx16d(on: boolean) {
   wire(needFx());
 }
 
+/** Kaseti geçici olarak sustur (DJ çenesiyle scratch yaparken ses oradan gelir). */
+export function setKasetMuted(on: boolean) {
+  el().muted = on;
+}
+
 export function setKasetVolume(v: number) {
   el().volume = Math.max(0, Math.min(1, v / 100));
 }

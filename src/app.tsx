@@ -3,7 +3,7 @@ import { ProfilePage } from "./pages/Profile";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "./lib/store";
 import { go, goBack, goForward, routeKey, ui, type Route, replaceRoute } from "./lib/ui";
-import { loadSettings, settings, setSetting } from "./lib/settings";
+import { loadSettings, pingUsage, settings, setSetting } from "./lib/settings";
 import { invoke, isTauri, setMock } from "./lib/tauri";
 import { loadLibrary } from "./lib/library";
 import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
@@ -33,6 +33,7 @@ import { WheelMiniPlayer } from "./pages/WheelMiniPlayer";
 import { WheelSetup } from "./pages/WheelSetup";
 import { maybeAskAutostart } from "./lib/autostart";
 import { maybeAskOwnApi } from "./lib/ownApi";
+import { checkAccessCode } from "./lib/access";
 
 if (!isTauri) setMock(mockInvoke);
 
@@ -181,6 +182,44 @@ function NowUriBridge() {
   return null;
 }
 
+function AccessGate() {
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (busy) return;
+    setBusy(true);
+    const ok = await checkAccessCode(code).catch(() => false);
+    setBusy(false);
+    if (ok) setSetting("accessOk", true);
+    else setErr(true);
+  };
+  return (
+    <div class="boot">
+      <div class="boot-screen" style={{ gap: "14px" }}>
+        <span class="brand-word big">NAPHIAN</span>
+        <div class="boot-lines">
+          <span>ERİŞİM KODU GEREKLİ</span>
+        </div>
+        <input
+          class="input mono"
+          type="password"
+          autofocus
+          placeholder="xxxx-xxxx-xxxx-xxxx"
+          value={code}
+          spellcheck={false}
+          onInput={(e) => (setCode((e.target as HTMLInputElement).value), setErr(false))}
+          onKeyDown={(e) => e.key === "Enter" && submit()}
+        />
+        {err && <span style={{ color: "#ff6b6b" }}>Kod yanlış.</span>}
+        <button class="btn" onClick={submit} disabled={busy || !code.trim()}>
+          Aç
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   const [booted, setBooted] = useState(false);
   const route = useStore(ui, (s) => s.route);
@@ -191,6 +230,7 @@ export function App() {
   const deckZ = useStore(settings, (s) => s.deckScale || 1);
   const wheel = useStore(settings, (s) => s.wheelMode);
   const dj = useStore(settings, (s) => s.djMode);
+  const accessOk = useStore(settings, (s) => s.accessOk);
   useShortcuts();
 
   useEffect(() => {
@@ -205,6 +245,7 @@ export function App() {
       startEnergyLoop();
       loadKaset();
       startAutoUpdate();
+      pingUsage();
       {
         // X düğmesi tepsiye mi gizlesin, kapatsın mı: Rust tarafına bildir.
         let tray = settings.get().closeToTray;
@@ -335,6 +376,8 @@ export function App() {
       </div>
     );
   }
+
+  if (!accessOk) return <AccessGate />;
 
   if (view === "mini") {
     return (

@@ -55,6 +55,28 @@ struct AppInfo {
     data: String,
 }
 
+/// Anonim kullanım sayacı: rastgele kurulum kimliği + sürüm + işletim sistemi gönderir.
+/// Adres boşsa hiçbir şey yapmaz. Ayarlardan kapatılabilir (arayüz tarafı kontrol eder).
+const USAGE_URL: &str = ""; // örn. https://naphian-sayac.<hesap>.workers.dev/ping
+
+#[tauri::command]
+async fn usage_ping(app: AppHandle, id: String) -> Result<(), String> {
+    if USAGE_URL.is_empty() || id.len() < 8 || id.len() > 64 {
+        return Ok(());
+    }
+    let body = serde_json::json!({
+        "id": id,
+        "v": app.package_info().version.to_string(),
+        "os": std::env::consts::OS,
+    });
+    let http = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(8))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let _ = http.post(USAGE_URL).json(&body).send().await;
+    Ok(())
+}
+
 #[tauri::command]
 fn app_info(app: AppHandle, s: S) -> AppInfo {
     AppInfo {
@@ -824,6 +846,7 @@ pub fn run() {
             clipboard_text,
             clipboard_set,
             app_info,
+            usage_ping,
             log_line,
             settings_get,
             settings_set,
