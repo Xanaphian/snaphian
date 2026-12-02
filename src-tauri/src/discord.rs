@@ -59,6 +59,12 @@ fn worker(rx: Receiver<Msg>) {
     loop {
         match rx.recv_timeout(Duration::from_secs(15)) {
             Ok(Msg::Set { app_id, presence }) => {
+                log::info!(
+                    target: "naphian",
+                    "discord: istek geldi, kimlik={}, durum={}",
+                    app_id,
+                    presence.as_ref().map(|p| format!("{} - {}", p.title, p.artist)).unwrap_or_else(|| "temizle".into())
+                );
                 wanted = Some((app_id, presence));
                 dirty = true;
             }
