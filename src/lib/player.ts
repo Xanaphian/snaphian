@@ -700,7 +700,8 @@ function pushPresence() {
     const key = `${item?.uri}|${item?.name}|${playing}|${Math.round(pos / 5000)}`;
     if (key === lastPresenceKey) return;
     lastPresenceKey = key;
-    const now = Date.now();
+    const now = Math.round(Date.now());
+    const startMs = Math.round(now - pos);
     invoke("discord_set", {
       appId,
       presence:
@@ -710,12 +711,12 @@ function pushPresence() {
               artist,
               album: item.album?.name ?? null,
               cover_url: item.cover?.startsWith("https://") ? item.cover : null,
-              start_ms: now - pos,
-              end_ms: item.durationMs ? now - pos + item.durationMs : null,
+              start_ms: startMs,
+              end_ms: item.durationMs ? startMs + Math.round(item.durationMs) : null,
               url: item.uri?.startsWith("spotify:") ? `https://open.spotify.com/${item.uri.split(":")[1]}/${item.uri.split(":")[2]}` : null,
             }
           : null,
-    }).catch(() => {});
+    }).catch((e) => logLine(`discord_set hata: ${e}`));
   }, 400);
 }
 
