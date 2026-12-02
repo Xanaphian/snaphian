@@ -79,6 +79,8 @@ export interface Settings {
   motion: boolean;
   lastRoute: string;
   setupDone: boolean;
+  /** Erişim kodu bir kez doğru girildi (açılışta tekrar sorulmaz) */
+  accessOk: boolean;
   crtLines: boolean;
   uiScale: number;
   recentSearches: string[];
@@ -119,6 +121,7 @@ export const defaults: Settings = {
   motion: true,
   lastRoute: "home",
   setupDone: false,
+  accessOk: false,
   crtLines: true,
   uiScale: 1,
   recentSearches: [],
