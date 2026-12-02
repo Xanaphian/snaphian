@@ -5,7 +5,7 @@ import { settings, setSetting } from "../lib/settings";
 import { WheelSkinPicker } from "../components/WheelSkinPicker";
 import { THEMES } from "../lib/themes";
 import { RackPalettePicker } from "../components/RackPalette";
-import { invoke, isTauri, openUrl } from "../lib/tauri";
+import { invoke, isTauri } from "../lib/tauri";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
 import { askConfirm, go, toast, toastError } from "../lib/ui";
 import { library, loadLibrary } from "../lib/library";
