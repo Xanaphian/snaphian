@@ -91,11 +91,25 @@ fn worker(rx: Receiver<Msg>) {
                 log::warn!(target: "naphian", "discord: geçersiz uygulama kimliği");
                 continue;
             };
-            if let Err(e) = c.connect() {
-                log::warn!(target: "naphian", "discord: bağlanılamadı (masaüstü Discord açık mı?): {e}");
-                continue;
+            // El sıkışma yanıtını kendimiz okuyup günlüğe yazarız (kütüphane reddi saklıyor).
+            let hs = c.connect_ipc().and_then(|_| {
+                c.send(serde_json::json!({ "v": 1, "client_id": app_id }), 0)?;
+                c.recv()
+            });
+            match hs {
+                Ok((_, v)) if v.get("evt").and_then(|e| e.as_str()) == Some("READY") => {
+                    log::info!(target: "naphian", "discord: bağlandı");
+                }
+                Ok((_, v)) => {
+                    log::warn!(target: "naphian", "discord: el sıkışma reddedildi: {}", v.to_string().chars().take(300).collect::<String>());
+                    let _ = c.close();
+                    continue;
+                }
+                Err(e) => {
+                    log::warn!(target: "naphian", "discord: bağlanılamadı (masaüstü Discord açık mı?): {e}");
+                    continue;
+                }
             }
-            log::info!(target: "naphian", "discord: bağlandı");
             client = Some((app_id.clone(), c));
         }
         let Some((_, c)) = client.as_mut() else { continue };
@@ -133,10 +147,16 @@ fn worker(rx: Receiver<Msg>) {
                 c.set_activity(act)
             }
         };
+        // Discord'un SET_ACTIVITY yanıtını oku; hata varsa günlüğe yaz.
+        let result = result.and_then(|_| c.recv().map(|(_, v)| {
+            if v.get("evt").and_then(|e| e.as_str()) == Some("ERROR") {
+                log::warn!(target: "naphian", "discord: durum reddedildi: {}", v.to_string().chars().take(400).collect::<String>());
+            } else if presence.is_some() {
+                log::info!(target: "naphian", "discord: durum gönderildi");
+            }
+        }));
         if let Err(e) = &result {
             log::warn!(target: "naphian", "discord: durum gönderilemedi: {e}");
-        } else if presence.is_some() {
-            log::info!(target: "naphian", "discord: durum gönderildi");
         }
         if result.is_err() {
             // Discord kapanmış olabilir; bir sonraki turda yeniden bağlan.
