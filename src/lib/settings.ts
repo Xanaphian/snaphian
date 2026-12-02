@@ -25,7 +25,7 @@ export interface Settings {
   engine: "librespot" | "soloist";
   rightPanel: boolean;
   discordAppId: string;
-  discordEnabled: boolean;
+  discordOn: boolean;
   notifySong: boolean;
   /** Tek şarkı açılınca ~60 şarkılık önerilen sıra (radyo) kur */
   radioOnPlay: boolean;
@@ -93,6 +93,9 @@ export interface Settings {
   perf: "eco" | "normal" | "full";
 }
 
+/** Naphian'ın kendi Discord uygulaması: kartta "Naphian dinliyor" yazar. Kullanıcı ayrıca kimlik girmez. */
+export const DISCORD_APP_ID = "1577780570870784080";
+
 export const defaults: Settings = {
   theme: "hifi",
   deviceName: "Naphian",
@@ -106,7 +109,7 @@ export const defaults: Settings = {
   engine: "soloist",
   rightPanel: true,
   discordAppId: "",
-  discordEnabled: false,
+  discordOn: true,
   notifySong: false,
   radioOnPlay: true,
   // X düğmesi Naphian'ı (ve Soloist'i) kapatır; isteyen arkada çalmayı açar.

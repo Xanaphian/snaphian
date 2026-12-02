@@ -13,7 +13,7 @@ import {
   toggleKaset,
   coverSrc,
 } from "./kaset";
-import { settings, setSetting } from "./settings";
+import { settings, setSetting, DISCORD_APP_ID } from "./settings";
 import { sp, SpotifyError } from "./spotify";
 import { buildRadio, RADIO_SIZE } from "./radio";
 import type { Track } from "./types";
@@ -654,7 +654,7 @@ function presenceKey(): string {
   // Konum ileri/geri atlarsa (sarma) da güncelle: beklenen konumdan 3 sn'den fazla sapma
   const drift = Math.round((positionNow() - (playing ? performance.now() : 0)) / 3000);
   const liked = src === "kaset" || !s.item ? "" : player.get().liked[s.item.uri];
-  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${st.discordEnabled}|${st.discordAppId}|${drift}|${liked}`;
+  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${st.discordOn}|${st.discordAppId || DISCORD_APP_ID}|${drift}|${liked}`;
 }
 
 /** Çalan şarkı beğenilmiş mi (görev çubuğu önizlemesindeki beğen tuşu için); null: beğenilemez. */
@@ -691,7 +691,8 @@ function pushPresence() {
       info: item ? { title: item.name, artist, album: item.album?.name ?? null, cover_url: item.cover ?? null, duration_ms: item.durationMs || null, position_ms: Math.round(pos), playing, liked: likedNow() } : null,
     }).catch(() => {});
 
-    if (!st.discordEnabled || !st.discordAppId) {
+    const appId = st.discordAppId || DISCORD_APP_ID;
+    if (!st.discordOn || !appId) {
       if (lastPresenceKey !== "off") invoke("discord_set", { appId: "", presence: null }).catch(() => {});
       lastPresenceKey = "off";
       return;
@@ -701,7 +702,7 @@ function pushPresence() {
     lastPresenceKey = key;
     const now = Date.now();
     invoke("discord_set", {
-      appId: st.discordAppId,
+      appId,
       presence:
         item && playing
           ? {

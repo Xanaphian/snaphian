@@ -42,7 +42,7 @@ export function QuickSettings() {
     scale: s.uiScale,
     fx: s.fxMode,
     perf: s.perf,
-    discord: s.discordEnabled,
+    discord: s.discordOn,
     notify: s.notifySong,
     wheel: s.wheelMode,
     dj: s.djMode,
@@ -317,7 +317,7 @@ export function QuickSettings() {
           <Switch
             label="Discord'da göster"
             value={st.discord}
-            onChange={(v) => setSetting("discordEnabled", v)}
+            onChange={(v) => setSetting("discordOn", v)}
           />
         </label>
         <label class="qs-sw">
