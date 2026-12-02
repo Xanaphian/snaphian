@@ -87,10 +87,15 @@ fn worker(rx: Receiver<Msg>) {
             continue;
         }
         if client.is_none() {
-            let Ok(mut c) = DiscordIpcClient::new(&app_id) else { continue };
-            if c.connect().is_err() {
+            let Ok(mut c) = DiscordIpcClient::new(&app_id) else {
+                log::warn!(target: "naphian", "discord: geçersiz uygulama kimliği");
+                continue;
+            };
+            if let Err(e) = c.connect() {
+                log::warn!(target: "naphian", "discord: bağlanılamadı (masaüstü Discord açık mı?): {e}");
                 continue;
             }
+            log::info!(target: "naphian", "discord: bağlandı");
             client = Some((app_id.clone(), c));
         }
         let Some((_, c)) = client.as_mut() else { continue };
@@ -128,6 +133,11 @@ fn worker(rx: Receiver<Msg>) {
                 c.set_activity(act)
             }
         };
+        if let Err(e) = &result {
+            log::warn!(target: "naphian", "discord: durum gönderilemedi: {e}");
+        } else if presence.is_some() {
+            log::info!(target: "naphian", "discord: durum gönderildi");
+        }
         if result.is_err() {
             // Discord kapanmış olabilir; bir sonraki turda yeniden bağlan.
             if let Some((_, mut c)) = client.take() {

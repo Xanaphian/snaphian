@@ -878,7 +878,7 @@ dependencies = [
 
 [[package]]
 name = "dalga"
-version = "0.8.126"
+version = "0.8.127"
 dependencies = [
  "arboard",
  "base64 0.22.1",
