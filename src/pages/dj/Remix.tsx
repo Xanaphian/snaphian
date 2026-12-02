@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { useStore } from "../../lib/store";
 import { seek } from "../../lib/player";
 import { coverSrc, importSearch, kaset } from "../../lib/kaset";
-import { FADE_STYLES, autoFade, brakeB, deckB, hitCue, loadB, nudgeB, playPad, resetFxB, restartBoth, seekB, setBassCut, setFade, setFxB, setKeyLock, setLoop, setMix, setRateB, setRemix, syncTempo, toggleB, type Pad } from "../../lib/deckB";
+import { FADE_STYLES, autoFade, brakeB, deckB, hitCue, loadB, nudgeB, playPad, resetFxB, restartBoth, seekB, setBaseVol, setBassCut, setFade, setFxB, setKeyLock, setLoop, setMix, setRateB, setRemix, syncTempo, toggleB, type Pad } from "../../lib/deckB";
 import { fmtTime } from "../../lib/format";
 import { Icon } from "../../components/Icon";
 import { osd } from "./parts";
@@ -14,6 +14,11 @@ import type { Row } from "./Screen";
 
 export function RemixScreen({ sel, setSel, rowsOut }: { sel: number; setSel: (n: number) => void; rowsOut: (r: Row[]) => void }) {
   const b = useStore(deckB, (s) => s);
+  const vol = (d: number) => {
+    const v = Math.max(0, Math.min(100, deckB.get().baseVol + d));
+    setBaseVol(v);
+    osd(`REMİKS SESİ %${v}`);
+  };
   const tracks = useStore(kaset, (s) => s.library.tracks);
   const [q, setQ] = useState("");
   const [fetching, setFetching] = useState(false);
@@ -84,6 +89,13 @@ export function RemixScreen({ sel, setSel, rowsOut }: { sel: number; setSel: (n:
             </button>
             <button class="dj-chip" onClick={() => (brakeB(), osd("FREN"))} title="Plak freni: B yavaşlayarak durur">
               FREN
+            </button>
+            <button class="dj-chip" disabled={b.baseVol <= 0} onClick={() => vol(-10)} title="Remiksin sesini kıs">
+              SES −
+            </button>
+            <span class="dj-rmx-vol">%{b.baseVol}</span>
+            <button class="dj-chip" disabled={b.baseVol >= 100} onClick={() => vol(10)} title="Remiksin sesini aç">
+              SES +
             </button>
           </div>
           <div class="dj-sec">DÖNGÜ · {b.bpmB ? `${Math.round(b.bpmB * b.rate)} BPM` : "tempo ölçülüyor"} · ANLIK İŞARETLER</div>

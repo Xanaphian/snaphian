@@ -9,8 +9,26 @@ import { KNOB_DRAG_CLASS } from "./knobDrag";
 /** Bu öğeler saydam zemindir: üstlerindeki tıklama arkaya geçer. */
 const EMPTY = ".wheel-app, .wh-stage, .wh-rig, .wh-top, .wh-top-r, .wmp-root, .wmp, .dj-app, .dj-stage, .dj-dev, .dj-top";
 
-function isEmpty(el: Element | null): boolean {
+/** DJ gövde görselinin dolu kısımları (2440×1344 görsel üzerinde): gövde ve ekran kulesi.
+ *  Görselin geri kalanı saydam; orada tıklama arkaya geçer. */
+const DJ_W = 2440;
+const DJ_H = 1344;
+const DJ_SOLID = [
+  [11, 124, DJ_W - 12, DJ_H - 9],
+  [865, 5, 1567, 300],
+];
+
+function djBodySolid(el: Element, x: number, y: number): boolean {
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+  const u = ((x - r.left) / r.width) * DJ_W;
+  const v = ((y - r.top) / r.height) * DJ_H;
+  return DJ_SOLID.some(([l, t, rr, b]) => u >= l && u <= rr && v >= t && v <= b);
+}
+
+function isEmpty(el: Element | null, x: number, y: number): boolean {
   if (!el || el === document.documentElement || el === document.body) return true;
+  if (el.classList.contains("dj-body")) return !djBodySolid(el, x, y);
   if (el.parentElement === document.body) return true; // uygulama kökü
   return el.matches(EMPTY);
 }
@@ -59,7 +77,7 @@ export function startClickThrough(): () => void {
         if (x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight) {
           const u = ui.get();
           const busy = !!(u.dialog || u.menu || u.quick || u.palette) || document.body.classList.contains("q-dragging") || document.body.classList.contains(KNOB_DRAG_CLASS);
-          const want = !busy && isEmpty(document.elementFromPoint(x, y));
+          const want = !busy && isEmpty(document.elementFromPoint(x, y), x, y);
           // pencere stilini başka bir işlem sıfırlamış olabilir: arada bir yeniden yaz
           set(want, Date.now() - lastSent > 1500);
         }
