@@ -24,7 +24,6 @@ mod soloist;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod fxdsp;
 #[cfg_attr(not(windows), allow(dead_code))]
-mod stems;
 mod soloist_fx;
 mod store;
 
@@ -284,12 +283,6 @@ fn urlencoding_decode(s: &str) -> String {
 #[tauri::command]
 fn fx_capture_dj(s: S, p: Vec<f32>) {
     s.soloist_fx.set_dj(&p);
-}
-
-/// Parçalar (vokal/davul/bas/diğer) değişti: kapalı olanların bit maskesi.
-#[tauri::command]
-fn fx_capture_stems(s: S, off: u32) {
-    s.soloist_fx.set_stems(off);
 }
 
 #[tauri::command]
@@ -627,42 +620,6 @@ async fn kaset_import_search(app: tauri::AppHandle, s: S<'_>, query: String) -> 
     tokio::task::block_in_place(|| kaset.import(vec![path.display().to_string()]))
 }
 
-/// Parçalara ayırma modeli (HT-Demucs, ONNX, ~166 MB): yoksa bir kez indirir, yolunu döndürür.
-const STEMS_MODEL_URL: &str = "https://huggingface.co/StemSplitio/htdemucs-onnx/resolve/main/htdemucs_fp16weights.onnx";
-
-#[tauri::command]
-async fn stems_model(app: tauri::AppHandle, s: S<'_>) -> Result<String, String> {
-    let dir = s.dirs.data.join("modeller");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = dir.join("htdemucs_fp16weights.onnx");
-    let ok = std::fs::metadata(&path).map(|m| m.len() > 100_000_000).unwrap_or(false);
-    if !ok {
-        store::log_line(&s.dirs, "parçalar: model indiriliyor");
-        ytdl::http_download_stage(&app, STEMS_MODEL_URL, &path, "model").await?;
-    }
-    Ok(path.display().to_string())
-}
-
-/// Ayrılmış parçaların (vokal, davul, bas, diğer) saklandığı klasör. Her şarkı 4 WAV
-/// (~150 MB) tuttuğu için yalnız son ayrılan 12 şarkı saklanır; eskiler silinir.
-#[tauri::command]
-fn stems_dir(s: S) -> Result<String, String> {
-    let dir = s.dirs.cache.join("parcalar");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    if let Ok(rd) = std::fs::read_dir(&dir) {
-        let mut files: Vec<(std::time::SystemTime, std::path::PathBuf)> = rd
-            .flatten()
-            .filter(|e| e.path().extension().map(|x| x == "wav").unwrap_or(false))
-            .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-            .collect();
-        files.sort_by(|a, b| b.0.cmp(&a.0));
-        for (_, p) in files.into_iter().skip(12 * 4) {
-            let _ = std::fs::remove_file(p);
-        }
-    }
-    Ok(dir.display().to_string())
-}
-
 #[tauri::command]
 fn kaset_remove(s: S, ids: Vec<String>) -> Result<kaset::Library, String> {
     s.kaset.remove(ids)
@@ -783,6 +740,11 @@ pub fn run() {
                     prev(info);
                 }));
             }
+            // Kaldırılan Parçalar özelliğinin dosyaları (166 MB model, ayrılmış WAV'lar) diskte kalmasın.
+            {
+                let _ = std::fs::remove_dir_all(dirs.data.join("modeller"));
+                let _ = std::fs::remove_dir_all(dirs.cache.join("parcalar"));
+            }
             // Eski sürümün Equalizer APO ayarı tüm sistem sesinde takılı kalmasın.
             {
                 let dirs = dirs.clone();
@@ -889,7 +851,6 @@ pub fn run() {
             fx_capture_device,
             fx_capture_d16,
             fx_capture_dj,
-            fx_capture_stems,
             save_bytes,
             fx_capture_stop,
             audio_outputs,
@@ -906,8 +867,6 @@ pub fn run() {
             kaset_import,
             kaset_import_url,
             kaset_import_search,
-            stems_model,
-            stems_dir,
             kaset_remove,
             kaset_edit,
             kaset_save_tapes,
