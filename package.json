@@ -39,7 +39,6 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
-    "onnxruntime-web": "^1.31.1",
     "preact": "^11.2.0"
   },
   "devDependencies": {

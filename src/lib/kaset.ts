@@ -422,29 +422,6 @@ export function setFx16d(on: boolean) {
   wire(needFx());
 }
 
-/** Çalan kasetin kaynağını değiştir (yer ve çalma durumu korunur). `null` asıl dosyaya döner.
- *  Parçalar (stemsAi.ts) seçili parçaların karışımını böyle çalar. */
-export function swapKasetSrc(url: string | null) {
-  const t = kaset.get().current;
-  if (!t || !isTauri) return;
-  const a = el();
-  const want = url ?? fileSrc(t.path);
-  if (a.src === want) return;
-  const at = a.currentTime;
-  const was = !a.paused;
-  a.src = want;
-  const go = () => {
-    a.removeEventListener("loadedmetadata", go);
-    try {
-      a.currentTime = at;
-    } catch {
-      /* yükleme yarıda kaldı */
-    }
-    if (was) a.play().catch(() => {});
-  };
-  a.addEventListener("loadedmetadata", go);
-}
-
 export function setKasetVolume(v: number) {
   el().volume = Math.max(0, Math.min(1, v / 100));
 }

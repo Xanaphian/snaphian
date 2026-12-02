@@ -69,8 +69,6 @@ import {
 } from "../lib/player";
 import { setFx, setFx16d } from "../lib/kaset";
 import { outputChoices, outputLabel, outputs, refreshOutputs, setOutput } from "../lib/output";
-import { STEMS, setStems, stems, stemsLabel, toggleStem } from "../lib/stems";
-import { ai, aiLabel } from "../lib/stemsAi";
 import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileBand, ProfileHead, TopHero, ago, profStats, releaseAt, type TopRange } from "./WheelExtras";
 import { pickSquarePhoto } from "../lib/playlistCover";
 import { clearApiCache } from "../lib/spotify";
@@ -122,7 +120,6 @@ type Screen =
   | { kind: "profile" }
   | { kind: "fx" }
   | { kind: "output" }
-  | { kind: "stems" }
   | { kind: "top"; what: "tracks" | "artists" }
   | { kind: "list"; id: string; title: string };
 
@@ -1132,8 +1129,6 @@ export function WheelView() {
   const fxMode = useStore(settings, (s) => s.fxMode);
   const fxAmount = useStore(settings, (s) => s.fxAmount);
   const fx16d = useStore(settings, (s) => s.fx16d);
-  const stemsOff = useStore(stems, (s) => s.off);
-  const aiSt = useStore(ai, (s) => s);
   // Ses çıkışı satırları: aygıt listesi ya da seçim değişince yeniden çiz
   useStore(outputs, (s) => s.list);
   useStore(settings, (s) => s.outputDevice);
@@ -1284,17 +1279,8 @@ export function WheelView() {
     // 16D: ses kafanın etrafında döner; seçili efektin (Salon vb.) üstüne açılıp kapanır.
     { key: "d16:0", icon: "power", label: "16D kapalı", sub: "Ses olduğu yerde", value: fx16d ? "" : "●", run: () => setFx16d(false) },
     { key: "d16:1", icon: "refresh", label: "16D açık", sub: "Ses kafanın etrafında dönüyor", value: fx16d ? "●" : "", run: () => setFx16d(true) },
-    // Parçalar: vokal, davul, bas, diğer müzik ayrı ayrı susturulur
-    { key: "stems", icon: "mic", label: "Parçalar", sub: "Vokal, davul, bas ayrı ayrı", value: stemsOff ? stemsLabel(stemsOff).toLocaleUpperCase("tr-TR") : "", more: true, run: () => push({ kind: "stems" }) },
     // Ses çıkışı: tek satır, içine girince cihazlar (değiştirilmedikçe sistemin varsayılanı)
     ...(isTauri ? [{ key: "out", icon: "volume", label: "Ses çıkışı", value: outputLabel().toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "output" })) }] : []),
-  ];
-  const stemRows: Row[] = [
-    ...(aiLabel(aiSt) ? [{ key: "st:ai", icon: "refresh", label: "Yapay zekâ", sub: aiLabel(aiSt), value: "", run: () => {} }] : []),
-    ...STEMS.map((st) => ({ key: `st:${st.id}`, icon: st.icon, label: st.label, sub: (stemsOff & st.bit) ? "Kapalı, duyulmuyor" : st.sub, value: (stemsOff & st.bit) ? "" : "✓", run: () => toggleStem(st.bit) })),
-    { key: "st:kar", icon: "mic", label: "Karaoke", sub: "Yalnız vokal kapalı", value: stemsOff === 1 ? "●" : "", run: () => setStems(stemsOff === 1 ? 0 : 1) },
-    { key: "st:voc", icon: "mic", label: "Yalnız vokal", sub: "Müzik kapalı, şarkıcı kalır", value: stemsOff === 14 ? "●" : "", run: () => setStems(stemsOff === 14 ? 0 : 14) },
-    { key: "st:all", icon: "refresh", label: "Hepsini aç", sub: "Şarkı olduğu gibi", value: stemsOff === 0 ? "●" : "", run: () => setStems(0) },
   ];
   const outputRows: Row[] = outputChoices().map((c) => ({
     key: `o:${c.id}`,
@@ -1376,9 +1362,6 @@ export function WheelView() {
   } else if (screen.kind === "fx") {
     title = "Ses efektleri";
     rows = fxRows;
-  } else if (screen.kind === "stems") {
-    title = "Parçalar";
-    rows = stemRows;
   } else if (screen.kind === "output") {
     title = "Ses çıkışı";
     rows = outputRows;
