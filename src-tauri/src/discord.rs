@@ -145,12 +145,12 @@ fn worker(rx: Receiver<Msg>) {
                 if let (Some(s), Some(e)) = (p.start_ms, p.end_ms) {
                     act = act.timestamps(activity::Timestamps::new().start(s).end(e));
                 }
-                // En fazla 2 düğme: şarkı bağlantısı varsa "Birlikte dinle", her zaman "Naphian'ı indir".
+                // En fazla 2 düğme: şarkı bağlantısı varsa "Eşlik et", her zaman "Naphian'ı indir".
                 let mut buttons = Vec::new();
                 if let Some(url) = &p.url {
-                    buttons.push(activity::Button::new("Birlikte dinle", url));
+                    buttons.push(activity::Button::new("Eşlik et", url));
                 }
-                buttons.push(activity::Button::new("Naphian'ı indir", "https://github.com/Xanaphian/snaphian/releases/latest"));
+                buttons.push(activity::Button::new("Naphian'ı indir", "https://xanaphian.com/uygulamalar/snaphian"));
                 act = act.buttons(buttons);
                 c.set_activity(act)
             }
