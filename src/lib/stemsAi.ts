@@ -10,7 +10,7 @@ import ortWasm from "../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threa
 import { createStore } from "./store";
 import { fileSrc, invoke, isTauri, logLine } from "./tauri";
 import { importSearch, kaset, playKaset, seekKaset, swapKasetSrc, type KasetTrack } from "./kaset";
-import { STEMS, stems } from "./stems";
+import { STEMS, setStems, stems } from "./stems";
 import { player, positionNow } from "./player";
 import { soloist } from "./soloist";
 import { toast } from "./ui";
@@ -49,11 +49,40 @@ const ortLib = () =>
   }));
 export const loadOrt = ortLib;
 let running: Promise<void> | null = null;
+/** Son başarısız işin anahtarı: aynı şarkı için kendiliğinden tekrar denenmez (sonsuz döngü RAM'i şişiriyordu). */
+let failedKey = "";
+/** Model bu bilgisayarda açılamadıysa (desteklenmeyen işlem) bu oturumda bir daha denenmez. */
+let modelBroken = "";
+
+/** Modeli bellekten at: ekran kartı ve işlemci belleği (yüzlerce MB) geri verilsin. */
+async function releaseSession() {
+  const s = session;
+  session = null;
+  if (s) await s.release().catch(() => {});
+}
+
+/** Parçalar kapatıldığında çalan şarkının ayrılmış seslerini de bellekten at (diskte duruyorlar). */
+function dropCur() {
+  cur = null;
+  if (blobUrl) URL.revokeObjectURL(blobUrl);
+  blobUrl = null;
+}
 
 // ---- model ----
 
 async function getSession(): Promise<Ort.InferenceSession> {
   if (session) return session;
+  if (modelBroken) throw new Error(modelBroken);
+  try {
+    return await openSession();
+  } catch (e) {
+    const m = String((e as Error)?.message ?? e);
+    if (/Can't create a session/i.test(m)) modelBroken = "Yapay zekâ modeli bu bilgisayarda açılamadı";
+    throw e;
+  }
+}
+
+async function openSession(): Promise<Ort.InferenceSession> {
   const ort = await ortLib();
   ai.set({ status: "model", pct: 0, msg: "Yapay zekâ modeli hazırlanıyor" });
   const un = await listen<{ stage: string; pct: number | null }>("kaset-stage", (e) => {
@@ -266,15 +295,20 @@ async function prepareFor(t: KasetTrack) {
   ai.set({ status: "ready", pct: 100, trackId: t.id, msg: "" });
 }
 
-function run(job: () => Promise<void>) {
+function run(key: string, job: () => Promise<void>) {
   if (running) return;
   running = job()
     .catch((e) => {
       logLine(`parçalar: ${e}`);
+      failedKey = key;
       ai.set({ status: "error", msg: String((e as Error)?.message ?? e) });
       toast(`Parçalara ayrılamadı: ${(e as Error)?.message ?? e}`, "error", undefined, 7000);
+      // seçimi geri al: şarkı normal çalsın, arka planda tekrar tekrar denenmesin
+      setStems(0);
     })
-    .finally(() => {
+    .finally(async () => {
+      // model yalnız ayırma sırasında bellekte dursun
+      await releaseSession();
       running = null;
       // beklerken şarkı ya da seçim değiştiyse yeniden bak
       sync();
@@ -288,25 +322,47 @@ function sync() {
   const t = kaset.get().current;
   if (!off) {
     if (src === "kaset" && t) swapKasetSrc(null);
+    if (!running) dropCur();
     return;
   }
   if (running) return;
   if (src === "kaset" && t) {
     if (cur?.id === t.id) apply();
     else {
+      const key = `kaset:${t.id}`;
+      if (key === failedKey) return;
+      if (modelBroken) {
+        failedKey = key;
+        toast(`Parçalara ayrılamadı: ${modelBroken}`, "error", undefined, 7000);
+        setStems(0);
+        return;
+      }
       toast("Parçalara ayrılıyor; ilk seferde yapay zekâ modeli iner, biraz sürebilir", "info", undefined, 5000);
-      run(() => prepare(t));
+      run(key, () => prepare(t));
     }
   } else if (src === "spotify" && soloist.get().item) {
+    const key = `spotify:${soloist.get().item!.uri}`;
+    if (key === failedKey) return;
+    if (modelBroken) {
+      failedKey = key;
+      toast(`Parçalara ayrılamadı: ${modelBroken}`, "error", undefined, 7000);
+      setStems(0);
+      return;
+    }
     toast("Spotify şarkısı korumalı: YouTube'dan Kasetler'e indirilip ayrılacak", "info", undefined, 6000);
-    run(fromSpotify);
+    run(key, fromSpotify);
   }
 }
 
 let lastKey = "";
+let lastOff = 0;
 export function initStemsAi() {
   if (!isTauri) return;
   const check = () => {
+    const o = stems.get().off;
+    // kullanıcı parçaları yeniden seçtiyse bir kez daha denemeye izin ver
+    if (o && !lastOff) failedKey = "";
+    lastOff = o;
     const k = `${stems.get().off}|${player.get().source}|${kaset.get().current?.id ?? ""}|${player.get().source === "spotify" ? soloist.get().item?.uri ?? "" : ""}`;
     if (k === lastKey) return;
     lastKey = k;
