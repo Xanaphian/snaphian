@@ -400,15 +400,12 @@ function Account() {
 }
 
 function Connections() {
-  const st = useStore(settings, (s) => ({ id: s.discordAppId, on: s.discordOn, notify: s.notifySong }));
+  const st = useStore(settings, (s) => ({ on: s.discordOn, notify: s.notifySong }));
   return (
     <>
       <SetCard title='Discord "Dinliyor" durumu' hint={"Discord profilinde Spotify gibi \u201CNaphian dinliyor\u201D kartı görünür: kapak, şarkı, sanatçı ve ilerleme çubuğu."}>
         <SetRow title="Discord'da çalan şarkıyı göster">
           <Switch label="Discord'da göster" value={st.on} onChange={(v) => setSetting("discordOn", v)} />
-        </SetRow>
-        <SetRow title="Kendi Discord uygulamam (isteğe bağlı)" hint="Boş bırakırsan Naphian'ın kendi uygulaması kullanılır; kartta &quot;Naphian dinliyor&quot; görünür." stack>
-          <input class="input mono" placeholder="Application ID (boş bırakabilirsin)" value={st.id} onInput={(e) => setSetting("discordAppId", (e.target as HTMLInputElement).value.trim())} />
         </SetRow>
       </SetCard>
       <SetCard title="Bildirimler" hint="Windows ses kutusu, kilit ekranı ve klavyedeki medya tuşları her zaman çalışır.">

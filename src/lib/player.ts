@@ -654,7 +654,7 @@ function presenceKey(): string {
   // Konum ileri/geri atlarsa (sarma) da güncelle: beklenen konumdan 3 sn'den fazla sapma
   const drift = Math.round((positionNow() - (playing ? performance.now() : 0)) / 3000);
   const liked = src === "kaset" || !s.item ? "" : player.get().liked[s.item.uri];
-  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${st.discordOn}|${st.discordAppId || DISCORD_APP_ID}|${drift}|${liked}`;
+  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${st.discordOn}|${DISCORD_APP_ID}|${drift}|${liked}`;
 }
 
 /** Çalan şarkı beğenilmiş mi (görev çubuğu önizlemesindeki beğen tuşu için); null: beğenilemez. */
@@ -691,7 +691,7 @@ function pushPresence() {
       info: item ? { title: item.name, artist, album: item.album?.name ?? null, cover_url: item.cover ?? null, duration_ms: item.durationMs || null, position_ms: Math.round(pos), playing, liked: likedNow() } : null,
     }).catch(() => {});
 
-    const appId = st.discordAppId || DISCORD_APP_ID;
+    const appId = DISCORD_APP_ID;
     if (!st.discordOn || !appId) {
       if (lastPresenceKey !== "off") invoke("discord_set", { appId: "", presence: null }).catch(() => {});
       lastPresenceKey = "off";
