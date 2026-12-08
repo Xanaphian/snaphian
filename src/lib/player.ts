@@ -14,6 +14,8 @@ import {
   coverSrc,
 } from "./kaset";
 import { settings, setSetting, DISCORD_APP_ID } from "./settings";
+import { esle, esleUrl, hostUpdate } from "./esle";
+import { fetchMeta } from "./fillMeta";
 import { sp, SpotifyError } from "./spotify";
 import { buildRadio, RADIO_SIZE } from "./radio";
 import type { Track } from "./types";
@@ -258,7 +260,12 @@ let radioBuilding = 0;
 let userPlays = 0;
 let userPlayAt = -1e9;
 
+/** Kullanıcının elle yaptığı şarkı değişimleri (çal, ileri, geri): eşlik bunu görünce biter. */
+let manualChanges = 0;
+export const manualChangeCount = () => manualChanges;
+
 function markUserPlay() {
+  manualChanges++;
   userPlays++;
   userPlayAt = performance.now();
 }
@@ -442,11 +449,13 @@ export function togglePlay() {
 }
 
 export function next() {
+  manualChanges++;
   if (player.get().source === "kaset") return nextKaset();
   send("skip_next");
 }
 
 export function prev() {
+  manualChanges++;
   if (player.get().source === "kaset") return prevKaset();
   send("skip_prev");
 }
@@ -640,6 +649,7 @@ kaset.sub(() => {
 // ---- Discord, Windows medya kontrolleri, başlık ----
 
 let presenceTimer: number | undefined;
+let presenceSeq = 0;
 let lastPresenceKey = "";
 let lastStateKey = "";
 /** Yalnız anlamlı bir şey değişince (şarkı, çal/dur, kaynak, ayar) güncelle; konum değişimi sayılmaz. */
@@ -654,7 +664,7 @@ function presenceKey(): string {
   // Konum ileri/geri atlarsa (sarma) da güncelle: beklenen konumdan 3 sn'den fazla sapma
   const drift = Math.round((positionNow() - (playing ? performance.now() : 0)) / 3000);
   const liked = src === "kaset" || !s.item ? "" : player.get().liked[s.item.uri];
-  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${st.discordOn}|${DISCORD_APP_ID}|${drift}|${liked}`;
+  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${s.item?.artists.length}|${st.discordOn}|${DISCORD_APP_ID}|${drift}|${liked}|${esle.get().code}`;
 }
 
 /** Çalan şarkı beğenilmiş mi (görev çubuğu önizlemesindeki beğen tuşu için); null: beğenilemez. */
@@ -671,14 +681,22 @@ function pushPresence() {
   if (key === lastStateKey) return;
   lastStateKey = key;
   clearTimeout(presenceTimer);
-  presenceTimer = window.setTimeout(() => {
+  const seq = ++presenceSeq;
+  presenceTimer = window.setTimeout(async () => {
     const st = settings.get();
     const src = player.get().source;
     const k = kaset.get();
     const s = soloist.get();
-    const item = src === "kaset" && k.current
+    let item = src === "kaset" && k.current
       ? { name: k.current.title, artists: [{ name: k.current.artist }], album: k.current.album ? { name: k.current.album } : undefined, cover: undefined as string | undefined, durationMs: k.durationMs, uri: "" }
       : s.item;
+    // Spotify bazen çalan şarkıyı yalnız adı ile verir (sanatçı ve kapak yok). Discord kartı ve
+    // eşlik edenler için eksik bilgiyi şarkının kendisinden tamamla.
+    if (item && src !== "kaset" && st.discordOn && item.uri.startsWith("spotify:track:") && (!item.artists.length || !item.cover)) {
+      const meta = await fetchMeta(item.uri);
+      if (seq !== presenceSeq) return;
+      if (meta) item = { ...item, name: item.name || meta.name || "", artists: item.artists.length ? item.artists : meta.artists ?? [], album: item.album ?? meta.album, cover: item.cover ?? meta.cover, durationMs: item.durationMs || meta.durationMs || 0 };
+    }
     const playing = src === "kaset" ? k.playing : s.status === "playing";
     const pos = positionNow();
     const artist = item?.artists.map((a) => a.name).join(", ") ?? "";
@@ -692,12 +710,21 @@ function pushPresence() {
     }).catch(() => {});
 
     const appId = DISCORD_APP_ID;
+    // Eşlik et: Spotify şarkısı çalarken durum sunucuya gider, eşlik edenler takip eder.
+    const shareable = !!item && playing && src !== "kaset" && /^spotify:(track|episode):/.test(item.uri);
+    hostUpdate(
+      st.discordOn && !!appId,
+      shareable && item
+        ? { uri: item.uri, name: item.name, artist, image: item.cover?.startsWith("https://") ? item.cover : null, dur: Math.round(item.durationMs || 0), pos: Math.round(pos), playing }
+        : null,
+    );
     if (!st.discordOn || !appId) {
       if (lastPresenceKey !== "off") invoke("discord_set", { appId: "", presence: null }).catch(() => {});
       lastPresenceKey = "off";
       return;
     }
-    const key = `${item?.uri}|${item?.name}|${playing}|${Math.round(pos / 5000)}`;
+    const share = shareable ? esleUrl() : null;
+    const key = `${item?.uri}|${item?.name}|${artist}|${item?.cover}|${playing}|${Math.round(pos / 5000)}|${share}`;
     if (key === lastPresenceKey) return;
     lastPresenceKey = key;
     const now = Math.round(Date.now());
@@ -713,7 +740,8 @@ function pushPresence() {
               cover_url: item.cover?.startsWith("https://") ? item.cover : null,
               start_ms: startMs,
               end_ms: item.durationMs ? startMs + Math.round(item.durationMs) : null,
-              url: item.uri?.startsWith("spotify:") ? `https://open.spotify.com/${item.uri.split(":")[1]}/${item.uri.split(":")[2]}` : null,
+              // "Eşlik et": Naphian'da canlı eşlik sayfası; kod henüz yoksa Spotify bağlantısı.
+              url: share ?? (item.uri?.startsWith("spotify:") ? `https://open.spotify.com/${item.uri.split(":")[1]}/${item.uri.split(":")[2]}` : null),
             }
           : null,
     }).catch((e) => logLine(`discord_set hata: ${e}`));
@@ -813,6 +841,7 @@ export function initPlayer() {
   kaset.sub(pushPresence);
   player.sub(pushPresence);
   settings.sub(pushPresence);
+  esle.sub(pushPresence);
   // Ses seviyesini Soloist'e ilk bağlantıda bildir.
   let sentVolume = false;
   soloist.sub(() => {

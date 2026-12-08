@@ -7,6 +7,7 @@
 mod auth;
 mod autostart;
 mod childjob;
+mod deeplink;
 mod discord;
 mod fetch;
 mod ytdl;
@@ -29,7 +30,7 @@ mod store;
 
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Manager, RunEvent, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use tauri_plugin_opener::OpenerExt;
 
 pub struct App {
@@ -720,6 +721,12 @@ fn autostart_set(s: S, on: bool) -> Result<AutostartInfo, String> {
     Ok(autostart_get())
 }
 
+/// Bekleyen naphian:// adresi (uygulama bu adresle açıldıysa). Bir kez verilir.
+#[tauri::command]
+fn deep_link_take() -> Option<String> {
+    deeplink::take_pending()
+}
+
 #[tauri::command]
 fn app_quit(app: AppHandle) {
     tray::quit(&app);
@@ -742,8 +749,13 @@ pub fn fx_helper(mode: &str, args: &[String]) -> i32 {
 
 pub fn run() {
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             tray::show_main(app);
+            // naphian://esle/... : Discord'daki "Eşlik et" çalışan Naphian'a gelir.
+            if let Some(url) = deeplink::find(&args) {
+                deeplink::set_pending(url.clone());
+                let _ = app.emit("deep-link", url);
+            }
         }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -753,6 +765,12 @@ pub fn run() {
             let handle = app.handle().clone();
             let dirs = store::Dirs::new(&handle)?;
             store::log_line(&dirs, &format!("dalga {} starting", handle.package_info().version));
+            if let Err(e) = deeplink::register() {
+                store::log_line(&dirs, &format!("deeplink: {e}"));
+            }
+            if let Some(url) = deeplink::find(&std::env::args().collect::<Vec<_>>()) {
+                deeplink::set_pending(url);
+            }
             {
                 // Çökme olursa sebebi günlükte kalsın (sürüm derlemesi panic=abort).
                 let dirs = dirs.clone();
@@ -900,6 +918,7 @@ pub fn run() {
             set_close_to_tray,
             autostart_get,
             autostart_set,
+            deep_link_take,
             app_quit,
         ])
         .build(tauri::generate_context!())

@@ -123,7 +123,9 @@ fn worker(rx: Receiver<Msg>) {
             None => c.clear_activity(),
             Some(p) => {
                 let details = clip(&p.title, 120);
-                let state = clip(&p.artist, 120);
+                // Sanatçı boşsa "state" hiç gönderilmez: yalnız boşluktan oluşan değer kartın
+                // metinlerini bozuyordu (arkadaşlarda şarkı adı da görünmüyordu).
+                let state = (!p.artist.trim().is_empty()).then(|| clip(p.artist.trim(), 120));
                 let large_text = p.album.as_deref().map(|a| clip(a, 120));
                 let mut assets = activity::Assets::new();
                 // Kapak yoksa (kaset) uygulama logosu ("logo" varlığı) büyük görsel olur.
@@ -140,8 +142,10 @@ fn worker(rx: Receiver<Msg>) {
                 let mut act = activity::Activity::new()
                     .activity_type(activity::ActivityType::Listening)
                     .details(&details)
-                    .state(&state)
                     .assets(assets);
+                if let Some(st) = &state {
+                    act = act.state(st);
+                }
                 if let (Some(s), Some(e)) = (p.start_ms, p.end_ms) {
                     act = act.timestamps(activity::Timestamps::new().start(s).end(e));
                 }

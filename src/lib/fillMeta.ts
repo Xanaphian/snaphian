@@ -27,6 +27,28 @@ function want(uri: string) {
     .finally(() => pending.delete(uri));
 }
 
+/** Tek şarkının eksik bilgisini getirir (önbellekli). Discord durumu için kullanılır. */
+export async function fetchMeta(uri: string): Promise<Partial<NowItem> | null> {
+  if (!uri.startsWith("spotify:track:")) return null;
+  const hit = cache.get(uri);
+  if (hit?.cover && hit.artists?.length) return hit;
+  try {
+    const t = await sp.track(uri.split(":")[2]);
+    if (!t) return null;
+    const meta: Partial<NowItem> = {
+      name: t.name,
+      artists: t.artists.map((a) => ({ name: a.name, uri: a.uri })),
+      album: t.album ? { name: t.album.name, uri: t.album.uri } : undefined,
+      cover: bestImage(t.album?.images, 300),
+      durationMs: t.duration_ms,
+    };
+    cache.set(uri, meta);
+    return meta;
+  } catch {
+    return null;
+  }
+}
+
 export const isBare = (it: NowItem) => !it.name || (!it.artists.length && !it.cover);
 
 /** Eksik ögeleri tamamlanmış hâliyle döndürür; bilgi gelince bileşen yeniden çizilir. */
