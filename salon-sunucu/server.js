@@ -188,7 +188,7 @@ function pushOnline() {
 }
 
 function systemMessage(text) {
-  const m = store.addMessage({ uid: null, name: "Salon", kind: "system", text, ts: Date.now() });
+  const m = store.addMessage({ uid: null, name: "Sohbet", kind: "system", text, ts: Date.now() });
   broadcast({ t: "msg", m: publicMsg(m) });
 }
 
@@ -203,7 +203,7 @@ function handle(ws, me, raw) {
   const err = (code, text) => ws.send(JSON.stringify({ t: "error", code, text, ref: p.ref }));
   const user = store.getUser(me.uid);
   if (!user || user.banned) {
-    err("banned", "Salon'a erişimin kapatıldı.");
+    err("banned", "Sohbete erişimin kapatıldı.");
     return ws.close(4003, "banned");
   }
   const admin = ADMINS.has(me.uid);
@@ -287,7 +287,7 @@ async function handleAuth(req, res) {
   if (existing?.banned) return sendJson(res, 403, { error: "banned" });
   const name = cleanName(body.name || me.display_name || me.id);
   const { isNew } = store.upsertUser(uid, name, null);
-  // "aramıza katıldı" yalnız kurulumu bitirip Salon'a ilk kez bağlanan hesap için, bir kez.
+  // "aramıza katıldı" yalnız kurulumu bitirip Sohbete ilk kez bağlanan hesap için, bir kez.
   if (isNew) systemMessage(`${name} aramıza katıldı`);
   const exp = Date.now() + TOKEN_TTL_MS;
   return sendJson(res, 200, { token: sign(uid, exp), exp, uid, name, admin: ADMINS.has(uid) });

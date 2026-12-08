@@ -34,6 +34,7 @@ import { WheelSetup } from "./pages/WheelSetup";
 import { maybeAskAutostart } from "./lib/autostart";
 import { maybeAskOwnApi } from "./lib/ownApi";
 import { checkAccessCode } from "./lib/access";
+import { initSalon, stopSalon } from "./lib/salon";
 
 if (!isTauri) setMock(mockInvoke);
 
@@ -256,6 +257,12 @@ export function App() {
           invoke("set_close_to_tray", { on: tray }).catch(() => {});
         });
       }
+      // Kurulum bitince Salon'a bağlan: sunucu ilk bağlantıda "<İsim> aramıza katıldı" yazar.
+      settings.sub(() => {
+        const x = settings.get();
+        if (!x.salonOn) stopSalon();
+        else if (x.setupDone) initSalon();
+      });
       let loggedIn = false;
       try {
         const auth = await invoke<{ logged_in: boolean }>("auth_status");
@@ -273,6 +280,7 @@ export function App() {
         }
         if (loggedIn) {
           loadLibrary();
+          if (s.setupDone) initSalon();
           try {
             // Librespot kurulum istemez; Soloist için indirilmiş motor ve anahtar gerekir.
             if (settings.get().engine === "librespot") ensureSoloist().catch(() => {});

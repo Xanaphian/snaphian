@@ -18,6 +18,8 @@ import { useFilled } from "../lib/fillMeta";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { invoke, isTauri, openUrl } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
+import { SalonView, salonSelect } from "../components/Salon";
+import { salon, stepSel as salonStep } from "../lib/salon";
 
 /** Önizleme: ?np=1..10 ile şimdi çalıyor düzeni */
 /** Şimdi çalıyor düzeni (Enes 3'ü seçti; ?np=N önizleme için). */
@@ -120,6 +122,7 @@ type Screen =
   | { kind: "profile" }
   | { kind: "fx" }
   | { kind: "output" }
+  | { kind: "salon" }
   | { kind: "top"; what: "tracks" | "artists" }
   | { kind: "list"; id: string; title: string };
 
@@ -1133,6 +1136,8 @@ export function WheelView() {
   useStore(outputs, (s) => s.list);
   useStore(settings, (s) => s.outputDevice);
   const likedMap = useStore(player, (s) => s.liked);
+  const salonUnread = useStore(salon, (x) => x.unread);
+  const salonOn = useStore(settings, (x) => x.salonOn);
   const menuRows: Row[] = [
     { key: "me", label: "Profilim", more: true, run: () => push({ kind: "profile" }) },
     { key: "pl", label: "Çalma listeleri", more: true, run: () => push({ kind: "playlists" }) },
@@ -1150,11 +1155,13 @@ export function WheelView() {
     { key: "topar", label: "Favori sanatçıların", more: true, run: () => push({ kind: "top", what: "artists" }) },
     { key: "new", label: "Yeni çıkanlar", more: true, run: openNewReleases },
     { key: "rand", label: "Şansına bir albüm", run: randomAlbum },
+    { key: "salon", icon: "chat", label: "Sohbet", value: salonUnread ? String(salonUnread) : "", more: true, run: () => push({ kind: "salon" }) },
     { key: "fx", label: "Ses efektleri", value: fxMode === "off" ? "" : FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "fx" })) },
     { key: "search", label: "Ara", more: true, run: () => document.getElementById("wheel-search")?.focus() },
     { key: "mini", label: "Mini oynatıcı", run: () => enterMini() },
     { key: "settings", label: "Ayarlar", more: true, run: () => ui.set({ quick: true }) },
     { key: "dj", label: "DJ görünümü", run: () => setSetting("djMode", true) },
+    { key: "std", label: "Standart görünüm", run: () => setSetting("standardMode", true) },
     { key: "exit", label: "Normal görünüme dön", run: () => setSetting("wheelMode", false) },
   ];
 
@@ -1387,6 +1394,7 @@ export function WheelView() {
 
   const cur = Math.min(sel[sel.length - 1] ?? 0, Math.max(0, rows.length - 1));
   const special = !searching && (screen.kind === "now" || screen.kind === "lyrics");
+  const onSalon = !searching && screen.kind === "salon";
 
   // Arama sonuçlarının sonuna yaklaşınca sonraki 10'luğu iste
   const nearEnd = searching && !loading && rows.length > 0 && cur >= rows.length - 4;
@@ -1437,6 +1445,7 @@ export function WheelView() {
 
   // ---- Çark ----
   function step(d: number) {
+    if (onSalon) return salonStep(d);
     if (special) {
       setVolume(settings.get().volume + d * 2);
       return;
@@ -1445,6 +1454,7 @@ export function WheelView() {
     setSelAt(Math.max(0, Math.min(rows.length - 1, cur + d)));
   }
   function select() {
+    if (onSalon) return salonSelect();
     if (special) {
       togglePlay();
       return;
@@ -1600,7 +1610,7 @@ export function WheelView() {
   idleRef.current = () => {
     const u = ui.get();
     if (!now.item || searching || u.dialog || u.palette || u.quick || u.menu) return;
-    if (screen.kind === "now" || screen.kind === "lyrics") return;
+    if (screen.kind === "now" || screen.kind === "lyrics" || screen.kind === "salon") return;
     if (document.activeElement?.id === "wheel-search" || document.body.classList.contains("q-dragging")) return;
     push({ kind: "now" });
   };
@@ -1658,6 +1668,9 @@ export function WheelView() {
     <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}>
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-top-sp" data-tauri-drag-region />
+        <button class="wh-std-btn" onClick={() => setSetting("standardMode", true)} title="Standart görünüme geç">
+          Standart görünüm
+        </button>
         <QuickSettings />
       </header>
 
@@ -1734,6 +1747,12 @@ export function WheelView() {
                   <button type="button" class="wh-nav" onClick={forward} disabled={!fwd.length} title="İleri">
                     <Icon name="forward" size={12} />
                   </button>
+                  {salonOn ? (
+                    <button type="button" class={`wh-nav wh-salon ${onSalon ? "on" : ""}`} onClick={() => (onSalon ? back() : push({ kind: "salon" }))} title="Sohbet">
+                      <Icon name="chat" size={12} />
+                      {salonUnread && !onSalon ? <span class="sl-badge">{salonUnread > 99 ? "99+" : salonUnread}</span> : null}
+                    </button>
+                  ) : null}
                 </span>
                 <Icon name="search" size={13} />
                 <input id="wheel-search" placeholder="Ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} spellcheck={false} />
@@ -1749,7 +1768,7 @@ export function WheelView() {
                     </button>
                   ))}
                 </div>
-              ) : special && screen.kind === "now" ? null : screen.kind === "info" ? (
+              ) : (special && screen.kind === "now") || onSalon ? null : screen.kind === "info" ? (
                 <InfoHero />
               ) : screen.kind === "profile" ? (
                 <ProfileHead v={PROF || PROF_HEAD} name={myName || "Profilim"} avatar={myPhoto} meta={[`${myLists.length} liste`, followers !== undefined ? `${followers} takipçi` : null].filter(Boolean).join(" · ")} st={profSt!} onPhoto={changePhoto} onMeta={openFollow} />
@@ -1796,7 +1815,9 @@ export function WheelView() {
               ) : (
                 <div class="wh-title">{title}</div>
               )}
-              {special && screen.kind === "now" ? (
+              {onSalon ? (
+                <SalonView compact />
+              ) : special && screen.kind === "now" ? (
                 <NowVariant v={NP} onArtist={(u, n) => openArtist(u, n)} onAlbum={(u, n) => openAlbum(u, n)} onLyrics={() => push({ kind: "lyrics" })} />
               ) : special ? (
                 <LyricsScreen onCover={() => (stack[stack.length - 2]?.kind === "now" ? back() : push({ kind: "now" }))} />

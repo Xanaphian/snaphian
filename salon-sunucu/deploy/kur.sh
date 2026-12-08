@@ -1,7 +1,7 @@
 #!/bin/bash
 # Sunucuda root olarak: Salon'u /opt/salon'a kurar ya da günceller (nginx önde, port 8790).
 # Kullanım: bash kur.sh /tmp/snaphian-src/salon-sunucu
-# Not: mevcut nginx sitelerine dokunmaz; yalnız salon.xanaphian.com site dosyasını ekler.
+# Not: mevcut nginx sitelerine dokunmaz; yalnız sohbet.xanaphian.com site dosyasını ekler.
 set -euo pipefail
 SRC=${1:-/tmp/snaphian-src/salon-sunucu}
 id salon >/dev/null 2>&1 || useradd --system --home /opt/salon --shell /usr/sbin/nologin salon
@@ -16,8 +16,8 @@ if [ ! -f /etc/salon.env ]; then
 fi
 cp "$SRC"/deploy/salon.service /etc/systemd/system/salon.service
 install -m 755 "$SRC"/deploy/yedek.sh /etc/cron.daily/salon-yedek
-cp "$SRC"/deploy/nginx-salon.conf /etc/nginx/sites-available/salon.xanaphian.com
-ln -sf /etc/nginx/sites-available/salon.xanaphian.com /etc/nginx/sites-enabled/salon.xanaphian.com
+cp "$SRC"/deploy/nginx-salon.conf /etc/nginx/sites-available/sohbet.xanaphian.com
+ln -sf /etc/nginx/sites-available/sohbet.xanaphian.com /etc/nginx/sites-enabled/sohbet.xanaphian.com
 nginx -t
 systemctl daemon-reload
 systemctl enable --now salon
@@ -25,4 +25,4 @@ systemctl restart salon
 systemctl reload nginx
 sleep 2
 curl -fsS http://127.0.0.1:8790/api/health && echo
-echo "Sertifika için: certbot --nginx -d salon.xanaphian.com --redirect"
+echo "Sertifika için: certbot --nginx -d sohbet.xanaphian.com --redirect"
