@@ -10,7 +10,7 @@ import sharp from "sharp";
 import { openDb } from "./db.js";
 
 const env = process.env;
-const PORT = Number(env.SALON_PORT || 8787);
+const PORT = Number(env.SALON_PORT || 8790);
 const HOST = env.SALON_HOST || "127.0.0.1";
 const DATA = env.SALON_DATA || "./data";
 const UPLOADS = path.join(DATA, "uploads");
