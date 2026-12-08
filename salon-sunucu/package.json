@@ -1,0 +1,18 @@
+{
+  "name": "naphian-salon",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Naphian Salon: genel sohbet sunucusu",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "sharp": "^0.35.6",
+    "ws": "^8.23.1"
+  }
+}
