@@ -1,0 +1,164 @@
+/* ================================================================
+   STANDART GÖRÜNÜM: retro dokunuşlar olmadan sade, tanıdık müzik
+   uygulaması düzeni. Yerleşim klasik düzenle aynı; renkler, yazı tipi
+   ve süsler değişir. :root.std-mode ile açılır (app.tsx).
+   ================================================================ */
+:root.std-mode,
+:root.std-mode[data-theme] {
+  --f-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --f-vfd: var(--f-ui);
+  --f-label: var(--f-ui);
+
+  --bg: #000;
+  --base: #000;
+  --wood-1: #000;
+  --wood-2: #000;
+  --panel: #121212;
+  --panel-2: #181818;
+  --panel-3: #1f1f1f;
+  --surface: #121212;
+  --surface-hi: #1f1f1f;
+  --surface-hi2: #2a2a2a;
+  --edge: transparent;
+  --edge-hi: transparent;
+  --text: #ffffff;
+  --text-dim: #b3b3b3;
+  --vfd: #ffffff;
+  --vfd-dim: #535353;
+  --vfd-bg: #121212;
+  --vfd-glow: transparent;
+  --accent: #1ed760;
+  --accent-ink: #000000;
+  --key: #2a2a2a;
+  --key-hi: #333333;
+  --key-text: #ffffff;
+  --ok: #1ed760;
+  --warn: #f15e6c;
+  --sel: rgba(255, 255, 255, 0.1);
+  --hover: rgba(255, 255, 255, 0.07);
+  --radius: 8px;
+  --r: 8px;
+  --shadow: none;
+}
+
+:root.std-mode body {
+  background: #000;
+  font-family: var(--f-ui);
+  letter-spacing: normal;
+}
+:root.std-mode .app.std {
+  background: #000;
+}
+
+/* Paneller: düz, yuvarlak köşeli kutular */
+:root.std-mode .app.std .panel,
+:root.std-mode .app.std .sidebar,
+:root.std-mode .app.std .right,
+:root.std-mode .app.std .deck {
+  box-shadow: none;
+  border: 0;
+  background-image: none;
+}
+:root.std-mode .app.std .main.panel,
+:root.std-mode .app.std .right {
+  background: #121212;
+  border-radius: 8px;
+}
+:root.std-mode .app.std .deck {
+  background: #000;
+}
+
+/* Retro süsler: LCD saat, marka alt yazısı, VFD parıltısı, tarama çizgileri */
+:root.std-mode .app.std .clock.lcd,
+:root.std-mode .app.std .tb-brand small,
+:root.std-mode .app.std .engine-text,
+:root.std-mode .app.std .rp-vu,
+:root.std-mode .app.std .px-fx {
+  display: none !important;
+}
+:root.std-mode .app.std * {
+  text-shadow: none !important;
+}
+:root.std-mode .app.std .lcd {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  font-family: var(--f-ui);
+  color: var(--text-dim);
+}
+:root.std-mode .app.std .tb-brand {
+  font-family: var(--f-ui);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+/* Arama kutusu ve yuvarlak tuşlar */
+:root.std-mode .app.std .search-pill {
+  background: #1f1f1f;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  box-shadow: none;
+}
+:root.std-mode .app.std .search-pill:focus-within {
+  border-color: #fff;
+}
+:root.std-mode .app.std .icon-btn.round,
+:root.std-mode .app.std .tb-gear,
+:root.std-mode .app.std .tbtn {
+  background: #1f1f1f;
+  box-shadow: none;
+  border: 0;
+  border-radius: 999px;
+}
+:root.std-mode .app.std .tb-gear.on,
+:root.std-mode .app.std .tbtn.lit {
+  color: var(--accent);
+}
+
+/* Çalma tuşu: beyaz yuvarlak */
+:root.std-mode .app.std .deck .tbtn.play,
+:root.std-mode .app.std .deck .play {
+  background: #fff;
+  color: #000;
+}
+:root.std-mode .app.std .seek-fill,
+:root.std-mode .app.std .vol-fill {
+  background: #fff;
+}
+:root.std-mode .app.std .seek:hover .seek-fill {
+  background: var(--accent);
+}
+
+/* Liste satırları */
+:root.std-mode .app.std .lrow:hover,
+:root.std-mode .app.std .track-row:hover {
+  background: var(--hover);
+}
+
+/* Sağdaki sohbet paneli */
+.right.sohbet-panel {
+  padding: 0;
+  overflow: hidden;
+}
+.right.sohbet-panel .salon {
+  --sl-fg: var(--text);
+  --sl-bg: var(--panel);
+}
+.tb-gear.tb-sohbet {
+  position: relative;
+}
+
+/* Dar pencerede de sohbet paneli görünsün (kitaplık daralır) */
+@media (max-width: 1180px) {
+  .app.with-sohbet,
+  .app.with-sohbet.with-right {
+    grid-template-columns: 200px minmax(0, 1fr) 300px;
+    grid-template-areas:
+      "top top top"
+      "side main right"
+      "deck deck deck";
+  }
+  .app.with-sohbet .right.sohbet-panel {
+    display: flex;
+  }
+}

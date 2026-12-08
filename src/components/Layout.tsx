@@ -12,6 +12,7 @@ import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume
 import { soloist } from "../lib/soloist";
 import { kaset, setFx, setFx16d } from "../lib/kaset";
 import { settings, setSetting, type FxMode } from "../lib/settings";
+import { salon } from "../lib/salon";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini } from "../lib/window";
@@ -463,6 +464,8 @@ export function TopBar() {
   };
   const status = sol.phase === "ready" ? "Bağlı" : sol.phase === "waiting_pair" ? (sol.restoring ? "Oturum yükleniyor" : "Eşleşme bekliyor") : sol.phase === "starting" ? "Başlıyor" : sol.phase === "error" ? "Motor hatası" : "Motor kapalı";
   const quick = useStore(ui, (x) => x.quick);
+  const sohbetU = useStore(salon, (x) => ({ panel: x.panel, unread: x.unread }));
+  const sohbet = { ...sohbetU, on: useStore(settings, (x) => x.salonOn) };
   const meMenu = (e: MouseEvent) =>
     openMenu(e, [
       { label: "PROFİL", run: () => go({ page: "profile" }) },
@@ -525,12 +528,21 @@ export function TopBar() {
             openMenu(e as MouseEvent, [
               { label: "TARZ VE GÖRÜNÜM", run: () => go({ page: "settings", tab: "gorunum" }) },
               { label: "", sep: true },
+              settings.get().standardMode
+                ? { label: "RETRO GÖRÜNÜM", run: () => setSetting("standardMode", false) }
+                : { label: "STANDART GÖRÜNÜM", run: () => setSetting("standardMode", true) },
               { label: "ÇARK GÖRÜNÜMÜ  (CTRL+J)", run: () => setSetting("wheelMode", true) },
               { label: "DJ PANEL  (CTRL+SHIFT+J)", run: () => setSetting("djMode", true) },
             ])
           } title="Arayüzler: tarz ve görünüm, çark, DJ panel">
           <Icon name="palette" size={18} />
         </button>
+        {sohbet.on ? (
+          <button class={`tb-gear tb-sohbet ${sohbet.panel ? "on" : ""}`} onClick={() => salon.set({ panel: !sohbet.panel })} title="Sohbet">
+            <Icon name="chat" size={18} />
+            {sohbet.unread && !sohbet.panel ? <span class="sl-badge">{sohbet.unread > 99 ? "99+" : sohbet.unread}</span> : null}
+          </button>
+        ) : null}
         <button class={`tb-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Ayarlar (Ctrl+,)" aria-expanded={quick}>
           <Icon name="settings" size={18} />
         </button>
@@ -691,7 +703,7 @@ function StairVolume({ vol }: { vol: number }) {
 
 function Volume() {
   const vol = useStore(settings, (s) => s.volume);
-  const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
+  const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
   const [before, setBefore] = useState(70);
   if (rack) return <VolumeKnob vol={vol} />;
   return (
@@ -722,7 +734,7 @@ export function PlayerBar() {
   const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel, lsFx: true }));
   const liked = useStore(player, (s) => (now.item ? s.liked[now.item.uri] : false));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
-  const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
+  const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
   const isK = now.source === "kaset";
   const shuffle = isK ? kSet.shuffle : sol.shuffle;
   const repeat = isK ? (kSet.repeat === "all" ? "context" : kSet.repeat === "one" ? "track" : "off") : sol.repeat;
@@ -883,7 +895,7 @@ export function RightPanel() {
   const k = useStore(kaset, (s) => ({ queue: s.queue, index: s.index, lib: s.library }));
   const ctxName = useStore(soloist, (s) => s.contextName);
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
-  const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
+  const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
   const isK = now.source === "kaset";
   const nextItems = isK
     ? k.queue.slice(k.index + 1, k.index + 5).map((id) => {

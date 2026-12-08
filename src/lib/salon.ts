@@ -51,6 +51,8 @@ interface SalonState {
   /** Çarkla seçili mesajın sırası (msgs içinde). -1: en alttaki. */
   sel: number;
   sending: boolean;
+  /** Standart/klasik görünümde sağdaki sohbet paneli açık mı */
+  panel: boolean;
 }
 
 export const salon = createStore<SalonState>({
@@ -67,6 +69,7 @@ export const salon = createStore<SalonState>({
   replyTo: null,
   sel: -1,
   sending: false,
+  panel: false,
 });
 
 let token = "";
@@ -322,4 +325,21 @@ export function stepSel(d: number) {
   const next = Math.max(0, Math.min(n - 1, cur + d));
   salon.set({ sel: next === n - 1 && d > 0 ? -1 : next });
   if (next < 3) loadOlder();
+}
+
+// Tarayıcı önizlemesi (?salondemo): sunucu olmadan örnek mesajlarla görünüm denemesi.
+if (!isTauri && typeof location !== "undefined" && location.search.includes("salondemo")) {
+  const now = Date.now();
+  salon.set({
+    status: "ready",
+    online: 7,
+    uid: "spotify:ben",
+    msgs: [
+      { id: 1, uid: null, name: "Sohbet", kind: "system", text: "Ayşe aramıza katıldı", reply: null, track: null, image: null, ts: now - 600_000, deleted: false },
+      { id: 2, uid: "spotify:ayse", name: "Ayşe", kind: "text", text: "Selam herkese! Bugün ne dinliyorsunuz?", reply: null, track: null, image: null, ts: now - 500_000, deleted: false },
+      { id: 3, uid: "spotify:ben", name: "Enes", kind: "track", text: "", reply: { id: 2, name: "Ayşe", kind: "text", text: "Selam herkese! Bugün ne dinliyorsunuz?", deleted: false }, track: { uri: "spotify:track:4uLU6hMCjMI75M1A2tKUQC", name: "Bir Çocuk Sevdim", artist: "Serin", album: "Bin Parça", image: null, dur: 267000, pos: 120000, local: false }, image: null, ts: now - 400_000, deleted: false },
+      { id: 4, uid: "spotify:mert", name: "Mert", kind: "text", text: "Çok iyi şarkı 🔥", reply: { id: 3, name: "Enes", kind: "track", text: "", deleted: false }, track: null, image: null, ts: now - 300_000, deleted: false },
+      { id: 5, uid: null, name: "Sohbet", kind: "system", text: "Mert aramıza katıldı", reply: null, track: null, image: null, ts: now - 200_000, deleted: false },
+    ],
+  });
 }
