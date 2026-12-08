@@ -81,6 +81,18 @@ export interface Settings {
   salonOn: boolean;
   /** Standart (sade, Spotify tarzı) görünüm */
   standardMode: boolean;
+  /** Standart görünüm arka planı: yok, çalan şarkının kapağı ya da kendi resmin/GIF/videon (IndexedDB'de) */
+  stdBg: "none" | "cover" | "image";
+  /** Arka plan bulanıklığı (px, 0..40) */
+  stdBgBlur: number;
+  /** Arka plan karartma (0..90 %) */
+  stdBgDim: number;
+  /** Panellerin opaklığı (0..100 %); düşükçe arka plan panellerden görünür */
+  stdPanelAlpha: number;
+  /** Panellerin arkasını buzlu cam gibi bulanıklaştır */
+  stdGlass: boolean;
+  /** Vurgu rengi: "" = Spotify yeşili, "cover" = kapaktan, yoksa #rrggbb */
+  stdAccent: string;
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
   motion: boolean;
@@ -156,6 +168,12 @@ export const defaults: Settings = {
   profileName: "",
   salonOn: true,
   standardMode: false,
+  stdBg: "none",
+  stdBgBlur: 12,
+  stdBgDim: 45,
+  stdPanelAlpha: 55,
+  stdGlass: true,
+  stdAccent: "",
 };
 
 export const settings = createStore<Settings>({ ...defaults });

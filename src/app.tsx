@@ -39,6 +39,7 @@ import { initEsle } from "./lib/esle";
 import { EsleBar } from "./components/EsleBar";
 import { SalonView } from "./components/Salon";
 import "./standart.css";
+import { StdBackground } from "./components/StdBackground";
 
 if (!isTauri) setMock(mockInvoke);
 
@@ -461,6 +462,7 @@ export function App() {
       style={{ ...(sideW ? { "--side-w": `${sideW}px` } : {}), ...(rightW ? { "--right-w": `${rightW}px` } : {}), "--deck-z": String(deckZ) }}
     >
       {theme.animated && st.perf !== "eco" && !std ? <WaveBackground /> : null}
+      {std ? <StdBackground /> : null}
       {theme.pixel && st.perf !== "eco" && st.motion ? (
         <>
           <div class="px-fx" aria-hidden="true" />
