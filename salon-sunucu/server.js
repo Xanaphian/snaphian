@@ -126,6 +126,8 @@ function readBody(req, max) {
 }
 
 const IMG_HOST = /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com)\//i;
+// Profil fotoğrafı Facebook bağlantılı hesaplarda Facebook'un sunucusundan gelir
+const AVATAR_HOST = /^https:\/\/([a-z0-9-]+\.)*(scdn\.co|spotifycdn\.com|fbsbx\.com|fbcdn\.net)\//i;
 /** Şarkı kartı: yalnız bilinen alanlar, Spotify dışı resim adresi kabul edilmez. */
 export function cleanTrack(t) {
   if (!t || typeof t !== "object") return null;
@@ -146,6 +148,17 @@ export function cleanTrack(t) {
   };
 }
 
+/** Mesajlara eklenen profil fotoğrafı: kullanıcı başına kısa süre önbellekte. */
+const avatarCache = new Map();
+function avatarOf(uid) {
+  if (!uid) return null;
+  const c = avatarCache.get(uid);
+  if (c && c.at > Date.now() - 300_000) return c.v;
+  const v = store.getUser(uid)?.avatar ?? null;
+  avatarCache.set(uid, { v, at: Date.now() });
+  return v;
+}
+
 function publicMsg(m) {
   if (!m) return null;
   let reply = null;
@@ -157,6 +170,7 @@ function publicMsg(m) {
     id: m.id,
     uid: m.uid,
     name: m.name,
+    avatar: avatarOf(m.uid),
     kind: m.kind,
     text: m.text,
     reply,
@@ -286,7 +300,12 @@ async function handleAuth(req, res) {
   const existing = store.getUser(uid);
   if (existing?.banned) return sendJson(res, 403, { error: "banned" });
   const name = cleanName(body.name || me.display_name || me.id);
-  const { isNew } = store.upsertUser(uid, name, null);
+  // Spotify profil fotoğrafı (yalnız Spotify'ın kendi resim sunucularından)
+  const imgs = Array.isArray(me.images) ? me.images.filter((i) => typeof i?.url === "string" && AVATAR_HOST.test(i.url) && i.url.length < 500) : [];
+  imgs.sort((a, b) => (a.width ?? 999) - (b.width ?? 999));
+  const avatar = (imgs.find((i) => (i.width ?? 0) >= 64) ?? imgs[imgs.length - 1])?.url ?? null;
+  const { isNew } = store.upsertUser(uid, name, avatar);
+  avatarCache.delete(uid);
   // "aramıza katıldı" yalnız kurulumu bitirip Sohbete ilk kez bağlanan hesap için, bir kez.
   if (isNew) systemMessage(`${name} aramıza katıldı`);
   const exp = Date.now() + TOKEN_TTL_MS;

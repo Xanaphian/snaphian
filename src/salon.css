@@ -65,11 +65,23 @@
   padding: 8px;
 }
 .sl-msg {
+  display: flex;
+  gap: 10px;
   padding: 4px 6px;
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
   border: 1px solid transparent;
   overflow-wrap: anywhere;
+  margin-top: 6px;
+}
+.compact .sl-msg {
+  gap: 7px;
+  margin-top: 4px;
+}
+.sl-msg.grp {
+  margin-top: 0;
+  padding-top: 1px;
+  padding-bottom: 1px;
 }
 .sl-msg:hover {
   background: var(--sl-card);
@@ -78,10 +90,45 @@
   border-color: var(--sl-fg);
   background: var(--sl-card);
 }
-.sl-msg.mine {
-  background: color-mix(in srgb, var(--sl-fg) 6%, transparent);
+.sl-av {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  align-self: flex-start;
+  border-radius: 50%;
+}
+.sl-av:hover {
+  filter: brightness(1.15);
+}
+.sl-gutter {
+  flex: none;
+  width: 38px;
+  font-size: 0.75em;
+  color: transparent;
+  text-align: right;
+  padding-top: 2px;
+}
+.compact .sl-gutter {
+  width: 26px;
+  font-size: 0.7em;
+}
+.sl-msg.grp:hover .sl-gutter {
+  color: var(--sl-dim);
+}
+.sl-body {
+  flex: 1;
+  min-width: 0;
+}
+.sl-name {
+  cursor: pointer;
+}
+.sl-name:hover {
+  text-decoration: underline;
 }
 .sl-sys {
+  display: block;
   text-align: center;
   font-style: italic;
   color: var(--sl-dim);
@@ -341,4 +388,85 @@
 }
 .wh-std-btn:hover {
   border-color: var(--accent);
+}
+
+/* Profil kartı (Discord'daki gibi) */
+.sl-card-back {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+}
+.sl-card {
+  position: absolute;
+  width: 240px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--sl-bg) 96%, var(--sl-fg));
+  border: 1px solid var(--sl-line);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 10px;
+}
+.compact .sl-card {
+  left: 8px;
+  right: 8px;
+  top: 30px;
+  width: auto;
+}
+.sl-card-banner {
+  height: 46px;
+}
+.compact .sl-card-banner {
+  height: 30px;
+}
+.sl-card-av {
+  margin: -36px 0 0 12px;
+  width: fit-content;
+  border: 4px solid color-mix(in srgb, var(--sl-bg) 96%, var(--sl-fg));
+  border-radius: 50%;
+}
+.compact .sl-card-av {
+  margin-top: -26px;
+}
+.sl-card-name {
+  padding: 4px 12px 0;
+  font-size: 1.15em;
+}
+.sl-card-sub {
+  padding: 0 12px;
+  color: var(--sl-dim);
+  font-size: 0.85em;
+}
+.sl-card-acts {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px 0;
+}
+.sl-card-acts button {
+  flex: 1;
+  border: 0;
+  border-radius: 4px;
+  padding: 6px 8px;
+  background: var(--sl-fg);
+  color: var(--sl-bg);
+  font: 600 0.85em var(--f-ui);
+  cursor: pointer;
+}
+.sl-card-acts button.ghost {
+  background: var(--sl-card);
+  color: var(--sl-fg);
+}
+
+.sl-avimg {
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.sl-avtxt {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 700;
+  font-family: var(--f-ui);
 }

@@ -284,7 +284,8 @@ export function App() {
         }
         if (loggedIn) {
           loadLibrary();
-          if (s.setupDone) initSalon();
+          // Spotify'a girişliyse Sohbet'e bağlan (ilk bağlantıda "aramıza katıldı" yazılır)
+          initSalon();
           try {
             // Librespot kurulum istemez; Soloist için indirilmiş motor ve anahtar gerekir.
             if (settings.get().engine === "librespot") ensureSoloist().catch(() => {});

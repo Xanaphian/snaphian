@@ -26,6 +26,8 @@ export interface SalonMsg {
   id: number;
   uid: string | null;
   name: string;
+  /** Spotify profil fotoğrafı */
+  avatar?: string | null;
   kind: "text" | "track" | "image" | "system";
   text: string;
   reply: { id: number; name: string; kind: string; text: string; deleted: boolean } | null;
@@ -81,23 +83,33 @@ let started = false;
 
 export const imageUrl = (p: string | null) => (p ? (p.startsWith("http") ? p : SALON_URL + p) : "");
 
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([p, new Promise<T>((_, rej) => window.setTimeout(() => rej(new Error("timeout")), ms))]);
+}
+
 async function auth(): Promise<boolean> {
   if (token && tokenExp - Date.now() > 60_000) return true;
   let spotifyToken = "";
   try {
-    spotifyToken = await invoke<string>("auth_token", { force: false });
-  } catch {
+    // Zaman aşımı: Spotify anahtarı alınamazsa ekran "Bağlanıyor…"da asılı kalmasın
+    spotifyToken = await withTimeout(invoke<string>("auth_token", { force: false }), 15_000);
+    if (!spotifyToken) throw new Error("empty token");
+  } catch (e) {
+    logLine(`salon: spotify token failed ${e}`);
     salon.set({ status: "error", error: "Sohbet için Spotify'a giriş yapmalısın." });
     return false;
   }
   const s = settings.get();
   const name = (s.profileName || library.get().me?.display_name || "").trim();
   try {
+    logLine("salon: auth request");
     const r = await fetch(`${SALON_URL}/api/auth`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ spotifyToken, name }),
+      signal: AbortSignal.timeout(15_000),
     });
+    logLine(`salon: auth status ${r.status}`);
     if (r.status === 403) {
       salon.set({ status: "error", error: "Sohbete erişimin kapatıldı." });
       return false;
@@ -152,6 +164,7 @@ async function connect() {
     onPacket(p);
   };
   sock.onclose = (ev) => {
+    logLine(`salon: ws closed ${ev.code}`);
     if (ws === sock) ws = null;
     if (ev.code === 4003) {
       salon.set({ status: "error", error: "Sohbete erişimin kapatıldı." });
@@ -168,6 +181,7 @@ function onPacket(p: any) {
   const s = salon.get();
   switch (p.t) {
     case "ready":
+      logLine("salon: ready");
       retry = 0;
       salon.set({ status: "ready", uid: p.uid, admin: !!p.admin });
       send({ t: "history" });
@@ -215,6 +229,7 @@ export function initSalon() {
   if (started || !isTauri) return;
   if (!settings.get().salonOn) return;
   started = true;
+  logLine("salon: init");
   connect();
   // Uygulama uykudan dönünce bağlantı kopmuş olabilir
   window.addEventListener("online", () => ws?.readyState !== 1 && (clearTimeout(retryTimer), connect()));
@@ -339,6 +354,7 @@ if (!isTauri && typeof location !== "undefined" && location.search.includes("sal
       { id: 2, uid: "spotify:ayse", name: "Ayşe", kind: "text", text: "Selam herkese! Bugün ne dinliyorsunuz?", reply: null, track: null, image: null, ts: now - 500_000, deleted: false },
       { id: 3, uid: "spotify:ben", name: "Enes", kind: "track", text: "", reply: { id: 2, name: "Ayşe", kind: "text", text: "Selam herkese! Bugün ne dinliyorsunuz?", deleted: false }, track: { uri: "spotify:track:4uLU6hMCjMI75M1A2tKUQC", name: "Bir Çocuk Sevdim", artist: "Serin", album: "Bin Parça", image: null, dur: 267000, pos: 120000, local: false }, image: null, ts: now - 400_000, deleted: false },
       { id: 4, uid: "spotify:mert", name: "Mert", kind: "text", text: "Çok iyi şarkı 🔥", reply: { id: 3, name: "Enes", kind: "track", text: "", deleted: false }, track: null, image: null, ts: now - 300_000, deleted: false },
+      { id: 6, uid: "spotify:mert", name: "Mert", kind: "text", text: "Ben de şu an onu açtım", reply: null, track: null, image: null, ts: now - 280_000, deleted: false },
       { id: 5, uid: null, name: "Sohbet", kind: "system", text: "Mert aramıza katıldı", reply: null, track: null, image: null, ts: now - 200_000, deleted: false },
     ],
   });
