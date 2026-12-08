@@ -526,7 +526,9 @@ export function TopBar() {
         </div>
         <button class={`tb-gear tb-ui ${s.route.page === "settings" && (s.route as { tab?: string }).tab === "gorunum" ? "on" : ""}`} onClick={(e) =>
             openMenu(e as MouseEvent, [
-              { label: "TARZ VE GÖRÜNÜM", run: () => go({ page: "settings", tab: "gorunum" }) },
+              settings.get().standardMode
+                ? { label: "ARKA PLAN VE RENKLER", run: () => go({ page: "settings", tab: "gorunum" }) }
+                : { label: "TARZ VE GÖRÜNÜM", run: () => go({ page: "settings", tab: "gorunum" }) },
               { label: "", sep: true },
               settings.get().standardMode
                 ? { label: "RETRO GÖRÜNÜM", run: () => setSetting("standardMode", false) }

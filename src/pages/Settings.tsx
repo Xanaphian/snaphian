@@ -19,6 +19,7 @@ import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, per
 import { OwnApiStep, SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx, setFx16d } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
+import { MAX_BG_BYTES, clearStdBg, loadStdBg, pickStdBg, stdBgFile } from "../lib/stdBg";
 import { getAutostart, setAutostart, type AutostartInfo } from "../lib/autostart";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
@@ -31,10 +32,109 @@ const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
   { id: "hakkinda", title: "Hakkında", hint: "Sürüm, güncelleme, kısayollar", icon: "disc" },
 ];
 
+const ACCENTS = ["", "#f15e6c", "#ff8a3d", "#f5c518", "#3d91f4", "#59d2fe", "#b14cf0", "#ff4fa3", "#ffffff"];
+const STD_BG_OPTS = [
+  ["none", "Kapalı"],
+  ["cover", "Şarkı kapağı"],
+  ["image", "Kendi resmim"],
+] as const;
+
+function RangeRow({ title, hint, value, min, max, unit, onChange }: { title: string; hint: string; value: number; min: number; max: number; unit: string; onChange: (v: number) => void }) {
+  return (
+    <SetRow title={title} hint={hint}>
+      <div class="stdbg-range">
+        <input type="range" min={min} max={max} value={value} aria-label={title} onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))} />
+        <output>
+          {value}
+          {unit}
+        </output>
+      </div>
+    </SetRow>
+  );
+}
+
+/** Standart görünüm: Spicetify tarzı özel arka plan (resim, GIF, video ya da kapak), bulanıklık, karartma, cam paneller, vurgu rengi. */
+function StdCustomize() {
+  const st = useStore(settings, (s) => ({ bg: s.stdBg, blur: s.stdBgBlur, dim: s.stdBgDim, alpha: s.stdPanelAlpha, glass: s.stdGlass, accent: s.stdAccent }));
+  const file = useStore(stdBgFile, (s) => s.file);
+  useEffect(() => {
+    loadStdBg();
+  }, []);
+  const pick = async () => {
+    try {
+      if (await pickStdBg()) {
+        setSetting("stdBg", "image");
+        toast("ARKA PLAN DEĞİŞTİ", "ok");
+      }
+    } catch (e) {
+      toast((e as Error).message === "size" ? `DOSYA ÇOK BÜYÜK (EN ÇOK ${MAX_BG_BYTES / 1024 / 1024} MB)` : "BU DOSYA KULLANILAMADI", "error");
+    }
+  };
+  const remove = async () => {
+    await clearStdBg();
+    if (settings.get().stdBg === "image") setSetting("stdBg", "none");
+  };
+  const custom = st.accent && st.accent !== "cover" && !ACCENTS.includes(st.accent) ? st.accent : "";
+  return (
+    <SetCard title="Arka plan ve renkler" hint="Standart görünümü kendine göre süsle: arkaya kendi resmini, GIF'ini ya da kısa bir videoyu koy veya çalan şarkının kapağını kullan. Paneller yarı saydam olur, arka plan içlerinden görünür.">
+      <SetRow stack title="Arka plan" hint={st.bg === "cover" ? "Şarkı değiştikçe arka plan da o şarkının kapağı olur." : st.bg === "image" ? "Resim (JPG, PNG, WEBP), hareketli GIF ya da MP4/WEBM video." : "Düz siyah, klasik görünüm."}>
+        <Segmented value={st.bg} options={STD_BG_OPTS} onChange={(v) => (v === "image" && !file ? pick() : setSetting("stdBg", v))} />
+      </SetRow>
+      {st.bg === "image" || file ? (
+        <SetRow title="Kendi resmin" hint={file ? file.name : "Henüz bir dosya seçilmedi."} stack>
+          <div class="stdbg-pick">
+            <div class="stdbg-preview">
+              {file ? file.kind === "video" ? <video src={file.url} autoplay muted loop playsInline /> : <img src={file.url} alt="" /> : <span class="empty">Önizleme</span>}
+            </div>
+            <div class="btns">
+              <button class="btn primary" onClick={pick}>
+                {file ? "Değiştir" : "Dosya seç"}
+              </button>
+              {file ? (
+                <button class="btn" onClick={remove}>
+                  Kaldır
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </SetRow>
+      ) : null}
+      {st.bg !== "none" ? (
+        <>
+          <RangeRow title="Bulanıklık" hint="Arka planı yumuşatır; yazılar daha kolay okunur." value={st.blur} min={0} max={40} unit=" px" onChange={(v) => setSetting("stdBgBlur", v)} />
+          <RangeRow title="Karartma" hint="Arka planı koyulaştırır." value={st.dim} min={0} max={90} unit="%" onChange={(v) => setSetting("stdBgDim", v)} />
+          <RangeRow title="Panel opaklığı" hint="Düşük değerde arka plan panellerin içinden daha çok görünür." value={st.alpha} min={0} max={100} unit="%" onChange={(v) => setSetting("stdPanelAlpha", v)} />
+          <SetRow title="Buzlu cam" hint="Panellerin arkasını cam gibi bulanıklaştırır. Ekonomi modunda kapalıdır.">
+            <Switch label="Buzlu cam" value={st.glass} onChange={(v) => setSetting("stdGlass", v)} />
+          </SetRow>
+        </>
+      ) : null}
+      <SetRow stack title="Vurgu rengi" hint={st.accent === "cover" ? "Renk, çalan şarkının kapağından alınır." : "Çalma tuşu, anahtarlar, seçili sekmeler ve beğeni kalbi."}>
+        <div class="stdbg-swatches" role="radiogroup">
+          {ACCENTS.map((c) => (
+            <button key={c || "def"} type="button" role="radio" aria-checked={st.accent === c} class={`stdbg-sw ${st.accent === c ? "on" : ""}`} style={{ "--sw": c || "#1ed760" }} title={c ? c : "Spotify yeşili"} onClick={() => setSetting("stdAccent", c)} />
+          ))}
+          <button type="button" role="radio" aria-checked={st.accent === "cover"} class={`stdbg-sw cover ${st.accent === "cover" ? "on" : ""}`} title="Kapaktan al" onClick={() => setSetting("stdAccent", "cover")} />
+          <label class={`stdbg-sw custom ${custom ? "on" : ""}`} style={custom ? { background: custom } : undefined} title="Kendi rengin">
+            {custom ? "" : "+"}
+            <input type="color" value={custom || "#1ed760"} onInput={(e) => setSetting("stdAccent", (e.target as HTMLInputElement).value)} />
+          </label>
+        </div>
+      </SetRow>
+    </SetCard>
+  );
+}
+
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, std: s.standardMode }));
   return (
     <>
+      <SetCard title="Standart görünüm" hint="Retro süsler olmadan sade, tanıdık bir müzik uygulaması düzeni. Arka planını ve renklerini değiştirebilirsin.">
+        <SetRow title="Standart görünüm">
+          <Switch label="Standart görünüm" value={st.std} onChange={(v) => setSetting("standardMode", v)} />
+        </SetRow>
+      </SetCard>
+      {st.std ? <StdCustomize /> : null}
       <SetCard title="Çark görünümü" hint="Ortada çarkla sürülen taşınabilir bir çalar; solda listeler, sağda çalan şarkı. Ctrl+J ile aç/kapat.">
         <SetRow title="Çark görünümü (deneysel)">
           <Switch label="Çark görünümü" value={st.wheel} onChange={(v) => setSetting("wheelMode", v)} />
