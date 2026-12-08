@@ -35,6 +35,8 @@ import { maybeAskAutostart } from "./lib/autostart";
 import { maybeAskOwnApi } from "./lib/ownApi";
 import { checkAccessCode } from "./lib/access";
 import { initSalon, salon, stopSalon } from "./lib/salon";
+import { initEsle } from "./lib/esle";
+import { EsleBar } from "./components/EsleBar";
 import { SalonView } from "./components/Salon";
 import "./standart.css";
 
@@ -246,6 +248,7 @@ export function App() {
       initSoloistFx();
       initOutput();
       initPlayer();
+      initEsle();
       initHistory();
       startEnergyLoop();
       loadKaset();
@@ -430,6 +433,7 @@ export function App() {
         <Dialogs />
         <CommandPalette />
         <UpdateBanner />
+        <EsleBar />
         <Toasts />
       </>
     );
@@ -444,6 +448,7 @@ export function App() {
         <Dialogs />
         <CommandPalette />
         <UpdateBanner />
+        <EsleBar />
         <Toasts />
       </>
     );
@@ -484,6 +489,7 @@ export function App() {
       <Dialogs />
       <CommandPalette />
       <UpdateBanner />
+      <EsleBar />
       <Toasts />
     </div>
   );

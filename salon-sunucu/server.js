@@ -8,6 +8,7 @@ import path from "node:path";
 import { WebSocketServer } from "ws";
 import sharp from "sharp";
 import { openDb } from "./db.js";
+import { createEsle, esleCode, eslePage, isCode } from "./esle.js";
 
 const env = process.env;
 const PORT = Number(env.SALON_PORT || 8790);
@@ -293,6 +294,31 @@ async function handleAuth(req, res) {
   return sendJson(res, 200, { token: sign(uid, exp), exp, uid, name, admin: ADMINS.has(uid) });
 }
 
+/** Eşlik et için kimlik: Sohbet hesabı açmaz, yalnız Spotify'ı doğrular. */
+async function handleEsleAuth(req, res) {
+  if (!rlAuthIp(clientIp(req))) return sendJson(res, 429, { error: "rate" });
+  let body;
+  try {
+    body = JSON.parse((await readBody(req, 8 * 1024)).toString() || "{}");
+  } catch {
+    return sendJson(res, 400, { error: "bad_json" });
+  }
+  const spotifyToken = typeof body.spotifyToken === "string" ? body.spotifyToken : "";
+  if (!spotifyToken || spotifyToken.length > 2048) return sendJson(res, 400, { error: "no_token" });
+  let me;
+  try {
+    const r = await fetch(SPOTIFY_ME, { headers: { Authorization: `Bearer ${spotifyToken}` }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return sendJson(res, 401, { error: "spotify_rejected" });
+    me = await r.json();
+  } catch {
+    return sendJson(res, 502, { error: "spotify_unreachable" });
+  }
+  if (!me || typeof me.id !== "string" || !me.id) return sendJson(res, 401, { error: "spotify_rejected" });
+  const uid = `spotify:${me.id}`;
+  const exp = Date.now() + TOKEN_TTL_MS;
+  return sendJson(res, 200, { token: sign(uid, exp), exp, code: esleCode(SECRET, uid), name: cleanName(body.name || me.display_name || me.id) });
+}
+
 async function handleUpload(req, res) {
   const auth = req.headers.authorization ?? "";
   const uid = verify(auth.startsWith("Bearer ") ? auth.slice(7) : "");
@@ -339,6 +365,25 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
     if (req.method === "POST" && url.pathname === "/api/auth") return await handleAuth(req, res);
     if (req.method === "POST" && url.pathname === "/api/upload") return await handleUpload(req, res);
+    if (req.method === "POST" && url.pathname === "/api/esle-auth") return await handleEsleAuth(req, res);
+    if (req.method === "GET" && url.pathname.startsWith("/api/esle/")) {
+      const code = url.pathname.slice(10);
+      if (!isCode(code)) return sendJson(res, 404, { error: "not_found" });
+      return sendJson(res, 200, esle.snapshot(code));
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/esle/")) {
+      const code = url.pathname.slice(6);
+      if (!isCode(code)) return sendJson(res, 404, { error: "not_found" });
+      const body = eslePage(code, esle.snapshot(code));
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Length": Buffer.byteLength(body),
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      });
+      return res.end(body);
+    }
     if (req.method === "GET" && url.pathname === "/api/health") return sendJson(res, 200, { ok: true, online: onlineCount() });
     // Geliştirmede fotoğrafları da sun (üretimde Caddy doğrudan diskten sunar).
     if (req.method === "GET" && url.pathname.startsWith("/u/") && env.SALON_SERVE_UPLOADS === "1") {
@@ -359,11 +404,58 @@ const server = http.createServer(async (req, res) => {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 server.on("upgrade", (req, socket, head) => {
   const url = new URL(req.url ?? "/", "http://x");
-  if (url.pathname !== "/ws" || !rlConnIp(clientIp(req))) {
+  if ((url.pathname !== "/ws" && url.pathname !== "/esle/ws") || !rlConnIp(clientIp(req))) {
     socket.write("HTTP/1.1 429 Too Many Requests\r\n\r\n");
     return socket.destroy();
   }
+  if (url.pathname === "/esle/ws") return esleWss.handleUpgrade(req, socket, head, (ws) => esleWss.emit("connection", ws, req));
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
+});
+
+// ---------- Eşlik et ----------
+
+const esle = createEsle();
+const rlEsle = limiter(40, 10_000);
+const esleWss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 });
+esleWss.on("connection", (ws) => {
+  let authed = false;
+  const authTimer = setTimeout(() => !authed && ws.close(4001, "auth_timeout"), 10_000);
+  let alive = true;
+  ws.on("pong", () => (alive = true));
+  const hb = setInterval(() => {
+    if (!alive) return ws.terminate();
+    alive = false;
+    ws.ping();
+  }, 30_000);
+  ws.on("message", (data) => {
+    let p;
+    try {
+      p = JSON.parse(data.toString());
+    } catch {
+      return;
+    }
+    if (!authed) {
+      const uid = p?.t === "auth" ? verify(p.token) : null;
+      if (!uid) return ws.close(4001, "auth");
+      authed = true;
+      clearTimeout(authTimer);
+      const code = esleCode(SECRET, uid);
+      esle.join(ws, uid, cleanName(p.name), code);
+      return ws.send(JSON.stringify({ t: "ready", code }));
+    }
+    if (!rlEsle(ws)) return;
+    try {
+      esle.handle(ws, p);
+    } catch (e) {
+      console.error("esle", e);
+    }
+  });
+  ws.on("close", () => {
+    clearTimeout(authTimer);
+    clearInterval(hb);
+    esle.leave(ws);
+  });
+  ws.on("error", () => {});
 });
 
 wss.on("connection", (ws) => {
@@ -428,6 +520,7 @@ server.listen(PORT, HOST, () => console.log(`salon ${HOST}:${PORT} dinliyor`));
 
 function shutdown() {
   for (const ws of clients.keys()) ws.close(1012, "restart");
+  for (const ws of esleWss.clients) ws.close(1012, "restart");
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 3000).unref();
 }

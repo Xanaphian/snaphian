@@ -20,5 +20,6 @@
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Naphian"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Naphian"
+    DeleteRegKey HKCU "Software\Classes\naphian"
   ${EndIf}
 !macroend
