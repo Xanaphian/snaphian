@@ -325,6 +325,16 @@ async function handleUpload(req, res) {
 }
 
 const server = http.createServer(async (req, res) => {
+  // Uygulama tauri:// ya da http://tauri.localhost kökeninden istek atar. Çerez yok, kimlik
+  // Authorization başlığında; bu yüzden her kökene izin vermek güvenli.
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Max-Age", "86400");
+  if (req.method === "OPTIONS") {
+    res.writeHead(204);
+    return res.end();
+  }
   try {
     const url = new URL(req.url ?? "/", "http://x");
     if (req.method === "POST" && url.pathname === "/api/auth") return await handleAuth(req, res);
