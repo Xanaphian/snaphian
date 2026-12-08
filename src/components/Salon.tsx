@@ -6,6 +6,7 @@ import { addToSpotifyQueue, playUri } from "../lib/player";
 import {
   deleteMsg,
   imageUrl,
+  initSalon,
   loadOlder,
   modMsg,
   reportMsg,
@@ -18,6 +19,7 @@ import {
   type SalonMsg,
 } from "../lib/salon";
 import { Icon } from "./Icon";
+import { openUrl } from "../lib/tauri";
 import "../salon.css";
 
 const hhmm = (ts: number) => new Date(ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -76,6 +78,76 @@ export function salonSelect() {
   ui.set({ menu: { x: r ? r.left + 24 : 200, y: r ? r.top + Math.min(r.height, 28) : 200, items } });
 }
 
+/** Profil fotoğrafı; yoksa (ya da açılmazsa) renkli daire içinde baş harf. */
+function Avatar({ src, name, uid, size }: { src?: string | null; name: string; uid: string | null; size: number }) {
+  const [bad, setBad] = useState(false);
+  useEffect(() => setBad(false), [src]);
+  if (src && !bad) return <img class="sl-avimg" src={src} alt="" width={size} height={size} style={{ width: `${size}px`, height: `${size}px` }} onError={() => setBad(true)} />;
+  return (
+    <span class="sl-avimg sl-avtxt" style={{ width: `${size}px`, height: `${size}px`, background: `hsl(${hue(uid ?? name)} 45% 42%)`, fontSize: `${Math.round(size * 0.42)}px` }}>
+      {(name.trim()[0] ?? "?").toLocaleUpperCase("tr-TR")}
+    </span>
+  );
+}
+
+/** Art arda gelen mesajlar Discord'daki gibi tek başlık altında toplanır (5 dk içinde). */
+function grouped(prev: SalonMsg | undefined, m: SalonMsg) {
+  return !!prev && prev.kind !== "system" && m.kind !== "system" && prev.uid === m.uid && !m.reply && m.ts - prev.ts < 5 * 60_000;
+}
+
+const spotifyProfile = (uid: string | null) => (uid?.startsWith("spotify:") ? `https://open.spotify.com/user/${encodeURIComponent(uid.slice(8))}` : "");
+
+interface Card {
+  m: SalonMsg;
+  x: number;
+  y: number;
+}
+
+function ProfileCard({ card, onClose, compact }: { card: Card; onClose: () => void; compact: boolean }) {
+  const { m } = card;
+  const url = spotifyProfile(m.uid);
+  const me = m.uid === salon.get().uid;
+  const count = salon.get().msgs.filter((x) => x.uid === m.uid && !x.deleted).length;
+  return (
+    <div class="sl-card-back" onClick={onClose}>
+      <div class="sl-card" style={compact ? undefined : { left: `${card.x}px`, top: `${card.y}px` }} onClick={(e) => e.stopPropagation()}>
+        <div class="sl-card-banner" style={{ background: `hsl(${hue(m.uid ?? m.name)} 45% 35%)` }} />
+        <div class="sl-card-av">
+          <Avatar src={m.avatar} name={m.name} uid={m.uid} size={compact ? 52 : 72} />
+        </div>
+        <b class="sl-card-name">{m.name}</b>
+        <span class="sl-card-sub">{me ? "Sen" : `${count} mesaj · Naphian dinleyicisi`}</span>
+        <div class="sl-card-acts">
+          {url ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                void openUrl(url);
+              }}
+            >
+              Spotify profilini aç
+            </button>
+          ) : null}
+          {!me ? (
+            <button
+              type="button"
+              class="ghost"
+              onClick={() => {
+                onClose();
+                const last = [...salon.get().msgs].reverse().find((x) => x.uid === m.uid && !x.deleted);
+                if (last) (setReply(last), focusInput());
+              }}
+            >
+              Yanıtla
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function TrackCard({ m }: { m: SalonMsg }) {
   const t = m.track!;
   return (
@@ -124,6 +196,15 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
   }));
   const [text, setText] = useState("");
   const [big, setBig] = useState<string | null>(null);
+  const [card, setCard] = useState<Card | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const openCard = (e: MouseEvent, m: SalonMsg) => {
+    e.stopPropagation();
+    const r = rootRef.current?.getBoundingClientRect();
+    const x = Math.max(8, Math.min((r ? e.clientX - r.left : 0) + 8, (r?.width ?? 300) - 248));
+    const y = Math.max(8, Math.min((r ? e.clientY - r.top : 0) - 20, (r?.height ?? 300) - 240));
+    setCard({ m, x, y });
+  };
   openImageRef = setBig;
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -131,6 +212,8 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     setViewing(true);
+    // Açılışta bağlanılmadıysa (ör. giriş sonradan yapıldı) ekran açılınca bağlan
+    if (salon.get().status === "off") initSalon();
     return () => setViewing(false);
   }, []);
 
@@ -180,11 +263,11 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
   const ready = s.status === "ready";
 
   return (
-    <div class={`salon ${compact ? "compact" : ""}`}>
+    <div class={`salon ${compact ? "compact" : ""}`} ref={rootRef}>
       <div class="sl-head">
         <b>Sohbet</b>
         <span class={`sl-dot ${s.status}`} />
-        <span class="sl-online">{ready ? `${s.online} çevrimiçi` : s.status === "error" ? s.error || "Bağlanamadı" : "Bağlanıyor…"}</span>
+        <span class="sl-online">{ready ? `${s.online} çevrimiçi` : s.status === "error" ? s.error || "Bağlanamadı" : s.status === "off" ? "Kapalı" : "Bağlanıyor…"}</span>
       </div>
 
       <div class="sl-list" ref={listRef} onScroll={onScroll}>
@@ -198,7 +281,7 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
           ) : (
             <div
               key={m.id}
-              class={`sl-msg ${m.uid === s.uid ? "mine" : ""} ${i === selIdx && s.sel >= 0 ? "on" : ""} ${m.deleted ? "del" : ""}`}
+              class={`sl-msg ${grouped(s.msgs[i - 1], m) ? "grp" : ""} ${m.uid === s.uid ? "mine" : ""} ${i === selIdx && s.sel >= 0 ? "on" : ""} ${m.deleted ? "del" : ""}`}
               onClick={(e) => {
                 salon.set({ sel: i });
                 const items = msgActions(m, setBig);
@@ -211,12 +294,22 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
                 if (items.length) ui.set({ menu: { x: e.clientX, y: e.clientY, items } });
               }}
             >
-              <div class="sl-meta">
-                <span class="sl-name" style={{ color: `hsl(${hue(m.uid ?? m.name)} 70% 68%)` }}>
-                  {m.name}
-                </span>
-                <span class="sl-time">{hhmm(m.ts)}</span>
-              </div>
+              {grouped(s.msgs[i - 1], m) ? (
+                <span class="sl-gutter">{hhmm(m.ts)}</span>
+              ) : (
+                <button type="button" class="sl-av" title={`${m.name} profili`} onClick={(e) => openCard(e as MouseEvent, m)}>
+                  <Avatar src={m.avatar} name={m.name} uid={m.uid} size={compact ? 26 : 38} />
+                </button>
+              )}
+              <div class="sl-body">
+              {grouped(s.msgs[i - 1], m) ? null : (
+                <div class="sl-meta">
+                  <span class="sl-name" role="link" style={{ color: `hsl(${hue(m.uid ?? m.name)} 70% 68%)` }} onClick={(e) => openCard(e as MouseEvent, m)}>
+                    {m.name}
+                  </span>
+                  <span class="sl-time">{hhmm(m.ts)}</span>
+                </div>
+              )}
               {m.reply ? (
                 <div
                   class="sl-quote"
@@ -252,6 +345,7 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
                   {m.text ? <div class="sl-text">{m.text}</div> : null}
                 </>
               )}
+              </div>
             </div>
           ),
         )}
@@ -317,6 +411,8 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
           <Icon name="send" size={compact ? 12 : 15} />
         </button>
       </form>
+
+      {card ? <ProfileCard card={card} compact={compact} onClose={() => setCard(null)} /> : null}
 
       {big ? (
         <div class="sl-lightbox" onClick={() => setBig(null)} title="Kapatmak için tıkla">
