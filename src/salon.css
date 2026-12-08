@@ -1,0 +1,344 @@
+/* Salon (genel sohbet). Renkler bulunduğu yerin değişkenlerinden gelir:
+   çarkta --vfd / --vfd-bg (ekran camı), Standart görünümde .std değişkenleri. */
+.salon {
+  --sl-fg: var(--vfd, #e8e8e8);
+  --sl-bg: var(--vfd-bg, #121212);
+  --sl-dim: color-mix(in srgb, var(--sl-fg) 55%, transparent);
+  --sl-line: color-mix(in srgb, var(--sl-fg) 18%, transparent);
+  --sl-card: color-mix(in srgb, var(--sl-fg) 8%, transparent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  color: var(--sl-fg);
+  font: 500 13px var(--f-ui);
+}
+.salon.compact {
+  font-size: 11px;
+  flex: 1;
+}
+.sl-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--sl-line);
+}
+.sl-head b {
+  font-weight: 700;
+}
+.sl-online {
+  margin-left: auto;
+  color: var(--sl-dim);
+  font-size: 0.9em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sl-dim);
+}
+.sl-dot.ready {
+  background: #3ddc84;
+  box-shadow: 0 0 6px #3ddc84;
+}
+.sl-dot.error {
+  background: #ff6b5c;
+}
+.sl-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scrollbar-width: thin;
+}
+.sl-note {
+  text-align: center;
+  color: var(--sl-dim);
+  padding: 8px;
+}
+.sl-msg {
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  overflow-wrap: anywhere;
+}
+.sl-msg:hover {
+  background: var(--sl-card);
+}
+.sl-msg.on {
+  border-color: var(--sl-fg);
+  background: var(--sl-card);
+}
+.sl-msg.mine {
+  background: color-mix(in srgb, var(--sl-fg) 6%, transparent);
+}
+.sl-sys {
+  text-align: center;
+  font-style: italic;
+  color: var(--sl-dim);
+  cursor: default;
+  font-size: 0.92em;
+}
+.sl-meta {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.sl-name {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-time {
+  color: var(--sl-dim);
+  font-size: 0.85em;
+}
+.sl-text {
+  white-space: pre-wrap;
+  line-height: 1.35;
+}
+.sl-msg.del .sl-text {
+  color: var(--sl-dim);
+}
+.sl-quote {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 2px 0;
+  padding: 2px 6px;
+  border-left: 2px solid var(--sl-dim);
+  color: var(--sl-dim);
+  font-size: 0.9em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--sl-card);
+  border: 1px solid var(--sl-line);
+}
+.sl-tcov {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--sl-line);
+}
+.compact .sl-tcov {
+  width: 30px;
+  height: 30px;
+}
+.sl-tcov img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sl-tinfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.sl-tinfo small {
+  color: var(--sl-dim);
+  font-size: 0.8em;
+}
+.sl-tinfo b,
+.sl-tinfo span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-tinfo > span:not(.sl-tbar) {
+  color: var(--sl-dim);
+}
+.sl-tbar {
+  display: block;
+  height: 2px;
+  margin-top: 3px;
+  background: var(--sl-line);
+  border-radius: 2px;
+}
+.sl-tbar i {
+  display: block;
+  height: 100%;
+  background: var(--sl-fg);
+  border-radius: 2px;
+}
+.sl-tplay {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: var(--sl-fg);
+  color: var(--sl-bg);
+  cursor: pointer;
+}
+.sl-tdur {
+  color: var(--sl-dim);
+  font-size: 0.85em;
+}
+.sl-img {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  margin-top: 3px;
+  border-radius: 6px;
+  cursor: zoom-in;
+}
+.compact .sl-img {
+  max-height: 90px;
+}
+.sl-replybar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-top: 1px solid var(--sl-line);
+  color: var(--sl-dim);
+  font-size: 0.9em;
+}
+.sl-replybar span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sl-replybar button {
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 2px;
+}
+.sl-compose {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--sl-line);
+}
+.sl-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--sl-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sl-fg);
+  font: inherit;
+  padding: 4px 10px;
+  outline: none;
+}
+.sl-input:focus {
+  border-color: var(--sl-fg);
+}
+.sl-input::placeholder {
+  color: var(--sl-dim);
+}
+.sl-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--sl-fg);
+  cursor: pointer;
+}
+.compact .sl-btn {
+  width: 20px;
+  height: 20px;
+}
+.sl-btn:hover:not(:disabled) {
+  background: var(--sl-card);
+}
+.sl-btn.send:not(:disabled) {
+  background: var(--sl-fg);
+  color: var(--sl-bg);
+}
+.sl-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.sl-lightbox {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--sl-bg) 92%, transparent);
+  cursor: zoom-out;
+}
+.sl-lightbox img {
+  max-width: 96%;
+  max-height: 96%;
+  border-radius: 6px;
+}
+
+/* Çarktaki Salon butonu: okunmamış rozeti */
+.wh-nav.wh-salon {
+  position: relative;
+}
+.wh-nav.wh-salon.on {
+  background: var(--vfd);
+  color: var(--vfd-bg);
+}
+.sl-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: #ff4d4d;
+  color: #fff;
+  font: 700 8px/12px var(--f-ui);
+  text-align: center;
+  pointer-events: none;
+}
+.wh-screen .salon {
+  margin: 0 -2px;
+}
+
+/* Çarkın üstündeki "Standart görünüm" tuşu */
+.wh-std-btn {
+  margin-right: 8px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  color: var(--text);
+  font: 600 11px var(--f-ui);
+  cursor: pointer;
+}
+.wh-std-btn:hover {
+  border-color: var(--accent);
+}

@@ -72,7 +72,7 @@ export async function loadHome(): Promise<HomeData> {
 }
 
 export function HomePage() {
-  const rack = useStore(settings, (s) => !!themeById(s.theme).rack);
+  const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
   return rack ? <HomeRack /> : <HomeClassic />;
 }
 

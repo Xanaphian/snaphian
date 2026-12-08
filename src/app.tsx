@@ -34,6 +34,9 @@ import { WheelSetup } from "./pages/WheelSetup";
 import { maybeAskAutostart } from "./lib/autostart";
 import { maybeAskOwnApi } from "./lib/ownApi";
 import { checkAccessCode } from "./lib/access";
+import { initSalon, salon, stopSalon } from "./lib/salon";
+import { SalonView } from "./components/Salon";
+import "./standart.css";
 
 if (!isTauri) setMock(mockInvoke);
 
@@ -230,6 +233,8 @@ export function App() {
   const deckZ = useStore(settings, (s) => s.deckScale || 1);
   const wheel = useStore(settings, (s) => s.wheelMode);
   const dj = useStore(settings, (s) => s.djMode);
+  const std = useStore(settings, (s) => s.standardMode);
+  const sohbetPanel = useStore(salon, (s) => s.panel);
   const accessOk = useStore(settings, (s) => s.accessOk);
   useShortcuts();
 
@@ -256,6 +261,12 @@ export function App() {
           invoke("set_close_to_tray", { on: tray }).catch(() => {});
         });
       }
+      // Kurulum bitince Salon'a bağlan: sunucu ilk bağlantıda "<İsim> aramıza katıldı" yazar.
+      settings.sub(() => {
+        const x = settings.get();
+        if (!x.salonOn) stopSalon();
+        else if (x.setupDone) initSalon();
+      });
       let loggedIn = false;
       try {
         const auth = await invoke<{ logged_in: boolean }>("auth_status");
@@ -273,6 +284,7 @@ export function App() {
         }
         if (loggedIn) {
           loadLibrary();
+          if (s.setupDone) initSalon();
           try {
             // Librespot kurulum istemez; Soloist için indirilmiş motor ve anahtar gerekir.
             if (settings.get().engine === "librespot") ensureSoloist().catch(() => {});
@@ -334,7 +346,8 @@ export function App() {
 
   const djOn = useStore(settings, (s) => s.djMode);
   // DJ görünümü tek, sabit görünümdür: seçili tarzın dokuları ve renkleri pencerelere, menülere sızmasın
-  const theme = themeById(djOn ? "gece" : st.theme);
+  const stdOn = useStore(settings, (s) => s.standardMode);
+  const theme = themeById(djOn || stdOn ? "gece" : st.theme);
   useEffect(() => {
     document.documentElement.dataset.theme = theme.id;
     document.documentElement.classList.toggle("light", !!theme.light);
@@ -345,7 +358,8 @@ export function App() {
     const pal = theme.rack && !theme.pickable;
     document.documentElement.dataset.rackPal = pal ? st.rackPal || "raf" : "";
     applyVars(document.documentElement, pal ? paletteVars(st.rackPal || "raf", st.rackCustom) : theme.pickable ? tarzVars(theme.id) : null);
-    document.documentElement.classList.toggle("crt", st.crt);
+    document.documentElement.classList.toggle("crt", st.crt && !stdOn);
+    document.documentElement.classList.toggle("std-mode", stdOn);
     document.documentElement.classList.toggle("no-motion", !st.motion || st.perf === "eco");
     document.documentElement.classList.toggle("eco", st.perf === "eco");
     document.documentElement.style.setProperty("--ui-scale", String(st.scale));
@@ -359,7 +373,7 @@ export function App() {
     } else {
       (document.body.style as any).zoom = String(st.scale);
     }
-  }, [theme.id, st.crt, st.scale, st.motion, st.perf, st.rackPal, st.rackCustom]);
+  }, [theme.id, st.crt, st.scale, st.motion, st.perf, st.rackPal, st.rackCustom, stdOn]);
 
   if (!booted) {
     return (
@@ -437,10 +451,10 @@ export function App() {
 
   return (
     <div
-      class={`app ${theme.rack ? "rack" : ""} ${st.panel ? "with-right" : ""} ${sideW ? "wide-side" : ""} ${rightW ? "wide-right" : ""}`}
+      class={`app ${std ? "std" : ""} ${theme.rack ? "rack" : ""} ${st.panel || sohbetPanel ? "with-right" : ""} ${sohbetPanel ? "with-sohbet" : ""} ${sideW ? "wide-side" : ""} ${rightW ? "wide-right" : ""}`}
       style={{ ...(sideW ? { "--side-w": `${sideW}px` } : {}), ...(rightW ? { "--right-w": `${rightW}px` } : {}), "--deck-z": String(deckZ) }}
     >
-      {theme.animated && st.perf !== "eco" ? <WaveBackground /> : null}
+      {theme.animated && st.perf !== "eco" && !std ? <WaveBackground /> : null}
       {theme.pixel && st.perf !== "eco" && st.motion ? (
         <>
           <div class="px-fx" aria-hidden="true" />
@@ -457,7 +471,13 @@ export function App() {
           </div>
         </div>
       </main>
-      {st.panel ? <RightPanel /> : null}
+      {sohbetPanel ? (
+        <aside class="right sohbet-panel">
+          <SalonView />
+        </aside>
+      ) : st.panel ? (
+        <RightPanel />
+      ) : null}
       <PlayerBar />
       {view === "deck" ? <DeckView /> : null}
       <ContextMenu />

@@ -77,6 +77,10 @@ export interface Settings {
   profilePhoto: string;
   /** Naphian'da gösterilen ad; boşsa Spotify'daki */
   profileName: string;
+  /** Salon (genel sohbet) açık mı */
+  salonOn: boolean;
+  /** Standart (sade, Spotify tarzı) görünüm */
+  standardMode: boolean;
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
   motion: boolean;
@@ -150,6 +154,8 @@ export const defaults: Settings = {
   djMode: false,
   profilePhoto: "",
   profileName: "",
+  salonOn: true,
+  standardMode: false,
 };
 
 export const settings = createStore<Settings>({ ...defaults });
@@ -208,6 +214,12 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
   // Çark ve DJ ayrı arayüzler: biri açılınca öteki kapanır.
   if (key === "wheelMode" && value === true && settings.get().djMode) setSetting("djMode", false);
   if (key === "djMode" && value === true && settings.get().wheelMode) setSetting("wheelMode", false);
+  // Standart görünüm, çark ve DJ birbirini dışlar
+  if ((key === "wheelMode" || key === "djMode") && value === true && settings.get().standardMode) setSetting("standardMode", false);
+  if (key === "standardMode" && value === true) {
+    if (settings.get().wheelMode) setSetting("wheelMode", false);
+    if (settings.get().djMode) setSetting("djMode", false);
+  }
   settings.set({ [key]: value } as Partial<Settings>);
   if (!loaded) return;
   pending[key] = value;
