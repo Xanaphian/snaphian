@@ -40,6 +40,7 @@ import { EsleBar } from "./components/EsleBar";
 import { SalonView } from "./components/Salon";
 import "./standart.css";
 import { StdBackground } from "./components/StdBackground";
+import { StdPets } from "./components/StdPets";
 import { UserPage } from "./pages/User";
 import { Icon } from "./components/Icon";
 
@@ -499,6 +500,7 @@ export function App() {
         <RightPanel />
       ) : null}
       <PlayerBar />
+      {std && view !== "deck" ? <StdPets /> : null}
       {view === "deck" ? <DeckView /> : null}
       <ContextMenu />
       <Dialogs />
