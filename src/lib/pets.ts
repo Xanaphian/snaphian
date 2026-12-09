@@ -79,6 +79,8 @@ export interface PetOptions {
   playing: () => boolean;
   trackKey: () => string;
   eco: () => boolean;
+  /** Pixel art görünüm: düşük çözünürlükte çizilir, keskin büyütülür, ton basamaklı gölge + koyu dış çizgi. */
+  pixel: boolean;
 }
 
 export interface PetStage {
@@ -98,8 +100,43 @@ export async function createPetStage(canvas: HTMLCanvasElement, fx: HTMLElement,
   let opts = { ...initial };
   let destroyed = false;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
+  const PX = 2; // pixel art'ta bir sanat pikseli kaç ekran pikseli
+  const pixel = opts.pixel;
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !pixel, powerPreference: "low-power" });
   renderer.setClearColor(0x000000, 0);
+  canvas.classList.toggle("pixel", pixel);
+
+  // Pixel art: sahne küçük bir hedefe çizilir, sonra tek geçişte dış çizgi ve renk basamaklama
+  // uygulanıp tuvale (yine küçük) aktarılır; CSS "image-rendering: pixelated" keskin büyütür.
+  const rt = pixel ? new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }) : null;
+  const postScene = new THREE.Scene();
+  const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const postMat = new THREE.ShaderMaterial({
+    uniforms: { tex: { value: rt?.texture ?? null }, texel: { value: new THREE.Vector2(1, 1) } },
+    transparent: true,
+    depthTest: false,
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: `
+      uniform sampler2D tex; uniform vec2 texel; varying vec2 vUv;
+      void main(){
+        vec4 c = texture2D(tex, vUv);
+        if (c.a < 0.5) {
+          float n = texture2D(tex, vUv + vec2(texel.x, 0.0)).a + texture2D(tex, vUv - vec2(texel.x, 0.0)).a
+                  + texture2D(tex, vUv + vec2(0.0, texel.y)).a + texture2D(tex, vUv - vec2(0.0, texel.y)).a;
+          if (n < 0.5) discard;
+          gl_FragColor = vec4(0.08, 0.06, 0.1, 1.0);
+          return;
+        }
+        vec4 o = linearToOutputTexel(vec4(c.rgb, 1.0));
+        float L = 12.0;
+        gl_FragColor = vec4(floor(o.rgb * L + 0.5) / L, 1.0);
+      }`,
+  });
+  postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+  const steps = new Uint8Array([70, 150, 255]);
+  const gradient = new THREE.DataTexture(steps, steps.length, 1, THREE.RedFormat);
+  gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
+  gradient.needsUpdate = true;
   const scene = new THREE.Scene();
   const cam = new THREE.OrthographicCamera(0, 1, 1, 0, -2000, 2000);
   cam.position.z = 1000;
@@ -113,8 +150,17 @@ export async function createPetStage(canvas: HTMLCanvasElement, fx: HTMLElement,
   const resize = () => {
     W = window.innerWidth;
     H = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(W, H, false);
+    if (rt) {
+      const lw = Math.ceil(W / PX);
+      const lh = Math.ceil(H / PX);
+      renderer.setPixelRatio(1);
+      renderer.setSize(lw, lh, false);
+      rt.setSize(lw, lh);
+      postMat.uniforms.texel.value.set(1 / lw, 1 / lh);
+    } else {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(W, H, false);
+    }
     cam.left = 0;
     cam.right = W;
     cam.top = H;
@@ -180,7 +226,10 @@ export async function createPetStage(canvas: HTMLCanvasElement, fx: HTMLElement,
     model.traverse((o: any) => {
       if (o.isMesh) {
         o.frustumCulled = false;
-        if (o.material) o.material.side = THREE.FrontSide;
+        if (pixel && o.material) {
+          const m = o.material;
+          o.material = new THREE.MeshToonMaterial({ color: m.color, map: m.map ?? null, gradientMap: gradient });
+        } else if (o.material) o.material.side = THREE.FrontSide;
       }
     });
     // Ölçek: bağ pozunda boyu hedef piksele getir, ayakları y=0'a, gövdeyi ortaya al.
@@ -188,7 +237,7 @@ export async function createPetStage(canvas: HTMLCanvasElement, fx: HTMLElement,
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model, true);
     const size = box.getSize(new THREE.Vector3());
-    const hpx = HEIGHT[kind] * opts.size;
+    const hpx = HEIGHT[kind] * opts.size * (pixel ? 1.25 : 1);
     const s = hpx / Math.max(size.y, 1e-6);
     const center = box.getCenter(new THREE.Vector3());
     const inner = new THREE.Group();
@@ -600,7 +649,14 @@ export async function createPetStage(canvas: HTMLCanvasElement, fx: HTMLElement,
       p.holder.rotation.y = cur + (yaw - cur) * Math.min(1, dt * 10);
       p.mixer.update(dt);
     }
-    renderer.render(scene, cam);
+    if (rt) {
+      renderer.setRenderTarget(rt);
+      renderer.clear();
+      renderer.render(scene, cam);
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      renderer.render(postScene, postCam);
+    } else renderer.render(scene, cam);
   };
 
   resize();
@@ -633,6 +689,8 @@ export async function createPetStage(canvas: HTMLCanvasElement, fx: HTMLElement,
       window.removeEventListener("resize", resize);
       document.documentElement.classList.remove("pet-hover", "pet-grab");
       for (const p of [...pets]) removePet(p);
+      rt?.dispose();
+      gradient.dispose();
       renderer.dispose();
       fx.replaceChildren();
     },

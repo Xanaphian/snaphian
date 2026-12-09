@@ -132,10 +132,16 @@ const PET_OPTS = [
   ["fox", "Tilki"],
 ] as const;
 
+const PET_STYLE_OPTS = [
+  ["pixel", "Pixel art"],
+  ["3d", "3D"],
+] as const;
+
 /** Standart görünümde arayüzde gezen 3D evcil hayvanlar. */
 function StdPetsCard() {
   const pets = useStore(settings, (s) => s.stdPets || []);
   const size = useStore(settings, (s) => s.stdPetSize || 100);
+  const style = useStore(settings, (s) => s.stdPetStyle ?? "pixel");
   const toggle = (k: (typeof PET_OPTS)[number][0]) => setSetting("stdPets", pets.includes(k) ? pets.filter((p) => p !== k) : [...pets, k]);
   return (
     <SetCard title="Evcil hayvanlar" hint="Seçtiğin hayvanlar alt çubuğun, panellerin ve ilerleme çubuğunun üstünde gezer, birinden ötekine zıplar. Müzik çalınca hoplar, uzun süre sessiz kalınca uyurlar. Fareyle tutup taşıyabilir, atabilirsin; tıklayınca sevinirler.">
@@ -148,6 +154,11 @@ function StdPetsCard() {
           ))}
         </div>
       </SetRow>
+      {pets.length ? (
+        <SetRow stack title="Çizim" hint={style === "pixel" ? "Keskin pikseller, basamaklı gölge ve koyu dış çizgi." : "Yumuşak, düz 3D."}>
+          <Segmented value={style} options={PET_STYLE_OPTS} onChange={(v) => setSetting("stdPetStyle", v)} />
+        </SetRow>
+      ) : null}
       {pets.length ? <RangeRow title="Boyut" hint="Hayvanların büyüklüğü." value={size} min={60} max={160} unit="%" onChange={(v) => setSetting("stdPetSize", v)} /> : null}
     </SetCard>
   );

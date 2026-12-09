@@ -9,6 +9,7 @@ import type { PetKind, PetStage } from "../lib/pets";
 export function StdPets() {
   const kinds = useStore(settings, (s) => (s.stdPets || []).join(","));
   const size = useStore(settings, (s) => (s.stdPetSize || 100) / 100);
+  const pixel = useStore(settings, (s) => (s.stdPetStyle ?? "pixel") === "pixel");
   const now = useNow();
   const live = useRef({ playing: false, track: "" });
   live.current.playing = now.playing;
@@ -30,6 +31,7 @@ export function StdPets() {
           playing: () => live.current.playing,
           trackKey: () => live.current.track,
           eco: () => settings.get().perf === "eco",
+          pixel,
         }),
       )
       .then((s) => {
@@ -42,8 +44,8 @@ export function StdPets() {
       stage.current?.destroy();
       stage.current = null;
     };
-    // Hayvan listesi ve boyut değişince sahne yerinde güncellenir (aşağıda); yalnız aç/kapa yeniden kurar.
-  }, [on]);
+    // Hayvan listesi ve boyut değişince sahne yerinde güncellenir (aşağıda); aç/kapa ve çizim tarzı yeniden kurar.
+  }, [on, pixel]);
 
   useEffect(() => {
     stage.current?.update({ kinds: kinds ? (kinds.split(",") as PetKind[]) : [], size });

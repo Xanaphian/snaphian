@@ -747,3 +747,7 @@
   border-color: transparent;
   color: var(--std-accent-ink, #000);
 }
+.std-pets.pixel {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
