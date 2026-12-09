@@ -87,8 +87,20 @@ export interface Settings {
   stdBgBlur: number;
   /** Arka plan karartma (0..90 %) */
   stdBgDim: number;
-  /** Panellerin opaklığı (0..100 %); düşükçe arka plan panellerden görünür */
+  /** Ana (orta) panelin opaklığı (0..100 %); düşükçe arka plan panelden görünür */
   stdPanelAlpha: number;
+  /** Sol kitaplık ve sağ panelin opaklığı (0..100 %) */
+  stdSideAlpha: number;
+  /** Alt çalar çubuğunun opaklığı (0..100 %) */
+  stdDeckAlpha: number;
+  /** Menüler, pencereler, hızlı ayarlar gibi açılır kutuların opaklığı (0..100 %) */
+  stdPopAlpha: number;
+  /** Yazıların arkasındaki gölgenin gücü (0..100) */
+  stdTextShadow: number;
+  /** Soluk (gri) yazıları açık renge çek */
+  stdTextBright: boolean;
+  /** Arka plan açık renkliyse kendiliğinden biraz daha karart */
+  stdAutoContrast: boolean;
   /** Panellerin arkasını buzlu cam gibi bulanıklaştır */
   stdGlass: boolean;
   /** Vurgu rengi: "" = Spotify yeşili, "cover" = kapaktan, yoksa #rrggbb */
@@ -172,6 +184,12 @@ export const defaults: Settings = {
   stdBgBlur: 12,
   stdBgDim: 45,
   stdPanelAlpha: 55,
+  stdSideAlpha: 55,
+  stdDeckAlpha: 70,
+  stdPopAlpha: 85,
+  stdTextShadow: 50,
+  stdTextBright: true,
+  stdAutoContrast: true,
   stdGlass: true,
   stdAccent: "",
 };

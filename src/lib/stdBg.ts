@@ -163,3 +163,46 @@ export function inkFor(hex: string): string {
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#000000" : "#ffffff";
 }
+
+const lumaCache = new Map<string, number>();
+
+/** Arka planın ortalama parlaklığı (0..1). Okunamıyorsa null. Video için ilk kare kullanılır. */
+export function bgLuma(src: string, kind: "image" | "video"): Promise<number | null> {
+  if (lumaCache.has(src)) return Promise.resolve(lumaCache.get(src)!);
+  const measure = (el: CanvasImageSource) => {
+    const n = 32;
+    const c = document.createElement("canvas");
+    c.width = c.height = n;
+    const g = c.getContext("2d", { willReadFrequently: true })!;
+    g.drawImage(el, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    const l = sum / (n * n);
+    lumaCache.set(src, l);
+    return l;
+  };
+  return new Promise((res) => {
+    const done = (fn: () => number) => {
+      try {
+        res(fn());
+      } catch {
+        res(null);
+      }
+    };
+    if (kind === "video") {
+      const v = document.createElement("video");
+      v.muted = true;
+      v.preload = "auto";
+      v.onloadeddata = () => done(() => measure(v));
+      v.onerror = () => res(null);
+      v.src = src;
+      return;
+    }
+    const img = new Image();
+    if (!src.startsWith("blob:") && !src.startsWith("data:")) img.crossOrigin = "anonymous";
+    img.onload = () => done(() => measure(img));
+    img.onerror = () => res(null);
+    img.src = src;
+  });
+}
