@@ -55,7 +55,7 @@ function RangeRow({ title, hint, value, min, max, unit, onChange }: { title: str
 
 /** Standart görünüm: Spicetify tarzı özel arka plan (resim, GIF, video ya da kapak), bulanıklık, karartma, cam paneller, vurgu rengi. */
 function StdCustomize() {
-  const st = useStore(settings, (s) => ({ bg: s.stdBg, blur: s.stdBgBlur, dim: s.stdBgDim, alpha: s.stdPanelAlpha, glass: s.stdGlass, accent: s.stdAccent }));
+  const st = useStore(settings, (s) => ({ bg: s.stdBg, blur: s.stdBgBlur, dim: s.stdBgDim, accent: s.stdAccent }));
   const file = useStore(stdBgFile, (s) => s.file);
   useEffect(() => {
     loadStdBg();
@@ -76,6 +76,7 @@ function StdCustomize() {
   };
   const custom = st.accent && st.accent !== "cover" && !ACCENTS.includes(st.accent) ? st.accent : "";
   return (
+    <>
     <SetCard title="Arka plan ve renkler" hint="Standart görünümü kendine göre süsle: arkaya kendi resmini, GIF'ini ya da kısa bir videoyu koy veya çalan şarkının kapağını kullan. Paneller yarı saydam olur, arka plan içlerinden görünür.">
       <SetRow stack title="Arka plan" hint={st.bg === "cover" ? "Şarkı değiştikçe arka plan da o şarkının kapağı olur." : st.bg === "image" ? "Resim (JPG, PNG, WEBP), hareketli GIF ya da MP4/WEBM video." : "Düz siyah, klasik görünüm."}>
         <Segmented value={st.bg} options={STD_BG_OPTS} onChange={(v) => (v === "image" && !file ? pick() : setSetting("stdBg", v))} />
@@ -103,10 +104,6 @@ function StdCustomize() {
         <>
           <RangeRow title="Bulanıklık" hint="Arka planı yumuşatır; yazılar daha kolay okunur." value={st.blur} min={0} max={40} unit=" px" onChange={(v) => setSetting("stdBgBlur", v)} />
           <RangeRow title="Karartma" hint="Arka planı koyulaştırır." value={st.dim} min={0} max={90} unit="%" onChange={(v) => setSetting("stdBgDim", v)} />
-          <RangeRow title="Panel opaklığı" hint="Düşük değerde arka plan panellerin içinden daha çok görünür." value={st.alpha} min={0} max={100} unit="%" onChange={(v) => setSetting("stdPanelAlpha", v)} />
-          <SetRow title="Buzlu cam" hint="Panellerin arkasını cam gibi bulanıklaştırır. Ekonomi modunda kapalıdır.">
-            <Switch label="Buzlu cam" value={st.glass} onChange={(v) => setSetting("stdGlass", v)} />
-          </SetRow>
         </>
       ) : null}
       <SetRow stack title="Vurgu rengi" hint={st.accent === "cover" ? "Renk, çalan şarkının kapağından alınır." : "Çalma tuşu, anahtarlar, seçili sekmeler ve beğeni kalbi."}>
@@ -120,6 +117,60 @@ function StdCustomize() {
             <input type="color" value={custom || "#1ed760"} onInput={(e) => setSetting("stdAccent", (e.target as HTMLInputElement).value)} />
           </label>
         </div>
+      </SetRow>
+    </SetCard>
+      {st.bg !== "none" ? <StdReadability /> : null}
+    </>
+  );
+}
+
+/** Hazır okunabilirlik ayarları: tek dokunuşla bölge opaklıkları, gölge ve karartma. */
+const STD_PRESETS = {
+  okunakli: { stdPanelAlpha: 78, stdSideAlpha: 78, stdDeckAlpha: 85, stdPopAlpha: 92, stdTextShadow: 70, stdTextBright: true, stdAutoContrast: true, stdBgDim: 50, stdGlass: true },
+  dengeli: { stdPanelAlpha: 55, stdSideAlpha: 55, stdDeckAlpha: 70, stdPopAlpha: 85, stdTextShadow: 50, stdTextBright: true, stdAutoContrast: true, stdBgDim: 45, stdGlass: true },
+  seffaf: { stdPanelAlpha: 22, stdSideAlpha: 28, stdDeckAlpha: 40, stdPopAlpha: 75, stdTextShadow: 80, stdTextBright: true, stdAutoContrast: true, stdBgDim: 35, stdGlass: true },
+} as const;
+type StdPreset = keyof typeof STD_PRESETS;
+const STD_PRESET_OPTS = [
+  ["okunakli", "Okunaklı"],
+  ["dengeli", "Dengeli"],
+  ["seffaf", "Şeffaf"],
+] as const;
+
+function StdReadability() {
+  const st = useStore(settings, (s) => ({
+    stdPanelAlpha: s.stdPanelAlpha,
+    stdSideAlpha: s.stdSideAlpha,
+    stdDeckAlpha: s.stdDeckAlpha,
+    stdPopAlpha: s.stdPopAlpha,
+    stdTextShadow: s.stdTextShadow,
+    stdTextBright: s.stdTextBright,
+    stdAutoContrast: s.stdAutoContrast,
+    stdBgDim: s.stdBgDim,
+    stdGlass: s.stdGlass,
+  }));
+  const preset = (Object.keys(STD_PRESETS) as StdPreset[]).find((k) => (Object.entries(STD_PRESETS[k]) as [keyof typeof st, unknown][]).every(([key, v]) => st[key] === v));
+  const apply = (k: StdPreset) => {
+    for (const [key, v] of Object.entries(STD_PRESETS[k])) setSetting(key as keyof typeof st, v as never);
+  };
+  return (
+    <SetCard title="Okunabilirlik ve paneller" hint="Yazılar arka planda kayboluyorsa buradan düzelt. Ayarlar bütün sayfalara, sağ tık menülerine, pencerelere ve alt çubuğa birlikte uygulanır.">
+      <SetRow stack title="Hazır ayar" hint={preset ? "Değerlerden birini değiştirince kendi ayarın olur." : "Kendi ayarın. Hazır bir ayara dönmek için birini seç."}>
+        <Segmented value={(preset ?? "") as StdPreset} options={STD_PRESET_OPTS} onChange={apply} />
+      </SetRow>
+      <RangeRow title="Yazı gölgesi" hint="Yazıların arkasına yumuşak bir gölge koyar; açık renkli resimlerde en çok bu işe yarar." value={st.stdTextShadow} min={0} max={100} unit="%" onChange={(v) => setSetting("stdTextShadow", v)} />
+      <SetRow title="Soluk yazıları parlat" hint="Gri yazıları (sanatçı adı, tarih, süre) beyaza yaklaştırır.">
+        <Switch label="Soluk yazıları parlat" value={st.stdTextBright} onChange={(v) => setSetting("stdTextBright", v)} />
+      </SetRow>
+      <SetRow title="Otomatik kontrast" hint="Arka plan açık renkliyse onu kendiliğinden biraz daha karartır.">
+        <Switch label="Otomatik kontrast" value={st.stdAutoContrast} onChange={(v) => setSetting("stdAutoContrast", v)} />
+      </SetRow>
+      <RangeRow title="Ana panel" hint="Ortadaki sayfalar ve listeler." value={st.stdPanelAlpha} min={0} max={100} unit="%" onChange={(v) => setSetting("stdPanelAlpha", v)} />
+      <RangeRow title="Kitaplık ve sağ panel" hint="Soldaki kitaplık, kapak kutusu, sağdaki Şimdi çalıyor ve sohbet." value={st.stdSideAlpha} min={0} max={100} unit="%" onChange={(v) => setSetting("stdSideAlpha", v)} />
+      <RangeRow title="Alt çalar çubuğu" hint="Çal, ilerleme ve ses çubuğu." value={st.stdDeckAlpha} min={0} max={100} unit="%" onChange={(v) => setSetting("stdDeckAlpha", v)} />
+      <RangeRow title="Menüler ve pencereler" hint="Sağ tık menüleri, açılan pencereler, hızlı ayarlar, bildirimler." value={st.stdPopAlpha} min={0} max={100} unit="%" onChange={(v) => setSetting("stdPopAlpha", v)} />
+      <SetRow title="Buzlu cam" hint="Panellerin arkasını cam gibi bulanıklaştırır; yazılar daha net okunur. Ekonomi modunda kapalıdır.">
+        <Switch label="Buzlu cam" value={st.stdGlass} onChange={(v) => setSetting("stdGlass", v)} />
       </SetRow>
     </SetCard>
   );

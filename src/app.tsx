@@ -40,6 +40,7 @@ import { EsleBar } from "./components/EsleBar";
 import { SalonView } from "./components/Salon";
 import "./standart.css";
 import { StdBackground } from "./components/StdBackground";
+import { Icon } from "./components/Icon";
 
 if (!isTauri) setMock(mockInvoke);
 
@@ -481,6 +482,9 @@ export function App() {
       </main>
       {sohbetPanel ? (
         <aside class="right sohbet-panel">
+          <button class="icon-btn sohbet-close" title="Sohbeti kapat" onClick={() => salon.set({ panel: false })}>
+            <Icon name="close" size={14} />
+          </button>
           <SalonView />
         </aside>
       ) : st.panel ? (

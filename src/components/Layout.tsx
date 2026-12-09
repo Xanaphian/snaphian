@@ -703,8 +703,56 @@ function StairVolume({ vol }: { vol: number }) {
   );
 }
 
+/** Standart görünüm: ince ses çubuğu (üstüne gelince vurgu rengi ve tutamak). */
+function LineVolume({ vol }: { vol: number }) {
+  const set = (e: PointerEvent, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setVolume(Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 100));
+  };
+  return (
+    <div
+      class="line-vol"
+      role="slider"
+      aria-label="Ses"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={vol}
+      tabIndex={0}
+      title={`Ses ${vol}`}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") setVolume(Math.min(100, vol + 5));
+        if (e.key === "ArrowLeft" || e.key === "ArrowDown") setVolume(Math.max(0, vol - 5));
+      }}
+      onPointerDown={(e) => {
+        const el = e.currentTarget as HTMLElement;
+        el.setPointerCapture(e.pointerId);
+        el.classList.add("drag");
+        set(e, el);
+        const move = (ev: PointerEvent) => set(ev, el);
+        const up = () => {
+          el.classList.remove("drag");
+          el.removeEventListener("pointermove", move);
+          el.removeEventListener("pointerup", up);
+          el.removeEventListener("pointercancel", up);
+          el.removeEventListener("lostpointercapture", up);
+        };
+        el.addEventListener("pointermove", move);
+        el.addEventListener("pointerup", up);
+        el.addEventListener("pointercancel", up);
+        el.addEventListener("lostpointercapture", up);
+      }}
+    >
+      <div class="lv-track">
+        <div class="lv-fill" style={{ width: `${vol}%` }} />
+        <div class="lv-knob" style={{ left: `${vol}%` }} />
+      </div>
+    </div>
+  );
+}
+
 function Volume() {
   const vol = useStore(settings, (s) => s.volume);
+  const std = useStore(settings, (s) => s.standardMode);
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
   const [before, setBefore] = useState(70);
   if (rack) return <VolumeKnob vol={vol} />;
@@ -722,7 +770,7 @@ function Volume() {
       >
         <Icon name={vol ? "volume" : "mute"} />
       </button>
-      <StairVolume vol={vol} />
+      {std ? <LineVolume vol={vol} /> : <StairVolume vol={vol} />}
       <span class="lcd vol-n">{String(vol).padStart(2, "0")}</span>
     </div>
   );
@@ -896,6 +944,7 @@ export function RightPanel() {
   const up = useStore(soloist, (s) => s.upcoming.slice(0, 4));
   const k = useStore(kaset, (s) => ({ queue: s.queue, index: s.index, lib: s.library }));
   const ctxName = useStore(soloist, (s) => s.contextName);
+  const salonOn = useStore(settings, (s) => s.salonOn);
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
   const isK = now.source === "kaset";
@@ -910,6 +959,11 @@ export function RightPanel() {
       <RightResizer />
       <header class="rp-top">
         <span class="rp-ctxname">{isK ? "Kasetler" : ctxName ?? "Şimdi çalıyor"}</span>
+        {salonOn ? (
+          <button class="icon-btn rp-chat" title="Sohbete geç" onClick={() => salon.set({ panel: true })}>
+            <Icon name="chat" size={15} />
+          </button>
+        ) : null}
         <button class="icon-btn" title="Paneli kapat" onClick={() => setSetting("rightPanel", false)}>
           <Icon name="close" size={14} />
         </button>
