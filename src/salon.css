@@ -335,18 +335,45 @@
   cursor: default;
 }
 .sl-lightbox {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 5;
+  z-index: 10000;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--sl-bg) 92%, transparent);
+  padding: 32px;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(10px);
   cursor: zoom-out;
+  animation: sl-lb-in 0.15s ease-out;
 }
 .sl-lightbox img {
-  max-width: 96%;
-  max-height: 96%;
-  border-radius: 6px;
+  max-width: calc(100vw - 64px);
+  max-height: calc(100vh - 64px);
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  cursor: default;
+}
+.sl-lb-close {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+}
+.sl-lb-close:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+@keyframes sl-lb-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Çarktaki Salon butonu: okunmamış rozeti */

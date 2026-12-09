@@ -1,5 +1,6 @@
 // Salon ekranı: çarkın küçük ekranında (compact) ve Standart görünümün sağ panelinde kullanılır.
 import { useEffect, useRef, useState } from "preact/hooks";
+import { createPortal } from "preact/compat";
 import { useStore } from "../lib/store";
 import { ui, toast, type MenuItem } from "../lib/ui";
 import { addToSpotifyQueue, playUri } from "../lib/player";
@@ -414,11 +415,33 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
 
       {card ? <ProfileCard card={card} compact={compact} onClose={() => setCard(null)} /> : null}
 
-      {big ? (
-        <div class="sl-lightbox" onClick={() => setBig(null)} title="Kapatmak için tıkla">
-          <img src={big} alt="Fotoğraf" />
-        </div>
-      ) : null}
+      {big ? <Lightbox src={big} onClose={() => setBig(null)} /> : null}
     </div>
+  );
+}
+
+/**
+ * Büyütülmüş fotoğraf: sohbet panelinin içine sıkışmasın diye bütün pencerenin üstünde açılır
+ * (body'ye taşınır; panellerin buzlu camı fixed konumu panelin içine hapsediyordu).
+ */
+function Lightbox({ src, onClose }: { src: string; onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [onClose]);
+  return createPortal(
+    <div class="sl-lightbox" onClick={onClose} role="dialog" aria-label="Fotoğraf" title="Kapatmak için tıkla ya da Esc">
+      <img src={src} alt="Fotoğraf" onClick={(e) => e.stopPropagation()} />
+      <button class="sl-lb-close" onClick={onClose} title="Kapat (Esc)" aria-label="Kapat">
+        ✕
+      </button>
+    </div>,
+    document.body,
   );
 }
