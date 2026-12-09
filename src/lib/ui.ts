@@ -1,6 +1,6 @@
 // Sayfa gezintisi, bildirimler ve diyaloglar.
 import { createStore } from "./store";
-import { setSetting } from "./settings";
+import { setSetting, type Settings } from "./settings";
 
 export type Route =
   | { page: "home" }
@@ -16,6 +16,7 @@ export type Route =
   | { page: "kaset"; tape?: string }
   | { page: "stats" }
   | { page: "profile" }
+  | { page: "user"; id: string; name?: string }
   | { page: "settings"; tab?: string }
   | { page: "setup" };
 
@@ -51,6 +52,22 @@ export interface MenuItem {
   stay?: boolean;
   /** Etiket olduğu gibi gösterilir (cümle düzenine çevrilmez; aygıt adları gibi). */
   raw?: boolean;
+  /** Satır yerine sağa sola çekilen kaydırma çubuğu (menü kapanmaz). Değer ayarlardan canlı okunur. */
+  slider?: MenuSlider;
+}
+
+export interface MenuSlider {
+  /** Ayarlardan güncel değeri seçer (çubuk sürüklerken de güncel kalsın diye). */
+  select: (s: Settings) => number;
+  onChange: (v: number) => void;
+  min: number;
+  max: number;
+  step: number;
+  /** Sağda gösterilen değer yazısı */
+  format: (v: number) => string;
+  /** Çubuk soluk ve kullanılamaz olsun mu */
+  disabledWhen?: (s: Settings) => boolean;
+  hint?: string;
 }
 
 export const ui = createStore<UiState>({
@@ -146,4 +163,15 @@ export function askConfirm(text: string, ok = "TAMAM", danger = false): Promise<
 /** Uygulama içi metin sorusu (prompt() yerine). Vazgeçilirse null. */
 export function askText(title: string, value = ""): Promise<string | null> {
   return new Promise((resolve) => ui.set({ dialog: { kind: "prompt", title, value, done: resolve } }));
+}
+
+/**
+ * Sohbetten bir Spotify kullanıcısının profilini uygulamanın içinde aç. Çark görünümü bu isteği
+ * dinleyip kendi ekranında açar; diğer görünümler kullanıcı sayfasına gider.
+ */
+export const userOpen = createStore<{ req: { id: string; name: string; n: number } | null }>({ req: null });
+let userOpenN = 0;
+export function openUserProfile(id: string, name: string, inWheel: boolean) {
+  if (inWheel) userOpen.set({ req: { id, name, n: ++userOpenN } });
+  else go({ page: "user", id, name });
 }

@@ -32,7 +32,25 @@ import {
   perfHint,
 } from "./SettingBits";
 
-/** Sağ üstteki dişliden açılan hızlı ayarlar paneli. */
+type ViewId = "std" | "retro" | "wheel" | "dj";
+const VIEWS: { id: ViewId; label: string; icon: string; key?: string; hint: string }[] = [
+  { id: "std", label: "Standart", icon: "library", hint: "Sade, tanıdık müzik uygulaması düzeni; arka planını değiştirebilirsin" },
+  { id: "retro", label: "Retro", icon: "tape", hint: "Hi-Fi raf, tarzlar ve retro süsler" },
+  { id: "wheel", label: "Çark", icon: "disc", key: "Ctrl+J", hint: "Çarkla sürülen taşınabilir çalar" },
+  { id: "dj", label: "DJ panel", icon: "fx", key: "Ctrl+Shift+J", hint: "İki çeneli DJ kontrolcüsü" },
+];
+function pickView(v: ViewId) {
+  if (v === "std") setSetting("standardMode", true);
+  else if (v === "wheel") setSetting("wheelMode", true);
+  else if (v === "dj") setSetting("djMode", true);
+  else {
+    setSetting("standardMode", false);
+    setSetting("wheelMode", false);
+    setSetting("djMode", false);
+  }
+}
+
+/** Sağ üstteki dişliden açılan panel: arayüz seçimi ve hızlı ayarlar bir arada. */
 export function QuickSettings() {
   const open = useStore(ui, (s) => s.quick);
   const st = useStore(settings, (s) => ({
@@ -46,6 +64,7 @@ export function QuickSettings() {
     notify: s.notifySong,
     wheel: s.wheelMode,
     dj: s.djMode,
+    std: s.standardMode,
     rackPal: s.rackPalette,
   }));
   const sk = useStore(settings, (s) => ({
@@ -73,6 +92,7 @@ export function QuickSettings() {
     };
   }, [open]);
   if (!open) return null;
+  const cur: ViewId = st.dj ? "dj" : st.wheel ? "wheel" : st.std ? "std" : "retro";
   const all = (tab?: string) => {
     ui.set({ quick: false });
     go({ page: "settings", tab });
@@ -170,6 +190,16 @@ export function QuickSettings() {
               class="wset-key"
               onClick={() => {
                 ui.set({ quick: false });
+                setSetting("standardMode", true);
+              }}
+              title="Standart görünüme geç"
+            >
+              <Icon name="library" size={13} /> Standart
+            </button>
+            <button
+              class="wset-key"
+              onClick={() => {
+                ui.set({ quick: false });
                 setSetting("wheelMode", false);
               }}
               title="Normal görünüme dön (Ctrl+J)"
@@ -225,7 +255,7 @@ export function QuickSettings() {
   return (
     <div class="qset" ref={ref} role="dialog" aria-label="Hızlı ayarlar">
       <div class="qs-head">
-        <span class="qs-title">Hızlı ayarlar</span>
+        <span class="qs-title">Görünüm ve ayarlar</span>
         <button
           class="icon-btn"
           title="Kapat (Esc)"
@@ -235,7 +265,38 @@ export function QuickSettings() {
         </button>
       </div>
 
-      {st.theme === "hifi" && (
+      <div class="qs-sec">
+        <div class="qs-label">Arayüz</div>
+        <div class="qs-views" role="radiogroup" aria-label="Arayüz">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              role="radio"
+              aria-checked={cur === v.id}
+              class={`qs-view ${cur === v.id ? "on" : ""}`}
+              title={v.hint}
+              onClick={() => {
+                if (v.id !== "std" && v.id !== "retro") ui.set({ quick: false });
+                pickView(v.id);
+              }}
+            >
+              <span class="qs-view-ic">
+                <Icon name={v.icon} size={18} />
+              </span>
+              <span class="qs-view-t">{v.label}</span>
+              {v.key ? <span class="qs-view-k">{v.key}</span> : null}
+            </button>
+          ))}
+        </div>
+        <button class="qs-row-link" onClick={() => all("gorunum")}>
+          <Icon name="palette" size={15} />
+          <span>{st.std ? "Arka plan ve renkler" : "Tarz ve görünüm"}</span>
+          <Icon name="forward" size={13} />
+        </button>
+      </div>
+
+      {st.theme === "hifi" && !st.std && (
         <div class="qs-sec">
           <div class="qs-label">Raf rengi</div>
           <RackPalettePicker small value={st.rackPal} />
@@ -281,22 +342,6 @@ export function QuickSettings() {
 
       <div class="qs-sec qs-switches">
         <label class="qs-sw">
-          <span>Çark görünümü (deneysel)</span>
-          <Switch
-            label="Çark görünümü"
-            value={st.wheel}
-            onChange={(v) => setSetting("wheelMode", v)}
-          />
-        </label>
-        <label class="qs-sw">
-          <span>DJ görünümü (deneysel)</span>
-          <Switch
-            label="DJ görünümü"
-            value={st.dj}
-            onChange={(v) => setSetting("djMode", v)}
-          />
-        </label>
-        <label class="qs-sw">
           <span>Hareketli süslemeler</span>
           <Switch
             label="Hareketli süslemeler"
@@ -304,6 +349,7 @@ export function QuickSettings() {
             onChange={(v) => setSetting("motion", v)}
           />
         </label>
+        {st.std ? null : (
         <label class="qs-sw">
           <span>Tarama çizgileri</span>
           <Switch
@@ -312,6 +358,7 @@ export function QuickSettings() {
             onChange={(v) => setSetting("crtLines", v)}
           />
         </label>
+        )}
         <label class="qs-sw">
           <span>Discord'da göster</span>
           <Switch

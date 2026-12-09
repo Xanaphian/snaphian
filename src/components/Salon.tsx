@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { useStore } from "../lib/store";
-import { ui, toast, type MenuItem } from "../lib/ui";
+import { ui, toast, openUserProfile, type MenuItem } from "../lib/ui";
 import { addToSpotifyQueue, playUri } from "../lib/player";
 import {
   deleteMsg,
@@ -20,7 +20,6 @@ import {
   type SalonMsg,
 } from "../lib/salon";
 import { Icon } from "./Icon";
-import { openUrl } from "../lib/tauri";
 import "../salon.css";
 
 const hhmm = (ts: number) => new Date(ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -96,7 +95,7 @@ function grouped(prev: SalonMsg | undefined, m: SalonMsg) {
   return !!prev && prev.kind !== "system" && m.kind !== "system" && prev.uid === m.uid && !m.reply && m.ts - prev.ts < 5 * 60_000;
 }
 
-const spotifyProfile = (uid: string | null) => (uid?.startsWith("spotify:") ? `https://open.spotify.com/user/${encodeURIComponent(uid.slice(8))}` : "");
+const spotifyUserId = (uid: string | null) => (uid?.startsWith("spotify:") ? uid.slice(8) : "");
 
 interface Card {
   m: SalonMsg;
@@ -106,7 +105,7 @@ interface Card {
 
 function ProfileCard({ card, onClose, compact }: { card: Card; onClose: () => void; compact: boolean }) {
   const { m } = card;
-  const url = spotifyProfile(m.uid);
+  const spId = spotifyUserId(m.uid);
   const me = m.uid === salon.get().uid;
   const count = salon.get().msgs.filter((x) => x.uid === m.uid && !x.deleted).length;
   return (
@@ -119,12 +118,13 @@ function ProfileCard({ card, onClose, compact }: { card: Card; onClose: () => vo
         <b class="sl-card-name">{m.name}</b>
         <span class="sl-card-sub">{me ? "Sen" : `${count} mesaj · Naphian dinleyicisi`}</span>
         <div class="sl-card-acts">
-          {url ? (
+          {spId ? (
             <button
               type="button"
               onClick={() => {
                 onClose();
-                void openUrl(url);
+                // tarayıcıda değil, uygulamanın içinde (çarkta ya da kullanıcı sayfasında) açılır
+                openUserProfile(spId, m.name, compact);
               }}
             >
               Spotify profilini aç
