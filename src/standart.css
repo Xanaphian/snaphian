@@ -684,3 +684,66 @@
     width: 80px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   EVCİL HAYVANLAR (StdPets.tsx / lib/pets.ts): tüm pencereyi kaplayan şeffaf
+   tuval. Tıklamalar alttaki arayüze geçer; hayvanın üstündeki tıklamayı JS yakalar.
+   Menüler ve pencereler (z 50+) hayvanların üstünde kalır.
+   --------------------------------------------------------------------------- */
+.std-pets {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 45;
+}
+.std-pets-fx {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 46;
+  overflow: hidden;
+}
+:root.pet-hover,
+:root.pet-hover * {
+  cursor: grab !important;
+}
+:root.pet-grab,
+:root.pet-grab * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+.pet-puff {
+  position: absolute;
+  transform: translate(-50%, 0);
+  font: 700 15px/1 var(--font-ui, system-ui), sans-serif;
+  animation: pet-puff 1.6s ease-out forwards;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.pet-puff.heart { color: #ff5c8a; font-size: 18px; }
+.pet-puff.zzz { color: #cfd8ff; font-style: italic; }
+.pet-puff.wake { color: #ffd34d; font-size: 18px; }
+@keyframes pet-puff {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(0.6); }
+  15% { opacity: 1; transform: translate(-50%, -4px) scale(1); }
+  100% { opacity: 0; transform: translate(-30%, -34px) scale(1.1); }
+}
+.pet-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.pet-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pet-pick.on {
+  background: var(--std-accent, #1ed760);
+  border-color: transparent;
+  color: var(--std-accent-ink, #000);
+}

@@ -120,7 +120,36 @@ function StdCustomize() {
       </SetRow>
     </SetCard>
       {st.bg !== "none" ? <StdReadability /> : null}
+      <StdPetsCard />
     </>
+  );
+}
+
+const PET_OPTS = [
+  ["cat", "Kedi"],
+  ["shiba", "Shiba"],
+  ["husky", "Husky"],
+  ["fox", "Tilki"],
+] as const;
+
+/** Standart görünümde arayüzde gezen 3D evcil hayvanlar. */
+function StdPetsCard() {
+  const pets = useStore(settings, (s) => s.stdPets || []);
+  const size = useStore(settings, (s) => s.stdPetSize || 100);
+  const toggle = (k: (typeof PET_OPTS)[number][0]) => setSetting("stdPets", pets.includes(k) ? pets.filter((p) => p !== k) : [...pets, k]);
+  return (
+    <SetCard title="Evcil hayvanlar" hint="Seçtiğin hayvanlar alt çubuğun, panellerin ve ilerleme çubuğunun üstünde gezer, birinden ötekine zıplar. Müzik çalınca hoplar, uzun süre sessiz kalınca uyurlar. Fareyle tutup taşıyabilir, atabilirsin; tıklayınca sevinirler.">
+      <SetRow stack title="Hayvanlar" hint={pets.length ? `${pets.length} hayvan geziyor. Kapatmak için hepsinin seçimini kaldır.` : "Kapalı. Birini ya da birkaçını seç."}>
+        <div class="pet-picks">
+          {PET_OPTS.map(([k, label]) => (
+            <button key={k} type="button" class={`pet-pick ${pets.includes(k) ? "on" : ""}`} aria-pressed={pets.includes(k)} onClick={() => toggle(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </SetRow>
+      {pets.length ? <RangeRow title="Boyut" hint="Hayvanların büyüklüğü." value={size} min={60} max={160} unit="%" onChange={(v) => setSetting("stdPetSize", v)} /> : null}
+    </SetCard>
   );
 }
 
