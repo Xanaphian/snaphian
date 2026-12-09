@@ -244,6 +244,11 @@ export function App() {
   const sohbetPanel = useStore(salon, (s) => s.panel);
   const accessOk = useStore(settings, (s) => s.accessOk);
   useShortcuts();
+  // Normal/Standart görünümde pencere kenarlığı ve cam zemin kapalı (saydam pencerenin kenar
+  // şeritleri beyaz görünmesin). Çark ve DJ kendi açılışlarında pencereyi "çıplak" yapar.
+  useEffect(() => {
+    if (isTauri && booted && !wheel && !dj) invoke("window_bare", { bare: false }).catch(() => {});
+  }, [booted, wheel, dj]);
 
   useEffect(() => {
     (async () => {

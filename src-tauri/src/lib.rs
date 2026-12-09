@@ -459,10 +459,13 @@ fn apply_window_bare(hwnd: isize, bare: bool) {
             }
         }
     } else {
-        // Stilleri tao geri yazar (window_bare içindeki set_shadow(true) çağrısı)
+        // Stilleri tao geri yazar (window_bare içindeki set_shadow(true) çağrısı).
+        // Pencere saydam olduğu için Windows'un cam zemini (otomatik backdrop) ve açık renkli
+        // kenarlığı, sayfanın boyamadığı çerçeve şeritlerinde (sağ, sol, alt) beyaz/mavi çizgi gibi
+        // görünüyordu; normal görünümde ikisi de kapalı, köşeler yuvarlak ve gölge açık kalır.
         set(CORNER_PREFERENCE, 0);
-        set(BORDER_COLOR, 0xFFFF_FFFF);
-        set(SYSTEMBACKDROP_TYPE, 0);
+        set(BORDER_COLOR, 0xFFFF_FFFE);
+        set(SYSTEMBACKDROP_TYPE, 1);
     }
 }
 

@@ -524,28 +524,13 @@ export function TopBar() {
         <div class="clock lcd" title="Saat">
           {clock.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}
         </div>
-        <button class={`tb-gear tb-ui ${s.route.page === "settings" && (s.route as { tab?: string }).tab === "gorunum" ? "on" : ""}`} onClick={(e) =>
-            openMenu(e as MouseEvent, [
-              settings.get().standardMode
-                ? { label: "ARKA PLAN VE RENKLER", run: () => go({ page: "settings", tab: "gorunum" }) }
-                : { label: "TARZ VE GÖRÜNÜM", run: () => go({ page: "settings", tab: "gorunum" }) },
-              { label: "", sep: true },
-              settings.get().standardMode
-                ? { label: "RETRO GÖRÜNÜM", run: () => setSetting("standardMode", false) }
-                : { label: "STANDART GÖRÜNÜM", run: () => setSetting("standardMode", true) },
-              { label: "ÇARK GÖRÜNÜMÜ  (CTRL+J)", run: () => setSetting("wheelMode", true) },
-              { label: "DJ PANEL  (CTRL+SHIFT+J)", run: () => setSetting("djMode", true) },
-            ])
-          } title="Arayüzler: tarz ve görünüm, çark, DJ panel">
-          <Icon name="palette" size={18} />
-        </button>
         {sohbet.on ? (
           <button class={`tb-gear tb-sohbet ${sohbet.panel ? "on" : ""}`} onClick={() => salon.set({ panel: !sohbet.panel })} title="Sohbet">
             <Icon name="chat" size={18} />
             {sohbet.unread && !sohbet.panel ? <span class="sl-badge">{sohbet.unread > 99 ? "99+" : sohbet.unread}</span> : null}
           </button>
         ) : null}
-        <button class={`tb-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Ayarlar (Ctrl+,)" aria-expanded={quick}>
+        <button class={`tb-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Görünüm ve ayarlar (Ctrl+,)" aria-expanded={quick}>
           <Icon name="settings" size={18} />
         </button>
         <button class="me" onClick={meMenu} title={me?.display_name ?? "Hesap"}>

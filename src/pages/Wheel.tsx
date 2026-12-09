@@ -1698,9 +1698,6 @@ export function WheelView() {
     <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}>
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-top-sp" data-tauri-drag-region />
-        <button class="wh-std-btn" onClick={() => setSetting("standardMode", true)} title="Standart görünüme geç">
-          Standart görünüm
-        </button>
         <QuickSettings />
       </header>
 
