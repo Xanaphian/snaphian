@@ -580,15 +580,23 @@ const FX: { id: FxMode; label: string }[] = [
 
 /** Kaset efekti (EQ) menüsü: deck ve Çark görünümü ortak kullanır. */
 function fxMenuItems(): MenuItem[] {
-  const { fxMode: fx, fxAmount: amount, fx16d: d16 } = settings.get();
+  const { fxMode: fx, fx16d: d16 } = settings.get();
   return [
     ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
     { label: "", sep: true },
-    ...[
-      ["AZ", 0.25],
-      ["ORTA", 0.55],
-      ["ÇOK", 1],
-    ].map(([l, v]) => ({ label: (Math.abs(amount - (v as number)) < 0.05 ? "● " : "  ") + "ETKİ: " + l, run: () => setFx(fx, v as number) })),
+    {
+      label: "ETKİ",
+      slider: {
+        select: (s) => Math.round(s.fxAmount * 100),
+        onChange: (v) => setFx(settings.get().fxMode, v / 100),
+        min: 0,
+        max: 100,
+        step: 1,
+        format: (v) => `%${v}`,
+        disabledWhen: (s) => s.fxMode === "off" && !s.fx16d,
+        hint: "Önce bir efekt seç",
+      },
+    },
     // 16D: ses kafanın etrafında döner; seçili efektin (Salon vb.) üstüne açılıp kapanır.
     { label: "", sep: true },
     { label: (d16 ? "  " : "● ") + "16D kapalı", run: () => setFx16d(false) },

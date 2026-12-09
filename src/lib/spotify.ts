@@ -375,6 +375,10 @@ async function fetchRecent(): Promise<{ track: Track; played_at: string; context
 
 export const sp = {
   me: () => api<User>("/me"),
+  /** Başka bir Spotify kullanıcısının herkese açık profili */
+  user: (id: string) => api<User & { followers?: { total?: number } }>(`/users/${encodeURIComponent(id)}`),
+  /** Başka bir kullanıcının herkese açık çalma listeleri */
+  userPlaylists: async (id: string, offset = 0) => page(await api<any>(`/users/${encodeURIComponent(id)}/playlists`, { query: { limit: 50, offset } }), toPlaylist),
 
   myPlaylists: async (offset = 0) => page(await api<any>("/me/playlists", { query: { limit: 50, offset } }), toPlaylist),
 

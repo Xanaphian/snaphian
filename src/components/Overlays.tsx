@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { sentence } from "../lib/format";
-import { closeMenu, go, toast, toastError, ui, type Route } from "../lib/ui";
+import { closeMenu, go, toast, toastError, ui, type MenuSlider, type Route } from "../lib/ui";
 import { library, loadLibrary, ownPlaylists } from "../lib/library";
 import { clearApiCache, sp } from "../lib/spotify";
 import { Icon } from "./Icon";
@@ -11,7 +11,7 @@ import { bestImage } from "../lib/spotify";
 import { player, setSleep, togglePlay, next, prev } from "../lib/player";
 import { setAutostart } from "../lib/autostart";
 import { invoke, openUrl } from "../lib/tauri";
-import { setSetting } from "../lib/settings";
+import { setSetting, settings } from "../lib/settings";
 import { resetRateLimit } from "../lib/spotify";
 import { DEFAULT_REDIRECT, DEV_CREATE_URL, authErrorText, clientIdFromClipboard, looksLikeClientId, ownApi, type AuthStatus } from "../pages/Setup";
 
@@ -54,6 +54,8 @@ export function ContextMenu() {
       {menu.items.map((it, i) =>
         it.sep ? (
           <div class="ctx-sep" key={i} />
+        ) : it.slider ? (
+          <MenuSliderRow key={i} label={it.raw ? it.label : menuLabel(it.label)} s={it.slider} />
         ) : (
           <button
             key={i}
@@ -68,6 +70,32 @@ export function ContextMenu() {
           </button>
         ),
       )}
+    </div>
+  );
+}
+
+/** Menü içinde sürüklenebilir kaydırma çubuğu (ör. efekt etkisi). */
+function MenuSliderRow({ label, s }: { label: string; s: MenuSlider }) {
+  const value = useStore(settings, s.select);
+  const off = useStore(settings, (x) => !!s.disabledWhen?.(x));
+  return (
+    <div class={`ctx-slider ${off ? "off" : ""}`} title={off ? s.hint : undefined}>
+      <div class="ctx-slider-top">
+        <span>{label}</span>
+        <output>{s.format(value)}</output>
+      </div>
+      <input
+        type="range"
+        min={s.min}
+        max={s.max}
+        step={s.step}
+        value={value}
+        disabled={off}
+        aria-label={label}
+        style={{ "--p": `${((value - s.min) / (s.max - s.min)) * 100}%` }}
+        onInput={(e) => s.onChange(Number((e.target as HTMLInputElement).value))}
+        onKeyDown={(e) => e.stopPropagation()}
+      />
     </div>
   );
 }

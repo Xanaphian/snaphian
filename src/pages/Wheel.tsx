@@ -80,7 +80,7 @@ import { bestImage, idFromUri, openLink, rateLimitedFor, sp, type SpotifyError }
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { linkJob, runLinkImport } from "../lib/linkImport";
-import { askConfirm, askText, go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
+import { askConfirm, askText, go, openMenu, toast, ui, userOpen, type MenuItem } from "../lib/ui";
 import type { AlbumRef, Playlist, Track } from "../lib/types";
 
 interface TrackRef {
@@ -955,6 +955,36 @@ export function WheelView() {
       .then((rows) => setLists((m) => ({ ...m, [id]: { title, rows, loading: false, empty: opt.empty } })))
       .catch((e) => setLists((m) => ({ ...m, [id]: { title, rows: [], loading: false, error: String((e as Error)?.message ?? e) } })));
   }
+
+  // Sohbetteki profil kartından "Spotify profilini aç": kişinin herkese açık listeleri çarkın ekranında
+  const userReq = useStore(userOpen, (s) => s.req);
+  useEffect(() => {
+    if (!userReq) return;
+    const { id, name } = userReq;
+    userOpen.set({ req: null });
+    const web = { key: "web", label: "Spotify'da aç", sub: "Profili tarayıcıda açar", run: () => openUrl(`https://open.spotify.com/user/${encodeURIComponent(id)}`) };
+    openList(
+      `user:${id}`,
+      name || "Profil",
+      async (append) => {
+        const plRow = (p: Playlist): Row => ({ key: p.id, label: p.name, sub: p.owner.id === id ? "Çalma listesi" : p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) });
+        const first = await sp.userPlaylists(id, 0);
+        let next = first.next;
+        let offset = 50;
+        // kalan sayfalar arkadan eklenir (en çok 200 liste)
+        void (async () => {
+          for (let i = 0; next && i < 3; i++, offset += 50) {
+            const pg = await sp.userPlaylists(id, offset).catch(() => null);
+            if (!pg) break;
+            append(pg.items.filter(Boolean).map(plRow));
+            next = pg.next;
+          }
+        })();
+        return [...first.items.filter(Boolean).map(plRow), web];
+      },
+      { fresh: true, empty: "Herkese açık çalma listesi yok" },
+    );
+  }, [userReq?.n]);
 
   // Kitaplıkta sağ tık: öğe çaların ekranında, seçenekleriyle açılır
   const copyLink = (uri: string) => navigator.clipboard.writeText(openLink(uri)).then(() => toast("BAĞLANTI KOPYALANDI", "ok"));
