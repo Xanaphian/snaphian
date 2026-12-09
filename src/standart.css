@@ -684,3 +684,21 @@
     width: 80px;
   }
 }
+
+/* Dar pencerede sağdaki araçlar alt satıra kaymasın */
+:root.std-mode .app.std .deck {
+  grid-template-columns: minmax(170px, 1fr) minmax(300px, 1.5fr) minmax(max-content, 1fr);
+}
+:root.std-mode .app.std .deck-tools {
+  flex-wrap: nowrap;
+}
+@media (max-width: 1280px) {
+  :root.std-mode .app.std .deck-tools .tbtn,
+  :root.std-mode .app.std .deck-right .volume .icon-btn {
+    width: 28px;
+    height: 28px;
+  }
+  :root.std-mode .app.std .line-vol {
+    width: 80px;
+  }
+}

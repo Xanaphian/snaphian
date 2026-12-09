@@ -40,6 +40,7 @@ import { EsleBar } from "./components/EsleBar";
 import { SalonView } from "./components/Salon";
 import "./standart.css";
 import { StdBackground } from "./components/StdBackground";
+import { UserPage } from "./pages/User";
 import { Icon } from "./components/Icon";
 
 if (!isTauri) setMock(mockInvoke);
@@ -70,6 +71,8 @@ function Page({ route }: { route: Route }) {
       return <KasetPage tape={route.tape} />;
     case "profile":
       return <ProfilePage />;
+    case "user":
+      return <UserPage id={route.id} name={route.name} />;
     case "stats":
       return <StatsPage />;
     case "settings":
@@ -241,6 +244,11 @@ export function App() {
   const sohbetPanel = useStore(salon, (s) => s.panel);
   const accessOk = useStore(settings, (s) => s.accessOk);
   useShortcuts();
+  // Normal/Standart görünümde pencere kenarlığı ve cam zemin kapalı (saydam pencerenin kenar
+  // şeritleri beyaz görünmesin). Çark ve DJ kendi açılışlarında pencereyi "çıplak" yapar.
+  useEffect(() => {
+    if (isTauri && booted && !wheel && !dj) invoke("window_bare", { bare: false }).catch(() => {});
+  }, [booted, wheel, dj]);
 
   useEffect(() => {
     (async () => {
