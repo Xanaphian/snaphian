@@ -105,12 +105,6 @@ export interface Settings {
   stdGlass: boolean;
   /** Vurgu rengi: "" = Spotify yeşili, "cover" = kapaktan, yoksa #rrggbb */
   stdAccent: string;
-  /** Standart görünümde gezen 3D evcil hayvanlar (boş = kapalı) */
-  stdPets: ("cat" | "fox" | "shiba" | "husky")[];
-  /** Evcil hayvan boyutu (%, 60..160) */
-  stdPetSize: number;
-  /** Evcil hayvan çizimi: pixel art ya da düz 3D */
-  stdPetStyle: "pixel" | "3d";
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
   motion: boolean;
@@ -198,9 +192,6 @@ export const defaults: Settings = {
   stdAutoContrast: true,
   stdGlass: true,
   stdAccent: "",
-  stdPets: [],
-  stdPetSize: 100,
-  stdPetStyle: "pixel",
 };
 
 export const settings = createStore<Settings>({ ...defaults });

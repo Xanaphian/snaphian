@@ -15,7 +15,7 @@ import {
 } from "./kaset";
 import { settings, setSetting, DISCORD_APP_ID } from "./settings";
 import { esle, esleUrl, hostUpdate } from "./esle";
-import { fetchMeta } from "./fillMeta";
+import { fetchMeta, useFilledItem } from "./fillMeta";
 import { sp, SpotifyError } from "./spotify";
 import { buildRadio, RADIO_SIZE } from "./radio";
 import type { Track } from "./types";
@@ -44,6 +44,7 @@ export function useNow(): Now {
   const p = useStore(player, (s) => s.source);
   const sp = useStore(soloist, (s) => ({ status: s.status, item: s.item }));
   const k = useStore(kaset, (s) => ({ playing: s.playing, current: s.current, durationMs: s.durationMs }));
+  const spItem = useFilledItem(p === "kaset" && k.current ? null : sp.item);
   if (p === "kaset" && k.current) {
     return {
       source: "kaset",
@@ -60,7 +61,7 @@ export function useNow(): Now {
       },
     };
   }
-  return { source: "spotify", playing: sp.status === "playing" || sp.status === "buffering", item: sp.item, durationMs: sp.item?.durationMs ?? 0 };
+  return { source: "spotify", playing: sp.status === "playing" || sp.status === "buffering", item: spItem, durationMs: spItem?.durationMs ?? 0 };
 }
 
 export function positionNow(): number {

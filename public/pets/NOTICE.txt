@@ -1,8 +1,0 @@
-Evcil hayvan modelleri / Pet models
-
-cat.glb, fox.glb, shiba.glb, husky.glb
-Yapımcı / Author: Quaternius (https://quaternius.com)
-Lisans / License: CC0 1.0 Universal (public domain) — LICENSE-CC0.txt
-Kaynak / Source: Quaternius modelleri, Poly Pizza (https://poly.pizza/u/Quaternius);
-meshopt ile sıkıştırılmış kopyalar @netforge/asset-library-files 0.2.0 paketinden alındı.
-CC0 atıf istemez; yine de teşekkür ederiz.
