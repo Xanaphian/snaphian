@@ -18,7 +18,7 @@ function want(uri: string) {
         name: t.name,
         artists: t.artists.map((a) => ({ name: a.name, uri: a.uri })),
         album: t.album ? { name: t.album.name, uri: t.album.uri } : undefined,
-        cover: bestImage(t.album?.images, 64),
+        cover: bestImage(t.album?.images, 300),
         durationMs: t.duration_ms,
       });
       subs.forEach((f) => f());
@@ -69,4 +69,21 @@ export function useFilled<T extends { item: NowItem }>(list: T[], max = 30): T[]
     const item = { ...e.item, ...c, name: e.item.name || c.name || "", artists: e.item.artists.length ? e.item.artists : c.artists ?? [], cover: e.item.cover ?? c.cover };
     return { ...e, item };
   });
+}
+
+/** Çalan şarkı sanatçısız gelirse (Spotify bazen yalnız adı verir) eksikleri şarkının kendisinden tamamlar. */
+export function useFilledItem(item: NowItem | null): NowItem | null {
+  const [, tick] = useState(0);
+  const missing = !!item && item.uri.startsWith("spotify:track:") && (!item.artists.length || !item.cover || !item.name);
+  useEffect(() => {
+    if (!missing || !item) return;
+    const f = () => tick((n) => n + 1);
+    subs.add(f);
+    want(item.uri);
+    return () => void subs.delete(f);
+  }, [missing, item?.uri]);
+  if (!missing || !item) return item;
+  const c = cache.get(item.uri);
+  if (!c) return item;
+  return { ...item, name: item.name || c.name || "", artists: item.artists.length ? item.artists : c.artists ?? [], album: item.album ?? c.album, cover: item.cover ?? c.cover, durationMs: item.durationMs || c.durationMs || 0 };
 }
