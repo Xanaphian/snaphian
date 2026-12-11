@@ -72,8 +72,12 @@ export function startClickThrough(): () => void {
       if (stopped) return;
       try {
         const c = await cursorPosition();
-        const x = (c.x - pos.x) / sf;
-        const y = (c.y - pos.y) / sf;
+        // Fiziksel pikselden sayfa (CSS) pikseline: Windows ölçeği × uygulamanın "Arayüz boyutu"
+        // yakınlaştırması (webview setZoom). Yalnız Windows ölçeğine bölünürse arayüz %100 değilken
+        // imleç konumu kayar; cihazın üstündeki tıklamalar boş alana düşüp arkaya geçer.
+        const k = window.devicePixelRatio || sf;
+        const x = (c.x - pos.x) / k;
+        const y = (c.y - pos.y) / k;
         if (x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight) {
           const u = ui.get();
           const busy = !!(u.dialog || u.menu || u.quick || u.palette) || document.body.classList.contains("q-dragging") || document.body.classList.contains(KNOB_DRAG_CLASS);

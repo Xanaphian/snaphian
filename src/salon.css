@@ -209,6 +209,20 @@
   color: var(--sl-dim);
   font-size: 0.8em;
 }
+/* paylaşanın efekti: "Şunu dinliyor" yanında küçük etiket */
+.sl-tinfo small .sl-tfx {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 6px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--sl-fg, currentColor);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  vertical-align: 1px;
+}
 .sl-tinfo b,
 .sl-tinfo span {
   white-space: nowrap;

@@ -9,6 +9,7 @@ import { WebSocketServer } from "ws";
 import sharp from "sharp";
 import { openDb } from "./db.js";
 import { createEsle, esleCode, eslePage, isCode } from "./esle.js";
+import { cleanFx } from "./fx.js";
 
 const env = process.env;
 const PORT = Number(env.SALON_PORT || 8790);
@@ -146,6 +147,8 @@ export function cleanTrack(t) {
     dur: num(t.dur, 24 * 3600_000),
     pos: num(t.pos, 24 * 3600_000),
     local: !uri,
+    // paylaşanın açık efekti (yoksa alan hiç yazılmaz; eski uygulamalar etkilenmez)
+    ...(uri && cleanFx(t.fx) ? { fx: cleanFx(t.fx) } : {}),
   };
 }
 

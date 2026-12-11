@@ -644,12 +644,21 @@ export function WheelView() {
     setLists((m) => ({ ...m, [id]: { title: p.name, rows: restrictedRows(p, known), loading: false } }));
   };
 
-  const openPlaylist = (p: Playlist) =>
-    openList(`pl:${p.id}`, p.name, async (append) => {
+  const openPlaylist = (p: Playlist) => {
+    // Şarkı adresiyle çal: sıra numarası liste açıldıktan sonra kayabilir (ortak listeye şarkı
+    // eklenip silinmesi, bölgede çalınamayan şarkılar) ve komşu şarkı çalardı. Numara yalnız aynı
+    // şarkı listede birden çok kez geçiyorsa kullanılır.
+    const seen = new Map<string, number>();
+    return openList(`pl:${p.id}`, p.name, async (append) => {
+      seen.clear();
       try {
         return await allPages(
           (off) => sp.playlistItems(p.id, off, 100),
-          (items, from) => trackRows(items.filter(Boolean), (t) => playSpotify({ contextUri: p.uri, ...(typeof t.pos === "number" ? { startIndex: t.pos } : { startUri: t.uri }) }), from),
+          (items, from) => {
+            const list = items.filter(Boolean);
+            for (const t of list) seen.set(t.uri, (seen.get(t.uri) ?? 0) + 1);
+            return trackRows(list, (t) => playSpotify({ contextUri: p.uri, ...(typeof t.pos === "number" && (seen.get(t.uri) ?? 0) > 1 ? { startIndex: t.pos } : { startUri: t.uri }) }), from);
+          },
           append,
         );
       } catch (e) {
@@ -660,6 +669,7 @@ export function WheelView() {
         return restrictedRows(p, known);
       }
     });
+  };
 
   const openLiked = () =>
     openList("liked", "Beğenilenler", (append) => {

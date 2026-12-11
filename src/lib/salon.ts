@@ -21,6 +21,8 @@ export interface SalonTrack {
   dur: number;
   pos: number;
   local: boolean;
+  /** Paylaşanın o an açık ses efekti (yoksa alan gelmez) */
+  fx?: { mode: string; amount: number; d16: boolean };
 }
 export interface SalonMsg {
   id: number;
@@ -284,6 +286,9 @@ export function shareNow(): boolean {
         dur: it.durationMs,
         pos: Math.round(positionNow()),
       };
+      // dinlediği efektle paylaşsın: tıklayan aynı efektle çalar
+      const st = settings.get();
+      if (st.fxMode !== "off" || st.fx16d) track.fx = { mode: st.fxMode, amount: st.fxAmount, d16: st.fx16d };
     }
   }
   if (!track) return false;
@@ -352,7 +357,7 @@ if (!isTauri && typeof location !== "undefined" && location.search.includes("sal
     msgs: [
       { id: 1, uid: null, name: "Sohbet", kind: "system", text: "Ayşe aramıza katıldı", reply: null, track: null, image: null, ts: now - 600_000, deleted: false },
       { id: 2, uid: "spotify:ayse", name: "Ayşe", kind: "text", text: "Selam herkese! Bugün ne dinliyorsunuz?", reply: null, track: null, image: null, ts: now - 500_000, deleted: false },
-      { id: 3, uid: "spotify:ben", name: "Enes", kind: "track", text: "", reply: { id: 2, name: "Ayşe", kind: "text", text: "Selam herkese! Bugün ne dinliyorsunuz?", deleted: false }, track: { uri: "spotify:track:4uLU6hMCjMI75M1A2tKUQC", name: "Bir Çocuk Sevdim", artist: "Serin", album: "Bin Parça", image: null, dur: 267000, pos: 120000, local: false }, image: null, ts: now - 400_000, deleted: false },
+      { id: 3, uid: "spotify:ben", name: "Enes", kind: "track", text: "", reply: { id: 2, name: "Ayşe", kind: "text", text: "Selam herkese! Bugün ne dinliyorsunuz?", deleted: false }, track: { uri: "spotify:track:4uLU6hMCjMI75M1A2tKUQC", name: "Bir Çocuk Sevdim", artist: "Serin", album: "Bin Parça", image: null, dur: 267000, pos: 120000, local: false, fx: { mode: "plak", amount: 0.6, d16: true } }, image: null, ts: now - 400_000, deleted: false },
       { id: 4, uid: "spotify:mert", name: "Mert", kind: "text", text: "Çok iyi şarkı 🔥", reply: { id: 3, name: "Enes", kind: "track", text: "", deleted: false }, track: null, image: null, ts: now - 300_000, deleted: false },
       { id: 6, uid: "spotify:mert", name: "Mert", kind: "text", text: "Ben de şu an onu açtım", reply: null, track: null, image: null, ts: now - 280_000, deleted: false },
       { id: 5, uid: null, name: "Sohbet", kind: "system", text: "Mert aramıza katıldı", reply: null, track: null, image: null, ts: now - 200_000, deleted: false },

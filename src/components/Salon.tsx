@@ -20,6 +20,9 @@ import {
   type SalonMsg,
 } from "../lib/salon";
 import { Icon } from "./Icon";
+import { FX_OPTS } from "./SettingBits";
+import { setFx, setFx16d } from "../lib/kaset";
+import type { FxMode } from "../lib/settings";
 import "../salon.css";
 
 const hhmm = (ts: number) => new Date(ts).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -149,13 +152,29 @@ function ProfileCard({ card, onClose, compact }: { card: Card; onClose: () => vo
   );
 }
 
+/** Kartın efekt etiketi: "Plak · 16D" */
+function fxName(fx: NonNullable<SalonMsg["track"]>["fx"]): string {
+  if (!fx) return "";
+  const mode = fx.mode !== "off" ? (FX_OPTS.find(([id]) => id === fx.mode)?.[1] ?? "") : "";
+  return [mode, fx.d16 ? "16D" : ""].filter(Boolean).join(" · ");
+}
+
 function TrackCard({ m }: { m: SalonMsg }) {
   const t = m.track!;
+  const fx = fxName(t.fx);
   return (
     <div class={`sl-track ${t.local ? "local" : ""}`}>
       <span class="sl-tcov">{t.image ? <img src={t.image} alt="" loading="lazy" /> : <Icon name={t.local ? "tape" : "note"} size={18} />}</span>
       <span class="sl-tinfo">
-        <small>{t.local ? "Kasetten dinliyor" : "Şunu dinliyor"}</small>
+        <small>
+          {t.local ? "Kasetten dinliyor" : "Şunu dinliyor"}
+          {fx ? (
+            <em class="sl-tfx" title="Paylaşan bu efektle dinliyordu; çalınca sende de bu efekt açılır">
+              <Icon name="fx" size={10} />
+              {fx}
+            </em>
+          ) : null}
+        </small>
         <b>{t.name}</b>
         <span>{t.artist}</span>
         {t.dur ? (
@@ -167,9 +186,15 @@ function TrackCard({ m }: { m: SalonMsg }) {
       {t.uri ? (
         <button
           class="sl-tplay"
-          title="Ben de çal"
+          title={fx ? `Ben de çal (${fx} efektiyle)` : "Ben de çal"}
           onClick={(e) => {
             e.stopPropagation();
+            // paylaşanın efektiyle çal
+            if (t.fx && FX_OPTS.some(([id]) => id === t.fx!.mode)) {
+              setFx(t.fx.mode as FxMode, t.fx.amount);
+              setFx16d(t.fx.d16);
+              toast(`EFEKT: ${fx.toLocaleUpperCase("tr-TR")} (PAYLAŞANIN AYARI)`, "info");
+            }
             void playUri(t.uri!).catch(() => toast("ÇALINAMADI", "error"));
           }}
         >
