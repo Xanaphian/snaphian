@@ -1,7 +1,8 @@
-// Akıllı Mix: kendi listeni dinlerken araya dinlediğin türde başka şarkılar karışır.
-// Her iki şarkıda bir, çalan şarkıya yakın (öneri motoru, radio.ts) bir şarkı rastgele seçilip
-// Spotify sırasına eklenir; sıraya eklenen şarkı listenin sıradaki şarkısından önce çalar.
-// Liste başa dönünce hep aynı şarkılar çalıyormuş hissi azalsın diye.
+// Akıllı Mix: dinlediğin şarkıya yakın (öneri motoru, radio.ts) şarkılar Spotify sırasına karışır.
+//  - Liste / albüm çalarken: her şarkıdan sonra bir yakın şarkı araya girer (liste, mix, liste…).
+//  - Tek şarkı açınca (liste yok): hemen o tarzda birkaç şarkı sıraya girer ve sıra azaldıkça
+//    tamamlanır; sıra o şarkının havasında sürer.
+// Sıraya eklenen şarkı listenin sıradaki şarkısından önce çalar.
 import { createStore } from "./store";
 import { settings, setSetting } from "./settings";
 import { soloist, send, type NowItem } from "./soloist";
@@ -13,14 +14,35 @@ import type { Track } from "./types";
 import { isTauri, logLine } from "./tauri";
 import { toast } from "./ui";
 
-/** Kaç kendi şarkından sonra bir mix şarkısı girsin. */
-const EVERY = 2;
+/** Tek şarkı modunda sırada hep bu kadar mix şarkısı beklesin. */
+const SINGLE_AHEAD = 4;
+/** Eklenen ama henüz çalmamış bir şarkı bu süreden sonra beklemede sayılmaz (sıra temizlenmiş olabilir). */
+const PENDING_MS = 25 * 60_000;
 
 /** note: son denemede şarkı eklenemediyse nedeni (tuşun altında görünür). */
 export const smartMix = createStore<{ added: number; busy: boolean; last: string; note: string }>({ added: 0, busy: false, last: "", note: "" });
 
 /** Bu oturumda Akıllı Mix'in sıraya koyduğu şarkılar. */
 const mixUris = new Set<string>();
+/** Sıraya eklenip henüz çalmamış mix şarkıları (eklenme zamanı). Spotify'ın sıra bilgisi her
+ *  motorda gelmiyor; kaç şarkının beklediğini kendimiz de tutarız. */
+const pendingMix = new Map<string, number>();
+function pendingCount(): number {
+  const now = Date.now();
+  const up = soloist.get().upcoming;
+  for (const [u, at] of pendingMix) {
+    // sıra bilgisi geliyorsa ve şarkı sırada yoksa (atlandı / temizlendi) bekleyen sayılmaz
+    // (yeni eklenen şarkı Spotify'ın sıra bilgisine birkaç saniye sonra düşer: o arada silme)
+    if (now - at > PENDING_MS || (now - at > 15_000 && up.length > 0 && !up.some((q) => q.item.uri === u))) pendingMix.delete(u);
+  }
+  return pendingMix.size;
+}
+
+/** Sırada bekleyen mix şarkıları, eklenme sırasıyla. */
+export const pendingMixUris = () => (pendingCount(), [...pendingMix.keys()]);
+
+/** Bir liste ya da albüm mü çalıyor (yoksa tek şarkı / öneri sırası). */
+const inList = () => /^spotify:(playlist|album|show|user:[^:]+:collection)/.test(soloist.get().contextUri ?? "");
 /** Son çalınan şarkılar (aynı şarkı tekrar önerilmesin). */
 const played: string[] = [];
 /** Sanatçıya göre aday havuzu: her şarkıda yeniden kurulmasın (Spotify istek sınırı). */
@@ -49,13 +71,15 @@ function fail(note: string, quiet: boolean) {
   if (!quiet) toast(`AKILLI MİX: ${note.toLocaleUpperCase("tr-TR")}`, "info");
 }
 
-async function inject(quiet: boolean) {
+/** Mix'in elle başlatılan bir öneri sırasıyla çakışmaması için: sırada zaten çok şarkı varsa
+ *  (uygulamanın 60 şarkılık önerilen sırası gibi) tek şarkı modu sıra eklemez. */
+const longQueue = () => soloist.get().upcoming.filter((q) => !mixUris.has(q.item.uri)).length >= 10;
+
+async function inject(quiet: boolean, count = 1) {
   const s = soloist.get();
   const it = s.item;
   if (smartMix.get().busy) return;
   if (!it?.uri.startsWith("spotify:track:")) return fail("Çalan bir Spotify şarkısı yok", quiet);
-  // Sırada henüz çalmamış bir mix şarkısı varsa yenisini yığma.
-  if (s.upcoming.some((q) => mixUris.has(q.item.uri))) return;
   if (recentRequests(10 * 60_000) > 150) return fail("Spotify yoğun, biraz sonra denenecek", quiet);
   smartMix.set({ busy: true, note: "" });
   try {
@@ -77,22 +101,52 @@ async function inject(quiet: boolean) {
     if (!settings.get().smartMix || soloist.get().item?.uri !== it.uri) return; // bu arada kapandı / şarkı değişti
     const skip = new Set([...played, ...mixUris, ...soloist.get().upcoming.map((q) => q.item.uri), it.uri]);
     const fresh = pool.filter((t) => !skip.has(t.uri) && t.playable !== false);
-    // "başka şarkılar": önce başka sanatçılar, yoksa aynı sanatçının bilmediğin şarkıları
+    // Liste çalarken "başka şarkılar": önce başka sanatçılar. Tek şarkıda o sanatçı da karışabilir.
     const others = fresh.filter((t) => t.artists[0]?.id !== main);
-    const list = (others.length ? others : fresh).slice(0, 15);
+    const list = (count === 1 && others.length ? others : fresh).slice(0, 20);
     if (!list.length) return fail(pool.length ? "Yakın şarkıların hepsi zaten çalındı" : "Bu şarkıya yakın şarkı bulunamadı", quiet);
-    const pick = list[Math.floor(Math.random() * list.length)];
-    // (tarayıcı önizlemesinde ses motoru yok: orada eklenmiş say)
-    if (!send("add_to_queue", { uri: pick.uri }) && isTauri) return fail("Ses motoruna ulaşılamadı", quiet);
-    mixUris.add(pick.uri);
-    const label = `${pick.name} · ${pick.artists.map((a) => a.name).join(", ")}`;
-    logLine(`smartmix: sıraya eklendi ${pick.uri} (${pool.length} aday)`);
-    smartMix.set({ added: smartMix.get().added + 1, last: label, note: "" });
-    toast(`AKILLI MİX: ${pick.name.toLocaleUpperCase("tr-TR")} SIRAYA KARIŞTI`, "ok");
+    const picks: Track[] = [];
+    const bag = list.slice();
+    while (picks.length < count && bag.length) picks.push(bag.splice(Math.floor(Math.random() * bag.length), 1)[0]);
+    let n = 0;
+    for (const pick of picks) {
+      // (tarayıcı önizlemesinde ses motoru yok: orada eklenmiş say)
+      if (!send("add_to_queue", { uri: pick.uri }) && isTauri) {
+        if (!n) return fail("Ses motoruna ulaşılamadı", quiet);
+        break;
+      }
+      mixUris.add(pick.uri);
+      pendingMix.set(pick.uri, Date.now());
+      n++;
+    }
+    const first = picks[0];
+    const label = `${first.name} · ${first.artists.map((a) => a.name).join(", ")}`;
+    logLine(`smartmix: sıraya ${n} şarkı eklendi (${pool.length} aday)`);
+    const firstEver = smartMix.get().added === 0;
+    smartMix.set({ added: smartMix.get().added + n, last: label, note: "" });
+    // her şarkıda bildirim yorucu olur: ilkinde ve toplu eklemede söyle; sonrası tuşun altında ve sırada MİX etiketiyle görünür
+    if (!quiet || firstEver || n > 1) toast(n > 1 ? `AKILLI MİX: ${seed.artists[0]?.name.toLocaleUpperCase("tr-TR")} TARZINDA ${n} ŞARKI SIRAYA GİRDİ` : `AKILLI MİX: ${first.name.toLocaleUpperCase("tr-TR")} SIRAYA KARIŞTI`, "ok");
     window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
   } finally {
     smartMix.set({ busy: false });
   }
+}
+
+/** Çalan şarkı değişince (ya da tuş açılınca) ne kadar mix gerektiğine karar verir. */
+function step(quiet: boolean) {
+  if (!active()) return;
+  const uri = soloist.get().item?.uri ?? "";
+  if (!uri.startsWith("spotify:track:")) return quiet ? undefined : fail("Çalan bir Spotify şarkısı yok", quiet);
+  if (inList()) {
+    // liste: her kendi şarkısından sonra bir mix; mix çalarken sıradaki liste şarkısı gelir
+    if (mixUris.has(uri) || pendingCount() > 0) return;
+    inject(quiet, 1);
+    return;
+  }
+  // tek şarkı / bağlamsız: sırada hep birkaç o tarzda şarkı beklesin
+  if (longQueue()) return;
+  const need = SINGLE_AHEAD - pendingCount();
+  if (need >= 2 || (need > 0 && !mixUris.has(uri))) inject(quiet, need);
 }
 
 export function toggleSmartMix() {
@@ -102,15 +156,12 @@ export function toggleSmartMix() {
     toast("AKILLI MİX KAPALI", "info");
     return;
   }
-  sinceMix = 0;
   smartMix.set({ note: "" });
   toast("AKILLI MİX AÇIK: DİNLEDİĞİN TÜRDE ŞARKILAR SIRAYA KARIŞACAK", "ok");
-  if (active()) inject(false);
+  step(false);
 }
 
 let lastUri = "";
-/** Açılışta tuş zaten açıksa ilk şarkıda hemen bir şarkı karışsın (iki şarkı beklemesin). */
-let sinceMix = EVERY - 1;
 
 export function initSmartMix() {
   soloist.sub(() => {
@@ -120,15 +171,9 @@ export function initSmartMix() {
     lastUri = uri;
     played.unshift(uri);
     played.length = Math.min(played.length, 200);
+    pendingMix.delete(uri); // çalmaya başladı
     if (!active()) return;
-    if (mixUris.has(uri)) {
-      sinceMix = 0; // mix şarkısı çalıyor: sayaç baştan
-      return;
-    }
-    if (++sinceMix >= EVERY) {
-      sinceMix = 0;
-      // şarkı yeni başladı: Spotify'a nefes aldır, sonra sıradakinden önce ekle
-      window.setTimeout(() => active() && soloist.get().item?.uri === uri && inject(true), 4000);
-    }
+    // şarkı yeni başladı: bağlam bilgisi otursun diye kısa bekle, sonra sıradakinden önce ekle
+    window.setTimeout(() => soloist.get().item?.uri === uri && step(true), 1500);
   });
 }
