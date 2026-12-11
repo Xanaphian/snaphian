@@ -2307,4 +2307,9 @@
   --f-head: "Barlow Condensed", "IBM Plex Mono", sans-serif;
 }
 :root.wheel-mode.tarz:is(:not([data-wtarz]), [data-wtarz=""]) body { font-size: 15px; }
-:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-mix:not(.on) { background: var(--tz-wchip); color: var(--tz-wink); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-mix { background: var(--tz-wchip); color: var(--tz-wink); --mx: var(--tz-wlab); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-mix .wj-knob { background: var(--tz-wbtn, var(--tz-knob-cap, var(--alu))) center / contain no-repeat; box-shadow: none; color: var(--tz-wlab); filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-mix.on .wj-knob { box-shadow: 0 0 0 2px var(--tz-wlab), 0 0 10px var(--tz-wlab); border-radius: 50%; }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-mix-t b { color: var(--tz-wink); text-shadow: var(--tz-wlab-sh); }
+/* açık zeminli tarzlar (--tz-wchip beyaz): JAM ve Akıllı Mix yazısı koyu olsun, beyaz zeminde kaybolmasın */
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]):is([data-wtarz="anime"],[data-wtarz="pop"],[data-wtarz="manga"],[data-wtarz="gazete"],[data-wtarz="w95"]) .wheel-app .wh-wing :is(.wj-jam, .wj-mix) :is(b, small) { color: var(--tz-wlab); text-shadow: none; }

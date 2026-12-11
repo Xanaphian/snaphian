@@ -1995,13 +1995,13 @@ export function WheelView() {
                   aria-pressed={mixOn}
                   title={mixOn ? "Akıllı Mix açık: her iki şarkıda bir dinlediğin türde yeni bir şarkı sıraya karışır. Kapatmak için tıkla." : "Akıllı Mix: kendi listeni dinlerken araya dinlediğin türde başka şarkılar karışsın"}
                 >
-                  <span class="wj-mix-ic">
-                    <Icon name="spark" size={18} />
+                  <span class="wj-knob">
+                    <Icon name="spark" size={16} />
                   </span>
                   <span class="wj-mix-t">
                     <b>AKILLI MİX</b>
                     <small title={mix.last ? `Son eklenen: ${mix.last}` : undefined}>
-                      {mixOn ? (mix.busy ? "Şarkı seçiliyor…" : mix.added ? `Açık · ${mix.added} şarkı karıştı` : "Açık · benzer şarkılar karışacak") : "Kapalı · benzer şarkılar kat"}
+                      {mixOn ? (mix.busy ? "Şarkı seçiliyor…" : mix.note ? mix.note : mix.added ? `Açık · ${mix.added} şarkı karıştı` : "Açık · benzer şarkılar karışacak") : "Kapalı · benzer şarkılar kat"}
                     </small>
                   </span>
                   <span class="wj-mix-sw" aria-hidden="true">

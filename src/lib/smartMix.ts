@@ -8,14 +8,16 @@ import { soloist, send, type NowItem } from "./soloist";
 import { player, isSilentRead } from "./player";
 import { buildRadio } from "./radio";
 import { recentRequests } from "./spotify";
+import { fetchMeta } from "./fillMeta";
 import type { Track } from "./types";
-import { logLine } from "./tauri";
+import { isTauri, logLine } from "./tauri";
 import { toast } from "./ui";
 
 /** Kaç kendi şarkından sonra bir mix şarkısı girsin. */
 const EVERY = 2;
 
-export const smartMix = createStore<{ added: number; busy: boolean; last: string }>({ added: 0, busy: false, last: "" });
+/** note: son denemede şarkı eklenemediyse nedeni (tuşun altında görünür). */
+export const smartMix = createStore<{ added: number; busy: boolean; last: string; note: string }>({ added: 0, busy: false, last: "", note: "" });
 
 /** Bu oturumda Akıllı Mix'in sıraya koyduğu şarkılar. */
 const mixUris = new Set<string>();
@@ -41,39 +43,52 @@ function active(): boolean {
   return settings.get().smartMix && player.get().source === "spotify" && !isSilentRead();
 }
 
+function fail(note: string, quiet: boolean) {
+  logLine(`smartmix: ${note}`);
+  smartMix.set({ note });
+  if (!quiet) toast(`AKILLI MİX: ${note.toLocaleUpperCase("tr-TR")}`, "info");
+}
+
 async function inject(quiet: boolean) {
   const s = soloist.get();
   const it = s.item;
-  if (!it?.uri.startsWith("spotify:track:") || smartMix.get().busy) return;
+  if (smartMix.get().busy) return;
+  if (!it?.uri.startsWith("spotify:track:")) return fail("Çalan bir Spotify şarkısı yok", quiet);
   // Sırada henüz çalmamış bir mix şarkısı varsa yenisini yığma.
   if (s.upcoming.some((q) => mixUris.has(q.item.uri))) return;
-  if (recentRequests(10 * 60_000) > 150) return logLine("smartmix: istek sınırına yakın, atlandı");
-  const seed = toTrack(it);
-  const key = seed.artists[0]?.id || seed.artists[0]?.name || seed.id;
-  if (!key) return;
-  smartMix.set({ busy: true });
+  if (recentRequests(10 * 60_000) > 150) return fail("Spotify yoğun, biraz sonra denenecek", quiet);
+  smartMix.set({ busy: true, note: "" });
   try {
-    let pool = pools.get(key);
-    if (!pool) {
+    let seed = toTrack(it);
+    // Spotify çalan şarkıyı çoğu zaman sanatçı kimliği olmadan verir; öneri motoru sanatçı
+    // kimliğiyle çalışır. Eksikse şarkının kendisinden tamamla.
+    if (!seed.artists[0]?.id) {
+      const meta = await fetchMeta(it.uri);
+      if (meta?.artists?.length) seed = toTrack({ ...it, artists: meta.artists, album: it.album ?? meta.album, cover: it.cover ?? meta.cover });
+    }
+    const main = seed.artists[0]?.id;
+    if (!main) return fail("Şarkının sanatçısı okunamadı", quiet);
+    let pool = pools.get(main);
+    if (!pool?.length) {
       pool = await buildRadio(seed, 30).catch((e) => (logLine(`smartmix: ${e}`), [] as Track[]));
-      pools.set(key, pool);
+      if (pool.length) pools.set(main, pool);
       if (pools.size > 40) pools.delete(pools.keys().next().value!);
     }
     if (!settings.get().smartMix || soloist.get().item?.uri !== it.uri) return; // bu arada kapandı / şarkı değişti
     const skip = new Set([...played, ...mixUris, ...soloist.get().upcoming.map((q) => q.item.uri), it.uri]);
     const fresh = pool.filter((t) => !skip.has(t.uri) && t.playable !== false);
     // "başka şarkılar": önce başka sanatçılar, yoksa aynı sanatçının bilmediğin şarkıları
-    const others = fresh.filter((t) => t.artists[0]?.id !== seed.artists[0]?.id);
+    const others = fresh.filter((t) => t.artists[0]?.id !== main);
     const list = (others.length ? others : fresh).slice(0, 15);
-    if (!list.length) {
-      if (!quiet) toast("AKILLI MİX: BU ŞARKIYA YAKIN YENİ ŞARKI BULUNAMADI", "info");
-      return;
-    }
+    if (!list.length) return fail(pool.length ? "Yakın şarkıların hepsi zaten çalındı" : "Bu şarkıya yakın şarkı bulunamadı", quiet);
     const pick = list[Math.floor(Math.random() * list.length)];
+    // (tarayıcı önizlemesinde ses motoru yok: orada eklenmiş say)
+    if (!send("add_to_queue", { uri: pick.uri }) && isTauri) return fail("Ses motoruna ulaşılamadı", quiet);
     mixUris.add(pick.uri);
-    send("add_to_queue", { uri: pick.uri });
-    smartMix.set({ added: smartMix.get().added + 1, last: `${pick.name} · ${pick.artists.map((a) => a.name).join(", ")}` });
-    if (!quiet) toast(`AKILLI MİX: ${pick.name.toLocaleUpperCase("tr-TR")} SIRAYA KARIŞTI`, "ok");
+    const label = `${pick.name} · ${pick.artists.map((a) => a.name).join(", ")}`;
+    logLine(`smartmix: sıraya eklendi ${pick.uri} (${pool.length} aday)`);
+    smartMix.set({ added: smartMix.get().added + 1, last: label, note: "" });
+    toast(`AKILLI MİX: ${pick.name.toLocaleUpperCase("tr-TR")} SIRAYA KARIŞTI`, "ok");
     window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
   } finally {
     smartMix.set({ busy: false });
@@ -88,12 +103,14 @@ export function toggleSmartMix() {
     return;
   }
   sinceMix = 0;
+  smartMix.set({ note: "" });
   toast("AKILLI MİX AÇIK: DİNLEDİĞİN TÜRDE ŞARKILAR SIRAYA KARIŞACAK", "ok");
-  if (active()) inject(true);
+  if (active()) inject(false);
 }
 
 let lastUri = "";
-let sinceMix = 0;
+/** Açılışta tuş zaten açıksa ilk şarkıda hemen bir şarkı karışsın (iki şarkı beklemesin). */
+let sinceMix = EVERY - 1;
 
 export function initSmartMix() {
   soloist.sub(() => {
