@@ -7,6 +7,7 @@ import { Cover } from "../components/common";
 import { Spectrum } from "../components/Visualizer";
 import { openFxMenu, fxLabel } from "../components/Layout";
 import { InfoLcd } from "../components/InfoLcd";
+import { isMixTrack, smartMix, toggleSmartMix } from "../lib/smartMix";
 import { enterMini } from "../lib/window";
 import { WheelVolume } from "./WheelVolume";
 import { JamMiniView, PlMiniView } from "./WheelMini";
@@ -241,6 +242,8 @@ export function WheelView() {
   const upcoming = useFilled(useStore(soloist, (s) => s.upcoming));
   const sleepOn = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const vol = useStore(settings, (s) => s.volume);
+  const mixOn = useStore(settings, (s) => !!s.smartMix);
+  const mix = useStore(smartMix, (s) => s);
   const quick = useStore(ui, (s) => s.quick);
   const fxOn = useStore(settings, (s) => s.fxMode !== "off" || s.fx16d);
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "" }));
@@ -1692,6 +1695,7 @@ export function WheelView() {
     cover: r.cover,
     durationMs: 0,
     uri: r.track?.uri,
+    badge: isMixTrack(r.track?.uri) ? "MİX" : undefined,
   }));
 
   return (
@@ -1983,6 +1987,27 @@ export function WheelView() {
                   ) : (
                     <div class="wl-note">Sıra boş</div>
                   )}
+                </div>
+                <div class="wj-mix-row">
+                <button
+                  class={`wj-mix ${mixOn ? "on" : ""} ${mix.busy ? "busy" : ""}`}
+                  onClick={toggleSmartMix}
+                  aria-pressed={mixOn}
+                  title={mixOn ? "Akıllı Mix açık: her iki şarkıda bir dinlediğin türde yeni bir şarkı sıraya karışır. Kapatmak için tıkla." : "Akıllı Mix: kendi listeni dinlerken araya dinlediğin türde başka şarkılar karışsın"}
+                >
+                  <span class="wj-mix-ic">
+                    <Icon name="spark" size={18} />
+                  </span>
+                  <span class="wj-mix-t">
+                    <b>AKILLI MİX</b>
+                    <small title={mix.last ? `Son eklenen: ${mix.last}` : undefined}>
+                      {mixOn ? (mix.busy ? "Şarkı seçiliyor…" : mix.added ? `Açık · ${mix.added} şarkı karıştı` : "Açık · benzer şarkılar karışacak") : "Kapalı · benzer şarkılar kat"}
+                    </small>
+                  </span>
+                  <span class="wj-mix-sw" aria-hidden="true">
+                    <span class="wj-mix-knob" />
+                  </span>
+                </button>
                 </div>
                 <div class="wj-info">
                   <div class={`wj-jam ${jamLink ? "on" : ""}`}>

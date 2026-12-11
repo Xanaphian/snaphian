@@ -2307,3 +2307,4 @@
   --f-head: "Barlow Condensed", "IBM Plex Mono", sans-serif;
 }
 :root.wheel-mode.tarz:is(:not([data-wtarz]), [data-wtarz=""]) body { font-size: 15px; }
+:root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-mix:not(.on) { background: var(--tz-wchip); color: var(--tz-wink); }
