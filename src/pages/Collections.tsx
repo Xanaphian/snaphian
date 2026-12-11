@@ -236,8 +236,15 @@ export function PlaylistPage({ id }: { id: string }) {
 
   const total = (viewTracks ?? []).reduce((s, t) => s + t.duration_ms, 0);
 
+  // Şarkı adresiyle çal: sıra numarası liste açıldıktan sonra kayabilir (ortak listeye şarkı
+  // eklenip silinmesi, bölgede çalınamayan şarkılar) ve komşu şarkı çalardı. Numara yalnız aynı
+  // şarkı listede birden çok kez geçiyorsa (hangisi olduğu ancak böyle anlaşılır) kullanılır.
   const play = (t?: Track) =>
-    playSpotify(t ? { contextUri: pl.uri, ...(typeof t.pos === "number" && !sorted ? { startIndex: t.pos } : { startUri: t.uri }) } : { contextUri: pl.uri });
+    playSpotify(
+      t
+        ? { contextUri: pl.uri, ...(typeof t.pos === "number" && !sorted && (viewTracks ?? []).filter((x) => x.uri === t.uri).length > 1 ? { startIndex: t.pos } : { startUri: t.uri }) }
+        : { contextUri: pl.uri },
+    );
 
   const remove = async (items: Track[]) => {
     const uris = [...new Set(items.map((t) => t.uri))];
