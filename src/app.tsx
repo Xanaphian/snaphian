@@ -11,6 +11,7 @@ import { initSoloistFx } from "./lib/soloistFx";
 import { initOutput } from "./lib/output";
 import { loadKaset } from "./lib/kaset";
 import { initPlayer, next, prev, setLiked, setVolume, togglePlay, useNow, player } from "./lib/player";
+import { initSmartMix } from "./lib/smartMix";
 import { initHistory } from "./lib/history";
 import { applyVars, paletteVars, tarzVars } from "./lib/rackPalette";
 import { themeById } from "./lib/themes";
@@ -258,6 +259,7 @@ export function App() {
       initSoloistFx();
       initOutput();
       initPlayer();
+      initSmartMix();
       initEsle();
       initHistory();
       startEnergyLoop();

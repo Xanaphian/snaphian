@@ -255,6 +255,7 @@ let silentRead = false;
 export function setSilentRead(on: boolean) {
   silentRead = on;
 }
+export const isSilentRead = () => silentRead;
 
 let radioSeq = 0;
 let radioBuilding = 0;

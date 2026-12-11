@@ -11280,3 +11280,77 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 /* Çark şeridi: üç görünüm tuşu üst üste sığsın */
 .wset-views { gap: 2px; }
 .wset-views .wset-key { height: 16px; font-size: 8px; }
+
+/* Akıllı Mix: On Air'de sıranın altında, belirgin geniş tuş (kapalıyken metal, açıkken vurgu renginde yanar) */
+:root .wheel-app .wh-rig .w-r .wj-mix-row { flex: none; padding: 4px 12px 6px; }
+:root .wheel-app .wh-rig .w-r .wj-mix {
+  --mx: var(--acc-led, var(--accent, #ff7a1a));
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 9px 10px 9px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(180deg, var(--key-hi, #f6f6f6), var(--key-lo, #cfd2d6));
+  color: var(--key-text, #222);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--key-sh, #8a8d91), 0 4px 8px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.2s ease;
+}
+:root .wheel-app .wh-rig .w-r .wj-mix:active { transform: translateY(2px); box-shadow: 0 0 0 var(--key-sh, #8a8d91), 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+.wj-mix-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: color-mix(in srgb, var(--mx) 70%, #444);
+  background: radial-gradient(circle at 50% 35%, #fff, #d9dcdf 70%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25), 0 1px 0 rgba(255, 255, 255, 0.7);
+  transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.wj-mix-t { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.2; }
+.wj-mix-t b { font: 700 13px var(--f-label, inherit); letter-spacing: 0.1em; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wj-mix-t small { font-size: 10.5px; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* anahtar: kapalıyken solda gri, açıkken sağda beyaz */
+.wj-mix-sw {
+  flex: none;
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.16);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: background 0.2s ease;
+}
+.wj-mix-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fff, #d6d8db);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+:root .wheel-app .wh-rig .w-r .wj-mix:hover .wj-mix-ic { color: var(--mx); }
+/* açık: tuş vurgu renginde yanar */
+:root .wheel-app .wh-rig .w-r .wj-mix.on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mx) 78%, white), var(--mx));
+  color: #fff;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--mx) 60%, #000), 0 4px 14px color-mix(in srgb, var(--mx) 45%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.wj-mix.on .wj-mix-t b { text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25); }
+.wj-mix.on .wj-mix-t small { opacity: 0.92; }
+.wj-mix.on .wj-mix-ic { color: var(--mx); background: radial-gradient(circle at 50% 35%, #fff, #ffeedd 75%); box-shadow: 0 0 10px rgba(255, 255, 255, 0.6); }
+.wj-mix.on .wj-mix-sw { background: rgba(0, 0, 0, 0.22); }
+.wj-mix.on .wj-mix-knob { transform: translateX(13px); background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.8), 0 1px 2px rgba(0, 0, 0, 0.3); }
+.wj-mix.busy .wj-mix-ic svg { animation: wj-mix-spin 1.2s linear infinite; }
+@keyframes wj-mix-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wj-mix.busy .wj-mix-ic svg { animation: none; } .wj-mix-knob { transition: none; } }

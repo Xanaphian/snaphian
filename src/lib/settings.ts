@@ -29,6 +29,8 @@ export interface Settings {
   notifySong: boolean;
   /** Tek şarkı açılınca ~60 şarkılık önerilen sıra (radyo) kur */
   radioOnPlay: boolean;
+  /** Akıllı Mix: kendi listeni dinlerken araya dinlediğin türde başka şarkılar karışsın */
+  smartMix: boolean;
   /** X düğmesi uygulamayı kapatmak yerine sağ alttaki simgeye gizlesin */
   closeToTray: boolean;
   /** 0.8.89: X düğmesi varsayılan olarak tamamen kapatır; eski kurulumlara bir kez uygulandı mı? */
@@ -140,6 +142,7 @@ export const defaults: Settings = {
   discordOn: true,
   notifySong: false,
   radioOnPlay: true,
+  smartMix: false,
   // X düğmesi Naphian'ı (ve Soloist'i) kapatır; isteyen arkada çalmayı açar.
   closeToTray: false,
   closeToTrayReset: false,
