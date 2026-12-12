@@ -109,6 +109,8 @@ export interface Settings {
   stdAccent: string;
   /** Hi-Fi Raf teması bir kez otomatik açıldı mı */
   hifiTried: boolean;
+  /** Standart görünümde sözler sayfası: kapağın renklerinden akan arka plan */
+  lyricsFlow: boolean;
   motion: boolean;
   lastRoute: string;
   setupDone: boolean;
@@ -157,6 +159,7 @@ export const defaults: Settings = {
   rightWidth: 0,
   deckScale: 1,
   sideCoverLayout: "side",
+  lyricsFlow: true,
   motion: true,
   lastRoute: "home",
   setupDone: false,

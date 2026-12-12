@@ -5,13 +5,15 @@ import type { AlbumRef, Artist, Show, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, SkeletonGrid, useAsync } from "../components/common";
 import { TrackList } from "../components/TrackList";
 import { go, openMenu, ui } from "../lib/ui";
-import { playSpotify, positionNow, useNow, seek, setSpotifyUpcoming, playFromUpcoming } from "../lib/player";
+import { playSpotify, useNow, seek, setSpotifyUpcoming, playFromUpcoming } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library, loadLibrary } from "../lib/library";
 import { soloist, send, type QueueEntry } from "../lib/soloist";
 import { kaset, coverSrc, moveKaset, jumpKaset } from "../lib/kaset";
 import { QueueList, type QItem } from "../components/QueueList";
-import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
+import { getLyrics, type Lyrics } from "../lib/lyrics";
+import { setSetting, settings } from "../lib/settings";
+import { FlowBackground, LyricWords, useLyricSync } from "../components/FlowLyrics";
 import { sentence } from "../lib/format";
 import { history } from "../lib/history";
 import { useFilled } from "../lib/fillMeta";
@@ -250,12 +252,13 @@ export function QueuePage() {
 export function LyricsPage() {
   const now = useNow();
   const [lyr, setLyr] = useState<Lyrics | null | undefined>(undefined);
-  const [idx, setIdx] = useState(-1);
+  const std = useStore(settings, (s) => s.standardMode);
+  const flowOn = useStore(settings, (s) => s.lyricsFlow);
   const box = useRef<HTMLDivElement>(null);
   const userScroll = useRef(0);
+  const idx = useLyricSync(lyr?.synced, box, now.durationMs);
   useEffect(() => {
     setLyr(undefined);
-    setIdx(-1);
     if (!now.item) return;
     let alive = true;
     getLyrics(now.item.name, now.item.artists[0]?.name ?? "", now.item.album?.name ?? "", now.item.durationMs).then((l) => alive && setLyr(l));
@@ -264,24 +267,26 @@ export function LyricsPage() {
     };
   }, [now.item?.uri, now.item?.name]);
   useEffect(() => {
-    if (!lyr?.synced) return;
-    const t = setInterval(() => setIdx(lineIndex(lyr.synced!, positionNow())), 200);
-    return () => clearInterval(t);
-  }, [lyr]);
-  useEffect(() => {
     if (Date.now() - userScroll.current < 4000) return;
     const el = box.current?.querySelector(`[data-l="${idx}"]`) as HTMLElement | null;
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [idx]);
   if (!now.item) return <div class="page"><Empty icon="lyrics" title="ŞU AN BİR ŞEY ÇALMIYOR" /></div>;
+  const flow = std && flowOn;
   return (
-    <div class="page lyrics-page">
+    <div class={`page lyrics-page ${flow ? "flow" : ""}`}>
+      {flow ? <FlowBackground cover={now.item.cover} /> : null}
       <div class="lyr-head">
         <Cover src={now.item.cover} size={72} label={now.item.name} />
         <div>
           <div class="lyr-title">{now.item.name}</div>
           <div class="dim">{now.item.artists.map((a) => a.name).join(", ")}</div>
         </div>
+        {std ? (
+          <button class={`icon-btn lyr-flow-btn ${flow ? "on" : ""}`} aria-pressed={flow} aria-label="Akan arka plan" title={flow ? "Akan arka planı kapat" : "Akan arka planı aç"} onClick={() => setSetting("lyricsFlow", !flowOn)}>
+            <Icon name="spark" size={16} />
+          </button>
+        ) : null}
       </div>
       <div class="lyr-body" ref={box} onWheel={() => (userScroll.current = Date.now())}>
         {lyr === undefined ? <div class="dim">SÖZLER ARANIYOR…</div> : null}
@@ -293,8 +298,15 @@ export function LyricsPage() {
         {lyr?.instrumental ? <div class="lyr-line cur">♪ ENSTRÜMANTAL ♪</div> : null}
         {lyr?.synced?.length
           ? lyr.synced.map((l, i) => (
-              <div key={i} data-l={i} class={`lyr-line ${i === idx ? "cur" : i < idx ? "past" : ""}`} onClick={() => seek(l.ms)} title="Bu satıra atla">
-                {l.text || "♪"}
+              <div key={i} data-l={i} class={`lyr-line ${i === idx ? "cur" : i < idx ? "past" : ""}`}
+                style={flow ? { "--d": Math.min(6, Math.abs(i - Math.max(0, idx))) } : undefined}
+                onClick={() => {
+                  userScroll.current = 0;
+                  seek(l.ms);
+                }}
+                title="Bu satıra atla"
+              >
+                <LyricWords text={l.text} />
               </div>
             ))
           : lyr?.plain

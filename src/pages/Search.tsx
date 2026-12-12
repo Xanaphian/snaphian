@@ -104,24 +104,34 @@ export function SearchPage({ q }: { q?: string }) {
   }, [query]);
   useEffect(() => () => saveRecent(lastQuery.current), []);
 
-  const moreBusy = useRef(false);
+  // Kilit ref'te (çift tıklama aynı sayfayı iki kez eklemesin), görünüm state'te
+  const moreReq = useRef<object | null>(null);
+  const [moreBusy, setMoreBusy] = useState(false);
+  useEffect(() => {
+    moreReq.current = null;
+    setMoreBusy(false);
+  }, [query, tab]);
   const loadMore = async (type: Exclude<Tab, "all">) => {
-    if (moreBusy.current) return;
-    moreBusy.current = true;
+    if (moreReq.current) return;
+    const req = (moreReq.current = {});
+    setMoreBusy(true);
     const key = (type + "s") as keyof Results;
     const offset = (res[key] as unknown[]).length;
     const asked = query;
     try {
       const r = await sp.search(query, [type], offset, 10);
       // bu arada arama değiştiyse eski sonuçları yeni listeye ekleme
-      if (asked === lastQuery.current) {
+      if (asked === lastQuery.current && moreReq.current === req) {
         const page = (r as any)[type + "s"];
         setRes((cur) => ({ ...cur, [key]: [...(cur[key] as unknown[]), ...(page?.items ?? [])], more: { ...cur.more, [type]: !!page?.next } }));
       }
     } catch (e) {
-      setErr(e);
+      if (moreReq.current === req) setErr(e);
     }
-    moreBusy.current = false;
+    if (moreReq.current === req) {
+      moreReq.current = null;
+      setMoreBusy(false);
+    }
   };
 
   // Kitaplığında eşleşen listeler
@@ -161,22 +171,30 @@ export function SearchPage({ q }: { q?: string }) {
   const top = res.artists[0] && res.artists[0].name.toLocaleLowerCase("tr-TR") === query.toLocaleLowerCase("tr-TR") ? res.artists[0] : null;
   const More = ({ type }: { type: Exclude<Tab, "all"> }) =>
     res.more[type] && tab !== "all" ? (
-      <button class="btn more" onClick={() => loadMore(type)}>
-        DAHA FAZLA
+      <button class="btn more" disabled={moreBusy} onClick={() => loadMore(type)}>
+        {moreBusy ? "YÜKLENİYOR…" : "DAHA FAZLA"}
       </button>
     ) : null;
+
+  // Yalnız açık sekmenin sonuçları sayılır: diğer sekmeden kalanlar "sonuç yok"u gizlemesin.
+  const found = tab === "all" ? res.tracks.length + res.artists.length + res.albums.length + res.playlists.length + res.shows.length : (res[`${tab}s`] as unknown[]).length;
+  const pickTab = (id: Tab) => {
+    if (id === tab) return;
+    setTab(id);
+    setLoading(true); // yeni sekme yüklenene kadar "sonuç yok" yanıp sönmesin
+  };
 
   return (
     <div class="page">
       <div class="tabs">
         {TABS.map(([id, label]) => (
-          <button key={id} class={`tab ${tab === id ? "on" : ""}`} onClick={() => setTab(id)}>
+          <button key={id} class={`tab ${tab === id ? "on" : ""}`} onClick={() => pickTab(id)}>
             {sentence(label)}
           </button>
         ))}
       </div>
-      {err ? <ErrorBox error={err} /> : null}
-      {loading && !res.tracks.length && !res.artists.length ? <Skeleton rows={6} /> : null}
+      {err ? <ErrorBox error={err} retry={() => setRetry((n) => n + 1)} /> : null}
+      {loading && !found ? <Skeleton rows={6} /> : null}
 
       {tab === "all" && libMatches.length ? (
         <section class="shelf">
@@ -281,7 +299,7 @@ export function SearchPage({ q }: { q?: string }) {
         </section>
       ) : null}
 
-      {!loading && !err && !res.tracks.length && !res.artists.length && !res.albums.length && !res.playlists.length && !res.shows.length ? (
+      {!loading && !err && !found ? (
         <Empty icon="search" title="SONUÇ YOK">
           "{query}" için bir şey bulunamadı.
         </Empty>

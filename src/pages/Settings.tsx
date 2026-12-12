@@ -181,7 +181,7 @@ function Appearance() {
   return (
     <>
       <SetCard title="Standart görünüm" hint="Retro süsler olmadan sade, tanıdık bir müzik uygulaması düzeni. Arka planını ve renklerini değiştirebilirsin.">
-        <SetRow title="Standart görünüm">
+        <SetRow title="Standart görünüm" hint={st.std ? "Tarz, raf rengi ve tarama çizgileri normal görünüme aittir; burayı kapatınca geri gelir." : undefined}>
           <Switch label="Standart görünüm" value={st.std} onChange={(v) => setSetting("standardMode", v)} />
         </SetRow>
       </SetCard>
@@ -196,24 +196,26 @@ function Appearance() {
           <Switch label="DJ görünümü" value={st.dj} onChange={(v) => setSetting("djMode", v)} />
         </SetRow>
       </SetCard>
-      <SetCard title="Tarz" hint="Bütün arayüzün görünümü: arka plan, paneller, butonlar, çalar çubuğu, yazı tipi ve süslemeler. Hepsi Hi-Fi Raf düzenini kullanır. Tarzlar normal görünümde geçerlidir; çark açıksa seçince normal görünüme geçilir.">
-        <div class="tz-picker">
-          {[{ id: "hifi", name: "HI-FI RAF" }, ...THEMES.filter((t) => t.pickable)].map((t) => (
-            <button
-              key={t.id}
-              class={`tz-card ${st.theme === t.id ? "on" : ""}`}
-              data-t={t.id}
-              onClick={() => {
-                setSetting("theme", t.id);
-                if (st.wheel) setSetting("wheelMode", false);
-              }}
-            >
-              {t.name}
-            </button>
-          ))}
-        </div>
-      </SetCard>
-      {st.theme === "hifi" && (
+      {st.std ? null : (
+        <SetCard title="Tarz" hint="Bütün arayüzün görünümü: arka plan, paneller, butonlar, çalar çubuğu, yazı tipi ve süslemeler. Hepsi Hi-Fi Raf düzenini kullanır. Tarzlar normal görünümde geçerlidir; çark açıksa seçince normal görünüme geçilir.">
+          <div class="tz-picker">
+            {[{ id: "hifi", name: "HI-FI RAF" }, ...THEMES.filter((t) => t.pickable)].map((t) => (
+              <button
+                key={t.id}
+                class={`tz-card ${st.theme === t.id ? "on" : ""}`}
+                data-t={t.id}
+                onClick={() => {
+                  setSetting("theme", t.id);
+                  if (st.wheel) setSetting("wheelMode", false);
+                }}
+              >
+                {t.name}
+              </button>
+            ))}
+          </div>
+        </SetCard>
+      )}
+      {st.theme === "hifi" && !st.std && (
         <SetCard title="Raf rengi" hint="Hi-Fi Raf'ın paneli, ekranı ve tuşları. Seçtiğin anda uygulanır.">
           <RackPalettePicker value={st.rackPal} />
         </SetCard>
@@ -230,9 +232,11 @@ function Appearance() {
         <SetRow title="Hareketli süslemeler" hint="Açılış ve geçiş animasyonları.">
           <Switch label="Hareketli süslemeler" value={st.motion} onChange={(v) => setSetting("motion", v)} />
         </SetRow>
-        <SetRow title="Tarama çizgileri" hint="Saat ve göstergelerde eski ekran (CRT) çizgileri.">
-          <Switch label="Tarama çizgileri" value={st.crt} onChange={(v) => setSetting("crtLines", v)} />
-        </SetRow>
+        {st.std ? null : (
+          <SetRow title="Tarama çizgileri" hint="Saat ve göstergelerde eski ekran (CRT) çizgileri.">
+            <Switch label="Tarama çizgileri" value={st.crt} onChange={(v) => setSetting("crtLines", v)} />
+          </SetRow>
+        )}
         <SetRow title="Sol alt kapak paneli" hint="Kitaplığın altında büyük kapak ve saat. Panelin üst kenarından sürükleyerek de boyutlandırabilirsin.">
           <div class="row-ctl">
             {st.cover ? <Segmented small value={coverSizeOpt(st.coverSize)} options={COVER_OPTS} onChange={(v) => setSetting("sideCoverSize", v)} /> : null}
