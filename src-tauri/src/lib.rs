@@ -13,6 +13,7 @@ mod fetch;
 mod ytdl;
 mod thumbbar;
 mod windowframe;
+mod lowmem;
 mod tray;
 #[cfg(windows)]
 mod wincap;
@@ -825,6 +826,7 @@ pub fn run() {
             if let Some(h) = hwnd {
                 thumbbar::install(&handle, h);
                 windowframe::install(h);
+                lowmem::install(&handle, h);
             }
             // Pencere gizli oluşturulur (tauri.conf.json). Windows başlangıcında açıldıysa
             // ekrana gelmesin, sağ alttaki simgede beklesin; simge yoksa yine de göster.
