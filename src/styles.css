@@ -1598,7 +1598,7 @@ select.input {
 }
 :root:not(.no-motion) .cur > .kw {
   --e: calc(var(--p, 0) * 130%);
-  background: linear-gradient(90deg, currentColor calc(var(--e) - 30%), color-mix(in srgb, currentColor 42%, transparent) var(--e));
+  background: linear-gradient(90deg, currentColor calc(var(--e) - 30%), color-mix(in srgb, currentColor var(--kw-off, 42%), transparent) var(--e));
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;

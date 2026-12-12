@@ -254,6 +254,7 @@ export function LyricsPage() {
   const [lyr, setLyr] = useState<Lyrics | null | undefined>(undefined);
   const std = useStore(settings, (s) => s.standardMode);
   const flowOn = useStore(settings, (s) => s.lyricsFlow);
+  const bg = useStore(settings, (s) => s.stdBg);
   const box = useRef<HTMLDivElement>(null);
   const userScroll = useRef(0);
   const idx = useLyricSync(lyr?.synced, box, now.durationMs);
@@ -272,7 +273,9 @@ export function LyricsPage() {
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [idx]);
   if (!now.item) return <div class="page"><Empty icon="lyrics" title="ŞU AN BİR ŞEY ÇALMIYOR" /></div>;
-  const flow = std && flowOn;
+  // Kendi arka planın varken akan renkler resmi kapatmasın: orada sade görünüm kullanılır.
+  const canFlow = std && bg === "none";
+  const flow = canFlow && flowOn;
   return (
     <div class={`page lyrics-page ${flow ? "flow" : ""}`}>
       {flow ? <FlowBackground cover={now.item.cover} /> : null}
@@ -282,7 +285,7 @@ export function LyricsPage() {
           <div class="lyr-title">{now.item.name}</div>
           <div class="dim">{now.item.artists.map((a) => a.name).join(", ")}</div>
         </div>
-        {std ? (
+        {canFlow ? (
           <button class={`icon-btn lyr-flow-btn ${flow ? "on" : ""}`} aria-pressed={flow} aria-label="Akan arka plan" title={flow ? "Akan arka planı kapat" : "Akan arka planı aç"} onClick={() => setSetting("lyricsFlow", !flowOn)}>
             <Icon name="spark" size={16} />
           </button>
@@ -299,7 +302,7 @@ export function LyricsPage() {
         {lyr?.synced?.length
           ? lyr.synced.map((l, i) => (
               <div key={i} data-l={i} class={`lyr-line ${i === idx ? "cur" : i < idx ? "past" : ""}`}
-                style={flow ? { "--d": Math.min(6, Math.abs(i - Math.max(0, idx))) } : undefined}
+                style={std ? { "--d": Math.min(6, Math.abs(i - Math.max(0, idx))) } : undefined}
                 onClick={() => {
                   userScroll.current = 0;
                   seek(l.ms);
