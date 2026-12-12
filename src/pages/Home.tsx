@@ -1,12 +1,12 @@
 import { useEffect, useState } from "preact/hooks";
 import { bestImage, sp } from "../lib/spotify";
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
-import { Card, ErrorBox, Shelf, SkeletonGrid } from "../components/common";
+import { Card, Cover, Empty, ErrorBox, Shelf, SkeletonGrid } from "../components/common";
 import { Icon } from "../components/Icon";
 import { go } from "../lib/ui";
 import { playSpotify } from "../lib/player";
 import { useStore } from "../lib/store";
-import { library } from "../lib/library";
+import { library, loadLibrary } from "../lib/library";
 import { greeting, sentence } from "../lib/format";
 import { kaset, playKaset, coverSrc } from "../lib/kaset";
 import { settings } from "../lib/settings";
@@ -23,6 +23,8 @@ export interface HomeData {
   topArtists: Artist[];
   albums: AlbumRef[];
   shows: Show[];
+  /** Podcastler alınamadıysa hatası ("podcast yok" ile karışmasın) */
+  showsError?: unknown;
 }
 
 let cached: { at: number; data: HomeData } | null = null;
@@ -31,6 +33,7 @@ export async function loadHome(): Promise<HomeData> {
   if (cached && Date.now() - cached.at < 5 * 60000) return cached.data;
   // Biri başarısız olursa diğerleri yine gösterilsin.
   const failed: unknown[] = [];
+  let showsError: unknown;
   const safe = <T,>(p: Promise<T>, fallback: T) =>
     p.catch((e) => {
       failed.push(e);
@@ -41,7 +44,7 @@ export async function loadHome(): Promise<HomeData> {
     safe(sp.topTracks("short_term"), { items: [] as Track[], total: 0, next: null, offset: 0 }),
     safe(sp.topArtists("medium_term"), { items: [] as Artist[], total: 0, next: null, offset: 0 }),
     safe(sp.savedAlbums(), { items: [] as AlbumRef[], total: 0, next: null, offset: 0 }),
-    safe(sp.savedShows(), { items: [] as Show[], total: 0, next: null, offset: 0 }),
+    safe(sp.savedShows().catch((e) => Promise.reject((showsError = e))), { items: [] as Show[], total: 0, next: null, offset: 0 }),
   ]);
   const seen = new Set<string>();
   const recentTracks: Track[] = [];
@@ -65,7 +68,7 @@ export async function loadHome(): Promise<HomeData> {
   }
   // Hiçbiri gelmediyse (internet yok, oturum düştü) boş sayfa yerine hatayı göster.
   if (failed.length === 5) throw failed[0];
-  const data = { recent: recentTracks, playedAt, today, recentContexts, topTracks: top.items, topArtists: artists.items, albums: albums.items, shows: shows.items };
+  const data = { recent: recentTracks, playedAt, today, recentContexts, topTracks: top.items, topArtists: artists.items, albums: albums.items, shows: shows.items, showsError };
   // Eksik gelen sonucu 5 dakika saklama: bir sonraki açılışta yeniden denensin.
   cached = failed.length ? null : { at: Date.now(), data };
   return data;
@@ -81,6 +84,7 @@ function HomeClassic() {
   const [err, setErr] = useState<unknown>(null);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me, error: s.error }));
   const kTracks = useStore(kaset, (s) => s.library.tracks);
+  const kLoaded = useStore(kaset, (s) => s.loaded);
   const [chip, setChip] = useState<"all" | "music" | "podcast" | "kaset">("all");
   const show = (k: "music" | "podcast" | "kaset") => chip === "all" || chip === k;
   const load = () => {
@@ -114,14 +118,14 @@ function HomeClassic() {
         {sentence(greeting())}
         {lib.me?.display_name ? `, ${lib.me.display_name}` : ""}
       </h1>
-      {lib.error ? <ErrorBox error={lib.error} /> : null}
+      {lib.error ? <ErrorBox error={lib.error} retry={() => loadLibrary(true)} /> : null}
       {err ? <ErrorBox error={err} retry={load} /> : null}
 
       {show("music") && (recentPlaylists.length || lib.playlists.length) ? (
         <div class="quick-grid">
           {(recentPlaylists.length ? recentPlaylists : lib.playlists).slice(0, 8).map((p) => (
             <button key={p.id} class="quick" onClick={() => go({ page: "playlist", id: p.id })}>
-              <img src={bestImage(p.images, 64)} alt="" />
+              <Cover src={bestImage(p.images, 64)} size={56} />
               <span>{p.name}</span>
               <span
                 class="quick-play"
@@ -138,7 +142,7 @@ function HomeClassic() {
         </div>
       ) : null}
 
-      {!data && !err ? <SkeletonGrid n={6} /> : null}
+      {!data && !err && chip !== "kaset" ? <SkeletonGrid n={6} /> : null}
 
       {show("music") && data?.recent.length ? (
         <Shelf title="SON ÇALINANLAR" count={data.recent.length}>
@@ -222,6 +226,28 @@ function HomeClassic() {
             <Card key={t.id} img={coverSrc(t)} title={t.title} sub={t.artist} onOpen={() => go({ page: "kaset" })} onPlay={() => playKaset(kTracks.map((x) => x.id), t.id)} />
           ))}
         </Shelf>
+      ) : null}
+
+      {/* Seçilen bölümde hiçbir şey yoksa sayfa bomboş kalmasın */}
+      {chip === "podcast" && data && !data.shows.length ? (
+        data.showsError ? (
+          <ErrorBox error={data.showsError} retry={load} />
+        ) : (
+          <Empty icon="podcast" title="TAKİP ETTİĞİN PODCAST YOK">
+            Aramada PODCAST sekmesinden bulup takip ettiklerin burada görünür.
+          </Empty>
+        )
+      ) : null}
+      {chip === "kaset" && kLoaded && !kTracks.length ? (
+        <Empty icon="tape" title="HENÜZ KASETİN YOK">
+          <p>Bilgisayarındaki ses dosyalarını kaset olarak ekleyebilirsin.</p>
+          <button class="btn" onClick={() => go({ page: "kaset" })}>
+            Kasetlere git
+          </button>
+        </Empty>
+      ) : null}
+      {chip === "music" && data && !lib.playlists.length && !data.recent.length && !data.topTracks.length && !data.topArtists.length && !data.albums.length ? (
+        <Empty icon="disc" title="BURASI HENÜZ BOŞ">Bir şeyler dinledikçe son çalınanlar ve listelerin burada görünür.</Empty>
       ) : null}
     </div>
   );

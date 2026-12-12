@@ -71,7 +71,6 @@
 /* Retro süsler: LCD saat, marka alt yazısı, VFD parıltısı, tarama çizgileri */
 :root.std-mode .app.std .clock.lcd,
 :root.std-mode .app.std .tb-brand small,
-:root.std-mode .app.std .engine-text,
 :root.std-mode .app.std .rp-vu,
 :root.std-mode .app.std .px-fx {
   display: none !important;
@@ -282,7 +281,7 @@
 
 /* Sözler sayfası: özel arka planda satırlar resmin üstünde kaybolmasın diye buzlu cam kart.
    Kartın rengi panel opaklığından bağımsızdır; arka plan ne kadar şeffaf olursa olsun okunur. */
-:root.std-mode.std-bg .app.std .lyrics-page .lyr-body {
+:root.std-mode.std-bg .app.std .lyrics-page:not(.flow) .lyr-body {
   position: relative;
   margin: 0 -6px;
   padding: 28px 36px 40vh;
@@ -295,7 +294,7 @@
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
-:root.std-mode.std-bg .app.std .lyrics-page .lyr-head {
+:root.std-mode.std-bg .app.std .lyrics-page:not(.flow) .lyr-head {
   align-self: flex-start;
   padding: 10px 18px 10px 10px;
   border-radius: 14px;
@@ -304,25 +303,25 @@
   backdrop-filter: blur(24px) saturate(1.4);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
-:root.std-mode.std-bg .app.std .lyrics-page .lyr-line {
+:root.std-mode.std-bg .app.std .lyrics-page:not(.flow) .lyr-line {
   color: rgba(255, 255, 255, 0.62);
   opacity: 1;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
-:root.std-mode.std-bg .app.std .lyrics-page .lyr-line.past {
+:root.std-mode.std-bg .app.std .lyrics-page:not(.flow) .lyr-line.past {
   color: rgba(255, 255, 255, 0.42);
 }
-:root.std-mode.std-bg .app.std .lyrics-page .lyr-line:hover {
+:root.std-mode.std-bg .app.std .lyrics-page:not(.flow) .lyr-line:hover {
   color: rgba(255, 255, 255, 0.85);
 }
-:root.std-mode.std-bg .app.std .lyrics-page .lyr-line.cur {
+:root.std-mode.std-bg .app.std .lyrics-page:not(.flow) .lyr-line.cur {
   color: #fff;
   text-shadow: 0 0 18px rgba(255, 255, 255, 0.28), 0 1px 3px rgba(0, 0, 0, 0.5);
 }
-:root.std-mode.std-bg .app.std .lyrics-page .lyr-line.plain {
+:root.std-mode.std-bg .app.std .lyrics-page:not(.flow) .lyr-line.plain {
   color: rgba(255, 255, 255, 0.9);
 }
-:root.std-mode.std-bg .app.std .lyrics-page .fine {
+:root.std-mode.std-bg .app.std .lyrics-page:not(.flow) .fine {
   align-self: flex-start;
   margin-top: 10px;
   padding: 4px 10px;
@@ -637,6 +636,7 @@
   transition: opacity 0.12s;
 }
 :root.std-mode .app.std .deck .seek-bar:hover .seek-knob,
+:root.std-mode .app.std .deck .seek-bar:focus-visible .seek-knob,
 :root.std-mode .app.std .deck .seek-bar:active .seek-knob {
   opacity: 1;
 }
@@ -752,4 +752,143 @@
   :root.std-mode .app.std .line-vol {
     width: 80px;
   }
+}
+
+/* ---------- Akan sözler: kapağın renklerinden sıvı arka plan, bulanıklaşan uzak satırlar ---------- */
+.main-scroll:has(.lyrics-page.flow) .page-anim {
+  height: 100%;
+}
+.app.std .main .page.lyrics-page.flow {
+  position: relative;
+  isolation: isolate;
+  max-width: none;
+  padding: 20px 0 0;
+  overflow: hidden;
+  color: #fff;
+}
+.lyr-flow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: #101014;
+}
+.lyr-flow canvas {
+  position: absolute;
+  inset: -60px;
+  width: calc(100% + 120px);
+  height: calc(100% + 120px);
+  filter: blur(28px) saturate(1.5) brightness(0.8);
+}
+.lyr-flow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+}
+.app.std .lyrics-page.flow .lyr-head {
+  margin: 0;
+  padding: 0 28px 12px clamp(24px, 7%, 96px);
+}
+.app.std .lyrics-page.flow .lyr-title {
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+}
+.app.std .lyrics-page.flow :is(.dim, .fine) {
+  color: rgba(255, 255, 255, 0.78);
+}
+.app.std .lyrics-page.flow .fine {
+  position: absolute;
+  right: 20px;
+  bottom: 12px;
+}
+.lyr-flow-btn {
+  margin-left: auto;
+}
+.lyr-flow-btn.on {
+  color: var(--std-accent, var(--accent));
+}
+.app.std .lyrics-page.flow .lyr-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 12vh 28px 45vh clamp(24px, 7%, 96px);
+  -webkit-mask: linear-gradient(180deg, transparent, #000 12%, #000 80%, transparent);
+  mask: linear-gradient(180deg, transparent, #000 12%, #000 80%, transparent);
+}
+.app.std .lyrics-page.flow .lyr-line {
+  font-size: clamp(24px, 2.6vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  padding: 7px 0;
+  color: #fff;
+  opacity: calc(0.68 - var(--d, 0) * 0.04);
+  filter: blur(calc(max(0, var(--d, 0) - 1) * 0.45px));
+  text-shadow: none;
+  transform: none;
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+.app.std .lyrics-page.flow .lyr-line.cur {
+  opacity: 1;
+  filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.28));
+}
+.app.std .lyrics-page.flow .lyr-line.plain {
+  font-size: 22px;
+  opacity: 0.92;
+  filter: none;
+}
+/* Fareyle gezinirken uzak satırlar da okunsun */
+.app.std .lyrics-page.flow .lyr-body:hover .lyr-line:not(.cur) {
+  filter: none;
+}
+.app.std .lyrics-page.flow .lyr-line:not(.cur, .plain):hover {
+  opacity: 0.95;
+}
+:root.eco .app.std .lyrics-page.flow .lyr-line {
+  filter: none;
+}
+
+/* ---------- Okunabilirlik ve ölçek: retro yazı tiplerine göre seçilmiş değerlerin sade karşılığı ---------- */
+/* --edge Standart'ta saydam: kaydırma çubuğu, ayırıcılar ve giriş kutuları ondan görünmez kalıyordu */
+:root.std-mode ::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+:root.std-mode ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.42);
+}
+:root.std-mode .ctx-sep {
+  background: rgba(255, 255, 255, 0.12);
+}
+:root.std-mode .modal-head {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+:root.std-mode:not(.std-bg) .app.std .input {
+  background-color: #242424;
+}
+/* Sıra numarası ve süre şarkı adından (15px) büyük olmasın; rakamlar alt alta hizalansın */
+:root.std-mode .app.std :is(.c-num, .c-dur) {
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+:root.std-mode .app.std .ep-meta {
+  font-size: 12.5px;
+}
+:root.std-mode .app.std :is(.toast, .err-line, .tracklist-empty) {
+  font-size: 14px;
+}
+/* Ses motoru uyarısı (bağlıyken yazı zaten gizli) */
+:root.std-mode .app.std .engine-dot:not(.ready) .engine-text {
+  white-space: nowrap;
+}
+:root.std-mode .app.std .engine-dot.error {
+  color: #ff8a80;
+}
+/* Beyaz ya da çok açık vurguda anahtarın topuzu ve seçili renk kaybolmasın */
+:root.std-mode .switch.on .knob {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+.stdbg-sw.on {
+  outline-offset: 4px;
 }

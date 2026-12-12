@@ -610,7 +610,35 @@ function SeekBar({ durationMs }: { durationMs: number }) {
     const t = setInterval(() => setPos(positionNow()), posTickMs(perf));
     return () => clearInterval(t);
   }, [perf]);
-  const shown = drag ?? pos;
+  // Klavyeyle ilerletme: tuş basılı tutulurken her adımda değil, bırakınca bir kez sarılır.
+  const [nudge, setNudge] = useState<number | null>(null);
+  const nudgeT = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    setNudge(null);
+    return () => clearTimeout(nudgeT.current);
+  }, [durationMs]);
+  const onKey = (e: KeyboardEvent) => {
+    if (!durationMs || e.ctrlKey || e.altKey || e.metaKey) return;
+    const cur = nudge ?? positionNow();
+    const to =
+      e.key === "ArrowRight" || e.key === "ArrowUp" ? cur + 5000
+      : e.key === "ArrowLeft" || e.key === "ArrowDown" ? cur - 5000
+      : e.key === "PageUp" ? cur + 30000
+      : e.key === "PageDown" ? cur - 30000
+      : e.key === "Home" ? 0
+      : null;
+    if (to === null) return;
+    e.preventDefault();
+    const ms = Math.max(0, Math.min(durationMs - 1000, to));
+    setNudge(ms);
+    clearTimeout(nudgeT.current);
+    nudgeT.current = window.setTimeout(() => {
+      seek(ms);
+      setPos(ms);
+      setNudge(null);
+    }, 250);
+  };
+  const shown = drag ?? nudge ?? pos;
   const pct = durationMs ? Math.min(100, (shown / durationMs) * 100) : 0;
   const at = (e: PointerEvent) => {
     const r = bar.current!.getBoundingClientRect();
@@ -638,9 +666,13 @@ function SeekBar({ durationMs }: { durationMs: number }) {
         onPointerCancel={() => setDrag(null)}
         onLostPointerCapture={() => setDrag(null)}
         role="slider"
+        tabIndex={0}
+        onKeyDown={onKey}
+        aria-label="Şarkı konumu"
         aria-valuemin={0}
         aria-valuemax={durationMs}
-        aria-valuenow={shown}
+        aria-valuenow={Math.round(shown)}
+        aria-valuetext={`${fmtTime(shown)} / ${fmtTime(durationMs)}`}
       >
         <div class="seek-fill" style={{ width: `${pct}%` }} />
         <div class="seek-knob" style={{ left: `${pct}%` }} />

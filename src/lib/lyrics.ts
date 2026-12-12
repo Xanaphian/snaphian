@@ -4,6 +4,8 @@ import { isTauri } from "./tauri";
 export interface LyricLine {
   ms: number;
   text: string;
+  /** Kaynak kelime zamanı verdiyse (genişletilmiş LRC) her kelimenin başlangıcı */
+  words?: number[];
 }
 
 export interface Lyrics {
@@ -14,15 +16,33 @@ export interface Lyrics {
 
 const cache = new Map<string, Promise<Lyrics | null>>();
 
+const WORD_TAG = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
+
+/** Genişletilmiş LRC'deki <dk:sn.ss> işaretlerinden kelime başlangıçları; her kelimede yoksa kullanılmaz. */
+function wordStarts(body: string, text: string): number[] | undefined {
+  const out: number[] = [];
+  let gap = true; // önceki parça boşlukla bitti: yeni kelime başlıyor (yoksa aynı kelimenin hecesi)
+  for (const m of body.matchAll(/<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>([^<]*)/g)) {
+    const starts = gap || /^\s/.test(m[4]);
+    gap = /\s$/.test(m[4]) || (gap && !m[4]);
+    if (!m[4].trim()) continue;
+    if (/\s/.test(m[4].trim())) return undefined;
+    if (starts) out.push(Number(m[1]) * 60000 + Number(m[2]) * 1000 + Number((m[3] ?? "0").padEnd(3, "0")));
+  }
+  return out.length && out.length === text.split(" ").length ? out : undefined;
+}
+
 export function parseLrc(lrc: string): LyricLine[] {
   const out: LyricLine[] = [];
   for (const raw of lrc.split(/\r?\n/)) {
     const tags = [...raw.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
     if (tags.length === 0) continue;
-    const text = raw.replace(/\[[^\]]*\]/g, "").trim();
+    const body = raw.replace(/\[[^\]]*\]/g, "");
+    const text = body.replace(WORD_TAG, "").replace(/\s+/g, " ").trim();
+    const words = tags.length === 1 ? wordStarts(body, text) : undefined;
     for (const t of tags) {
       const frac = t[3] ? Number(t[3].padEnd(3, "0").slice(0, 3)) : 0;
-      out.push({ ms: Number(t[1]) * 60000 + Number(t[2]) * 1000 + frac, text });
+      out.push({ ms: Number(t[1]) * 60000 + Number(t[2]) * 1000 + frac, text, ...(words ? { words } : {}) });
     }
   }
   return out.sort((a, b) => a.ms - b.ms);
@@ -41,6 +61,38 @@ export function lineIndex(lines: LyricLine[], ms: number): number {
     } else hi = mid - 1;
   }
   return ans;
+}
+
+/** Kelimenin söylenme ağırlığı: yaklaşık hece sayısı (ünlüler); Latin dışı yazılarda harf sayısı. */
+function weight(word: string): number {
+  const vowels = word.normalize("NFD").match(/[aeıioöuüy]/gi)?.length ?? 0;
+  if (vowels) return vowels + 0.4;
+  return /[^\u0000-\u024f]/.test(word) ? Math.max(1, word.length * 0.6) : 1;
+}
+
+/**
+ * Satırdaki her kelimenin başlangıç ve bitişi (ms). LRCLIB çoğunlukla yalnız satır zamanı verir;
+ * o zaman satırın süresi kelimelere hece sayısına göre dağıtılır, yani kelime zamanı tahminidir.
+ * Satırdan sonra uzun bir ara varsa kelimeler bütün araya yayılmaz.
+ */
+export function wordSpans(lines: LyricLine[], i: number, durationMs = 0): { from: number; to: number }[] {
+  const line = lines[i];
+  if (!line?.text) return [];
+  const words = line.text.split(/\s+/);
+  const next = lines.slice(i + 1).find((l) => l.ms > line.ms)?.ms ?? Math.max(durationMs, line.ms + 1500);
+  if (line.words) {
+    const w = line.words;
+    return w.map((from, k) => ({ from, to: Math.max(from + 80, w[k + 1] ?? Math.min(next, from + 900)) }));
+  }
+  const weights = words.map(weight);
+  const total = weights.reduce((a, b) => a + b, 0);
+  const span = Math.min((next - line.ms) * 0.94, total * 420 + 400);
+  let at = line.ms;
+  return weights.map((w) => {
+    const from = at;
+    at += (w / total) * span;
+    return { from, to: at };
+  });
 }
 
 function cleanTitle(t: string) {

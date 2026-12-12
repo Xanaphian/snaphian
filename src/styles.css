@@ -1058,7 +1058,8 @@ select.input {
   font-size: 11px;
   opacity: 0;
 }
-.quick:hover .quick-play {
+.quick:hover .quick-play,
+.quick:focus-visible .quick-play {
   opacity: 1;
 }
 
@@ -1589,6 +1590,26 @@ select.input {
   color: var(--text);
 }
 
+/* Çalan satır kelime kelime dolar (--p: 0..1, FlowLyrics.tsx yazar). Renk satırın kendi renginden gelir. */
+.kw {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+:root:not(.no-motion) .cur > .kw {
+  --e: calc(var(--p, 0) * 130%);
+  background: linear-gradient(90deg, currentColor calc(var(--e) - 30%), color-mix(in srgb, currentColor 42%, transparent) var(--e));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transform: translateY(calc(var(--p, 0) * -0.05em));
+}
+/* Saydam dolgunun arkasından gölge görünür; satırın parıltısı kelimeye inmesin */
+:root:root:root.std-mode .app.std .cur > .kw,
+.cur > .kw {
+  text-shadow: none !important;
+}
+
 /* İstatistik */
 .stats-chart {
   padding: 14px 18px;
@@ -1706,7 +1727,6 @@ select.input {
 .marquee {
   overflow: hidden;
   white-space: nowrap;
-  padding-right: 40px;
 }
 .marquee span {
   display: inline-block;
@@ -1818,7 +1838,8 @@ select.input {
   border: 1px solid var(--edge);
   opacity: 0;
 }
-.seek-bar:hover .seek-knob {
+.seek-bar:hover .seek-knob,
+.seek-bar:focus-visible .seek-knob {
   opacity: 1;
 }
 .deck-right {

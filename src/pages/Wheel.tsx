@@ -79,7 +79,8 @@ import { history } from "../lib/history";
 import { dailyMix, weeklyDiscover } from "../lib/discover";
 import { bestImage, idFromUri, openLink, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
-import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
+import { getLyrics, type Lyrics } from "../lib/lyrics";
+import { LyricWords, useLyricSync } from "../components/FlowLyrics";
 import { linkJob, runLinkImport } from "../lib/linkImport";
 import { askConfirm, askText, go, openMenu, toast, ui, userOpen, type MenuItem } from "../lib/ui";
 import type { AlbumRef, Playlist, Track } from "../lib/types";
@@ -2085,8 +2086,8 @@ function LyricsScreen({ onCover }: { onCover: () => void }) {
 function LyricsBody() {
   const now = useNow();
   const [lyr, setLyr] = useState<Lyrics | null | undefined>(undefined);
-  const [idx, setIdx] = useState(-1);
   const box = useRef<HTMLDivElement>(null);
+  const idx = useLyricSync(lyr?.synced, box, now.durationMs);
   // kullanıcı kaydırdıysa bir süre otomatik kaydırmayı bırak
   const userAt = useRef(0);
   useEffect(() => {
@@ -2098,11 +2099,6 @@ function LyricsBody() {
       alive = false;
     };
   }, [now.item?.uri, now.item?.name]);
-  useEffect(() => {
-    if (!lyr?.synced) return;
-    const t = setInterval(() => setIdx(lineIndex(lyr.synced!, positionNow())), 200);
-    return () => clearInterval(t);
-  }, [lyr]);
   useEffect(() => {
     const el = box.current;
     if (!el || idx < 0 || Date.now() - userAt.current < 3500) return;
@@ -2127,11 +2123,10 @@ function LyricsBody() {
           onClick={() => {
             userAt.current = 0;
             seek(l.ms);
-            setIdx(i);
           }}
           title="Buraya atla"
         >
-          {l.text || "♪"}
+          <LyricWords text={l.text} />
         </button>
       ))}
       <span class="wly-pad" />
