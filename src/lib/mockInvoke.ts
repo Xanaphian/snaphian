@@ -38,7 +38,16 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
         folder: "C:\\Users\\Enes\\AppData\\Roaming\\com.dalga.player\\soloist",
       };
     case "kaset_list":
-      return mockKaset;
+      return { ...mockKaset };
+    case "kaset_save_tapes":
+      mockKaset.tapes = (args as any).tapes;
+      return { ...mockKaset };
+    case "kaset_remove": {
+      const ids: string[] = (args as any).ids;
+      mockKaset.tracks = mockKaset.tracks.filter((t) => !ids.includes(t.id));
+      mockKaset.tapes = mockKaset.tapes.map((t) => ({ ...t, track_ids: t.track_ids.filter((i) => !ids.includes(i)) }));
+      return { ...mockKaset };
+    }
     case "app_info":
       return { version: "0.1.0", platform: "windows", logs: "", data: "C:\\Users\\Enes\\AppData\\Roaming\\com.dalga.player" };
     case "autostart_get":

@@ -48,8 +48,8 @@ const PROF_HEAD = 4,
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { useStore } from "../lib/store";
-import { library, loadLibrary } from "../lib/library";
-import { kaset, playKaset, coverSrc, moveKaset, jumpKaset } from "../lib/kaset";
+import { isOwn, library, loadLibrary } from "../lib/library";
+import { kaset, playKaset, coverSrc, moveKaset, jumpKaset, removeTracks, saveTapes } from "../lib/kaset";
 import { soloist, type QueueEntry } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
 import {
@@ -82,7 +82,7 @@ import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/con
 import { getLyrics, type Lyrics } from "../lib/lyrics";
 import { LyricWords, useLyricSync } from "../components/FlowLyrics";
 import { linkJob, runLinkImport } from "../lib/linkImport";
-import { askConfirm, askText, go, openMenu, toast, ui, userOpen, type MenuItem } from "../lib/ui";
+import { askConfirm, askText, go, openMenu, toast, toastError, ui, userOpen, type MenuItem } from "../lib/ui";
 import type { AlbumRef, Playlist, Track } from "../lib/types";
 
 interface TrackRef {
@@ -106,6 +106,8 @@ interface Row {
   qi?: number;
   /** çalma listesi satırı: sağ tıkta sabitle */
   pl?: Playlist;
+  /** kaset şarkısı: sağ tıkta kasetten çıkar / kitaplıktan kaldır */
+  kid?: string;
   /** yuvarlak kapak (sanatçı) */
   round?: boolean;
   /** kapak yerine simge (Bu şarkı, Ses efektleri) */
@@ -1364,6 +1366,7 @@ export function WheelView() {
       .filter(Boolean)
       .map((t) => ({
         key: t!.id,
+        kid: t!.id,
         label: t!.title,
         sub: t!.artist,
         cover: coverSrc(t!),
@@ -1461,7 +1464,7 @@ export function WheelView() {
     e.preventDefault();
     const items: MenuItem[] = [];
     const t = r.track;
-    items.push({ label: r.qi !== undefined ? "BURADAN ÇAL" : t ? "ÇAL" : "AÇ", run: r.run });
+    items.push({ label: r.qi !== undefined ? "BURADAN ÇAL" : t || r.kid ? "ÇAL" : "AÇ", run: r.run });
     if (r.qi !== undefined) {
       const n = queueRows.length;
       if (r.qi > 0) items.push({ label: "EN ÜSTE TAŞI", run: () => moveQueue(r.qi!, 0) });
@@ -1484,7 +1487,73 @@ export function WheelView() {
       const p = r.pl;
       items.push({ label: pins.includes(p.id) ? "SABİTLEMEYİ KALDIR" : "SABİTLE", run: () => togglePin(p) });
     }
+    const listId = !searching && screen.kind === "list" ? screen.id : "";
+    // Kendi (ya da ortak) listende: şarkıyı listeden çıkar. Başkasının listesinde gösterilmez.
+    const ownPl = t && listId.startsWith("pl:") ? lib.playlists.find((p) => p.id === listId.slice(3)) : undefined;
+    if (t && ownPl && isOwn(ownPl)) {
+      items.push({ label: "", sep: true });
+      items.push({ label: "LİSTEDEN KALDIR", danger: true, run: () => removeFromPlaylist(ownPl, t.uri) });
+    }
+    if (r.kid) {
+      const kid = r.kid;
+      const tapeId = listId.startsWith("tape:") && listId !== "tape:all" ? listId.slice(5) : null;
+      items.push({ label: "", sep: true });
+      if (tapeId) items.push({ label: "BU KASETTEN ÇIKAR", run: () => removeFromTape(tapeId, kid) });
+      items.push({
+        label: "KİTAPLIKTAN KALDIR",
+        danger: true,
+        run: async () => {
+          // Geri alınamaz: kasetlerdeki yerleri de gider.
+          if (!(await askConfirm(`"${r.label.toLocaleUpperCase("tr-TR")}" KİTAPLIKTAN KALDIRILSIN MI? (DOSYA SİLİNMEZ)`, "KALDIR", true))) return;
+          await removeTracks([kid]).catch(toastError);
+        },
+      });
+    }
     openMenu(e, items);
+  };
+
+  // Spotify listesinden çıkar: ekrandan hemen kalkar, hata olursa geri gelir.
+  const removeFromPlaylist = async (p: Playlist, uri: string) => {
+    const key = `pl:${p.id}`;
+    const before = lists[key];
+    if (!before) return;
+    const at = before.rows.map((r, i) => (r.track?.uri === uri ? i : -1)).filter((i) => i >= 0);
+    setLists((m) => (m[key] ? { ...m, [key]: { ...m[key], rows: m[key].rows.filter((r) => r.track?.uri !== uri) } } : m));
+    try {
+      await sp.removeFromPlaylist(p.id, [{ uri }]);
+      clearApiCache(`/playlists/${p.id}`);
+      toast("ŞARKI LİSTEDEN KALDIRILDI", "ok", {
+        label: "GERİ AL",
+        run: async () => {
+          try {
+            for (const i of at) await sp.addToPlaylist(p.id, [uri], i);
+            clearApiCache(`/playlists/${p.id}`);
+            setLists((m) => ({ ...m, [key]: before }));
+          } catch (e) {
+            toastError(e);
+          }
+        },
+      });
+    } catch (e) {
+      setLists((m) => ({ ...m, [key]: before }));
+      toastError(e);
+    }
+  };
+
+  // Kasetten çıkar: dosya ve kitaplık kalır. Kaset satırları kitaplıktan kurulduğu için ekran kendiliğinden yenilenir.
+  const removeFromTape = async (tapeId: string, kid: string) => {
+    const all = kaset.get().library.tapes;
+    const tp = all.find((x) => x.id === tapeId);
+    if (!tp) return;
+    try {
+      await saveTapes(all.map((x) => (x.id === tapeId ? { ...x, track_ids: x.track_ids.filter((i) => i !== kid) } : x)));
+      toast("KASETTEN ÇIKARILDI", "ok", {
+        label: "GERİ AL",
+        run: () => saveTapes(kaset.get().library.tapes.map((x) => (x.id === tapeId ? { ...x, track_ids: tp.track_ids } : x))).catch(toastError),
+      });
+    } catch (e) {
+      toastError(e);
+    }
   };
 
   // ---- Çark ----
