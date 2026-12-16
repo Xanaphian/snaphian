@@ -35,7 +35,7 @@ const FX_MODES: { id: FxMode; label: string }[] = [
 ];
 
 /** Çalan şarkının o anki söz satırı (yoksa boş). */
-function useLyricLine(on = true): string {
+export function useLyricLine(on = true): string {
   const now = useNow();
   const [lyr, setLyr] = useState<Lyrics | null>(null);
   const [line, setLine] = useState("");

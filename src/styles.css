@@ -3463,70 +3463,9 @@ input[type="range"]::-webkit-slider-thumb {
   min-width: 40px;
 }
 
-/* Mini oynatıcıda sözler: pencere aşağı doğru büyür, sözler oynatıcının altında kayar */
+/* Mini oynatıcıda sözler: sanatçı adının yerinde o anki söz satırı */
 .mini-sub.mini-lyric {
   color: var(--vfd, var(--text));
-}
-.mini-stack {
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-.mini-stack > .mini {
-  height: auto;
-  flex: 1;
-  min-height: 0;
-}
-.mini-stack.lyr-open > .mini {
-  flex: 0 0 176px;
-}
-.mly {
-  position: relative;
-  overflow-y: auto;
-  scrollbar-width: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
-}
-.mly::-webkit-scrollbar { display: none; }
-.mly-pad { display: block; flex: none; height: 45%; }
-.mly-l {
-  flex: none;
-  max-width: 100%;
-  padding: 3px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.3;
-  opacity: 0.5;
-  cursor: pointer;
-  transition: opacity 0.2s, font-size 0.2s;
-}
-.mly-l.past { opacity: 0.28; }
-.mly-l:hover { opacity: 0.85; background: color-mix(in srgb, currentColor 10%, transparent); }
-.mly-l.cur { font-size: 17px; font-weight: 700; opacity: 1; text-shadow: 0 0 8px var(--vfd-glow, transparent); }
-.mly-note { margin: auto; font-size: 12px; opacity: 0.7; }
-.mly-plain { white-space: pre-line; font-size: 13px; line-height: 1.45; padding: 12px 14px; }
-.mini-mly {
-  flex: 1;
-  min-height: 0;
-  margin: 0 8px 8px;
-  border-radius: 4px;
-  color: var(--vfd);
-  background: repeating-linear-gradient(0deg, transparent 0 2px, rgba(0, 0, 0, 0.18) 2px 3px), var(--vfd-bg);
-  border: 1px solid #000;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
-  font-family: var(--f-vfd);
-}
-.mini-stack.lyr-open {
-  background:
-    linear-gradient(90deg, var(--wood-1), var(--wood-2) 5px, transparent 5px, transparent calc(100% - 5px), var(--wood-2) calc(100% - 5px), var(--wood-1)),
-    linear-gradient(var(--panel-3), var(--panel));
 }
 
 /* ============================================================
@@ -10218,12 +10157,6 @@ html.wheel-mode .ctx-menu {
 
 /* ===== Çarktan açılan mini oynatıcı (10 tasarım, kaplamayı taşır) ===== */
 .wmp-root { position: fixed; inset: 0; display: grid; place-items: center; background: transparent; }
-.wmp-root.lyr-open { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; padding: 8px 0; box-sizing: border-box; }
-.wmp-root.lyr-open > .wmp:first-child { flex: none; }
-.wmp-lyr { flex: 1; min-height: 0; width: min(100% - 16px, 460px); }
-.wmp-lyr .wmp-dev { flex: 1; align-self: stretch; padding: 8px; border-radius: 18px; }
-.wmp-lyr-screen { flex: 1; align-self: stretch; padding: 0; }
-.wmp-lyr-screen .mly { position: relative; z-index: 1; height: 100%; }
 .wmp { display: flex; align-items: center; color: var(--sk-ink, var(--ink)); font-family: var(--f-ui, system-ui, sans-serif); user-select: none; }
 .wmp button { font: inherit; min-width: 0; }
 .wmp-dev {
@@ -10277,6 +10210,7 @@ html.wheel-mode .ctx-menu {
 .wmp-title { font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; min-width: 0; flex: 1; }
 .wmp-artist { font-size: 11px; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wmp-screen .wmp-title, .wmp-screen .wmp-artist { color: var(--vfd); }
+.wmp-artist.wmp-lyric { opacity: 1; }
 .wmp-bar { position: relative; height: 4px; min-width: 30px; flex: none; border-radius: 2px; background: color-mix(in srgb, var(--vfd, #9cf) 20%, transparent); overflow: hidden; }
 .wmp-row .wmp-bar { flex: 1; }
 .wmp-bar > span { position: absolute; inset: 0 auto 0 0; background: var(--vfd, #9cf); border-radius: 2px; }

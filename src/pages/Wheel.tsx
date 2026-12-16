@@ -1017,6 +1017,19 @@ export function WheelView() {
     setSetting("wheelPins", on ? cur.filter((x) => x !== p.id) : [p.id, ...cur]);
     toast(on ? "SABİTLEME KALDIRILDI" : "SABİTLENDİ", "ok");
   };
+  /** Kitaplıkta çift tık: öğeyi hemen çal. */
+  function playOpt(o: WOpt) {
+    if (o.kind === "liked") {
+      const me = library.get().me;
+      if (me) playSpotify({ contextUri: `spotify:user:${me.id}:collection` });
+    } else if (o.kind === "playlist") playSpotify({ contextUri: o.p.uri });
+    else if (o.kind === "tape") {
+      const lib = kaset.get().library;
+      const ids = o.id ? lib.tapes.find((t) => t.id === o.id)?.track_ids ?? [] : lib.tracks.map((t) => t.id);
+      if (ids.length) playKaset(ids, undefined, o.id);
+    } else playSpotify({ contextUri: o.uri });
+  }
+
   function openOptions(o: WOpt) {
     const me = library.get().me;
     let id = "",
@@ -1799,7 +1812,7 @@ export function WheelView() {
                   </span>
                 </button>
                 <div class="wh-wing-scroll">
-                  <WheelLibrary active={activePl} openLiked={openLiked} openPlaylist={openPlaylist} openArtist={openArtist} openAlbum={openAlbum} openTape={openTape} onOptions={openOptions} />
+                  <WheelLibrary active={activePl} openLiked={openLiked} openPlaylist={openPlaylist} openArtist={openArtist} openAlbum={openAlbum} openTape={openTape} onOptions={openOptions} onPlay={playOpt} />
                 </div>
               </div>
             ) : SHAPE ? (
