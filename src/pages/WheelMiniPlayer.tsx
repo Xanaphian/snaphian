@@ -9,7 +9,8 @@ import { useStore } from "../lib/store";
 import { next, positionNow, prev, setVolume, togglePlay, useNow } from "../lib/player";
 import { settings } from "../lib/settings";
 import { fmtTime } from "../lib/format";
-import { exitMini, setPinned } from "../lib/window";
+import { exitMini, setMiniLyrics, setPinned } from "../lib/window";
+import { MiniLyricsPanel } from "../components/MiniLyricsPanel";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { invoke, isTauri } from "../lib/tauri";
@@ -24,6 +25,11 @@ export function WheelMiniPlayer() {
   const now = useNow();
   const pos = useTicker(positionNow, 250);
   const [pinned, setPin] = useState(true);
+  const [lyrOpen, setLyrOpen] = useState(false);
+  const toggleLyr = () => {
+    setLyrOpen(!lyrOpen);
+    setMiniLyrics(!lyrOpen);
+  };
   const dur = now.durationMs || 0;
   const pct = dur ? Math.min(100, (pos / dur) * 100) : 0;
   const it = now.item;
@@ -123,6 +129,9 @@ export function WheelMiniPlayer() {
       <button class={`wmp-tool ${pinned ? "on" : ""}`} onClick={pin} title={pinned ? "Üstte tutmayı kapat" : "Her zaman üstte"}>
         <Icon name="pin" size={12} />
       </button>
+      <button class={`wmp-tool ${lyrOpen ? "on" : ""}`} aria-pressed={lyrOpen} onClick={toggleLyr} title={lyrOpen ? "Sözleri kapat" : "Sözler"}>
+        <Icon name="lyrics" size={12} />
+      </button>
       <button class="wmp-tool" onClick={exitMini} title="Büyük pencereye dön (Esc)">
         <Icon name="expand" size={12} />
       </button>
@@ -130,7 +139,7 @@ export function WheelMiniPlayer() {
   );
   const drag = (e: PointerEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest("button, .wmp-wheel, input")) return;
+    if (t.closest("button, .wmp-wheel, input, .mly")) return;
     dragWindow(e);
   };
 
@@ -325,7 +334,7 @@ export function WheelMiniPlayer() {
   }
 
   return (
-    <div class="wmp-root">
+    <div class={`wmp-root ${lyrOpen ? "lyr-open" : ""}`}>
       <div
         class={`wmp wmp${v} ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : "fin-plain"}`}
         style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}
@@ -333,6 +342,19 @@ export function WheelMiniPlayer() {
       >
         {body}
       </div>
+      {lyrOpen ? (
+        <div
+          class={`wmp wmp-lyr ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : "fin-plain"}`}
+          style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}
+          onPointerDown={drag}
+        >
+          <div class="wmp-dev">
+            <div class="wmp-screen wmp-lyr-screen">
+              <MiniLyricsPanel />
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
