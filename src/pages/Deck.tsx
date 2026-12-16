@@ -12,8 +12,7 @@ import { kaset, setFx } from "../lib/kaset";
 import { settings, type FxMode } from "../lib/settings";
 import { fmtTime, upper } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
-import { enterMini, exitMini, setMiniLyrics, setPinned } from "../lib/window";
-import { MiniLyricsPanel } from "../components/MiniLyricsPanel";
+import { enterMini, exitMini, setPinned } from "../lib/window";
 
 const FX_MODES: { id: FxMode; label: string }[] = [
   { id: "off", label: "DÜZ" },
@@ -36,20 +35,20 @@ const FX_MODES: { id: FxMode; label: string }[] = [
 ];
 
 /** Çalan şarkının o anki söz satırı (yoksa boş). */
-function useLyricLine(): string {
+function useLyricLine(on = true): string {
   const now = useNow();
   const [lyr, setLyr] = useState<Lyrics | null>(null);
   const [line, setLine] = useState("");
   useEffect(() => {
     setLyr(null);
     setLine("");
-    if (!now.item) return;
+    if (!now.item || !on) return;
     let alive = true;
     getLyrics(now.item.name, now.item.artists[0]?.name ?? "", now.item.album?.name ?? "", now.item.durationMs).then((l) => alive && setLyr(l));
     return () => {
       alive = false;
     };
-  }, [now.item?.uri]);
+  }, [now.item?.uri, on]);
   useEffect(() => {
     const lines = lyr?.synced;
     if (!lines?.length) return;
@@ -321,11 +320,10 @@ export function MiniPlayer() {
   const { now } = d;
   const pos = useTicker(positionNow, 250);
   const [pinned, setPin] = useState(true);
+  // Sözler açıkken sanatçı adının yerinde (şarkı adıyla süre arasında) o anki söz satırı görünür.
   const [lyrOpen, setLyrOpen] = useState(false);
-  const toggleLyr = () => {
-    setLyrOpen(!lyrOpen);
-    setMiniLyrics(!lyrOpen);
-  };
+  const lyric = useLyricLine(lyrOpen);
+  const toggleLyr = () => setLyrOpen(!lyrOpen);
   const pct = now.durationMs ? Math.min(100, (pos / now.durationMs) * 100) : 0;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -339,52 +337,55 @@ export function MiniPlayer() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div class={`mini-stack ${lyrOpen ? "lyr-open" : ""}`}>
-      <div class="mini" data-tauri-drag-region>
-        <Cover src={now.item?.cover} size={112} label={now.item?.name ?? ""} />
-        <div class="mini-body">
-          <div class="mini-vfd">
-            {now.item ? <Marquee text={now.item.name} class="mini-title" /> : <div class="mini-title">NAPHIAN</div>}
-            <div class="mini-sub">{now.item?.artists.map((a) => a.name).join(", ") ?? "BİR ŞARKI SEÇ"}</div>
-            <div class="mini-time">
-              <span>{fmtTime(pos)}</span>
-              <span class="mini-bar">
-                <span style={{ width: `${pct}%` }} />
-              </span>
-              <span>{fmtTime(now.durationMs)}</span>
+    <div class="mini" data-tauri-drag-region>
+      <Cover src={now.item?.cover} size={112} label={now.item?.name ?? ""} />
+      <div class="mini-body">
+        <div class="mini-vfd">
+          {now.item ? <Marquee text={now.item.name} class="mini-title" /> : <div class="mini-title">NAPHIAN</div>}
+          {lyrOpen && now.item ? (
+            <div class="mini-sub mini-lyric" title={lyric}>
+              {lyric || "♪"}
             </div>
-          </div>
-          <div class="mini-row">
-            <button class="key small" onClick={prev} title="Önceki">
-              <Icon name="prev" />
-            </button>
-            <button class="key big" onClick={togglePlay} title="Çal / Duraklat">
-              <Icon name={now.playing ? "pause" : "play"} size={18} />
-            </button>
-            <button class="key small" onClick={next} title="Sonraki">
-              <Icon name="next" />
-            </button>
-            <Spectrum bars={14} height={28} segs={7} class="mini-spec" />
-            <button
-              class={`icon-btn ${pinned ? "lit" : ""}`}
-              title={pinned ? "Üstte tutmayı kapat" : "Her zaman üstte"}
-              onClick={() => {
-                setPin(!pinned);
-                setPinned(!pinned);
-              }}
-            >
-              <Icon name="pin" />
-            </button>
-            <button class={`icon-btn ${lyrOpen ? "lit" : ""}`} aria-pressed={lyrOpen} title={lyrOpen ? "Sözleri kapat" : "Sözler"} onClick={toggleLyr}>
-              <Icon name="lyrics" />
-            </button>
-            <button class="icon-btn" title="Büyük pencereye dön (Esc)" onClick={exitMini}>
-              <Icon name="expand" />
-            </button>
+          ) : (
+            <div class="mini-sub">{now.item?.artists.map((a) => a.name).join(", ") ?? "BİR ŞARKI SEÇ"}</div>
+          )}
+          <div class="mini-time">
+            <span>{fmtTime(pos)}</span>
+            <span class="mini-bar">
+              <span style={{ width: `${pct}%` }} />
+            </span>
+            <span>{fmtTime(now.durationMs)}</span>
           </div>
         </div>
+        <div class="mini-row">
+          <button class="key small" onClick={prev} title="Önceki">
+            <Icon name="prev" />
+          </button>
+          <button class="key big" onClick={togglePlay} title="Çal / Duraklat">
+            <Icon name={now.playing ? "pause" : "play"} size={18} />
+          </button>
+          <button class="key small" onClick={next} title="Sonraki">
+            <Icon name="next" />
+          </button>
+          <Spectrum bars={14} height={28} segs={7} class="mini-spec" />
+          <button
+            class={`icon-btn ${pinned ? "lit" : ""}`}
+            title={pinned ? "Üstte tutmayı kapat" : "Her zaman üstte"}
+            onClick={() => {
+              setPin(!pinned);
+              setPinned(!pinned);
+            }}
+          >
+            <Icon name="pin" />
+          </button>
+          <button class={`icon-btn ${lyrOpen ? "lit" : ""}`} aria-pressed={lyrOpen} title={lyrOpen ? "Sözleri kapat" : "Sözler"} onClick={toggleLyr}>
+            <Icon name="lyrics" />
+          </button>
+          <button class="icon-btn" title="Büyük pencereye dön (Esc)" onClick={exitMini}>
+            <Icon name="expand" />
+          </button>
+        </div>
       </div>
-      {lyrOpen ? <MiniLyricsPanel class="mini-mly" /> : null}
     </div>
   );
 }

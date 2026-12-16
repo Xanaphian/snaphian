@@ -30,6 +30,18 @@ struct Running {
     stop: Arc<AtomicBool>,
     stdin: Option<std::process::ChildStdin>,
     child: Arc<Mutex<Option<std::process::Child>>>,
+    meter: Arc<Mutex<Meter>>,
+}
+
+/// Soloist'in ses ölçeri (yardımcı sürecin "meter …" satırlarından): Soloist o an
+/// gerçekten ses veriyor mu? Yakalanan ses sessizken bununla "Soloist henüz çalmıyor
+/// (yükleniyor)" ile "yakalama bozuk" ayırt edilir.
+#[derive(Default)]
+struct Meter {
+    /// Ölçer okunabiliyor mu (Soloist'in oturumu bulundu ve ölçeri var).
+    known: bool,
+    /// Soloist ne zamandan beri kesintisiz ses veriyor.
+    since: Option<std::time::Instant>,
 }
 
 #[allow(dead_code)]
@@ -108,12 +120,30 @@ impl SoloistFx {
 
         // Durum satırları: günlüğe yaz, "ready" ve "error" satırlarını bildir.
         let (ready_tx, ready_rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
+        let meter = Arc::new(Mutex::new(Meter::default()));
         {
             let dirs = self.dirs.clone();
+            let meter = meter.clone();
             std::thread::spawn(move || {
                 let mut ready_tx = Some(ready_tx);
                 for line in std::io::BufReader::new(stderr).lines() {
                     let Ok(line) = line else { break };
+                    // Ölçer satırları sık gelir: günlüğe yazma, yalnız durumu tut.
+                    if let Some(m) = line.strip_prefix("meter ") {
+                        let mut mt = meter.lock().unwrap();
+                        match m {
+                            "on" => {
+                                mt.known = true;
+                                mt.since.get_or_insert_with(std::time::Instant::now);
+                            }
+                            "off" => {
+                                mt.known = true;
+                                mt.since = None;
+                            }
+                            _ => *mt = Meter::default(),
+                        }
+                        continue;
+                    }
                     log_line(&dirs, &format!("fx: {line}"));
                     if line == "ready" {
                         if let Some(t) = ready_tx.take() {
@@ -194,7 +224,7 @@ impl SoloistFx {
             });
         }
 
-        let run = Running { port, pid, stop: stop.clone(), stdin, child: child.clone() };
+        let run = Running { port, pid, stop: stop.clone(), stdin, child: child.clone(), meter };
         match tokio::time::timeout(std::time::Duration::from_secs(8), ready_rx).await {
             Ok(Ok(Ok(()))) => {
                 *self.running.lock().unwrap() = Some(run);
@@ -258,6 +288,16 @@ impl SoloistFx {
                 let _ = stdin.flush();
             }
         }
+    }
+
+    /// Soloist kaç ms'dir kesintisiz ses veriyor (0: sessiz). Ölçer okunamıyorsa None.
+    pub fn meter_ms(&self) -> Option<u64> {
+        let r = self.running.lock().unwrap();
+        let mt = r.as_ref()?.meter.lock().unwrap();
+        if !mt.known {
+            return None;
+        }
+        Some(mt.since.map(|t| t.elapsed().as_millis() as u64).unwrap_or(0))
     }
 
     pub fn stop(&self) {
@@ -532,19 +572,43 @@ pub fn capture_cli(args: &[String]) -> i32 {
 /// bilinmeyen bir sese uygulanmaz (oturum bulunamazsa kazanç 1 kalır).
 #[cfg(windows)]
 fn keep_quiet(pid: u32, path: &Path, stop: &AtomicBool, gain: &std::sync::atomic::AtomicU32) {
-    use crate::wincap::{soloist_sessions, Com};
+    use crate::wincap::{soloist_meters, soloist_sessions, Com};
     let lv = crate::wincap::level();
     let _com = Com::init();
     let set_gain = |g: f32| gain.store(g.clamp(0.0, 1.0 / lv).to_bits(), Ordering::Relaxed);
     let mut desired: Option<f32> = std::fs::read_to_string(path).ok().and_then(|s| s.trim().parse().ok()).filter(|l: &f32| *l > lv * 1.5);
     let mut sessions = vec![];
+    let mut meters = vec![];
+    // Ölçer durumu ("meter on/off/unknown" satırları; bkz. Meter). Kısa sessizlikler
+    // (parça arası) "off" sayılmasın diye 1 sn beklenir.
+    let mut meter_state = "";
+    let mut last_sound = std::time::Instant::now() - std::time::Duration::from_secs(10);
+    let mut say_meter = |st: &'static str| {
+        if meter_state != st {
+            meter_state = st;
+            eprintln!("meter {st}");
+        }
+    };
     let mut refreshed = std::time::Instant::now() - std::time::Duration::from_secs(10);
     let mut said_missing = false;
     let mut said = false;
     while !stop.load(Ordering::Relaxed) {
         if refreshed.elapsed() > std::time::Duration::from_secs(2) {
             sessions = soloist_sessions(pid);
+            meters = soloist_meters(pid);
             refreshed = std::time::Instant::now();
+        }
+        if meters.is_empty() {
+            say_meter("unknown");
+        } else {
+            // Ölçer uygulama ses düzeyinden sonra ölçer: kısık Soloist'te de 0'dan büyüktür.
+            let peak = meters.iter().filter_map(|m| unsafe { m.GetPeakValue().ok() }).fold(0f32, f32::max);
+            if peak > 1e-7 {
+                last_sound = std::time::Instant::now();
+                say_meter("on");
+            } else if last_sound.elapsed() > std::time::Duration::from_secs(1) {
+                say_meter("off");
+            }
         }
         let now = sessions.first().and_then(|v| unsafe { v.GetMasterVolume().ok() });
         match now {

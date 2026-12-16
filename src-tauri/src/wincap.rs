@@ -382,6 +382,16 @@ fn target_name() -> String {
 /// Tüm etkin çıkış aygıtlarında Soloist'in ses oturumları: süreç kimliği `pid` olan
 /// (0 değilse) ya da oturum kimliğinde (exe yolu) Soloist'in adı geçen oturumlar.
 pub fn soloist_sessions(pid: u32) -> Vec<ISimpleAudioVolume> {
+    soloist_controls(pid).iter().filter_map(|c| c.cast::<ISimpleAudioVolume>().ok()).collect()
+}
+
+/// Soloist'in ses oturumlarının ölçerleri (Windows ses karıştırıcısındaki yeşil çubuk).
+/// Soloist'in o an gerçekten ses verip vermediğini yakalamadan bağımsız gösterir.
+pub fn soloist_meters(pid: u32) -> Vec<windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation> {
+    soloist_controls(pid).iter().filter_map(|c| c.cast().ok()).collect()
+}
+
+fn soloist_controls(pid: u32) -> Vec<IAudioSessionControl> {
     let mut out = vec![];
     let name = target_name();
     let tree = if pid != 0 { process_tree(pid) } else { vec![] };
@@ -410,9 +420,7 @@ pub fn soloist_sessions(pid: u32) -> Vec<ISimpleAudioVolume> {
                     id.map(|s| s.to_ascii_lowercase().contains(&name)).unwrap_or(false)
                 };
                 if by_pid || by_name {
-                    if let Ok(v) = ctl.cast::<ISimpleAudioVolume>() {
-                        out.push(v);
-                    }
+                    out.push(ctl);
                 }
             }
         }

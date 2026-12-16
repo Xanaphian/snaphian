@@ -3464,6 +3464,9 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 /* Mini oynatıcıda sözler: pencere aşağı doğru büyür, sözler oynatıcının altında kayar */
+.mini-sub.mini-lyric {
+  color: var(--vfd, var(--text));
+}
 .mini-stack {
   height: 100vh;
   display: flex;
