@@ -4,6 +4,8 @@ import { ui } from "./ui";
 
 const MINI = { w: 480, h: 176 };
 const NORMAL_MIN = { w: 940, h: 600 };
+/** Mini oynatıcıda sözler açılınca pencerenin altına eklenen yükseklik */
+export const MINI_LYRICS_H = 240;
 let before: { w: number; h: number; maximized: boolean } | null = null;
 
 async function win() {
@@ -43,6 +45,20 @@ export async function exitMini() {
     if (b.maximized) await w.maximize();
   } catch (e) {
     logLine(`mini exit failed: ${e}`);
+  }
+}
+
+/** Mini oynatıcıda sözler açılıp kapanınca pencere aşağı doğru büyür ya da eski boyuna döner. */
+export async function setMiniLyrics(on: boolean) {
+  if (!isTauri || ui.get().view !== "mini") return;
+  try {
+    const { w, LogicalSize } = await win();
+    const f = await w.scaleFactor();
+    const s = (await w.innerSize()).toLogical(f);
+    const h = on ? s.height + MINI_LYRICS_H : Math.max(MINI.h, s.height - MINI_LYRICS_H);
+    await w.setSize(new LogicalSize(Math.round(s.width), Math.round(h)));
+  } catch (e) {
+    logLine(`mini lyrics resize failed: ${e}`);
   }
 }
 
