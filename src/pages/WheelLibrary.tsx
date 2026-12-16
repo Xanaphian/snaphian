@@ -59,6 +59,8 @@ export interface LibActions {
   openTape: (id: string | null, name: string) => void;
   /** sağ tık: öğe çaların ekranında seçenekleriyle açılır */
   onOptions: (o: WOpt) => void;
+  /** çift tık: öğeyi hemen çal */
+  onPlay?: (o: WOpt) => void;
 }
 
 export type WOpt =
@@ -303,6 +305,10 @@ export function WheelLibrary(a: LibActions) {
               if (Date.now() - dragged.current < 250) return;
               r.run();
             }}
+            onDblClick={() => {
+              if (Date.now() - dragged.current < 250) return;
+              a.onPlay?.(r.opt);
+            }}
             onPointerDown={dr ? (e) => down(e, ri) : undefined}
             onDragStart={(e) => e.preventDefault()}
             onContextMenu={(e) => {
@@ -310,7 +316,7 @@ export function WheelLibrary(a: LibActions) {
               e.stopPropagation();
               a.onOptions(r.opt);
             }}
-            title={dr ? `${r.name} · basılı tutup sürükle: yerini değiştir · sağ tık: seçenekler` : `${r.name} · sağ tık: seçenekler`}
+            title={dr ? `${r.name} · çift tık: çal · basılı tutup sürükle: yerini değiştir · sağ tık: seçenekler` : `${r.name} · çift tık: çal · sağ tık: seçenekler`}
           >
             {r.icon ? (
               <span class={`wlb-ic ${r.icon}`} style={r.color ? { background: r.color } : undefined}>
