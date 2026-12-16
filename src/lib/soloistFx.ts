@@ -25,6 +25,8 @@ let sentDj = "";
 /** Son duyulur ses parçasının zamanı; Soloist çalarken uzun süre sessizlik gelirse yakalama bozuk demektir. */
 let lastLoud = 0;
 let playingSince = 0;
+/** Bu Soloist çalıştırmasında yakalama bir kez sessizce yeniden açıldı mı. */
+let retriedFor: string | null = null;
 let watchdog: ReturnType<typeof setInterval> | null = null;
 
 function loud(buf: ArrayBuffer): boolean {
@@ -78,21 +80,41 @@ async function start() {
       if (loud(m.data)) lastLoud = performance.now();
       pushVizPcm(m.data);
     };
-    // Güvenlik: Soloist 6 saniyedir çalıyor ama hiç ses gelmiyorsa yakalamayı bırak
-    // (Soloist kendi sesine döner, kullanıcı sessiz kalmaz).
+    // Güvenlik: Soloist çalıyor ama yakalanan ses sessizse yakalama bozuk olabilir.
+    // Soloist "çalıyor" dese de şarkıyı yüklerken bir süre gerçekten sessizdir; bunu
+    // bozukluk sanmamak için Soloist'in Windows ses ölçerine bakılır: Soloist ses
+    // verdiği hâlde yakalama sessizse önce yakalama bir kez yeniden açılır, yine
+    // olmazsa bırakılır (Soloist kendi sesine döner, kullanıcı sessiz kalmaz).
     if (watchdog) clearInterval(watchdog);
-    watchdog = setInterval(() => {
-      if (ws !== sock) return;
+    let checking = false;
+    watchdog = setInterval(async () => {
+      if (ws !== sock || checking) return;
       const now = performance.now();
       if (soloist.get().status !== "playing") {
         playingSince = 0;
         return;
       }
       if (!playingSince) playingSince = now;
-      if (now - playingSince > 6000 && now - lastLoud > 6000) {
-        stop();
-        fail(key, "Soloist çalıyor ama yakalanan ses sessiz");
+      const silent = Math.min(now - playingSince, now - lastLoud);
+      if (silent < 3000) return;
+      checking = true;
+      const meter = await invoke<number | null>("fx_capture_meter").catch(() => null);
+      checking = false;
+      if (ws !== sock || performance.now() - lastLoud < 3000) return;
+      // Ölçer okunamıyorsa eski kural (biraz daha sabırlı); okunuyorsa Soloist 3 sn'dir
+      // ses verirken hiç ses gelmemiş olmalı. Ölçer sessizse Soloist yükleniyordur: bekle.
+      const broken = meter == null ? silent > 10000 : meter > 3000 || silent > 30000;
+      if (!broken) return;
+      const why = `Soloist çalıyor ama yakalanan ses sessiz (${Math.round(silent / 1000)} sn, ölçer ${meter == null ? "yok" : `${Math.round(meter / 1000)} sn`})`;
+      stop();
+      if (retriedFor !== key) {
+        retriedFor = key;
+        logLine(`fx: ${why}; yakalama yeniden açılıyor`);
+        // Durdurma komutu yeni yakalamadan önce işlensin.
+        setTimeout(sync, 500);
+        return;
       }
+      fail(key, why);
     }, 1000);
     sock.onclose = () => {
       if (ws !== sock) return;

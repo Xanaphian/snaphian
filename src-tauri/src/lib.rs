@@ -376,6 +376,12 @@ fn fx_capture_stop(s: S) {
     s.soloist_fx.stop();
 }
 
+/// Soloist kaç ms'dir kesintisiz ses veriyor (0: sessiz, null: bilinmiyor).
+#[tauri::command]
+fn fx_capture_meter(s: S) -> Option<u64> {
+    s.soloist_fx.meter_ms()
+}
+
 // ---- Librespot (gömülü motor) ----
 
 #[tauri::command]
@@ -899,6 +905,7 @@ pub fn run() {
             fx_capture_dj,
             save_bytes,
             fx_capture_stop,
+            fx_capture_meter,
             audio_outputs,
             audio_allow_labels,
             librespot_status,
