@@ -1227,3 +1227,52 @@
   align-self: stretch;
   padding: 0 0 4px;
 }
+
+/* Sağ tık menüsü: Spotify'daki gibi (koyu gri kutu, 14px yazı, solda simge, sağda kısayol) */
+:root.std-mode .app.std .ctx-menu {
+  background: #282828;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px;
+  min-width: 260px;
+  max-width: 400px;
+  box-shadow: 0 16px 24px rgba(0, 0, 0, 0.3), 0 6px 8px rgba(0, 0, 0, 0.2);
+}
+:root.std-mode.std-bg .app.std .ctx-menu {
+  background: rgba(40, 40, 40, var(--std-pop-a, 1));
+}
+:root.std-mode .app.std .ctx-item {
+  min-height: 40px;
+  padding: 0 8px 0 12px;
+  gap: 12px;
+  border-radius: 2px;
+  font-size: 14px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.9);
+}
+:root.std-mode .app.std .ctx-item:hover,
+:root.std-mode .app.std .ctx-item.open {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+:root.std-mode .app.std .ctx-item.danger {
+  color: #f3727f;
+}
+:root.std-mode .app.std .ctx-ico {
+  opacity: 0.7;
+}
+:root.std-mode .app.std .ctx-item:hover .ctx-ico {
+  opacity: 1;
+}
+:root.std-mode .app.std .ctx-key {
+  font-size: 12px;
+  color: #b3b3b3;
+  opacity: 1;
+}
+:root.std-mode .app.std .ctx-arrow {
+  color: #b3b3b3;
+}
+:root.std-mode .app.std .ctx-sep {
+  background: rgba(255, 255, 255, 0.1);
+  margin: 4px 8px;
+}

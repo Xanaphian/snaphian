@@ -54,6 +54,12 @@ export interface MenuItem {
   raw?: boolean;
   /** Satır yerine sağa sola çekilen kaydırma çubuğu (menü kapanmaz). Değer ayarlardan canlı okunur. */
   slider?: MenuSlider;
+  /** Soldaki simge (Icon adı). */
+  icon?: string;
+  /** Menü açıkken bu tuş satırı çalıştırır ("p", "alt+a"); sağda kısayol olarak görünür. */
+  key?: string;
+  /** Alt menü: üstüne gelince yanda açılır. */
+  sub?: MenuItem[];
 }
 
 export interface MenuSlider {

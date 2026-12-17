@@ -7,7 +7,8 @@ import { cycleRepeat, next, positionNow, prev, seek, setLiked, toggleShuffle, to
 import { fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
-import { ui } from "../lib/ui";
+import { openMenu, ui } from "../lib/ui";
+import { nowItemMenuItems } from "../lib/trackMenu";
 import { posTickMs } from "./Visualizer";
 
 const SEGS = 64;
@@ -113,7 +114,13 @@ export function HifiDeck({ shuffle, repeat, liked, isK, tools }: Props) {
       </div>
       <div class="hd-grid">
         <div class="hd-end">
-          <div class="hd-art">
+          <div
+            class="hd-art"
+            onContextMenu={(e) => {
+              const items = !isK && item ? nowItemMenuItems(item) : null;
+              if (items) openMenu(e, items);
+            }}
+          >
             <button class="hd-cover" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
               <Cover src={item?.cover} size={128} label={item?.name ?? "N"} />
             </button>

@@ -5,9 +5,10 @@ import { Icon } from "./Icon";
 import { fmtDate, fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { soloist } from "../lib/soloist";
-import { player, refreshLiked, setLiked, addToSpotifyQueue, startRadio } from "../lib/player";
-import { bestImage, idFromUri, openLink } from "../lib/spotify";
-import { go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
+import { player, refreshLiked, setLiked } from "../lib/player";
+import { bestImage, idFromUri } from "../lib/spotify";
+import { go, openMenu, type MenuItem } from "../lib/ui";
+import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 import { settings } from "../lib/settings";
 import { pickLoop, playPickLoop, stopPickLoop } from "../lib/pickLoop";
 
@@ -107,37 +108,19 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
     }
     const list = [...sel].sort((a, b) => a - b).map((k) => tracks[k]);
     const uris = list.map((t) => t.uri);
-    const one = list.length === 1 ? list[0] : null;
-    const allLiked = list.every((t) => liked[t.uri]);
-    const items: MenuItem[] = [
-      { label: one ? "ÇAL" : `${list.length} ŞARKIYI ÇAL`, run: () => onPlay(list[0], tracks.indexOf(list[0])) },
-      ...(pickOn
-        ? [
-            { label: uris.every((u) => pickedSet.has(u)) ? "DÖNGÜ SEÇİMİNDEN ÇIKAR" : "DÖNGÜ İÇİN SEÇ", run: () => togglePick(uris) },
-            ...(!one ? [{ label: `BU ${list.length} ŞARKIYI DÖNGÜDE ÇAL`, run: () => (togglePick(uris, true), playPickLoop(uris)) }] : []),
-            ...(picked.length ? [{ label: `SEÇİLİ ${picked.length} ŞARKIYI DÖNGÜDE ÇAL`, run: () => playPickLoop(picked) }] : []),
-          ]
-        : []),
-      ...(one?.type === "track" ? [{ label: "ÖNERİLEN SIRA BAŞLAT", run: () => startRadio(one) }] : []),
-      { label: "SIRAYA EKLE", run: () => addToSpotifyQueue(uris) },
-      { label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris } }) },
-      { label: allLiked ? "BEĞENİLENLERDEN ÇIKAR" : "BEĞEN", run: () => setLiked(uris, !allLiked) },
-      { label: "", sep: true },
-    ];
-    if (one?.type === "track") {
-      if (one.artists[0]?.id) items.push({ label: "SANATÇIYA GİT", run: () => go({ page: "artist", id: one.artists[0].id }) });
-      if (one.album?.id) items.push({ label: "ALBÜME GİT", run: () => go({ page: "album", id: one.album!.id }) });
-    }
-    if (one?.type === "episode" && one.show?.id) items.push({ label: "PODCAST'E GİT", run: () => go({ page: "show", id: one.show!.id }) });
-    if (one) {
-      items.push({
-        label: "BAĞLANTIYI KOPYALA",
-        run: () => navigator.clipboard.writeText(openLink(one.uri)).then(() => toast("BAĞLANTI KOPYALANDI", "ok")),
-      });
-    }
-    if (onRemove) {
-      items.push({ label: "", sep: true });
-      items.push({ label: list.length > 1 ? `${list.length} ŞARKIYI LİSTEDEN KALDIR` : "LİSTEDEN KALDIR", danger: true, run: () => onRemove(list) });
+    const one = list.length === 1;
+    const items = trackMenuItems(list.map(trackTarget), {
+      play: () => onPlay(list[0], tracks.indexOf(list[0])),
+      onRemove: onRemove ? () => onRemove(list) : undefined,
+    });
+    // Seçili şarkılar döngüsü açıksa döngü satırları "Çal"ın hemen altına girer.
+    if (pickOn) {
+      const loopItems: MenuItem[] = [
+        { label: uris.every((u) => pickedSet.has(u)) ? "DÖNGÜ SEÇİMİNDEN ÇIKAR" : "DÖNGÜ İÇİN SEÇ", icon: "repeat", run: () => togglePick(uris) },
+        ...(!one ? [{ label: `BU ${list.length} ŞARKIYI DÖNGÜDE ÇAL`, icon: "repeat", run: () => (togglePick(uris, true), playPickLoop(uris)) }] : []),
+        ...(picked.length ? [{ label: `SEÇİLİ ${picked.length} ŞARKIYI DÖNGÜDE ÇAL`, icon: "repeat", run: () => playPickLoop(picked) }] : []),
+      ];
+      items.splice(1, 0, ...loopItems);
     }
     openMenu(e, items);
   };
