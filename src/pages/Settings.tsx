@@ -21,6 +21,7 @@ import { setFx, setFx16d } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
 import { MAX_BG_BYTES, clearStdBg, loadStdBg, pickStdBg, stdBgFile } from "../lib/stdBg";
 import { getAutostart, setAutostart, type AutostartInfo } from "../lib/autostart";
+import { openPatchNotes } from "../lib/patchNotes";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
 const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
@@ -177,7 +178,7 @@ function StdReadability() {
 }
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, std: s.standardMode }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, pick: s.pickLoop, std: s.standardMode }));
   return (
     <>
       <SetCard title="Standart görünüm" hint="Retro süsler olmadan sade, tanıdık bir müzik uygulaması düzeni. Arka planını ve renklerini değiştirebilirsin.">
@@ -256,6 +257,9 @@ function Appearance() {
         <SetRow title="Önerilen sıra" hint="Aramadan ya da bir listeden tek şarkı açınca Spotify'daki gibi 60 şarkılık karışık bir sıra kurulur. Aynı albümden şarkılar art arda gelmez. Albüm ve çalma listeleri kendi sırasıyla çalar.">
           <Switch label="Önerilen sıra" value={st.radio} onChange={(v) => setSetting("radioOnPlay", v)} />
         </SetRow>
+        <SetRow title="Seçili şarkılar döngüsü" hint="Açıkken şarkı listelerinde her satırın solunda bir seçim kutusu çıkar. İstediğin şarkıları (ör. 1., 3. ve 5.) işaretle, 'Seçilenleri döngüde çal' de: yalnız onlar sırayla ve başa sararak çalar. Başka bir şey açınca döngü biter.">
+          <Switch label="Seçili şarkılar döngüsü" value={st.pick} onChange={(v) => setSetting("pickLoop", v)} />
+        </SetRow>
       </SetCard>
       <SetCard title="Performans" hint="Ses kalitesi bu ayardan etkilenmez.">
         <SetRow title="Görsel yük" hint={perfHint(st.perf)}>
@@ -330,6 +334,45 @@ const ENGINE_OPTS = [
   ["soloist", "Soloist"],
   ["librespot", "Librespot (deneysel)"],
 ] as const;
+
+/** Soloist seçiliyken dinlenme sayıları ve aylık dinleyiciler için tek seferlik Spotify girişi. */
+function StatsLogin() {
+  const [has, setHas] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const check = () =>
+    invoke<{ has_credentials: boolean }>("librespot_status")
+      .then((r) => setHas(!!r.has_credentials))
+      .catch(() => setHas(false));
+  useEffect(() => {
+    check();
+  }, []);
+  const login = async () => {
+    setBusy(true);
+    toast("TARAYICIDA SPOTIFY GİRİŞİ AÇILDI", "info");
+    try {
+      await invoke("stats_login");
+      toast("BAĞLANDI: DİNLENME SAYILARI GÖRÜNECEK", "ok");
+    } catch (e) {
+      toastError(e);
+    }
+    setBusy(false);
+    check();
+  };
+  return (
+    <SetCard
+      title="Dinlenme sayıları"
+      hint="Spotify şarkıların dinlenme sayısını ve sanatçının aylık dinleyicisini yalnız kendi uygulamalarına veriyor. Naphian bunları senin hesabınla, çalma yapmayan ayrı bir bağlantıyla alır; ses Soloist'ten çalmaya devam eder."
+    >
+      <SetRow title={has ? "Bağlı" : "Bağlı değil"} hint={has ? "Sanatçı ve albüm sayfalarında dinlenme sayıları görünür." : "Bir kez Spotify hesabınla giriş yapman yeterli."}>
+        {has ? null : (
+          <button class="btn primary" disabled={busy || has === null} onClick={login}>
+            {busy ? "Bekleniyor…" : "Spotify ile bağlan"}
+          </button>
+        )}
+      </SetRow>
+    </SetCard>
+  );
+}
 
 function Engine() {
   const [status, setStatus] = useState<SoloistStatus | null>(null);
@@ -441,6 +484,7 @@ function Engine() {
           </button>
         </div>
       </SetCard>
+      {!ls ? <StatsLogin /> : null}
       <SetCard title="Cihaz">
         <SetRow title="Cihaz adı" hint="Spotify'daki cihaz listesinde bu adla görünür. Değiştirince motor yeniden başlar." stack>
           <div class="row gap">
@@ -636,6 +680,11 @@ function About() {
               Denetle
             </button>
           )}
+        </SetRow>
+        <SetRow title="Yama notları" hint="Her sürümde neyin değiştiği, ekran görüntüleriyle.">
+          <button class="btn" onClick={openPatchNotes}>
+            Göster
+          </button>
         </SetRow>
       </SetCard>
       <SetCard title="Klavye kısayolları">

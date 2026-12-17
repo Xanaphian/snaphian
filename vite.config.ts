@@ -1,8 +1,11 @@
 import { defineConfig } from "vite";
 import preact from "@preact/preset-vite";
+import pkg from "./package.json" with { type: "json" };
 
 export default defineConfig({
   plugins: [preact()],
+  // Yama notlarında "bu sürüm" için
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   envPrefix: ["VITE_", "TAURI_"],

@@ -9,8 +9,10 @@ import { useStore } from "../lib/store";
 import { library } from "../lib/library";
 import { settings, setSetting } from "../lib/settings";
 import { sentence, year } from "../lib/format";
+import { searchProfiles, type ProfileHit } from "../lib/profiles";
 
-type Tab = "all" | "track" | "artist" | "album" | "playlist" | "show";
+type Tab = "all" | "track" | "artist" | "album" | "playlist" | "show" | "user";
+type SpTab = Exclude<Tab, "all" | "user">;
 const TABS: [Tab, string][] = [
   ["all", "TÜMÜ"],
   ["track", "ŞARKILAR"],
@@ -18,6 +20,7 @@ const TABS: [Tab, string][] = [
   ["album", "ALBÜMLER"],
   ["playlist", "LİSTELER"],
   ["show", "PODCAST"],
+  ["user", "PROFİLLER"],
 ];
 
 interface Results {
@@ -26,6 +29,7 @@ interface Results {
   albums: AlbumRef[];
   playlists: Playlist[];
   shows: Show[];
+  users: ProfileHit[];
   more: Record<string, boolean>;
 }
 
@@ -36,7 +40,7 @@ function saveRecent(q: string) {
   setSetting("recentSearches", [q, ...cur.filter((x) => x.toLocaleLowerCase("tr-TR") !== q.toLocaleLowerCase("tr-TR"))].slice(0, 10));
 }
 
-const empty = (): Results => ({ tracks: [], artists: [], albums: [], playlists: [], shows: [], more: {} });
+const empty = (): Results => ({ tracks: [], artists: [], albums: [], playlists: [], shows: [], users: [], more: {} });
 
 export function SearchPage({ q }: { q?: string }) {
   const query = (q ?? "").trim();
@@ -61,10 +65,22 @@ export function SearchPage({ q }: { q?: string }) {
     let retryT: number | undefined;
     const t = window.setTimeout(async () => {
       try {
+        // Spotify kullanıcı aramıyor: profiller ayrı toplanır (lib/profiles.ts)
+        if (tab === "user") {
+          const users = await searchProfiles(query, { deep: true });
+          if (alive) setRes({ ...empty(), users });
+          return;
+        }
         const types = tab === "all" ? ["track", "artist", "album", "playlist", "show"] : [tab];
         const r = await sp.search(query, types, 0, 10);
         if (!alive) return;
-        setRes({
+        if (tab === "all")
+          // Tümü'nde profiller şarkılardan sonra gelir, aramayı bekletmesin
+          searchProfiles(query, { playlists: r.playlists?.items ?? [] })
+            .then((users) => alive && setRes((cur) => ({ ...cur, users })))
+            .catch(() => {});
+        setRes((cur) => ({
+          users: tab === "all" ? cur.users : [],
           tracks: r.tracks?.items ?? [],
           artists: r.artists?.items ?? [],
           albums: r.albums?.items ?? [],
@@ -77,7 +93,7 @@ export function SearchPage({ q }: { q?: string }) {
             playlist: !!r.playlists?.next,
             show: !!r.shows?.next,
           },
-        });
+        }));
       } catch (e) {
         if (alive) setErr(e);
         // Spotify "bekle" dediyse süre dolunca kendiliğinden yeniden dene
@@ -111,7 +127,7 @@ export function SearchPage({ q }: { q?: string }) {
     moreReq.current = null;
     setMoreBusy(false);
   }, [query, tab]);
-  const loadMore = async (type: Exclude<Tab, "all">) => {
+  const loadMore = async (type: SpTab) => {
     if (moreReq.current) return;
     const req = (moreReq.current = {});
     setMoreBusy(true);
@@ -161,7 +177,7 @@ export function SearchPage({ q }: { q?: string }) {
           </>
         ) : (
           <Empty icon="search" title="YUKARIDAKİ KUTUYA YAZ">
-            Şarkı, sanatçı, albüm, liste ya da podcast arayabilirsin. Spotify artık aramada sayfa başına en çok 10 sonuç veriyor, fazlası için "DAHA FAZLA"ya bas.
+            Şarkı, sanatçı, albüm, liste, podcast ya da profil arayabilirsin. Spotify artık aramada sayfa başına en çok 10 sonuç veriyor, fazlası için "DAHA FAZLA"ya bas.
           </Empty>
         )}
       </div>
@@ -169,7 +185,7 @@ export function SearchPage({ q }: { q?: string }) {
   }
 
   const top = res.artists[0] && res.artists[0].name.toLocaleLowerCase("tr-TR") === query.toLocaleLowerCase("tr-TR") ? res.artists[0] : null;
-  const More = ({ type }: { type: Exclude<Tab, "all"> }) =>
+  const More = ({ type }: { type: SpTab }) =>
     res.more[type] && tab !== "all" ? (
       <button class="btn more" disabled={moreBusy} onClick={() => loadMore(type)}>
         {moreBusy ? "YÜKLENİYOR…" : "DAHA FAZLA"}
@@ -177,7 +193,7 @@ export function SearchPage({ q }: { q?: string }) {
     ) : null;
 
   // Yalnız açık sekmenin sonuçları sayılır: diğer sekmeden kalanlar "sonuç yok"u gizlemesin.
-  const found = tab === "all" ? res.tracks.length + res.artists.length + res.albums.length + res.playlists.length + res.shows.length : (res[`${tab}s`] as unknown[]).length;
+  const found = tab === "all" ? res.tracks.length + res.artists.length + res.albums.length + res.playlists.length + res.shows.length + res.users.length : (res[`${tab}s`] as unknown[]).length;
   const pickTab = (id: Tab) => {
     if (id === tab) return;
     setTab(id);
@@ -297,6 +313,25 @@ export function SearchPage({ q }: { q?: string }) {
           </div>
           <More type="show" />
         </section>
+      ) : null}
+
+      {(tab === "all" || tab === "user") && res.users.length ? (
+        <section class="shelf">
+          <header class="shelf-head">
+            <h2>PROFİLLER</h2>
+          </header>
+          <div class="grid">
+            {(tab === "all" ? res.users.slice(0, 10) : res.users).map((u) => (
+              <Card key={u.id} round img={u.image} title={u.name} sub={u.sub} onOpen={() => go({ page: "user", id: u.id, name: u.name })} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {tab === "user" && !loading && !err ? (
+        <p class="dim search-note">
+          Spotify kullanıcı aramaya izin vermiyor. Burada Naphian kullanıcıları, kitaplığındaki ve aramada çıkan listelerin sahipleri görünür. Bulamadığın bir profil için Spotify'daki profil bağlantısını (open.spotify.com/user/…) arama kutusuna yapıştır.
+        </p>
       ) : null}
 
       {!loading && !err && !found ? (

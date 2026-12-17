@@ -20,6 +20,7 @@ mod wincap;
 mod kaset;
 mod legacy;
 mod librespot;
+mod stats;
 mod media;
 mod settings;
 mod soloist;
@@ -400,13 +401,26 @@ fn librespot_stop(s: S) {
 }
 
 #[tauri::command]
-fn librespot_forget(s: S) -> Result<(), String> {
+async fn librespot_forget(s: S<'_>) -> Result<(), String> {
+    stats::forget().await;
     s.librespot.forget()
 }
 
 #[tauri::command]
 fn librespot_log_tail(s: S) -> String {
     s.librespot.log_tail()
+}
+
+/// Dinlenme sayısı ve aylık dinleyici sorgusu (stats.rs): librespot oturumu gerekir.
+#[tauri::command]
+async fn spotify_stats(op: String, variables: serde_json::Value) -> Result<serde_json::Value, String> {
+    stats::query(&op, variables).await
+}
+
+/// Soloist kullananlar için dinlenme sayılarına tek seferlik Spotify girişi.
+#[tauri::command]
+async fn stats_login() -> Result<(), String> {
+    stats::login().await
 }
 
 /// Çark görünümünde pencere "çıplak" olur: başlık çubuğu ve boyutlandırma çerçevesi stilleri
@@ -651,6 +665,126 @@ async fn kaset_import_search(app: tauri::AppHandle, s: S<'_>, query: String) -> 
     store::log_line(&s.dirs, &format!("kaset arama ile indirildi: {}", path.display()));
     let kaset = &s.kaset;
     tokio::task::block_in_place(|| kaset.import(vec![path.display().to_string()]))
+}
+
+#[derive(Serialize, Clone)]
+struct PlaylistProgress {
+    tape_id: String,
+    name: String,
+    /// İşlenen video sayısı (inen + zaten olan + inemeyen)
+    done: usize,
+    total: usize,
+    failed: usize,
+    /// Şu an inen şarkının adı
+    current: String,
+}
+
+#[derive(Serialize)]
+struct PlaylistResult {
+    library: kaset::Library,
+    tape_id: String,
+    name: String,
+    total: usize,
+    added: usize,
+    failed: Vec<String>,
+    cancelled: bool,
+}
+
+/// Aynı anda tek liste iner; iptal düğmesi bu bayrağı kaldırır.
+static PLAYLIST_BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static PLAYLIST_CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+struct BusyGuard;
+impl Drop for BusyGuard {
+    fn drop(&mut self) {
+        PLAYLIST_BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// YouTube oynatma listesindeki bütün şarkıları MP3 olarak indirir, kitaplığa ekler ve
+/// liste sırasıyla bir kasete koyar. `tape_id` verilirse o kaset güncellenir (yeni şarkılar eklenir).
+/// Her şarkıdan sonra kaset kaydedilir: yarıda kalırsa inenler kaybolmaz.
+#[tauri::command]
+async fn kaset_import_playlist(
+    app: tauri::AppHandle,
+    s: S<'_>,
+    url: String,
+    tape_id: Option<String>,
+    color: Option<String>,
+) -> Result<PlaylistResult, String> {
+    use std::sync::atomic::Ordering;
+    let url = url.trim().to_string();
+    if !ytdl::is_playlist_url(&url) {
+        return Err("not_playlist".into());
+    }
+    if PLAYLIST_BUSY.swap(true, Ordering::SeqCst) {
+        return Err("playlist_busy".into());
+    }
+    let _guard = BusyGuard;
+    PLAYLIST_CANCEL.store(false, Ordering::SeqCst);
+    let tools = s.dirs.data.join("araclar");
+    let dir = s.dirs.data.join("indirilenler");
+    let (name, entries) = ytdl::playlist_entries(&app, &tools, &url).await?;
+    let tape_id = tape_id.filter(|t| !t.trim().is_empty()).unwrap_or_else(|| format!("yt{}", store::now_secs()));
+    let kaset = &s.kaset;
+    let mut library = kaset.upsert_tape(&tape_id, &name, &url, color, &[])?;
+    store::log_line(&s.dirs, &format!("kaset liste: {} şarkı, {url}", entries.len()));
+    let total = entries.len();
+    let (mut added, mut failed, mut cancelled, mut processed) = (0usize, Vec::new(), false, 0usize);
+    // yt-dlp güncellemesi en çok bir kez denenir (her bozuk videoda 90 sn beklenmesin).
+    let mut allow_update = true;
+    for (i, e) in entries.iter().enumerate() {
+        if PLAYLIST_CANCEL.load(Ordering::SeqCst) {
+            cancelled = true;
+            break;
+        }
+        let _ = app.emit(
+            "kaset-playlist",
+            PlaylistProgress { tape_id: tape_id.clone(), name: name.clone(), done: i, total, failed: failed.len(), current: e.title.clone() },
+        );
+        match ytdl::download_entry(&app, &tools, &dir, &e.id, allow_update).await {
+            Ok(path) => {
+                let p = path.display().to_string();
+                let id = match kaset.id_for_path(&p) {
+                    Some(id) => Some(id),
+                    None => {
+                        let r = tokio::task::block_in_place(|| kaset.import(vec![p.clone()]))?;
+                        added += r.added.len();
+                        r.added.first().map(|t| t.id.clone()).or_else(|| kaset.id_for_path(&p))
+                    }
+                };
+                match id {
+                    Some(id) => library = kaset.upsert_tape(&tape_id, &name, &url, None, &[id])?,
+                    None => failed.push(e.title.clone()),
+                }
+            }
+            Err(err) => {
+                // Araçlar kurulamıyorsa ya da internet yoksa sonraki şarkılar da inmez: dur.
+                if err.starts_with("windows_only") || err.starts_with("spawn") || err.starts_with("network") || err.starts_with("http_status") {
+                    if added == 0 && failed.is_empty() && i == 0 {
+                        return Err(err);
+                    }
+                    failed.push(e.title.clone());
+                    break;
+                }
+                allow_update = false;
+                store::log_line(&s.dirs, &format!("kaset liste: {} inemedi: {err}", e.id));
+                failed.push(if e.title.is_empty() { e.id.clone() } else { e.title.clone() });
+            }
+        }
+        processed += 1;
+    }
+    let done = processed;
+    let _ = app.emit(
+        "kaset-playlist",
+        PlaylistProgress { tape_id: tape_id.clone(), name: name.clone(), done, total, failed: failed.len(), current: String::new() },
+    );
+    Ok(PlaylistResult { library, tape_id, name, total, added, failed, cancelled })
+}
+
+#[tauri::command]
+fn kaset_playlist_cancel() {
+    PLAYLIST_CANCEL.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
 #[tauri::command]
@@ -913,6 +1047,8 @@ pub fn run() {
             librespot_stop,
             librespot_forget,
             librespot_log_tail,
+            spotify_stats,
+            stats_login,
             open_folder,
             window_click_through,
             window_bare,
@@ -920,6 +1056,8 @@ pub fn run() {
             kaset_import,
             kaset_import_url,
             kaset_import_search,
+            kaset_import_playlist,
+            kaset_playlist_cancel,
             kaset_remove,
             kaset_edit,
             kaset_save_tapes,

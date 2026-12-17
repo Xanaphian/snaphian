@@ -41,6 +41,9 @@ export function openDb(file) {
     getUser: db.prepare("SELECT * FROM users WHERE uid = ?"),
     insUser: db.prepare("INSERT INTO users (uid, name, avatar, created_at, seen_at) VALUES (@uid, @name, @avatar, @now, @now)"),
     updUser: db.prepare("UPDATE users SET name = @name, avatar = @avatar, seen_at = @now WHERE uid = @uid"),
+    findUsers: db.prepare(
+      "SELECT uid, name, avatar FROM users WHERE banned = 0 AND (name LIKE @like ESCAPE '\\' OR uid LIKE @uidLike ESCAPE '\\') ORDER BY (lower(name) = lower(@q)) DESC, seen_at DESC LIMIT @limit",
+    ),
     setBan: db.prepare("UPDATE users SET banned = ? WHERE uid = ?"),
     setMute: db.prepare("UPDATE users SET muted_until = ? WHERE uid = ?"),
     insMsg: db.prepare(
@@ -70,6 +73,11 @@ export function openDb(file) {
       return { user: q.getUser.get(uid), isNew: false };
     },
     getUser: (uid) => q.getUser.get(uid),
+    /** Ada ya da Spotify kimliğine göre kullanıcı arar (profil araması için). */
+    findUsers(text, limit = 10) {
+      const esc = String(text).replace(/[\\%_]/g, (c) => "\\" + c);
+      return q.findUsers.all({ q: text, like: `%${esc}%`, uidLike: `spotify:%${esc}%`, limit });
+    },
     setBan: (uid, on) => q.setBan.run(on ? 1 : 0, uid),
     setMute: (uid, until) => q.setMute.run(until, uid),
     addMessage(m) {

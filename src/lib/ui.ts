@@ -36,8 +36,8 @@ interface UiState {
   /** sağ üstteki hızlı ayarlar paneli */
   quick: boolean;
   /** app: normal görünüm, deck: tam ekran hi-fi, mini: küçük pencere */
-  view: "app" | "deck" | "mini";
-  dialog: null | { kind: "addToPlaylist"; uris: string[] } | { kind: "newPlaylist"; uris?: string[] } | { kind: "editPlaylist"; id: string } | { kind: "sleep" } | { kind: "about" } | { kind: "autostart" } | { kind: "ownApi" } | { kind: "confirm"; text: string; ok: string; danger?: boolean; done: (v: boolean) => void } | { kind: "prompt"; title: string; value: string; done: (v: string | null) => void };
+  view: "app" | "deck" | "mini" | "listen";
+  dialog: null | { kind: "addToPlaylist"; uris: string[] } | { kind: "newPlaylist"; uris?: string[] } | { kind: "editPlaylist"; id: string } | { kind: "sleep" } | { kind: "about" } | { kind: "patchNotes" } | { kind: "autostart" } | { kind: "ownApi" } | { kind: "confirm"; text: string; ok: string; danger?: boolean; done: (v: boolean) => void } | { kind: "prompt"; title: string; value: string; done: (v: string | null) => void };
   menu: null | { x: number; y: number; items: MenuItem[] };
   scrollMemory: Record<string, number>;
 }
@@ -54,6 +54,12 @@ export interface MenuItem {
   raw?: boolean;
   /** Satır yerine sağa sola çekilen kaydırma çubuğu (menü kapanmaz). Değer ayarlardan canlı okunur. */
   slider?: MenuSlider;
+  /** Soldaki simge (Icon adı). */
+  icon?: string;
+  /** Menü açıkken bu tuş satırı çalıştırır ("p", "alt+a"); sağda kısayol olarak görünür. */
+  key?: string;
+  /** Alt menü: üstüne gelince yanda açılır. */
+  sub?: MenuItem[];
 }
 
 export interface MenuSlider {

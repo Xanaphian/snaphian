@@ -10,7 +10,7 @@ import { next, positionNow, prev, setVolume, togglePlay, useNow } from "../lib/p
 import { settings } from "../lib/settings";
 import { fmtTime } from "../lib/format";
 import { exitMini, setPinned } from "../lib/window";
-import { useLyricLine } from "./Deck";
+import { LyricRoll } from "../components/FlowLyrics";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { invoke, isTauri } from "../lib/tauri";
@@ -25,9 +25,8 @@ export function WheelMiniPlayer() {
   const now = useNow();
   const pos = useTicker(positionNow, 250);
   const [pinned, setPin] = useState(true);
-  // Sözler açıkken sanatçı adının yerinde (şarkı adıyla süre arasında) o anki söz satırı görünür.
+  // Sözler açıkken sanatçı adının yerinde (şarkı adıyla süre arasında) önceki, çalan ve sonraki satır kayar.
   const [lyrOpen, setLyrOpen] = useState(false);
-  const lyric = useLyricLine(lyrOpen);
   const toggleLyr = () => setLyrOpen(!lyrOpen);
   const dur = now.durationMs || 0;
   const pct = dur ? Math.min(100, (pos / dur) * 100) : 0;
@@ -70,12 +69,7 @@ export function WheelMiniPlayer() {
 
   // ortak parçalar
   const title = it ? <Marquee text={it.name} class="wmp-title" /> : <div class="wmp-title">NAPHIAN</div>;
-  const lyricLine =
-    lyrOpen && it ? (
-      <div class="wmp-artist wmp-lyric" title={lyric}>
-        {lyric || "♪"}
-      </div>
-    ) : null;
+  const lyricLine = lyrOpen && it ? <LyricRoll class="wmp-roll" /> : null;
   const artist = lyricLine ?? <div class="wmp-artist">{it?.artists.map((a) => a.name).join(", ") ?? "Bir şarkı seç"}</div>;
   const bar = (
     <div class="wmp-bar">
@@ -343,7 +337,7 @@ export function WheelMiniPlayer() {
   return (
     <div class="wmp-root">
       <div
-        class={`wmp wmp${v} ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : "fin-plain"} ${skin.body === "yeni" && skin.finish !== "plain" && !skin.tarz && v === 1 ? "body-foto" : ""}`}
+        class={`wmp wmp${v} ${lyricLine ? "lyr" : ""} ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : "fin-plain"} ${skin.body === "yeni" && skin.finish !== "plain" && !skin.tarz && v === 1 ? "body-foto" : ""}`}
         style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}
         onPointerDown={drag}
       >

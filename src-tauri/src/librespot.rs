@@ -44,7 +44,7 @@ use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Message;
 
 /// Tarayıcıyla giriş için librespot'un kayıtlı geri dönüş adresi.
-const OAUTH_REDIRECT: &str = "http://127.0.0.1:5588/login";
+pub(crate) const OAUTH_REDIRECT: &str = "http://127.0.0.1:5588/login";
 /// Örnekleme hızı ve kanal sayısı (Spotify'ın çözülmüş sesi hep böyle).
 pub const SAMPLE_RATE: u32 = 44_100;
 const CHANNELS: usize = 2;
@@ -129,6 +129,7 @@ impl Librespot {
         let _ = std::fs::create_dir_all(&root);
         let log_path = dirs.logs.join("librespot.log");
         install_logger(log_path.clone());
+        crate::stats::set_cache_root(root.clone());
         Self { root, log_path, running: Arc::new(Mutex::new(None)) }
     }
 
@@ -355,6 +356,7 @@ impl Engine {
                                 st.auth_json()
                             };
                             log::info!(target: "naphian", "Spotify'a bağlandı: {}", session.username());
+                            crate::stats::set_session(Some(session.clone()));
                             emit(auth);
                         }
                         Err(e) => {
@@ -418,6 +420,7 @@ impl Engine {
         }
 
         // Kapanış: çalmayı bırak, Spotify'daki cihaz kaydını temizle.
+        crate::stats::set_session(None);
         if let Some(s) = spirc.take() {
             let _ = s.shutdown();
         }

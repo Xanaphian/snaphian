@@ -31,6 +31,8 @@ export interface Settings {
   radioOnPlay: boolean;
   /** Akıllı Mix: kendi listeni dinlerken araya dinlediğin türde başka şarkılar karışsın */
   smartMix: boolean;
+  /** Seçili şarkılar döngüsü: şarkı listelerinde satır başına seçim kutusu; seçilenler arasında döngü */
+  pickLoop: boolean;
   /** X düğmesi uygulamayı kapatmak yerine sağ alttaki simgeye gizlesin */
   closeToTray: boolean;
   /** 0.8.89: X düğmesi varsayılan olarak tamamen kapatır; eski kurulumlara bir kez uygulandı mı? */
@@ -118,6 +120,8 @@ export interface Settings {
   setupDone: boolean;
   /** Erişim kodu bir kez doğru girildi (açılışta tekrar sorulmaz) */
   accessOk: boolean;
+  /** Okunan son yama notunun sürümü ("" = henüz bilinmiyor) */
+  patchSeen: string;
   crtLines: boolean;
   uiScale: number;
   recentSearches: string[];
@@ -147,6 +151,7 @@ export const defaults: Settings = {
   notifySong: false,
   radioOnPlay: true,
   smartMix: false,
+  pickLoop: false,
   // X düğmesi Naphian'ı (ve Soloist'i) kapatır; isteyen arkada çalmayı açar.
   closeToTray: false,
   closeToTrayReset: false,
@@ -166,6 +171,7 @@ export const defaults: Settings = {
   lastRoute: "home",
   setupDone: false,
   accessOk: false,
+  patchSeen: "",
   crtLines: true,
   uiScale: 1,
   recentSearches: [],

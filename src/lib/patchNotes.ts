@@ -1,0 +1,350 @@
+// Yama notları: her sürümde neyin değiştiği, ekran görüntüleriyle.
+//
+// YENİ SÜRÜM ÇIKARKEN: listenin en üstüne bir kayıt ekle. Henüz sürüm numarası belli değilse
+// `version: NEXT` yaz; uygulama o kaydı çalışan sürümün numarasıyla gösterir (package.json'dan).
+// Sürüm artırılırken NEXT gerçek numarayla değiştirilebilir, değiştirilmezse de doğru görünür.
+// Ekran görüntüleri src/assets/yama/ içinde durur; `img` alanına yalnız dosya adı yazılır.
+import { setSetting, settings } from "./settings";
+import { toast, ui } from "./ui";
+
+declare const __APP_VERSION__: string;
+
+/** Çalışan uygulamanın sürümü (package.json). */
+export const APP_VERSION: string = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "0.0.0";
+
+/** Sürüm numarası henüz verilmemiş (toplu yayında çıkacak) kayıt. */
+export const NEXT = "next";
+
+export interface PatchItem {
+  /** Kısa başlık (kalın) */
+  title: string;
+  /** Bir iki cümlelik açıklama */
+  text?: string;
+  /** src/assets/yama/ içindeki ekran görüntüsünün dosya adı */
+  img?: string;
+  /** Görüntünün altında yazan kısa not */
+  cap?: string;
+}
+
+export interface PatchNote {
+  version: string;
+  /** YYYY-AA-GG; NEXT kayıtta boş bırakılabilir */
+  date?: string;
+  /** Sürümün tek satırlık özeti */
+  title: string;
+  items: PatchItem[];
+}
+
+export const PATCH_NOTES: PatchNote[] = [
+  {
+    version: "0.8.154",
+    date: "2026-12-18",
+    title: "Dinleme modu, Spotify gibi sağ tık menüsü, dinlenme sayıları ve dahası",
+    items: [
+      {
+        title: "Yama notları geldi",
+        text: "Her güncellemede neyin değiştiğini ekran görüntüleriyle buradan görebilirsin. Standart ve Retro görünümde üst çubuktaki ışıltı düğmesinde, Çark'ta ekranın üstündeki ışıltıda ve ana menüdeki Yama notları satırında. Güncellemeden sonra yenilikler bir bildirimle haber verilir, okuyana kadar düğmede bir nokta yanar.",
+        img: "next-yama-std.webp",
+        cap: "Standart görünümde yama notları",
+      },
+      {
+        title: "Çark'ta da aynı yerde",
+        text: "Çark görünümünde yama notları cihazın ekranının tam üstünde açılır.",
+        img: "next-yama-cark.webp",
+        cap: "Çark görünümünde yama notları",
+      },
+      {
+        title: "Tam ekran dinleme modu",
+        text: "Standart görünümde F11 ile sade, tam ekran bir dinleme ekranı açılır: arkada bulanık kapak, önde büyük kapak, şarkı adı, düğmeler ve ilerleme çubuğu. Sıra düğmesi sırayı sağdan kayan bir panelde açar; fare durunca imleç gizlenir.",
+        img: "0.8.154-dinleme.webp",
+        cap: "Standart görünümde dinleme modu",
+      },
+      {
+        title: "Spotify gibi sağ tık menüsü",
+        text: "Şarkı menüsünde solda simgeler, sağda kısayollar (P, L, Q, R, A, S) ve alt menüler var: çalma listesine ekle, uyku zamanlayıcı, sanatçıya git, paylaş. Alttaki çalan şarkı kartına sağ tıklayınca da aynı menü açılır.",
+        img: "0.8.154-sagtik.webp",
+        cap: "Şarkı sağ tık menüsü",
+      },
+      {
+        title: "Dinlenme sayıları ve aylık dinleyiciler",
+        text: "Sanatçı sayfasında aylık dinleyici sayısı ve popüler şarkıların dinlenme sayıları, albüm sayfasında her şarkının dinlenme sayısı görünür. Çark'ta da sanatçının en çok dinlenenlerinde yazar. Soloist motorunda bir kez Ayarlar › Ses motoru › Spotify ile bağlan demek gerekir.",
+        img: "0.8.154-dinlenme.webp",
+        cap: "Sanatçı sayfasında dinlenme sayıları",
+      },
+      {
+        title: "Seçili şarkılar döngüsü",
+        text: "Ayarlar › Görünüm › Çalma › Seçili şarkılar döngüsü açılınca şarkı listelerinde her satırın solunda bir kutu çıkar. İşaretlediğin şarkılar (ör. 1., 3. ve 5.) yalnız kendi aralarında döner. Sağ tık menüsünden de seçilebilir.",
+        img: "0.8.154-dongu.webp",
+        cap: "Üç şarkı döngü için seçili",
+      },
+      {
+        title: "Mini oynatıcıda kayan sözler",
+        text: "Mini oynatıcıda sözler açıkken önceki, çalan ve sonraki satır görünür; yeni satır gelince şerit yavaşça kayar, çalan satır kelime kelime dolar. Hem normal hem Çark mini oynatıcıda.",
+      },
+      {
+        title: "Kasetçalar: YouTube playlist",
+        text: "Kasetçalar'a bir YouTube playlist linki yapıştırınca bütün şarkılar MP3 olarak iner ve playlist adıyla kendi kasetine konur. İlerleme ve İptal düğmesi var; kasetin menüsündeki Playlisti güncelle yalnız yeni şarkıları indirir.",
+      },
+      {
+        title: "Aramada Profiller",
+        text: "Aramada yeni Profiller sekmesi var; Tümü'nde de en altta görünür. Karta tıklayınca profil uygulamanın içinde açılır.",
+      },
+      {
+        title: "Çark: menüde çevirince ses",
+        text: "Çark görünümünde tıklama çarkını çevirmek artık menülerde ve listelerde de sesi ayarlar. Listede gezmek için ok tuşları ve tıklama aynen çalışır.",
+      },
+      {
+        title: "Görev çubuğunda çalan şarkı",
+        text: "Windows görev çubuğu önizlemesinde ve Alt+Tab'da artık çalan şarkının adı ve sanatçısı yazar.",
+      },
+      {
+        title: "Düzeltmeler",
+        text: "Standart görünümde sohbet paneli kapanınca bozulan düzen düzeldi; bir bölüm çizilemezse artık yalnız o bölümde Tekrar dene çıkar. Soloist efektleri (EQ, DJ mikseri, 16D…) bir süre sonra kendiliğinden kapanmıyor.",
+      },
+    ],
+  },
+  {
+    version: "0.8.153",
+    date: "2026-12-16",
+    title: "Çark mini oynatıcıda sözler, kitaplıkta çift tıkla çal",
+    items: [
+      {
+        title: "Çark mini oynatıcıda satır sözler",
+        text: "Sözler düğmesi artık pencereyi büyütmüyor. Sanatçı adının yerinde, şarkı adıyla süre arasında o anki söz satırı görünüyor.",
+        img: "0.8.153-cark-mini.webp",
+        cap: "Çark mini oynatıcı, sözler açık",
+      },
+      {
+        title: "Çark kitaplığında çift tıkla çal",
+        text: "Bir listeye, albüme, sanatçıya, Beğenilenler'e ya da kasete çift tıklayınca hemen çalmaya başlar.",
+      },
+    ],
+  },
+  {
+    version: "0.8.152",
+    date: "2026-12-16",
+    title: "Soloist efektinde yanlış hata düzeldi",
+    items: [
+      {
+        title: "Efekt açıkken yanlış hata çıkmıyor",
+        text: "Soloist şarkıyı yüklerken birkaç saniye sessiz kalınca efekt kapanıp hata çıkıyordu. Artık Soloist'in gerçekten ses verip vermediğine bakılıyor; sessizse beklenir, gerekirse yakalama bir kez yeniden açılır.",
+      },
+      {
+        title: "Mini oynatıcıda satır sözler",
+        text: "Sözler düğmesi pencereyi büyütmek yerine o anki satırı şarkı adının altında gösterir.",
+        img: "0.8.152-mini.webp",
+        cap: "Mini oynatıcı, sözler açık",
+      },
+    ],
+  },
+  {
+    version: "0.8.151",
+    date: "2026-12-16",
+    title: "Mini oynatıcıda sözler düğmesi",
+    items: [
+      {
+        title: "Mini oynatıcıya Sözler düğmesi",
+        text: "Normal ve Çark mini oynatıcıda çalan şarkının sözlerini açıp kapatan bir düğme var.",
+      },
+    ],
+  },
+  {
+    version: "0.8.150",
+    date: "2026-12-15",
+    title: "Çark'ta listeden ve kasetten şarkı çıkarma",
+    items: [
+      {
+        title: "Listeden kaldır",
+        text: "Çark görünümünde kendi Spotify listende bir şarkıya sağ tıklayıp Listeden kaldır diyebilirsin. Liste hemen güncellenir, geri alınabilir.",
+      },
+      {
+        title: "Kasetten çıkar",
+        text: "Kasette sağ tık: Bu kasetten çıkar (geri alınabilir) ya da onaylı Kitaplıktan kaldır.",
+      },
+    ],
+  },
+  {
+    version: "0.8.149",
+    date: "2026-12-12",
+    title: "Kullanılmadığında daha az bellek",
+    items: [
+      {
+        title: "Arka planda daha hafif",
+        text: "Pencere simge durumundayken ya da tepsideyken Naphian düşük bellek moduna geçer. Başka bir programa geçtiğinde de 30 saniye sonra bellek bir kez toparlanır; müzik çalmaya devam eder.",
+      },
+    ],
+  },
+  {
+    version: "0.8.148",
+    date: "2026-12-12",
+    title: "Sözler kendi arka planınla uyumlu",
+    items: [
+      {
+        title: "Özel arka planla sözler",
+        text: "Standart görünümde kendi arka planın ya da kapak arka planı açıkken sözler kart düzeninde, resim net görünür.",
+      },
+      {
+        title: "Daha okunur satırlar",
+        text: "Çalan satır ve komşuları net, uzaklaşanlar bulanık. Üstüne gelinen satır netleşir. Yazılar daha kalın ve gölgeli.",
+      },
+    ],
+  },
+  {
+    version: "0.8.147",
+    date: "2026-12-12",
+    title: "Kelime kelime akan sözler",
+    items: [
+      {
+        title: "Kelime kelime dolan sözler",
+        text: "Çalan satır kelime kelime dolar (Standart, Retro ve Çark). Standart görünümde sözlerin arkasında kapağın renklerinden akan bir arka plan var; sayfadaki düğmeyle kapatılabilir.",
+        img: "0.8.147-sozler.webp",
+        cap: "Standart görünümde akan sözler",
+      },
+      {
+        title: "Standart görünüm düzeltmeleri",
+        text: "Kaydırma çubuğu, giriş kutuları ve ayırıcılar görünür; motor hatası üst çubukta yazar. Aramada boş sekme ve hata durumları belli olur, ilerleme çubuğu klavyeyle de kullanılır.",
+      },
+    ],
+  },
+  {
+    version: "0.8.146",
+    date: "2026-12-11",
+    title: "Sohbette efektli şarkı paylaşımı",
+    items: [
+      {
+        title: "Efektiyle paylaş",
+        text: "Sohbette paylaşılan şarkı kartı paylaşanın açık efektini (ör. Plak · 16D) gösterir; Ben de çal'a basan aynı efektle dinler.",
+      },
+      {
+        title: "Düzeltmeler",
+        text: "Çark'ta arayüz boyutu %100 değilken tıklamalar kayıyordu, düzeldi. Ortak listelerde yanlış şarkının çalması da düzeldi.",
+      },
+    ],
+  },
+  {
+    version: "0.8.145",
+    date: "2026-12-11",
+    title: "Akıllı Mix daha yoğun",
+    items: [
+      {
+        title: "Her şarkıdan sonra bir öneri",
+        text: "Liste ya da albüm çalarken her şarkıdan sonra yakın bir şarkı araya girer. Tek şarkı açınca o tarzda 4 şarkı sıraya girer ve sıra çaldıkça kendini tamamlar.",
+      },
+    ],
+  },
+  {
+    version: "0.8.144",
+    date: "2026-12-11",
+    title: "Akıllı Mix düzeltmesi, temaya uyumlu tuş",
+    items: [
+      {
+        title: "Akıllı Mix artık şarkı ekliyor",
+        text: "Spotify sanatçı bilgisini eksik verdiğinde Akıllı Mix hiç şarkı eklemiyordu, düzeldi. Eklenemezse nedeni tuşun altında yazar.",
+      },
+      {
+        title: "Temaya uyumlu tuş",
+        text: "Akıllı Mix tuşu turuncu blok yerine temanın kendi dilinde; açıkken vurgu ışığıyla yanar.",
+      },
+    ],
+  },
+  {
+    version: "0.8.143",
+    date: "2026-12-11",
+    title: "Akıllı Mix",
+    items: [
+      {
+        title: "Akıllı Mix",
+        text: "On Air panelinde sıranın altında yeni bir tuş. Açıkken çalan şarkıya benzeyen şarkılar Spotify sırasına eklenir ve MİX etiketiyle görünür. Önce başka sanatçılar seçilir, son çalınanlar tekrar eklenmez.",
+        img: "0.8.143-mix.webp",
+        cap: "Çark görünümünde On Air paneli ve Akıllı Mix tuşu",
+      },
+    ],
+  },
+];
+
+const IMGS = import.meta.glob("../assets/yama/*.{webp,png,jpg}", { eager: true, import: "default" }) as Record<string, string>;
+
+/** Ekran görüntüsünün adresi (dosya yoksa undefined). */
+export function patchImg(name?: string): string | undefined {
+  return name ? IMGS[`../assets/yama/${name}`] : undefined;
+}
+
+/** "1.2.10" > "1.2.9" */
+export function cmpVer(a: string, b: string): number {
+  const pa = a.split(".").map((x) => parseInt(x, 10) || 0);
+  const pb = b.split(".").map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+function newestNumbered(): string {
+  return PATCH_NOTES.reduce((m, n) => (n.version !== NEXT && cmpVer(n.version, m) > 0 ? n.version : m), "0.0.0");
+}
+
+/**
+ * Kaydın gösterilen sürümü: NEXT kayıt çalışan sürümün numarasını alır (sürüm henüz
+ * artırılmamışsa, yalnız geliştirme önizlemesinde görünür, "Sonraki" yazar).
+ */
+export function noteVersion(n: PatchNote): string {
+  if (n.version !== NEXT) return n.version;
+  return cmpVer(APP_VERSION, newestNumbered()) > 0 ? APP_VERSION : "Sonraki";
+}
+
+/**
+ * Gösterilecek notlar, yeniden eskiye. NEXT kayıt yalnız çalışan sürüm numaralı kayıtların
+ * hepsinden yeniyse gösterilir (yoksa henüz yayınlanmamış demektir; geliştirme önizlemesi hariç).
+ */
+export function visibleNotes(): PatchNote[] {
+  const showNext = cmpVer(APP_VERSION, newestNumbered()) > 0 || import.meta.env.DEV;
+  // NEXT kayıt hep en üstte; numaralılar yeniden eskiye
+  const rank = (n: PatchNote) => (n.version === NEXT ? "999999" : n.version);
+  return PATCH_NOTES.filter((n) => n.version !== NEXT || showNext).sort((a, b) => cmpVer(rank(b), rank(a)));
+}
+
+/** En yeni notun sürümü */
+export function latestNoteVersion(): string {
+  const first = visibleNotes()[0];
+  const v = first ? noteVersion(first) : APP_VERSION;
+  return /^\d/.test(v) ? v : APP_VERSION;
+}
+
+/** Okunmamış yenilik var mı (düğmelerdeki nokta) */
+export function hasUnseenNotes(seen: string): boolean {
+  return !!seen && cmpVer(latestNoteVersion(), seen) > 0;
+}
+
+/** Yama notları penceresini aç ve okundu say. */
+export function openPatchNotes() {
+  ui.set({ dialog: { kind: "patchNotes" } });
+  markNotesSeen();
+}
+
+export function markNotesSeen() {
+  const v = latestNoteVersion();
+  if (settings.get().patchSeen !== v) setSetting("patchSeen", v);
+}
+
+/** Bu açılışta yenilik bildirimi gösterildi mi */
+let announced = false;
+
+/**
+ * Açılışta bir kez: güncellemeden sonra ilk açılışsa yenilikleri bildirimle haber ver.
+ * İlk kurulumda (henüz hiç not görülmemiş ve kurulum yeni bitmişse) sessizce okundu sayılır.
+ */
+export function announceNotes(wasSetUp: boolean) {
+  if (announced) return;
+  announced = true;
+  const seen = settings.get().patchSeen;
+  const latest = latestNoteVersion();
+  if (!seen) {
+    // Bu özellik gelmeden önce kurulmuş olanlar da (ayar boş ama kurulum eski) yenilikleri görsün.
+    if (!wasSetUp) return markNotesSeen();
+  } else if (cmpVer(latest, seen) <= 0) return;
+  // Mini oynatıcıda pencere açılamaz; orada yalnız düğmelerdeki nokta haber verir.
+  if (ui.get().view !== "mini") toast(`NAPHIAN ${latest} İLE YENİLİKLER VAR`, "info", { label: "GÖR", run: openPatchNotes }, 9000);
+  // Bildirim kaçarsa düğmelerdeki nokta okunana kadar yanar.
+  if (!seen) setSetting("patchSeen", "0.0.0");
+}
