@@ -309,7 +309,18 @@ export function WheelView() {
   // ---- Cihaz boyu: köşelerden tutup orantılı büyüt / küçült (CSS zoom: her şey birlikte ölçeklenir) ----
   const savedZoom = useStore(settings, (s) => s.wheelScale ?? 1);
   const [liveZoom, setLiveZoom] = useState<number | null>(null);
-  const zoom = liveZoom ?? savedZoom;
+  // Kayıtlı büyütme pencereye artık sığmıyorsa (pencere sonradan küçüldüyse) etkin boy sığacak kadar
+  // düşürülür: gövde ve ekran içi birlikte küçülür, yazılar taşmaz. Ekran düzenleri en az 540 px'lik
+  // eski cihaz boyuna göre yazıldı; yeni gövdede bu 664 px gövde boyuna denk gelir. Gövde bundan da
+  // kısa kalacaksa CSS ile daraltılmaz, bütün cihaz zoom ile küçültülür (ekran içi de orantılı küçülür).
+  const [winH, setWinH] = useState(() => window.innerHeight);
+  useEffect(() => {
+    const on = () => setWinH(window.innerHeight);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  const fitZoom = foto ? (winH - 80) / 664 : Math.max(1, (winH - 80) / 700);
+  const zoom = liveZoom ?? Math.max(0.55, Math.min(savedZoom, fitZoom));
   const startResize = (e: PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -1718,9 +1729,12 @@ export function WheelView() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      const typing = t.tagName === "INPUT";
+      const typing = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable;
       const u = ui.get();
       if (u.dialog || u.palette || u.quick || u.menu || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Sohbet gibi başka bir yazı alanındayken çarkın ok/Enter kısayolları devreye girmesin:
+      // Enter mesajı göndersin, orta tuşa basmasın. Yalnızca çarkın kendi arama kutusu çarkı sürer.
+      if (typing && t.id !== "wheel-search" && e.key !== "Escape") return;
       if (e.key === "ArrowDown") {
         e.preventDefault();
         stepRef.current(1);
@@ -1811,7 +1825,7 @@ export function WheelView() {
         <QuickSettings />
       </header>
 
-      <div class="wh-stage" style={{ zoom: String(zoom) }}>
+      <div class="wh-stage" style={{ zoom: String(zoom), "--wzoom": String(zoom) }}>
         <div class="wh-rig">
           {/* PL: küçük pencere, tıklayınca sola açılır */}
           <aside class={`wh-wing w-l ${plOpen ? "open" : SHAPE ? "ws-on" : ""}`}>

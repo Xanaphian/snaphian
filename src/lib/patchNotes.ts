@@ -37,6 +37,33 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.8.156",
+    date: "2026-12-18",
+    title: "Hata ayıklama: yeni MP3 çalar ve genel düzeltmeler",
+    items: [
+      {
+        title: "Gövde pencereye sığıyor",
+        text: "Çarkı köşeden büyüttüysen yeni gövdenin alt kısmı pencereden taşıyordu; artık her boyda sığar. Ekrandaki kapak ve yazılar da gövdeyle aynı oranda küçülür, kapak taşmaz.",
+      },
+      {
+        title: "Köşeler temiz",
+        text: "Gövdenin köşelerinde görünen renk çizgileri ve büyütme işaretleri kalktı; köşeden sürükleyerek büyütme aynen çalışır.",
+      },
+      {
+        title: "Küçük pencerede MP3 ekranı taşmıyor",
+        text: "Pencere kısa olduğunda (ya da çarkı büyütüp sonra pencereyi küçülttüğünde) ekrandaki kapak küçülüp Karışık/Tekrar/Sözler satırları kesiliyordu. Artık bütün çalar pencereye orantılı sığar; kapak, yazılar ve düğmeler birlikte küçülür. Büyütme ayarın kaybolmaz, pencere yeniden büyüyünce geri gelir.",
+      },
+      {
+        title: "Dar pencerede liste sekmeleri okunuyor",
+        text: "En küçük pencere boyunda çarkın Playlists kanadındaki Liste/Sanatçı/Albüm/Podcast/Kaset sekmelerinin yazıları birbirine giriyordu; artık sığacak kadar küçülüyor.",
+      },
+      {
+        title: "Çark'ta sohbet Enter ile gönderilir",
+        text: "Çark görünümündeki sohbette mesajı yazıp Enter'a basınca artık doğrudan gönderiliyor; Enter çarkın orta tuşuna basmış gibi davranmıyor. Yazı alanındayken çarkın ok ve Enter kısayolları devre dışı kalır.",
+      },
+    ],
+  },
+  {
     version: "0.8.155",
     date: "2026-12-18",
     title: "Yeni MP3 çalar: gerçek alüminyum gövde",
