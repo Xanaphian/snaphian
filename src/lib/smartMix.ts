@@ -13,6 +13,7 @@ import { fetchMeta } from "./fillMeta";
 import type { Track } from "./types";
 import { isTauri, logLine } from "./tauri";
 import { toast } from "./ui";
+import { pickLoopActive } from "./pickLoop";
 
 /** Tek şarkı modunda sırada hep bu kadar mix şarkısı beklesin. */
 const SINGLE_AHEAD = 4;
@@ -62,7 +63,8 @@ const toTrack = (it: NowItem): Track => ({
 export const isMixTrack = (uri?: string) => !!uri && mixUris.has(uri);
 
 function active(): boolean {
-  return settings.get().smartMix && player.get().source === "spotify" && !isSilentRead();
+  // seçili şarkı döngüsünde araya başka şarkı girmesin
+  return settings.get().smartMix && player.get().source === "spotify" && !isSilentRead() && !pickLoopActive();
 }
 
 function fail(note: string, quiet: boolean) {

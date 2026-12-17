@@ -21,6 +21,7 @@ import { invoke, isTauri, openUrl } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
 import { SalonView, salonSelect } from "../components/Salon";
 import { salon, stepSel as salonStep } from "../lib/salon";
+import { profilePlaylists } from "../lib/profiles";
 
 /** Önizleme: ?np=1..10 ile şimdi çalıyor düzeni */
 /** Şimdi çalıyor düzeni (Enes 3'ü seçti; ?np=N önizleme için). */
@@ -47,6 +48,8 @@ const PROF_HEAD = 4,
   PROF_BAND = 10;
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
+import { PatchNotesButton, useUnseenNotes } from "../components/PatchNotes";
+import { openPatchNotes } from "../lib/patchNotes";
 import { useStore } from "../lib/store";
 import { isOwn, library, loadLibrary } from "../lib/library";
 import { kaset, playKaset, coverSrc, moveKaset, jumpKaset, removeTracks, saveTapes } from "../lib/kaset";
@@ -84,6 +87,7 @@ import { LyricWords, useLyricSync } from "../components/FlowLyrics";
 import { linkJob, runLinkImport } from "../lib/linkImport";
 import { askConfirm, askText, go, openMenu, toast, toastError, ui, userOpen, type MenuItem } from "../lib/ui";
 import type { AlbumRef, Playlist, Track } from "../lib/types";
+import { artistStats, fmtPlays } from "../lib/stats";
 
 interface TrackRef {
   uri: string;
@@ -358,7 +362,7 @@ export function WheelView() {
   const [sf, setSf] = useState<SearchFilter>("all");
   const [artTab, setArtTab] = useState<Record<string, ArtTab>>({});
   const [topRange, setTopRange] = useState<TopRange>("short_term");
-  const [artMeta, setArtMeta] = useState<Record<string, { uri: string; name: string; image?: string }>>({});
+  const [artMeta, setArtMeta] = useState<Record<string, { uri: string; name: string; image?: string; listeners?: number }>>({});
   const [lists, setLists] = useState<Record<string, ListData>>({});
   const [angle, setAngle] = useState(0);
   const [press, setPress] = useState<string | null>(null);
@@ -728,13 +732,21 @@ export function WheelView() {
     const done = (rows: Row[], empty?: string) => setLists((m) => ({ ...m, [key]: { title: name, rows, loading: false, empty } }));
     const fail = (e: unknown) => setLists((m) => ({ ...m, [key]: { title: name, rows: [], loading: false, error: String((e as Error)?.message ?? e) } }));
     if (tab === "top")
-      sp.artistTop(id, name)
-        .then((top) =>
+      Promise.all([sp.artistTop(id, name).then((t) => ({ t }), (e: unknown) => ({ e })), artistStats(id).catch(() => null)])
+        .then(([r, st]) => {
+          if (st?.monthlyListeners !== undefined) setArtMeta((m) => ({ ...m, [id]: { ...m[id], uri, name: m[id]?.name || name, listeners: st.monthlyListeners } }));
+          // Spotify'ın kendi "Popüler" sırası (dinlenme sayılarıyla) varsa onu göster
+          const ranked = st?.top.length && Object.keys(st.plays).length ? st : null;
+          if (!ranked && "e" in r) return fail(r.e);
+          const top = ranked ? ranked.top : "t" in r ? r.t : [];
           done([
             { key: "play", label: "Sanatçıyı çal", more: false, run: () => (playSpotify({ contextUri: uri }), goNow()) },
-            ...trackRows(top, (t) => playSpotify({ uris: top.map((x) => x.uri), startUri: t.uri })),
-          ]),
-        )
+            ...trackRows(top, (t) => playSpotify({ uris: top.map((x) => x.uri), startUri: t.uri })).map((row, i) => {
+              const n = ranked?.plays[top[i].uri];
+              return n !== undefined ? { ...row, sub: `${row.sub} · ${fmtPlays(n)} dinlenme` } : row;
+            }),
+          ]);
+        })
         .catch(fail);
     else if (tab === "albums")
       sp.artistAlbums(id)
@@ -982,21 +994,11 @@ export function WheelView() {
     openList(
       `user:${id}`,
       name || "Profil",
-      async (append) => {
+      async () => {
         const plRow = (p: Playlist): Row => ({ key: p.id, label: p.name, sub: p.owner.id === id ? "Çalma listesi" : p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) });
-        const first = await sp.userPlaylists(id, 0);
-        let next = first.next;
-        let offset = 50;
-        // kalan sayfalar arkadan eklenir (en çok 200 liste)
-        void (async () => {
-          for (let i = 0; next && i < 3; i++, offset += 50) {
-            const pg = await sp.userPlaylists(id, offset).catch(() => null);
-            if (!pg) break;
-            append(pg.items.filter(Boolean).map(plRow));
-            next = pg.next;
-          }
-        })();
-        return [...first.items.filter(Boolean).map(plRow), web];
+        // Spotify kapattıysa kitaplıkta ve aramada bulunan listeler gelir (lib/profiles.ts)
+        const r = await profilePlaylists(id, name);
+        return [...r.items.map(plRow), web];
       },
       { fresh: true, empty: "Herkese açık çalma listesi yok" },
     );
@@ -1196,6 +1198,7 @@ export function WheelView() {
   useStore(settings, (s) => s.outputDevice);
   const likedMap = useStore(player, (s) => s.liked);
   const salonUnread = useStore(salon, (x) => x.unread);
+  const unseenNotes = useUnseenNotes();
   const salonOn = useStore(settings, (x) => x.salonOn);
   const menuRows: Row[] = [
     { key: "me", label: "Profilim", more: true, run: () => push({ kind: "profile" }) },
@@ -1219,6 +1222,7 @@ export function WheelView() {
     { key: "search", label: "Ara", more: true, run: () => document.getElementById("wheel-search")?.focus() },
     { key: "mini", label: "Mini oynatıcı", run: () => enterMini() },
     { key: "settings", label: "Ayarlar", more: true, run: () => ui.set({ quick: true }) },
+    { key: "patch", icon: "spark", label: "Yama notları", value: unseenNotes ? "YENİ" : "", more: true, run: openPatchNotes },
     { key: "dj", label: "DJ görünümü", run: () => setSetting("djMode", true) },
     { key: "std", label: "Standart görünüm", run: () => setSetting("standardMode", true) },
     { key: "exit", label: "Normal görünüme dön", run: () => setSetting("wheelMode", false) },
@@ -1579,6 +1583,11 @@ export function WheelView() {
     if (!rows.length) return;
     setSelAt(Math.max(0, Math.min(rows.length - 1, cur + d)));
   }
+  /** çarkı çevirmek: her ekranda sesi ayarlar (listede gezmek ok tuşları / fare ile) */
+  function turn(d: number) {
+    if (onSalon) return salonStep(d);
+    setVolume(settings.get().volume + d * 2);
+  }
   function select() {
     if (onSalon) return salonSelect();
     if (special) {
@@ -1597,6 +1606,8 @@ export function WheelView() {
   }
   const stepRef = useRef(step);
   stepRef.current = step;
+  const turnRef = useRef(turn);
+  turnRef.current = turn;
   const selectRef = useRef(select);
   selectRef.current = select;
   const backRef = useRef(back);
@@ -1668,7 +1679,7 @@ export function WheelView() {
       d.moved = true;
       const dir = Math.sign(d.acc);
       d.acc -= dir * STEP_DEG;
-      stepRef.current(dir);
+      turnRef.current(dir);
     }
   };
   const onUp = (e: PointerEvent) => {
@@ -1699,7 +1710,7 @@ export function WheelView() {
     while (Math.abs(wheelAcc.current) >= 50) {
       const dir = Math.sign(wheelAcc.current);
       wheelAcc.current -= dir * 50;
-      stepRef.current(dir);
+      turnRef.current(dir);
     }
   };
   useEffect(() => {
@@ -1871,6 +1882,7 @@ export function WheelView() {
                   <button type="button" class="wh-nav" onClick={forward} disabled={!fwd.length} title="İleri">
                     <Icon name="forward" size={12} />
                   </button>
+                  <PatchNotesButton class="wh-nav wh-patch" size={12} />
                   {salonOn ? (
                     <button type="button" class={`wh-nav wh-salon ${onSalon ? "on" : ""}`} onClick={() => (onSalon ? back() : push({ kind: "salon" }))} title="Sohbet">
                       <Icon name="chat" size={12} />
@@ -1915,7 +1927,7 @@ export function WheelView() {
                       <Cover src={artMeta[artistId]?.image} size={30} label={title} />
                     </span>
                     <span class="wh-art-t">
-                      <small>Sanatçı</small>
+                      <small>{artMeta[artistId]?.listeners !== undefined ? `Sanatçı · ${fmtPlays(artMeta[artistId]!.listeners!)} aylık dinleyici` : "Sanatçı"}</small>
                       <b>{artMeta[artistId]?.name || title}</b>
                     </span>
                   </div>
@@ -2028,7 +2040,7 @@ export function WheelView() {
               }}
               onPointerLeave={() => setHz(null)}
               onWheel={onWheel}
-              title="Çevir: gez · Ortası: seç"
+              title="Çevir: ses · Ortası: seç"
             >
               <div class="wh-ring" style={{ "--a": `${angle}deg` }}>
                 <span class="wh-grip" />

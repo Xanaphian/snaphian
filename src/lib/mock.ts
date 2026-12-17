@@ -173,3 +173,28 @@ export const mockKaset = {
   })),
   tapes: [{ id: "t1", name: "Ev Kayıtları", track_ids: ["k0", "k1"], color: "#ff8a3d" }],
 };
+
+/** Dinlenme sayıları (spotify_stats komutu): Spotify'ın GraphQL yanıtının ilgili kısmı. */
+export function mockStats(op: string, variables: any): unknown {
+  const plays = (i: number) => String(Math.round(48_000_000 / (i + 1) ** 1.3 + i * 13_771));
+  const node = (t: (typeof tracks)[number], i: number) => ({
+    track: {
+      id: t.id,
+      uri: t.uri,
+      name: t.name,
+      playcount: plays(i),
+      duration: { totalMilliseconds: t.duration_ms },
+      contentRating: { label: t.explicit ? "EXPLICIT" : "NONE" },
+      playability: { playable: true },
+      artists: { items: t.artists.map((a) => ({ uri: a.uri, profile: { name: a.name } })) },
+      albumOfTrack: { uri: t.album.uri, coverArt: { sources: t.album.images } },
+    },
+  });
+  if (op === "queryArtistOverview") {
+    const id = String(variables?.uri ?? "").split(":")[2] ?? "";
+    const own = tracks.filter((t) => t.artists[0].id === id);
+    return { artistUnion: { __typename: "Artist", stats: { monthlyListeners: 827_517, followers: 412_300 }, discography: { topTracks: { items: (own.length ? own : tracks).slice(0, 10).map(node) } } } };
+  }
+  if (op === "getAlbum") return { albumUnion: { tracksV2: { totalCount: 10, items: tracks.slice(0, 10).map(node) } } };
+  throw new Error("stats_unknown_query");
+}

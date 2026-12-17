@@ -1,7 +1,8 @@
-import type { ComponentChildren } from "preact";
+import { Component, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./Icon";
 import { upper } from "../lib/format";
+import { logLine } from "../lib/tauri";
 
 export function Cover({ src, size = 48, round = false, label = "", class: cls = "" }: { src?: string | null; size?: number | string; round?: boolean; label?: string; class?: string }) {
   const [failed, setFailed] = useState(false);
@@ -190,4 +191,23 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
       {label ?? (value ? "AÇIK" : "KAPALI")}
     </button>
   );
+}
+
+/**
+ * Bir bölümün çizimi hata verirse yalnızca o bölüm yedek görünüme düşer. Sınır olmadan tek bir
+ * hata bütün uygulamanın çizimini yarıda keser: eski paneller ekranda asılı kalır, alt çubuk
+ * yerinden kayar (ör. sohbet panelini kapatınca görülen bozuk düzen).
+ * `fallback` yedek görünümü çizer; `retry` bölümü yeniden dener.
+ */
+export class Guard extends Component<{ name: string; fallback?: (retry: () => void) => ComponentChildren; children?: ComponentChildren }, { err: boolean }> {
+  state = { err: false };
+  componentDidCatch(e: unknown) {
+    logLine(`[ui] ${this.props.name} çizilemedi: ${String((e as any)?.stack ?? e).slice(0, 600)}`);
+    this.setState({ err: true });
+  }
+  retry = () => this.setState({ err: false });
+  render() {
+    if (this.state.err) return this.props.fallback ? this.props.fallback(this.retry) : null;
+    return this.props.children;
+  }
 }

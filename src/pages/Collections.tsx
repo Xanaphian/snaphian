@@ -5,6 +5,7 @@ import { bestImage, clearApiCache, openLink, sp } from "../lib/spotify";
 import type { AlbumRef, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, Shelf, Skeleton, useAsync } from "../components/common";
 import { TrackList } from "../components/TrackList";
+import { albumPlays, artistStats, fmtPlays } from "../lib/stats";
 import { Icon } from "../components/Icon";
 import { go, openMenu, toast, toastError, ui } from "../lib/ui";
 import { likesChanged, player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue } from "../lib/player";
@@ -363,6 +364,7 @@ export function PlaylistPage({ id }: { id: string }) {
 
 export function AlbumPage({ id }: { id: string }) {
   const { data: al, error, reload } = useAsync(() => sp.album(id), [id]);
+  const { data: plays } = useAsync(() => albumPlays(id), [id]);
   if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
   if (!al) return <div class="page"><Skeleton /></div>;
   const total = al.tracks.reduce((s, t) => s + t.duration_ms, 0);
@@ -397,7 +399,7 @@ export function AlbumPage({ id }: { id: string }) {
           <Icon name="more" />
         </button>
       </Header>
-      <TrackList tracks={al.tracks} showAlbum={false} showCover={false} numbered onPlay={(t) => playSpotify({ contextUri: al.uri, startUri: t.uri })} />
+      <TrackList tracks={al.tracks} showAlbum={false} showCover={false} numbered plays={plays} onPlay={(t) => playSpotify({ contextUri: al.uri, startUri: t.uri })} />
       <div class="fine">
         {fmtDate(al.release_date)}
         {al.copyrights?.[0] ? ` · ${al.copyrights[0].text}` : ""}
@@ -411,13 +413,16 @@ export function AlbumPage({ id }: { id: string }) {
 export function ArtistPage({ id }: { id: string }) {
   const { data, error, reload } = useAsync(async () => {
     const artist = await sp.artist(id);
-    const [top, albums, singles, comps] = await Promise.all([
+    const [top, albums, singles, comps, stats] = await Promise.all([
       sp.artistTop(id, artist.name).catch(() => [] as Track[]),
       sp.artistAlbums(id, "album").catch(() => ({ items: [] as AlbumRef[] })),
       sp.artistAlbums(id, "single").catch(() => ({ items: [] as AlbumRef[] })),
       sp.artistAlbums(id, "compilation,appears_on").catch(() => ({ items: [] as AlbumRef[] })),
+      artistStats(id).catch(() => null),
     ]);
-    return { artist, top, albums: albums.items, singles: singles.items, comps: comps.items };
+    // Spotify'ın kendi "Popüler" sırası (dinlenme sayılarıyla) varsa onu göster
+    const ranked = stats?.top.length && Object.keys(stats.plays).length ? stats : null;
+    return { artist, top: ranked ? ranked.top : top, plays: ranked?.plays ?? null, listeners: stats?.monthlyListeners, albums: albums.items, singles: singles.items, comps: comps.items };
   }, [id]);
   if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
   if (!data) return <div class="page"><Skeleton /></div>;
@@ -428,7 +433,7 @@ export function ArtistPage({ id }: { id: string }) {
     ));
   return (
     <div class="page">
-      <Header plain img={bestImage(artist.images, 300)} round kind="SANATÇI" title={artist.name} meta={artist.genres?.length ? upper(artist.genres.slice(0, 4).join(" · ")) : undefined}>
+      <Header plain img={bestImage(artist.images, 300)} round kind="SANATÇI" title={artist.name} meta={[data.listeners !== undefined ? `${fmtPlays(data.listeners)} aylık dinleyici` : "", artist.genres?.length ? upper(artist.genres.slice(0, 4).join(" · ")) : ""].filter(Boolean).join(" · ") || undefined}>
         <PlayButtons onPlay={() => playSpotify({ contextUri: artist.uri })} />
         <SaveButton uri={artist.uri} />
       </Header>
@@ -437,7 +442,7 @@ export function ArtistPage({ id }: { id: string }) {
           <div class="shelf-head">
             <h2>Popüler</h2>
           </div>
-          <TrackList tracks={data.top.slice(0, 10)} numbered showAlbum onPlay={(t) => playSpotify({ uris: data.top.map((x) => x.uri), startUri: t.uri })} />
+          <TrackList tracks={data.top.slice(0, 10)} numbered showAlbum={!data.plays} plays={data.plays} onPlay={(t) => playSpotify({ uris: data.top.map((x) => x.uri), startUri: t.uri })} />
         </section>
       ) : null}
       {data.albums.length ? <Shelf title="Albümler" count={data.albums.length}>{grid(data.albums)}</Shelf> : null}

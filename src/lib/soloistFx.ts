@@ -17,6 +17,9 @@ let active = false;
 let busy = false;
 /** Yakalama bu Soloist çalıştırmasında açılamadıysa tekrar deneme (efekt ya da motor değişene kadar). */
 let failedFor: string | null = null;
+let failedAt = 0;
+/** Bırakılan yakalama bu kadar sonra yeniden denenir (uygulamayı yeniden açmak gerekmesin). */
+const FAIL_RETRY = 10 * 60_000;
 let warned = false;
 /** Yardımcı sürece en son bildirilen efekt ("mod:miktar"). */
 let sentFx = "";
@@ -25,18 +28,25 @@ let sentDj = "";
 /** Son duyulur ses parçasının zamanı; Soloist çalarken uzun süre sessizlik gelirse yakalama bozuk demektir. */
 let lastLoud = 0;
 let playingSince = 0;
-/** Bu Soloist çalıştırmasında yakalama bir kez sessizce yeniden açıldı mı. */
-let retriedFor: string | null = null;
+/** Yakalamanın sessizce yeniden açıldığı son zaman. Bundan sonra uzun süre sorunsuz
+ * çaldıysa bir sonraki bozulmada yine yeniden açılır; kısa sürede yine bozulursa bırakılır. */
+let retriedAt = 0;
+/** Yeniden açtıktan sonra bu süre içinde yine bozulursa yakalama gerçekten çalışmıyordur. */
+const RETRY_WINDOW = 5 * 60_000;
 let watchdog: ReturnType<typeof setInterval> | null = null;
 
+/** Yakalanan seste ses var mı. Eşik çok düşük tutulur: Soloist'in ölçeri (kısık düzeyde
+ * 1e-7) şarkıların sessize yakın yerlerinde (parça sonu, sakin giriş) de "ses var" der;
+ * eşik yüksek olursa bu anlar "yakalama bozuk" sanılır. Bozuk yakalama tam sıfır verir. */
 function loud(buf: ArrayBuffer): boolean {
   const a = new Float32Array(buf);
-  for (let i = 0; i < a.length; i += 7) if (Math.abs(a[i]) > 1e-4) return true;
+  for (let i = 0; i < a.length; i++) if (Math.abs(a[i]) > 1e-6) return true;
   return false;
 }
 
 function fail(key: string, why: string) {
   failedFor = key;
+  failedAt = performance.now();
   logLine(`fx: Soloist sesi yakalanamadı: ${why}`);
   if (!warned) {
     warned = true;
@@ -107,8 +117,8 @@ async function start() {
       if (!broken) return;
       const why = `Soloist çalıyor ama yakalanan ses sessiz (${Math.round(silent / 1000)} sn, ölçer ${meter == null ? "yok" : `${Math.round(meter / 1000)} sn`})`;
       stop();
-      if (retriedFor !== key) {
-        retriedFor = key;
+      if (performance.now() - retriedAt > RETRY_WINDOW) {
+        retriedAt = performance.now();
         logLine(`fx: ${why}; yakalama yeniden açılıyor`);
         // Durdurma komutu yeni yakalamadan önce işlensin.
         setTimeout(sync, 500);
@@ -172,7 +182,9 @@ function sync() {
     }
     return;
   }
-  if (failedFor === wantKey()) return;
+  if (failedFor === wantKey() && performance.now() - failedAt < FAIL_RETRY) return;
+  if (failedFor) logLine("fx: yakalama yeniden deneniyor");
+  failedFor = null;
   start();
 }
 

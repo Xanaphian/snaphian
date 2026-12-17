@@ -18,8 +18,11 @@ import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini } from "../lib/window";
 import { invoke, isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
+import { PatchNotesButton } from "./PatchNotes";
+import { openPatchNotes } from "../lib/patchNotes";
 import { VolumeKnob } from "./VolumeKnob";
 import { HifiDeck } from "./HifiDeck";
+import { nowItemMenuItems } from "../lib/trackMenu";
 import { InfoLcd } from "./InfoLcd";
 import { themeById } from "../lib/themes";
 
@@ -473,6 +476,7 @@ export function TopBar() {
       { label: "İSTATİSTİKLER", run: () => go({ page: "stats" }) },
       { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
       { label: "AYARLAR", run: () => go({ page: "settings" }) },
+      { label: "YAMA NOTLARI", run: openPatchNotes },
       { label: "", sep: true },
       { label: "KOMUT PALETİ  (CTRL+K)", run: () => ui.set({ palette: true }) },
       ...(isTauri ? [{ label: "", sep: true }, { label: "TAMAMEN KAPAT", run: () => void invoke("app_quit") }] : []),
@@ -530,6 +534,7 @@ export function TopBar() {
             {sohbet.unread && !sohbet.panel ? <span class="sl-badge">{sohbet.unread > 99 ? "99+" : sohbet.unread}</span> : null}
           </button>
         ) : null}
+        <PatchNotesButton />
         <button class={`tb-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Görünüm ve ayarlar (Ctrl+,)" aria-expanded={quick}>
           <Icon name="settings" size={18} />
         </button>
@@ -600,7 +605,7 @@ export function fxLabel(): string {
   return FX.find((f) => f.id === settings.get().fxMode)?.label ?? "";
 }
 
-function SeekBar({ durationMs }: { durationMs: number }) {
+export function SeekBar({ durationMs }: { durationMs: number }) {
   const [pos, setPos] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -810,6 +815,7 @@ export function PlayerBar() {
   const liked = useStore(player, (s) => (now.item ? s.liked[now.item.uri] : false));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
+  const std = useStore(settings, (s) => s.standardMode);
   const isK = now.source === "kaset";
   const shuffle = isK ? kSet.shuffle : sol.shuffle;
   const repeat = isK ? (kSet.repeat === "all" ? "context" : kSet.repeat === "one" ? "track" : "off") : sol.repeat;
@@ -842,6 +848,7 @@ export function PlayerBar() {
             data-l="DAHA"
             onClick={(e) =>
               openMenu(e, [
+                ...(std ? [{ label: "DİNLEME MODU  (F11)", run: () => ui.set({ view: "listen" }) }] : []),
                 { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
                 { label: "HI-FI GÖRÜNÜMÜ  (CTRL+D)", run: () => ui.set({ view: "deck" }) },
                 { label: "SÖZLER SAYFASI", run: () => go({ page: "lyrics" }) },
@@ -851,16 +858,28 @@ export function PlayerBar() {
           >
             <Icon name="more" />
           </button>,
+          ...(std
+            ? [
+                <button key="t6" class="tbtn" onClick={() => ui.set({ view: "listen" })} title="Dinleme modu (F11)" data-l="TAM">
+                  <Icon name="expand" />
+                </button>,
+              ]
+            : []),
   ];
+
+  const nowMenu = (e: MouseEvent) => {
+    const items = !isK && now.item ? nowItemMenuItems(now.item) : null;
+    if (items) openMenu(e, items);
+  };
 
   if (rack) return <HifiDeck shuffle={shuffle} repeat={repeat} liked={!!liked} isK={isK} tools={tools} />;
 
   return (
     <footer class="deck">
-      <div class="deck-now">
+      <div class="deck-now" onContextMenu={nowMenu}>
         {now.item ? (
           <>
-            <button class="deck-cover" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
+            <button class="deck-cover" onClick={() => ui.set({ view: std ? "listen" : "deck" })} title={std ? "Dinleme modu (F11)" : "Hi-Fi görünümü (Ctrl+D)"}>
               <Cover src={now.item.cover} size={56} label={now.item.name} />
               <span class="deck-cover-hint">
                 <Icon name="expand" size={14} />
@@ -869,7 +888,7 @@ export function PlayerBar() {
             <div class="deck-text">
               <Marquee text={now.item.name} class="deck-title" />
               <div class="deck-artist">
-                {now.item.artists.map((a, i) => (
+                {(now.item.artists ?? []).map((a, i) => (
                   <span key={i}>
                     {i ? ", " : ""}
                     <a onClick={() => a.uri?.startsWith("spotify:artist:") && go({ page: "artist", id: idFromUri(a.uri) })}>{a.name}</a>
@@ -978,7 +997,7 @@ export function RightPanel() {
         const t = k.lib.tracks.find((x) => x.id === id);
         return { key: id, name: t?.title ?? "?", artist: t?.artist ?? "", cover: undefined as string | undefined };
       })
-    : up.map((q) => ({ key: q.uid, name: q.item.name, artist: q.item.artists.map((a) => a.name).join(", "), cover: q.item.cover }));
+    : up.map((q) => ({ key: q.uid, name: q.item.name, artist: (q.item.artists ?? []).map((a) => a.name).join(", "), cover: q.item.cover }));
   return (
     <aside class="right">
       <RightResizer />
@@ -1000,7 +1019,7 @@ export function RightPanel() {
         <div class="rp-titlerow">
           <div class="rp-titles">
             <Marquee text={now.item?.name ?? "—"} class="rp-title" />
-            <div class="rp-artist">{now.item?.artists.map((a) => a.name).join(", ")}</div>
+            <div class="rp-artist">{now.item?.artists?.map((a) => a.name).join(", ")}</div>
           </div>
           {now.item && !isK ? (
             <button class={`like ${liked ? "on" : ""}`} onClick={() => setLiked([now.item!.uri], !liked)} title="Beğen">

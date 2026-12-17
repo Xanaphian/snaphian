@@ -1,10 +1,10 @@
 // Akan sözler: çalan satır kelime kelime dolar, arkada kapağın renkleri sıvı gibi yavaşça akar.
-// Sözler sayfası (normal ve Standart görünüm) ve çark ekranındaki sözler aynı zamanlamayı kullanır.
+// Sözler sayfası (normal ve Standart görünüm), çark ekranı ve mini oynatıcılar aynı zamanlamayı kullanır.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { RefObject } from "preact";
-import { lineIndex, wordSpans, type LyricLine } from "../lib/lyrics";
+import { getLyrics, lineIndex, wordSpans, type LyricLine, type Lyrics } from "../lib/lyrics";
 import { kaset } from "../lib/kaset";
-import { player, positionNow } from "../lib/player";
+import { player, positionNow, useNow } from "../lib/player";
 import { settings } from "../lib/settings";
 
 /** Hareketli süslemeler açık ve tasarruf modunda değil. */
@@ -85,6 +85,49 @@ export function useLyricSync(lines: LyricLine[] | null | undefined, box: RefObje
     };
   }, [lines]);
   return idx;
+}
+
+/**
+ * Mini oynatıcılardaki sözler: önceki, çalan ve sonraki satır. Yeni satır gelince şerit yavaşça
+ * yukarı kayar (sözler sayfasındaki gibi), çalan satır büyür ve kelime kelime dolar.
+ */
+export function LyricRoll({ class: cls = "" }: { class?: string }) {
+  const now = useNow();
+  const [lyr, setLyr] = useState<Lyrics | null | undefined>(undefined);
+  const box = useRef<HTMLDivElement>(null);
+  const idx = useLyricSync(lyr?.synced, box, now.durationMs);
+  useEffect(() => {
+    setLyr(undefined);
+    if (!now.item) return;
+    let alive = true;
+    getLyrics(now.item.name, now.item.artists[0]?.name ?? "", now.item.album?.name ?? "", now.item.durationMs).then((l) => alive && setLyr(l));
+    return () => {
+      alive = false;
+    };
+  }, [now.item?.uri, now.item?.name]);
+  const lines = lyr?.synced;
+  if (!lines?.length) {
+    const msg = lyr === undefined ? "Sözler aranıyor…" : lyr?.instrumental ? "♪ Enstrümantal ♪" : lyr?.plain ? "Sözler zamanlamasız" : "Söz bulunamadı";
+    return (
+      <div class={`lroll lroll-msg ${cls}`}>
+        <div class="lroll-l">{msg}</div>
+      </div>
+    );
+  }
+  // İlk satırdan önce ortada bir ♪ durur; böylece çalan satır hep ortadaki sırada kalır.
+  const at = idx + 1;
+  return (
+    <div class={`lroll ${cls}`} ref={box} title={lines[idx]?.text || undefined}>
+      <div class="lroll-track" style={{ transform: `translateY(calc(var(--lroll-h) * ${-at}))` }}>
+        <div class={`lroll-l ${at === 0 ? "cur" : "past"}`}>♪</div>
+        {lines.map((l, i) => (
+          <div key={i} class={`lroll-l ${i === idx ? "cur" : i < idx ? "past" : ""}`}>
+            <LyricWords text={l.text} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 const W = 160;

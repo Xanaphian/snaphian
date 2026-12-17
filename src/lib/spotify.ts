@@ -263,6 +263,9 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
 
 /** /artists/{id}/top-tracks geliştirici modunda kapalı olabilir; bir kez reddedilince atlanır. */
 let topTracksClosed = false;
+/** Spotify Şubat 2026'da kişisel katmanda /users/{id} ve /users/{id}/playlists uçlarını kapattı. */
+let usersClosed = false;
+const isClosed = (e: unknown) => e instanceof SpotifyError && (e.status === 403 || e.status === 410);
 
 // ---- Dönüştürücüler ----
 
@@ -379,6 +382,38 @@ export const sp = {
   user: (id: string) => api<User & { followers?: { total?: number } }>(`/users/${encodeURIComponent(id)}`),
   /** Başka bir kullanıcının herkese açık çalma listeleri */
   userPlaylists: async (id: string, offset = 0) => page(await api<any>(`/users/${encodeURIComponent(id)}/playlists`, { query: { limit: 50, offset } }), toPlaylist),
+  /** Uçlar bu uygulamaya kapalı mı (kapalıysa boşuna istek atılmaz). */
+  usersClosed: () => usersClosed,
+  /** Profil: uç kapalıysa ya da kullanıcı yoksa null (hata fırlatmaz). */
+  async userMaybe(id: string): Promise<(User & { followers?: { total?: number } }) | null> {
+    if (usersClosed) return null;
+    try {
+      return await sp.user(id);
+    } catch (e) {
+      if (isClosed(e)) usersClosed = true;
+      return null;
+    }
+  },
+  /** Herkese açık listelerin ilk 200'ü; uç kapalıysa null. */
+  async userPlaylistsMaybe(id: string, onPage?: (items: Playlist[]) => void): Promise<Playlist[] | null> {
+    if (usersClosed) return null;
+    const out: Playlist[] = [];
+    for (let i = 0, offset = 0; i < 4; i++, offset += 50) {
+      let pg: Page<Playlist>;
+      try {
+        pg = await sp.userPlaylists(id, offset);
+      } catch (e) {
+        if (isClosed(e)) usersClosed = true;
+        if (i === 0) return null;
+        break;
+      }
+      const items = pg.items.filter(Boolean);
+      out.push(...items);
+      onPage?.(items);
+      if (!pg.next) break;
+    }
+    return out;
+  },
 
   myPlaylists: async (offset = 0) => page(await api<any>("/me/playlists", { query: { limit: 50, offset } }), toPlaylist),
 
