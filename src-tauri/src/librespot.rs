@@ -355,6 +355,7 @@ impl Engine {
                                 st.auth_json()
                             };
                             log::info!(target: "naphian", "Spotify'a bağlandı: {}", session.username());
+                            crate::stats::set_session(Some(session.clone()));
                             emit(auth);
                         }
                         Err(e) => {
@@ -418,6 +419,7 @@ impl Engine {
         }
 
         // Kapanış: çalmayı bırak, Spotify'daki cihaz kaydını temizle.
+        crate::stats::set_session(None);
         if let Some(s) = spirc.take() {
             let _ = s.shutdown();
         }

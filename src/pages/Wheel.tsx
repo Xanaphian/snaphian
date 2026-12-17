@@ -84,6 +84,7 @@ import { LyricWords, useLyricSync } from "../components/FlowLyrics";
 import { linkJob, runLinkImport } from "../lib/linkImport";
 import { askConfirm, askText, go, openMenu, toast, toastError, ui, userOpen, type MenuItem } from "../lib/ui";
 import type { AlbumRef, Playlist, Track } from "../lib/types";
+import { artistStats, fmtPlays } from "../lib/stats";
 
 interface TrackRef {
   uri: string;
@@ -358,7 +359,7 @@ export function WheelView() {
   const [sf, setSf] = useState<SearchFilter>("all");
   const [artTab, setArtTab] = useState<Record<string, ArtTab>>({});
   const [topRange, setTopRange] = useState<TopRange>("short_term");
-  const [artMeta, setArtMeta] = useState<Record<string, { uri: string; name: string; image?: string }>>({});
+  const [artMeta, setArtMeta] = useState<Record<string, { uri: string; name: string; image?: string; listeners?: number }>>({});
   const [lists, setLists] = useState<Record<string, ListData>>({});
   const [angle, setAngle] = useState(0);
   const [press, setPress] = useState<string | null>(null);
@@ -728,13 +729,21 @@ export function WheelView() {
     const done = (rows: Row[], empty?: string) => setLists((m) => ({ ...m, [key]: { title: name, rows, loading: false, empty } }));
     const fail = (e: unknown) => setLists((m) => ({ ...m, [key]: { title: name, rows: [], loading: false, error: String((e as Error)?.message ?? e) } }));
     if (tab === "top")
-      sp.artistTop(id, name)
-        .then((top) =>
+      Promise.all([sp.artistTop(id, name).then((t) => ({ t }), (e: unknown) => ({ e })), artistStats(id).catch(() => null)])
+        .then(([r, st]) => {
+          if (st?.monthlyListeners !== undefined) setArtMeta((m) => ({ ...m, [id]: { ...m[id], uri, name: m[id]?.name || name, listeners: st.monthlyListeners } }));
+          // Spotify'ın kendi "Popüler" sırası (dinlenme sayılarıyla) varsa onu göster
+          const ranked = st?.top.length && Object.keys(st.plays).length ? st : null;
+          if (!ranked && "e" in r) return fail(r.e);
+          const top = ranked ? ranked.top : "t" in r ? r.t : [];
           done([
             { key: "play", label: "Sanatçıyı çal", more: false, run: () => (playSpotify({ contextUri: uri }), goNow()) },
-            ...trackRows(top, (t) => playSpotify({ uris: top.map((x) => x.uri), startUri: t.uri })),
-          ]),
-        )
+            ...trackRows(top, (t) => playSpotify({ uris: top.map((x) => x.uri), startUri: t.uri })).map((row, i) => {
+              const n = ranked?.plays[top[i].uri];
+              return n !== undefined ? { ...row, sub: `${row.sub} · ${fmtPlays(n)} dinlenme` } : row;
+            }),
+          ]);
+        })
         .catch(fail);
     else if (tab === "albums")
       sp.artistAlbums(id)
@@ -1915,7 +1924,7 @@ export function WheelView() {
                       <Cover src={artMeta[artistId]?.image} size={30} label={title} />
                     </span>
                     <span class="wh-art-t">
-                      <small>Sanatçı</small>
+                      <small>{artMeta[artistId]?.listeners !== undefined ? `Sanatçı · ${fmtPlays(artMeta[artistId]!.listeners!)} aylık dinleyici` : "Sanatçı"}</small>
                       <b>{artMeta[artistId]?.name || title}</b>
                     </span>
                   </div>

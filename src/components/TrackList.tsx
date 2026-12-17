@@ -3,6 +3,7 @@ import type { Track } from "../lib/types";
 import { Cover } from "./common";
 import { Icon } from "./Icon";
 import { fmtDate, fmtTime } from "../lib/format";
+import { fmtPlays } from "../lib/stats";
 import { useStore } from "../lib/store";
 import { soloist } from "../lib/soloist";
 import { player, refreshLiked, setLiked, addToSpotifyQueue, startRadio } from "../lib/player";
@@ -21,11 +22,13 @@ export interface TrackListProps {
   emptyText?: string;
   /** Liste yeniden sıralanabilir mi (sürükle bırak). */
   onMove?: (from: number, to: number) => void;
+  /** Şarkı URI'sine göre dinlenme sayıları; albüm sütunu yokken onun yerinde gösterilir. */
+  plays?: Record<string, number> | null;
 }
 
 const PAGE = 150;
 
-export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false, showCover = true, numbered = false, onRemove, emptyText, onMove }: TrackListProps) {
+export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false, showCover = true, numbered = false, onRemove, emptyText, onMove, plays }: TrackListProps) {
   const nowUri = useStore(soloist, (s) => (player.get().source === "spotify" ? s.item?.uri : null));
   const playing = useStore(soloist, (s) => s.status === "playing");
   const liked = useStore(player, (s) => s.liked);
@@ -134,14 +137,16 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
     }
   };
 
-  const cols = ["num", "title", showAlbum ? "album" : "", showAdded ? "added" : "", "like", "dur"].filter(Boolean).join(" ");
+  // Dinlenme sayısı albüm sütununun yerini alır: her temadaki sütun düzeni aynı kalır.
+  const playsCol = !showAlbum && !!plays && Object.keys(plays).length > 0;
+  const cols = ["num", "title", showAlbum || playsCol ? "album" : "", showAdded ? "added" : "", "like", "dur"].filter(Boolean).join(" ");
 
   return (
     <div class={`tracklist cols-${cols.replace(/ /g, "-")}`} tabIndex={0} onKeyDown={keydown}>
       <div class="tl-head">
         <span class="c-num">#</span>
         <span class="c-title">Başlık</span>
-        {showAlbum ? <span class="c-album">Albüm</span> : null}
+        {showAlbum ? <span class="c-album">Albüm</span> : playsCol ? <span class="c-album c-plays">Dinlenme</span> : null}
         {showAdded ? <span class="c-added">Eklenme tarihi</span> : null}
         <span class="c-like" />
         <span class="c-dur">Süre</span>
@@ -229,6 +234,10 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
                 ) : t.release_date ? (
                   fmtDate(t.release_date)
                 ) : null}
+              </span>
+            ) : playsCol ? (
+              <span class="c-album c-plays" title="Spotify'daki dinlenme sayısı">
+                {plays![t.uri] !== undefined ? fmtPlays(plays![t.uri]) : ""}
               </span>
             ) : null}
             {showAdded ? <span class="c-added">{fmtDate(t.added_at)}</span> : null}

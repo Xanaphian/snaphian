@@ -1,5 +1,5 @@
 // Tarayıcı önizlemesinde Rust komutlarının sahte karşılıkları.
-import { mockKaset } from "./mock";
+import { mockKaset, mockStats } from "./mock";
 
 const store: Record<string, unknown> = {};
 let mockApiSlot: unknown = 1;
@@ -21,6 +21,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       return { client_id: "0123456789abcdef0123456789abcdef", logged_in: false, redirect_uri: "http://127.0.0.1:5589/callback", scope_ok: true, builtin: true, api_slot: mockApiSlot, api_slots: 2 };
     case "librespot_status":
       return { running: !setup, port: 40124, has_credentials: !setup, folder: "C:\\Users\\Enes\\AppData\\Roaming\\com.dalga.player\\librespot" };
+    case "spotify_stats":
+      return mockStats(String((args as any)?.op), (args as any)?.variables);
     case "librespot_log_tail":
       return "librespot motoru açıldı | Spotify'a bağlandı";
     case "soloist_status":
