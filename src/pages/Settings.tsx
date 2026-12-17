@@ -335,6 +335,45 @@ const ENGINE_OPTS = [
   ["librespot", "Librespot (deneysel)"],
 ] as const;
 
+/** Soloist seçiliyken dinlenme sayıları ve aylık dinleyiciler için tek seferlik Spotify girişi. */
+function StatsLogin() {
+  const [has, setHas] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const check = () =>
+    invoke<{ has_credentials: boolean }>("librespot_status")
+      .then((r) => setHas(!!r.has_credentials))
+      .catch(() => setHas(false));
+  useEffect(() => {
+    check();
+  }, []);
+  const login = async () => {
+    setBusy(true);
+    toast("TARAYICIDA SPOTIFY GİRİŞİ AÇILDI", "info");
+    try {
+      await invoke("stats_login");
+      toast("BAĞLANDI: DİNLENME SAYILARI GÖRÜNECEK", "ok");
+    } catch (e) {
+      toastError(e);
+    }
+    setBusy(false);
+    check();
+  };
+  return (
+    <SetCard
+      title="Dinlenme sayıları"
+      hint="Spotify şarkıların dinlenme sayısını ve sanatçının aylık dinleyicisini yalnız kendi uygulamalarına veriyor. Naphian bunları senin hesabınla, çalma yapmayan ayrı bir bağlantıyla alır; ses Soloist'ten çalmaya devam eder."
+    >
+      <SetRow title={has ? "Bağlı" : "Bağlı değil"} hint={has ? "Sanatçı ve albüm sayfalarında dinlenme sayıları görünür." : "Bir kez Spotify hesabınla giriş yapman yeterli."}>
+        {has ? null : (
+          <button class="btn primary" disabled={busy || has === null} onClick={login}>
+            {busy ? "Bekleniyor…" : "Spotify ile bağlan"}
+          </button>
+        )}
+      </SetRow>
+    </SetCard>
+  );
+}
+
 function Engine() {
   const [status, setStatus] = useState<SoloistStatus | null>(null);
   const engine = useStore(settings, (x) => x.engine);
@@ -445,6 +484,7 @@ function Engine() {
           </button>
         </div>
       </SetCard>
+      {!ls ? <StatsLogin /> : null}
       <SetCard title="Cihaz">
         <SetRow title="Cihaz adı" hint="Spotify'daki cihaz listesinde bu adla görünür. Değiştirince motor yeniden başlar." stack>
           <div class="row gap">
