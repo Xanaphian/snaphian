@@ -37,6 +37,21 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.8.156",
+    date: "2026-12-18",
+    title: "Yeni MP3 çalar düzeltmeleri",
+    items: [
+      {
+        title: "Gövde pencereye sığıyor",
+        text: "Çarkı köşeden büyüttüysen yeni gövdenin alt kısmı pencereden taşıyordu; artık her boyda sığar. Ekrandaki kapak ve yazılar da gövdeyle aynı oranda küçülür, kapak taşmaz.",
+      },
+      {
+        title: "Köşeler temiz",
+        text: "Gövdenin köşelerinde görünen renk çizgileri ve büyütme işaretleri kalktı; köşeden sürükleyerek büyütme aynen çalışır.",
+      },
+    ],
+  },
+  {
     version: "0.8.155",
     date: "2026-12-18",
     title: "Yeni MP3 çalar: gerçek alüminyum gövde",

@@ -1811,7 +1811,7 @@ export function WheelView() {
         <QuickSettings />
       </header>
 
-      <div class="wh-stage" style={{ zoom: String(zoom) }}>
+      <div class="wh-stage" style={{ zoom: String(zoom), "--wzoom": String(zoom) }}>
         <div class="wh-rig">
           {/* PL: küçük pencere, tıklayınca sola açılır */}
           <aside class={`wh-wing w-l ${plOpen ? "open" : SHAPE ? "ws-on" : ""}`}>
