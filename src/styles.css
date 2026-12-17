@@ -11418,12 +11418,12 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 :root .wheel-app .wh-device.sk-foto .wh-volrow {
   position: absolute;
   left: 50%;
-  top: 87.9%;
+  top: 87.45%;
   margin: 0;
   padding: 0;
   translate: -50% -50%;
 }
-:root .wheel-app .wh-device.sk-foto .wh-volrow .wk-pct { position: absolute; top: calc(50% + var(--fh) * 0.074 + 2px); margin: 0; }
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk-pct { position: absolute; top: calc(50% + var(--fh) * 0.078 + 2px); margin: 0; }
 :root .wheel-app .wh-device.sk-foto .wh-led { top: 14px; left: 22px; }
 
 /* Görsel gövde: yan sekmeler (govde-kanat.webp, 200x919) ve açılan paneller (govde-doku.webp) */
@@ -11488,3 +11488,58 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.55), 0 -1px 0 rgba(0, 0, 0, 0.12);
   opacity: 0.85;
 }
+/* yan tuşlar: gövdenin kenarına gömülü ince metal düğmeler (govde-yantus.webp, yarısı gövdenin arkasında) */
+:root .wheel-app.body-foto .ws-l .ws-d.ws-d,
+:root .wheel-app.body-foto .ws-r .ws-d.ws-d {
+  width: 28px;
+  height: 180px;
+  border-radius: 14px;
+  background: url("./assets/govde-yantus.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: hard-light, normal;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+  box-shadow: none;
+}
+:root .wheel-app.body-foto .ws-l .ws-d.ws-d { margin-right: -4px; }
+:root .wheel-app.body-foto .ws-r .ws-d.ws-d { margin-left: -4px; }
+:root .wheel-app.body-foto .ws-l .ws-d.ws-d :is(.ws-d-top, .ws-d-name) { left: calc(50% - 4px); }
+:root .wheel-app.body-foto .ws-r .ws-d.ws-d :is(.ws-d-top, .ws-d-name) { left: calc(50% + 4px); }
+:root .wheel-app.body-foto .ws-d.ws-d .ws-d-top { top: 14px; translate: -50% 0; }
+:root .wheel-app.body-foto .ws-d.ws-d .ws-d-top small { min-width: 0; width: auto; height: auto; padding: 0; background: none; box-shadow: none; font-size: 9px; color: var(--sk-ink); opacity: 0.7; }
+:root .wheel-app.body-foto .ws-d.ws-d .ws-d-lamp { width: 6px; height: 6px; }
+:root .wheel-app.body-foto .ws-d.ws-d .ws-d-name { top: 56%; font-size: 9px; letter-spacing: 0.16em; color: color-mix(in srgb, var(--sk-ink) 70%, transparent); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35); }
+:root .wheel-app.body-foto .wh-rig .wh-wing.ws-on { align-self: center; margin-top: 0; }
+/* ses düğmesi: görsel düğme (govde-dugme.webp, çizgi saat 12'de), çarkın rengine boyanır ve --rot kadar döner */
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk > * { display: none; }
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk {
+  width: calc(var(--fw) * 0.232) !important;
+  height: calc(var(--fw) * 0.232) !important;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  rotate: var(--rot);
+  background: url("./assets/govde-dugme.webp") center / 100% 100%, var(--sk-wheel);
+  background-blend-mode: hard-light, normal;
+  -webkit-mask: url("./assets/govde-dugme.webp") center / 100% 100%;
+  mask: url("./assets/govde-dugme.webp") center / 100% 100%;
+  transition: rotate 0.12s ease-out;
+}
+/* ses seviyesi: düğmenin gösterge çizgisinin ucunda vurgu renginde küçük nokta */
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+  background: var(--wk-acc);
+  box-shadow: 0 0 5px var(--wk-acc);
+  transform: rotate(var(--rot)) translateY(calc(var(--fw) * -0.079));
+  transition: transform 0.12s ease-out;
+}
+:root .wheel-app .wh-device.sk-foto .vk-pct, :root .wheel-app .wh-device.sk-foto .wk-pct { color: color-mix(in srgb, var(--sk-ink) 65%, transparent); }
