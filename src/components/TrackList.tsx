@@ -5,9 +5,10 @@ import { Icon } from "./Icon";
 import { fmtDate, fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { soloist } from "../lib/soloist";
-import { player, refreshLiked, setLiked, addToSpotifyQueue, startRadio } from "../lib/player";
-import { bestImage, idFromUri, openLink } from "../lib/spotify";
-import { go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
+import { player, refreshLiked, setLiked } from "../lib/player";
+import { bestImage, idFromUri } from "../lib/spotify";
+import { go, openMenu } from "../lib/ui";
+import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 
 export interface TrackListProps {
   tracks: Track[];
@@ -84,33 +85,13 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
       setAnchor(i);
     }
     const list = [...sel].sort((a, b) => a - b).map((k) => tracks[k]);
-    const uris = list.map((t) => t.uri);
-    const one = list.length === 1 ? list[0] : null;
-    const allLiked = list.every((t) => liked[t.uri]);
-    const items: MenuItem[] = [
-      { label: one ? "ÇAL" : `${list.length} ŞARKIYI ÇAL`, run: () => onPlay(list[0], tracks.indexOf(list[0])) },
-      ...(one?.type === "track" ? [{ label: "ÖNERİLEN SIRA BAŞLAT", run: () => startRadio(one) }] : []),
-      { label: "SIRAYA EKLE", run: () => addToSpotifyQueue(uris) },
-      { label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris } }) },
-      { label: allLiked ? "BEĞENİLENLERDEN ÇIKAR" : "BEĞEN", run: () => setLiked(uris, !allLiked) },
-      { label: "", sep: true },
-    ];
-    if (one?.type === "track") {
-      if (one.artists[0]?.id) items.push({ label: "SANATÇIYA GİT", run: () => go({ page: "artist", id: one.artists[0].id }) });
-      if (one.album?.id) items.push({ label: "ALBÜME GİT", run: () => go({ page: "album", id: one.album!.id }) });
-    }
-    if (one?.type === "episode" && one.show?.id) items.push({ label: "PODCAST'E GİT", run: () => go({ page: "show", id: one.show!.id }) });
-    if (one) {
-      items.push({
-        label: "BAĞLANTIYI KOPYALA",
-        run: () => navigator.clipboard.writeText(openLink(one.uri)).then(() => toast("BAĞLANTI KOPYALANDI", "ok")),
-      });
-    }
-    if (onRemove) {
-      items.push({ label: "", sep: true });
-      items.push({ label: list.length > 1 ? `${list.length} ŞARKIYI LİSTEDEN KALDIR` : "LİSTEDEN KALDIR", danger: true, run: () => onRemove(list) });
-    }
-    openMenu(e, items);
+    openMenu(
+      e,
+      trackMenuItems(list.map(trackTarget), {
+        play: () => onPlay(list[0], tracks.indexOf(list[0])),
+        onRemove: onRemove ? () => onRemove(list) : undefined,
+      }),
+    );
   };
 
   const keydown = (e: KeyboardEvent) => {

@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { sentence } from "../lib/format";
-import { closeMenu, go, toast, toastError, ui, type MenuSlider, type Route } from "../lib/ui";
+import { closeMenu, go, toast, toastError, ui, type MenuItem, type MenuSlider, type Route } from "../lib/ui";
 import { library, loadLibrary, ownPlaylists } from "../lib/library";
 import { clearApiCache, sp } from "../lib/spotify";
 import { Icon } from "./Icon";
@@ -21,37 +21,21 @@ function menuLabel(l: string): string {
   return m ? m[1] + sentence(m[2]) : l;
 }
 
-export function ContextMenu() {
-  const menu = useStore(ui, (s) => s.menu);
-  const ref = useRef<HTMLDivElement>(null);
-  // Konum, ait olduğu menüyle birlikte tutulur: yeni menü bir an eskisinin yerinde görünmesin.
-  const [pos, setPos] = useState<{ of: unknown; x: number; y: number } | null>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => closeMenu();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && closeMenu();
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("blur", close);
-    window.addEventListener("keydown", key);
-    window.addEventListener("resize", close);
-    return () => {
-      window.removeEventListener("pointerdown", close);
-      window.removeEventListener("blur", close);
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("resize", close);
-    };
-  }, [menu]);
-  // Ekrana sığdırma çizimden önce yapılır (kenardaki menü titremesin).
-  useLayoutEffect(() => {
-    if (!menu || !ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    setPos({ of: menu, x: Math.min(menu.x, window.innerWidth - r.width - 8), y: Math.min(menu.y, window.innerHeight - r.height - 8) });
-  }, [menu]);
-  if (!menu) return null;
-  const at = pos && pos.of === menu ? pos : menu;
+/** "alt+a" → "Alt A" (menüde sağda görünen kısayol). */
+const keyHint = (k: string) => k.split("+").map((p) => p.charAt(0).toLocaleUpperCase("tr-TR") + p.slice(1)).join(" ");
+
+/** Basılan tuş satırın kısayoluna uyuyor mu. */
+const keyMatches = (k: string, e: KeyboardEvent) => {
+  const parts = k.toLowerCase().split("+");
+  const main = parts[parts.length - 1];
+  return e.key.toLowerCase() === main && e.altKey === parts.includes("alt") && !e.ctrlKey && !e.metaKey;
+};
+
+function MenuRows({ items, openSub, onSub }: { items: MenuItem[]; openSub?: number | null; onSub?: (i: number | null, el?: HTMLElement) => void }) {
+  const icons = items.some((it) => it.icon);
   return (
-    <div class="ctx-menu panel" ref={ref} style={`left:${Math.max(4, at.x)}px;top:${Math.max(4, at.y)}px`} onPointerDown={(e) => e.stopPropagation()}>
-      {menu.items.map((it, i) =>
+    <>
+      {items.map((it, i) =>
         it.sep ? (
           <div class="ctx-sep" key={i} />
         ) : it.slider ? (
@@ -59,18 +43,107 @@ export function ContextMenu() {
         ) : (
           <button
             key={i}
-            class={`ctx-item ${it.danger ? "danger" : ""}`}
+            class={`ctx-item ${it.danger ? "danger" : ""} ${icons ? "has-ico" : ""} ${it.sub ? "has-sub" : ""} ${openSub === i ? "open" : ""}`}
             disabled={it.disabled}
-            onClick={() => {
+            onMouseEnter={(e) => onSub?.(it.sub ? i : null, e.currentTarget as HTMLElement)}
+            onClick={(e) => {
+              if (it.sub) return onSub?.(i, e.currentTarget as HTMLElement);
               if (!it.stay) closeMenu();
               it.run?.();
             }}
           >
-            {it.raw ? it.label : menuLabel(it.label)}
+            {icons ? <span class="ctx-ico">{it.icon ? <Icon name={it.icon} size={16} /> : null}</span> : null}
+            <span class="ctx-label">{it.raw ? it.label : menuLabel(it.label)}</span>
+            {it.key ? <span class="ctx-key">{keyHint(it.key)}</span> : null}
+            {it.sub ? <span class="ctx-arrow">▸</span> : null}
           </button>
         ),
       )}
-    </div>
+    </>
+  );
+}
+
+export function ContextMenu() {
+  const menu = useStore(ui, (s) => s.menu);
+  const ref = useRef<HTMLDivElement>(null);
+  const subRef = useRef<HTMLDivElement>(null);
+  // Konum, ait olduğu menüyle birlikte tutulur: yeni menü bir an eskisinin yerinde görünmesin.
+  const [pos, setPos] = useState<{ of: unknown; x: number; y: number } | null>(null);
+  // Açık alt menü: hangi satırın, satırın ekrandaki yeri ve hesaplanan konumu
+  const [sub, setSub] = useState<{ of: unknown; i: number; r: DOMRect } | null>(null);
+  const [subPos, setSubPos] = useState<{ of: unknown; x: number; y: number } | null>(null);
+  const openSub = (i: number | null, el?: HTMLElement) => {
+    if (i === null || !el) return setSub(null);
+    if (sub && sub.of === menu && sub.i === i) return;
+    setSub({ of: menu, i, r: el.getBoundingClientRect() });
+  };
+  const curSub = sub && sub.of === menu ? sub : null;
+  const subItems = curSub ? menu?.items[curSub.i]?.sub ?? null : null;
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => closeMenu();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return closeMenu();
+      // Kısayollar: önce açık alt menüde, sonra ana menüde ara
+      const rows = [...(subItems ?? []), ...menu.items];
+      const hit = rows.find((it) => it.key && !it.disabled && keyMatches(it.key, e));
+      if (!hit) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (hit.sub) {
+        const i = menu.items.indexOf(hit);
+        const el = ref.current?.querySelectorAll<HTMLElement>(":scope > .ctx-item, :scope > .ctx-sep, :scope > .ctx-slider")[i];
+        if (el) setSub({ of: menu, i, r: el.getBoundingClientRect() });
+        return;
+      }
+      if (!hit.stay) closeMenu();
+      hit.run?.();
+    };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("blur", close);
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("blur", close);
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [menu, subItems]);
+  // Ekrana sığdırma çizimden önce yapılır (kenardaki menü titremesin).
+  useLayoutEffect(() => {
+    if (!menu || !ref.current) return;
+    const r = ref.current.getBoundingClientRect();
+    setPos({ of: menu, x: Math.min(menu.x, window.innerWidth - r.width - 8), y: Math.min(menu.y, window.innerHeight - r.height - 8) });
+  }, [menu]);
+  // Alt menü satırın sağında açılır; sığmazsa solunda.
+  useLayoutEffect(() => {
+    if (!curSub || !subRef.current) return;
+    const r = subRef.current.getBoundingClientRect();
+    const right = curSub.r.right + 2;
+    const x = right + r.width > window.innerWidth - 8 ? curSub.r.left - r.width - 2 : right;
+    const y = Math.min(curSub.r.top - 4, window.innerHeight - r.height - 8);
+    setSubPos({ of: curSub, x: Math.max(4, x), y: Math.max(4, y) });
+  }, [curSub]);
+  if (!menu) return null;
+  const at = pos && pos.of === menu ? pos : menu;
+  const spos = subPos && subPos.of === curSub ? subPos : null;
+  return (
+    <>
+      <div class="ctx-menu panel" ref={ref} style={`left:${Math.max(4, at.x)}px;top:${Math.max(4, at.y)}px`} onPointerDown={(e) => e.stopPropagation()}>
+        <MenuRows items={menu.items} openSub={curSub?.i ?? null} onSub={openSub} />
+      </div>
+      {subItems ? (
+        <div
+          class="ctx-menu ctx-submenu panel"
+          ref={subRef}
+          style={spos ? `left:${spos.x}px;top:${spos.y}px` : `left:${curSub!.r.right}px;top:${curSub!.r.top}px;visibility:hidden`}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <MenuRows items={subItems} />
+        </div>
+      ) : null}
+    </>
   );
 }
 

@@ -20,6 +20,7 @@ import { invoke, isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
 import { VolumeKnob } from "./VolumeKnob";
 import { HifiDeck } from "./HifiDeck";
+import { nowItemMenuItems } from "../lib/trackMenu";
 import { InfoLcd } from "./InfoLcd";
 import { themeById } from "../lib/themes";
 
@@ -853,11 +854,16 @@ export function PlayerBar() {
           </button>,
   ];
 
+  const nowMenu = (e: MouseEvent) => {
+    const items = !isK && now.item ? nowItemMenuItems(now.item) : null;
+    if (items) openMenu(e, items);
+  };
+
   if (rack) return <HifiDeck shuffle={shuffle} repeat={repeat} liked={!!liked} isK={isK} tools={tools} />;
 
   return (
     <footer class="deck">
-      <div class="deck-now">
+      <div class="deck-now" onContextMenu={nowMenu}>
         {now.item ? (
           <>
             <button class="deck-cover" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
