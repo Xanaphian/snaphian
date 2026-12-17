@@ -11365,3 +11365,47 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .wj-mix.busy .wj-knob svg { animation: wj-mix-spin 1.2s linear infinite; }
 @keyframes wj-mix-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .wj-mix.busy .wj-knob svg { animation: none; } .wj-mix-knob { transition: none; } }
+
+/* ===== Çark: görsel metal gövde (finish "foto") =====
+   Gövde görseli (src/assets/govde-metal.webp, en/boy 0.5376) cihazı kaplar; ekran, çark ve ses
+   düğmesi görseldeki ekran yuvası ve iki dairesel oyuğun üstüne yüzdeyle oturur. */
+:root .wheel-app .wh-device.sk-foto {
+  --fw: calc(var(--dh) * 0.5376);
+  width: var(--fw);
+  height: var(--dh);
+  padding: 0;
+  border-radius: calc(var(--fw) * 0.11);
+  background: url("./assets/govde-metal.webp") center / 100% 100% no-repeat;
+  background-blend-mode: normal;
+  box-shadow: var(--dv-drop);
+}
+:root .wheel-app .wh-device.sk-foto::before { box-shadow: none; }
+:root .wheel-app .wh-device.sk-foto .wh-screen {
+  position: absolute;
+  left: 10.1%;
+  width: 79.7%;
+  top: 6.45%;
+  height: 34%;
+  min-height: 0;
+  margin: 0;
+  border-radius: calc(var(--fw) * 0.035);
+}
+:root .wheel-app .wh-device.sk-foto .wh-wheel {
+  position: absolute;
+  left: 50.1%;
+  top: 61.5%;
+  width: calc(var(--fw) * 0.545);
+  height: calc(var(--fw) * 0.545);
+  margin: 0;
+  translate: -50% -50%;
+}
+:root .wheel-app .wh-device.sk-foto .wh-volrow {
+  position: absolute;
+  left: 50%;
+  top: 87.9%;
+  margin: 0;
+  padding: 0;
+  translate: -50% -50%;
+}
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk-pct { position: absolute; top: calc(50% + var(--dh) * 0.074 + 2px); margin: 0; }
+:root .wheel-app .wh-device.sk-foto .wh-led { top: 14px; left: 22px; }

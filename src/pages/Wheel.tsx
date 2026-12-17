@@ -1792,7 +1792,7 @@ export function WheelView() {
   }));
 
   return (
-    <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}>
+    <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish === "foto" ? "alu" : skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}>
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-top-sp" data-tauri-drag-region />
         <QuickSettings />
@@ -1841,7 +1841,7 @@ export function WheelView() {
 
           {/* Cihaz */}
           <div
-            class={`wh-device ${skin.finish !== "plain" ? `skin sk-${skin.finish}` : ""}`}
+            class={`wh-device ${skin.finish === "foto" ? "skin sk-alu sk-foto" : skin.finish !== "plain" ? `skin sk-${skin.finish}` : ""}`}
             style={skinVars(skin.finish, skin.color)}
             onPointerDown={(e) => (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("wh-grab")) && dragWindow(e)}
           >

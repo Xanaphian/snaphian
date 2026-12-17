@@ -12,6 +12,7 @@ const FIN_OPTS = [
   ["alu", "Metal"],
   ["gloss", "Cila"],
   ["mat", "Mat"],
+  ["foto", "Gövde"],
 ] as const satisfies readonly (readonly [WheelFinish, string])[];
 import { setFx } from "../lib/kaset";
 import { isTauri } from "../lib/tauri";
@@ -127,7 +128,7 @@ export function QuickSettings() {
               options={FIN_OPTS}
               onChange={(v) => setSetting("wheelFinish", v)}
             />
-            {sk.finish !== "plain" && (
+            {sk.finish !== "plain" && sk.finish !== "foto" && (
               <div class="wset-cols">
                 {WHEEL_COLORS.map((c) => (
                   <button

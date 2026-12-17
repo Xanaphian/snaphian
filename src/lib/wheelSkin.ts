@@ -2,12 +2,13 @@
 // Renkten gövde, çark, orta tuş ve yazı tonları türetilir (CSS değişkeni olarak).
 import { deriveRack, luma, mix, tarzVars } from "./rackPalette";
 
-export type WheelFinish = "plain" | "alu" | "gloss" | "mat";
+export type WheelFinish = "plain" | "alu" | "gloss" | "mat" | "foto";
 
 export const WHEEL_FINISHES: { id: WheelFinish; name: string }[] = [
   { id: "alu", name: "Fırçalanmış metal" },
   { id: "gloss", name: "Parlak cila" },
   { id: "mat", name: "Mat (yumuşak dokulu)" },
+  { id: "foto", name: "Metal gövde (görsel)" },
 ];
 
 /** hex: gövde, vfd: ekran yazısı, acc: vurgu (ses düğmesi çizgisi, seçili tuşlar) */
@@ -66,6 +67,8 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Kaplamanın CSS değişkenleri (cihaz elemanına satır içi yazılır). */
 export function skinVars(finish: WheelFinish, colorId: string): Record<string, string> {
   if (finish === "plain") return {};
+  // görsel gövde tek renk (gümüş alüminyum): çark ve ekran renkleri gümüş metalden gelir
+  if (finish === "foto") return skinVars("alu", "gumus");
   const base = wheelColorOf(colorId).hex;
   const light = isLight(base);
   const alu = finish === "alu";
@@ -113,7 +116,7 @@ export function skinRackVars(finish: WheelFinish, colorId: string, tarz = ""): R
     return t;
   }
   if (finish === "plain") return {};
-  const c = wheelColorOf(colorId);
+  const c = wheelColorOf(finish === "foto" ? "gumus" : colorId);
   const v = deriveRack({ face: c.hex, vfd: c.vfd, acc: c.acc, key: mix(c.hex, W, 0.55) });
   // ekranın zemini: gövde renginden bir iz taşıyan koyu cam
   v["vfd-bg"] = mix(mix(c.hex, c.vfd, 0.25), K, 0.9);

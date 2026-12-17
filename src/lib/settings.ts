@@ -62,7 +62,7 @@ export interface Settings {
   /** "Çark" görünümü: çarkla sürülen taşınabilir çalar (yeni kurulumlarda varsayılan) */
   wheelMode: boolean;
   /** Çark cihaz kaplaması: sade (paletten), fırçalanmış metal ya da parlak cila */
-  wheelFinish: "plain" | "alu" | "gloss" | "mat";
+  wheelFinish: "plain" | "alu" | "gloss" | "mat" | "foto";
   /** Kaplama rengi (WHEEL_COLORS id) */
   wheelColor: string;
   /** Çarkın tarzı (themes.ts'de pickable bir tarz id'si); boşsa kaplama geçerli */

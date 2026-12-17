@@ -343,7 +343,7 @@ export function WheelMiniPlayer() {
   return (
     <div class="wmp-root">
       <div
-        class={`wmp wmp${v} ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : "fin-plain"}`}
+        class={`wmp wmp${v} ${skin.finish !== "plain" ? `skinned fin-${skin.finish === "foto" ? "alu" : skin.finish}` : "fin-plain"}`}
         style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}
         onPointerDown={drag}
       >
