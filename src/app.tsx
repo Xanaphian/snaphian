@@ -15,7 +15,8 @@ import { initSmartMix } from "./lib/smartMix";
 import { initHistory } from "./lib/history";
 import { applyVars, paletteVars, tarzVars } from "./lib/rackPalette";
 import { themeById } from "./lib/themes";
-import { PlayerBar, RightPanel, Sidebar, TopBar, UpdateBanner } from "./components/Layout";
+import { PlayerBar, RightPanel, Sidebar, TopBar, UpdateBanner, WindowControls } from "./components/Layout";
+import { Guard } from "./components/common";
 import { CommandPalette, ContextMenu, Dialogs, Toasts } from "./components/Overlays";
 import { WaveBackground, startEnergyLoop } from "./components/Visualizer";
 import { SetupPage } from "./pages/Setup";
@@ -481,34 +482,100 @@ export function App() {
         </>
       ) : null}
       <NowUriBridge />
-      <Sidebar />
-      <TopBar />
+      {/* Her bölüm kendi hata sınırında: biri çizilemezse düzenin geri kalanı yerinde kalır. */}
+      <Guard name="Sidebar" fallback={() => <aside class="sidebar" />}>
+        <Sidebar />
+      </Guard>
+      <Guard
+        name="TopBar"
+        fallback={() => (
+          <header class="topbar">
+            <WindowControls />
+          </header>
+        )}
+      >
+        <TopBar />
+      </Guard>
       <main class="main panel">
         <div class="main-scroll" key={route.page === "search" ? "search" : routeKey(route)}>
           <div class="page-anim">
-            <Page route={route} />
+            <Guard
+              name={`Sayfa ${route.page}`}
+              fallback={(retry) => (
+                <div class="guard-fail">
+                  <p>Bu sayfa açılırken bir sorun oldu.</p>
+                  <button class="btn" onClick={retry}>
+                    Tekrar dene
+                  </button>
+                </div>
+              )}
+            >
+              <Page route={route} />
+            </Guard>
           </div>
         </div>
       </main>
+      {/* Sohbet ile "Şimdi çalıyor" aynı yeri paylaşır; anahtar, birinden ötekine geçerken
+          eskisinin tamamen kaldırılıp yenisinin baştan kurulmasını garanti eder. */}
       {sohbetPanel ? (
-        <aside class="right sohbet-panel">
-          <button class="icon-btn sohbet-close" title="Sohbeti kapat" onClick={() => salon.set({ panel: false })}>
-            <Icon name="close" size={14} />
-          </button>
-          <SalonView />
-        </aside>
+        <Guard key="sohbet" name="Sohbet" fallback={(retry) => <RightFallback title="Sohbet" retry={retry} onClose={() => salon.set({ panel: false })} />}>
+          <aside class="right sohbet-panel">
+            <button class="icon-btn sohbet-close" title="Sohbeti kapat" onClick={() => salon.set({ panel: false })}>
+              <Icon name="close" size={14} />
+            </button>
+            <SalonView />
+          </aside>
+        </Guard>
       ) : st.panel ? (
-        <RightPanel />
+        <Guard key="sag" name="RightPanel" fallback={(retry) => <RightFallback title="Şimdi çalıyor" retry={retry} onClose={() => setSetting("rightPanel", false)} />}>
+          <RightPanel />
+        </Guard>
       ) : null}
-      <PlayerBar />
-      {view === "deck" ? <DeckView /> : null}
-      <ContextMenu />
-      <Dialogs />
-      <CommandPalette />
-      <UpdateBanner />
-      <EsleBar />
-      <Toasts />
+      <Guard name="PlayerBar" fallback={() => <footer class="deck" />}>
+        <PlayerBar />
+      </Guard>
+      {view === "deck" ? (
+        <Guard name="DeckView">
+          <DeckView />
+        </Guard>
+      ) : null}
+      <Guard name="ContextMenu">
+        <ContextMenu />
+      </Guard>
+      <Guard name="Dialogs">
+        <Dialogs />
+      </Guard>
+      <Guard name="CommandPalette">
+        <CommandPalette />
+      </Guard>
+      <Guard name="UpdateBanner">
+        <UpdateBanner />
+      </Guard>
+      <Guard name="EsleBar">
+        <EsleBar />
+      </Guard>
+      <Guard name="Toasts">
+        <Toasts />
+      </Guard>
     </div>
+  );
+}
+
+/** Sağ panel çizilemezse: yerini koruyan, kapatılabilen boş kutu. */
+function RightFallback({ title, retry, onClose }: { title: string; retry: () => void; onClose: () => void }) {
+  return (
+    <aside class="right guard-fail">
+      <header class="rp-top">
+        <span class="rp-ctxname">{title}</span>
+        <button class="icon-btn" title="Paneli kapat" onClick={onClose}>
+          <Icon name="close" size={14} />
+        </button>
+      </header>
+      <p>Bu panel açılırken bir sorun oldu.</p>
+      <button class="btn" onClick={retry}>
+        Tekrar dene
+      </button>
+    </aside>
   );
 }
 

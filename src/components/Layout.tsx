@@ -869,7 +869,7 @@ export function PlayerBar() {
             <div class="deck-text">
               <Marquee text={now.item.name} class="deck-title" />
               <div class="deck-artist">
-                {now.item.artists.map((a, i) => (
+                {(now.item.artists ?? []).map((a, i) => (
                   <span key={i}>
                     {i ? ", " : ""}
                     <a onClick={() => a.uri?.startsWith("spotify:artist:") && go({ page: "artist", id: idFromUri(a.uri) })}>{a.name}</a>
@@ -978,7 +978,7 @@ export function RightPanel() {
         const t = k.lib.tracks.find((x) => x.id === id);
         return { key: id, name: t?.title ?? "?", artist: t?.artist ?? "", cover: undefined as string | undefined };
       })
-    : up.map((q) => ({ key: q.uid, name: q.item.name, artist: q.item.artists.map((a) => a.name).join(", "), cover: q.item.cover }));
+    : up.map((q) => ({ key: q.uid, name: q.item.name, artist: (q.item.artists ?? []).map((a) => a.name).join(", "), cover: q.item.cover }));
   return (
     <aside class="right">
       <RightResizer />
@@ -1000,7 +1000,7 @@ export function RightPanel() {
         <div class="rp-titlerow">
           <div class="rp-titles">
             <Marquee text={now.item?.name ?? "—"} class="rp-title" />
-            <div class="rp-artist">{now.item?.artists.map((a) => a.name).join(", ")}</div>
+            <div class="rp-artist">{now.item?.artists?.map((a) => a.name).join(", ")}</div>
           </div>
           {now.item && !isK ? (
             <button class={`like ${liked ? "on" : ""}`} onClick={() => setLiked([now.item!.uri], !liked)} title="Beğen">
