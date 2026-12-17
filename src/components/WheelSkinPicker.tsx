@@ -24,7 +24,7 @@ export function WheelSkinPicker() {
         ))}
       </div>
       )}
-      {!st.tarz && st.finish !== "plain" && st.finish !== "foto" && (
+      {!st.tarz && st.finish !== "plain" && (
         <div class="wsk-cols">
           {WHEEL_COLORS.map((c) => (
             <button

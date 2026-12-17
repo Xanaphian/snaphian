@@ -1,4 +1,3 @@
-import { THEMES } from "../lib/themes";
 import { useEffect, useRef } from "preact/hooks";
 import { Icon } from "./Icon";
 import { useStore } from "../lib/store";
@@ -12,8 +11,11 @@ const FIN_OPTS = [
   ["alu", "Metal"],
   ["gloss", "Cila"],
   ["mat", "Mat"],
-  ["foto", "Gövde"],
 ] as const satisfies readonly (readonly [WheelFinish, string])[];
+const BODY_OPTS = [
+  ["eski", "Eski MP3 çalar"],
+  ["yeni", "Yeni MP3 çalar"],
+] as const;
 import { setFx } from "../lib/kaset";
 import { isTauri } from "../lib/tauri";
 
@@ -72,6 +74,7 @@ export function QuickSettings() {
     finish: s.wheelFinish ?? "alu",
     color: s.wheelColor ?? "gumus",
     tarz: s.wheelTarz ?? "",
+    body: s.wheelBody ?? "yeni",
   }));
   const phase = useStore(soloist, (s) => s.phase);
   const ref = useRef<HTMLDivElement>(null);
@@ -103,22 +106,12 @@ export function QuickSettings() {
     return (
       <div class="qset wset" ref={ref} role="dialog" aria-label="Çark ayarları">
         <div class="wset-sec">
-          <div class="qs-label">Tarz</div>
-          <select
-            class="wset-tarz"
-            value={sk.tarz}
-            onChange={(e) =>
-              setSetting("wheelTarz", (e.target as HTMLSelectElement).value)
-            }
-            aria-label="Çark tarzı"
-          >
-            <option value="">Kaplama (tarz yok)</option>
-            {THEMES.filter((t) => t.pickable).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+          <div class="qs-label">MP3 çalar</div>
+          <Segmented
+            value={sk.body}
+            options={BODY_OPTS}
+            onChange={(v) => (setSetting("wheelTarz", ""), setSetting("wheelBody", v))}
+          />
         </div>
         <div class="wset-sec">
           <div class="qs-label">Kaplama</div>
@@ -128,7 +121,7 @@ export function QuickSettings() {
               options={FIN_OPTS}
               onChange={(v) => setSetting("wheelFinish", v)}
             />
-            {sk.finish !== "plain" && sk.finish !== "foto" && (
+            {sk.finish !== "plain" && (
               <div class="wset-cols">
                 {WHEEL_COLORS.map((c) => (
                   <button
