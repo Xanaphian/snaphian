@@ -13,6 +13,7 @@ import { settings, type FxMode } from "../lib/settings";
 import { fmtTime, upper } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini, exitMini, setPinned } from "../lib/window";
+import { LyricRoll } from "../components/FlowLyrics";
 
 const FX_MODES: { id: FxMode; label: string }[] = [
   { id: "off", label: "DÜZ" },
@@ -320,9 +321,8 @@ export function MiniPlayer() {
   const { now } = d;
   const pos = useTicker(positionNow, 250);
   const [pinned, setPin] = useState(true);
-  // Sözler açıkken sanatçı adının yerinde (şarkı adıyla süre arasında) o anki söz satırı görünür.
+  // Sözler açıkken sanatçı adının yerinde (şarkı adıyla süre arasında) önceki, çalan ve sonraki satır kayar.
   const [lyrOpen, setLyrOpen] = useState(false);
-  const lyric = useLyricLine(lyrOpen);
   const toggleLyr = () => setLyrOpen(!lyrOpen);
   const pct = now.durationMs ? Math.min(100, (pos / now.durationMs) * 100) : 0;
   useEffect(() => {
@@ -337,15 +337,13 @@ export function MiniPlayer() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div class="mini" data-tauri-drag-region>
+    <div class={`mini ${lyrOpen && now.item ? "lyr" : ""}`} data-tauri-drag-region>
       <Cover src={now.item?.cover} size={112} label={now.item?.name ?? ""} />
       <div class="mini-body">
         <div class="mini-vfd">
           {now.item ? <Marquee text={now.item.name} class="mini-title" /> : <div class="mini-title">NAPHIAN</div>}
           {lyrOpen && now.item ? (
-            <div class="mini-sub mini-lyric" title={lyric}>
-              {lyric || "♪"}
-            </div>
+            <LyricRoll class="mini-roll" />
           ) : (
             <div class="mini-sub">{now.item?.artists.map((a) => a.name).join(", ") ?? "BİR ŞARKI SEÇ"}</div>
           )}
