@@ -23,6 +23,8 @@ export interface Tape {
   name: string;
   track_ids: string[];
   color?: string | null;
+  /** YouTube oynatma listesinden geldiyse listenin bağlantısı. */
+  source?: string | null;
 }
 
 export interface KasetLibrary {
@@ -77,6 +79,27 @@ export async function importUrl(url: string) {
   const r = await invoke<{ added: KasetTrack[]; skipped: string[]; library: KasetLibrary }>("kaset_import_url", { url });
   kaset.set({ library: r.library });
   return r;
+}
+
+export interface PlaylistResult {
+  library: KasetLibrary;
+  tape_id: string;
+  name: string;
+  total: number;
+  added: number;
+  failed: string[];
+  cancelled: boolean;
+}
+
+/** YouTube oynatma listesindeki bütün şarkıları indirip bir kasete koyar (tapeId verilirse o kaseti günceller). */
+export async function importPlaylist(url: string, tapeId: string | null = null, color: string | null = null): Promise<PlaylistResult> {
+  const r = await invoke<PlaylistResult>("kaset_import_playlist", { url, tapeId, color });
+  kaset.set({ library: r.library });
+  return r;
+}
+
+export async function cancelPlaylist() {
+  await invoke("kaset_playlist_cancel");
 }
 
 /** Adıyla YouTube'da arar (ilk sonuç), MP3 olarak indirip Kasetler'e ekler; eklenen (ya da zaten olan) şarkıyı döndürür. */

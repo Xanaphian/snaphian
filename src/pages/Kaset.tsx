@@ -21,35 +21,101 @@ import { fmtTime, fmtTotal, plural } from "../lib/format";
 import { isTauri } from "../lib/tauri";
 import { askConfirm, askText, openMenu, toast, toastError } from "../lib/ui";
 import { player } from "../lib/player";
-import { linkJob, runLinkImport } from "../lib/linkImport";
+import { hasSingleVideo, isPlaylistUrl, linkJob, playlistJob, runLinkImport, runPlaylistImport, stopPlaylistImport } from "../lib/linkImport";
 
-/** "Bağlantıdan ekle": YouTube / SoundCloud ya da doğrudan ses dosyası bağlantısını MP3 olarak indirip kasetlere ekler. */
+/**
+ * "Bağlantıdan ekle": YouTube / SoundCloud ya da doğrudan ses dosyası bağlantısını MP3 olarak indirip kasetlere ekler.
+ * YouTube oynatma listesi bağlantısında bütün liste iner ve kendi kasetine (playlist) konur.
+ */
 function LinkImport({ tape }: { tape: Tape | null }) {
   const [url, setUrl] = useState("");
   const job = useStore(linkJob, (x) => x);
-  const go = async (e: Event) => {
+  const pl = useStore(playlistJob, (x) => x.busy);
+  const isList = isPlaylistUrl(url);
+  const go = async (e: Event, single = false) => {
     e.preventDefault();
-    if (await runLinkImport(url, tape?.id ?? null)) setUrl("");
+    if (isList && !single) {
+      setUrl("");
+      runPlaylistImport(url);
+      return;
+    }
+    if (await runLinkImport(url, tape?.id ?? null, true)) setUrl("");
   };
   return (
-    <form class="link-import" onSubmit={go}>
+    <form class="link-import" onSubmit={(e) => go(e)}>
       <div class="link-row">
         <span class="link-plate">LINE IN</span>
         <Icon name="external" />
         <input
           class="input"
-          placeholder="Bağlantıdan ekle: YouTube / SoundCloud linkini ya da ses dosyası adresini yapıştır"
+          placeholder="Bağlantıdan ekle: YouTube şarkı ya da playlist linki, SoundCloud ya da ses dosyası adresi yapıştır"
           value={url}
           disabled={job.busy}
           onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
           spellcheck={false}
         />
-        <button class="btn primary" disabled={job.busy || !url.trim()}>
-          {job.busy ? job.label : "MP3 olarak ekle"}
+        {isList && hasSingleVideo(url) && !job.busy ? (
+          <button type="button" class="btn" onClick={(e) => go(e, true)}>
+            Sadece bu şarkı
+          </button>
+        ) : null}
+        <button class="btn primary" disabled={job.busy || !url.trim() || (isList && pl)}>
+          {job.busy ? job.label : isList ? "Playlisti indir" : "MP3 olarak ekle"}
         </button>
       </div>
       {job.err ? <div class="link-err">{job.err}</div> : null}
     </form>
+  );
+}
+
+/** İnen YouTube oynatma listesinin ilerlemesi ve iptal düğmesi. */
+function PlaylistProgress({ onOpen }: { onOpen: (id: string) => void }) {
+  const j = useStore(playlistJob, (x) => x);
+  if (!j.busy && !j.err) return null;
+  const pct = j.total ? Math.round((j.done / j.total) * 100) : 0;
+  return (
+    <div class={`pl-job ${j.busy ? "busy" : ""}`}>
+      <div class="pl-job-row">
+        <span class="link-plate">PLAYLIST</span>
+        <span class="pl-job-text">
+          {j.busy ? (
+            <>
+              <b>{j.name || "YouTube listesi"}</b>
+              {j.total ? ` · ${j.done}/${j.total} şarkı` : ""}
+              {j.failed ? ` · ${j.failed} inemedi` : ""}
+              <span class="dim">
+                {j.current ? ` · ${j.current}` : ""}
+                {j.stage ? ` · ${j.stage}` : ""}
+              </span>
+            </>
+          ) : (
+            <b>{j.name || "Playlist"}</b>
+          )}
+        </span>
+        {j.busy ? (
+          <button class="btn" disabled={j.cancelling} onClick={() => stopPlaylistImport()}>
+            İptal
+          </button>
+        ) : (
+          <>
+            {j.tapeId ? (
+              <button class="btn" onClick={() => onOpen(j.tapeId!)}>
+                Kaseti aç
+              </button>
+            ) : null}
+            <button class="icon-btn" title="Kapat" onClick={() => playlistJob.set({ err: null })}>
+              <Icon name="close" />
+            </button>
+          </>
+        )}
+      </div>
+      {j.busy ? (
+        <div class="pl-job-bar">
+          <i style={{ width: `${pct}%` }} />
+        </div>
+      ) : null}
+      {j.err ? <div class="link-err">{j.err}</div> : null}
+    </div>
   );
 }
 
@@ -145,6 +211,21 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
   const [editing, setEditing] = useState<KasetTrack | null>(null);
   const [dragging, setDragging] = useState(false);
   const [newTape, setNewTape] = useState("");
+  // Yeni bir playlist inmeye başlayınca onun kasetine geç: şarkılar indikçe orada belirir.
+  const plTape = useStore(playlistJob, (x) => (x.busy ? x.tapeId : null));
+  useEffect(() => {
+    if (plTape) setTab(plTape);
+  }, [plTape]);
+  const plBusy = useStore(playlistJob, (x) => x.busy);
+  const askPlaylist = async () => {
+    const v = await askText("YOUTUBE PLAYLIST LİNKİ (TÜM ŞARKILAR MP3 OLARAK İNER)", "");
+    if (!v?.trim()) return;
+    if (!isPlaylistUrl(v)) {
+      toast("BU BİR YOUTUBE PLAYLIST LİNKİ DEĞİL (İÇİNDE list= OLMALI)", "info");
+      return;
+    }
+    runPlaylistImport(v);
+  };
 
   // Pencereye dosya bırakma (Tauri sürükle-bırak olayı)
   useEffect(() => {
@@ -265,6 +346,9 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
             <button class="btn" onClick={() => pickFiles(true)}>
               <Icon name="folder" /> Klasör ekle
             </button>
+            <button class="btn" disabled={plBusy} title="YouTube oynatma listesindeki bütün şarkıları indirip bir kasete koyar" onClick={askPlaylist}>
+              <Icon name="queue" /> YouTube playlist
+            </button>
             <button
               class="icon-btn"
               title="Daha fazla"
@@ -281,6 +365,17 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
                       }
                     },
                   },
+                  ...(tape?.source
+                    ? [
+                        {
+                          label: "PLAYLİSTİ GÜNCELLE (YENİ ŞARKILARI İNDİR)",
+                          run: () => {
+                            if (playlistJob.get().busy) toast("ŞU AN BAŞKA BİR LİSTE İNİYOR", "info");
+                            else runPlaylistImport(tape.source!, tape.id);
+                          },
+                        },
+                      ]
+                    : []),
                   ...(tape
                     ? [
                         {
@@ -308,6 +403,7 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
       </div>
 
       <LinkImport tape={tape} />
+      <PlaylistProgress onOpen={setTab} />
 
       <div class="tabs">
         <button class={`tab ${tab === "all" ? "on" : ""}`} onClick={() => setTab("all")}>
@@ -317,6 +413,7 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
           <button key={tp.id} class={`tab ${tab === tp.id ? "on" : ""}`} onClick={() => setTab(tp.id)}>
             <span class="tape-dot" style={{ background: tp.color ?? "var(--accent)" }} />
             {tp.name}
+            {tp.source ? <span class="tape-src" title="YouTube playlist">YT</span> : null}
           </button>
         ))}
         <form
@@ -336,9 +433,11 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
 
       {list.length === 0 ? (
         <Empty icon="tape" title={tape ? "BU KASET BOŞ" : "HENÜZ KASET YOK"}>
-          {tape
+          {tape?.source && plBusy
+            ? "Playlist iniyor: şarkılar indikçe burada belirecek."
+            : tape
             ? "Tümü sekmesinde şarkılara sağ tıklayıp bu kasete ekleyebilirsin."
-            : "mp3, m4a, flac, wav, ogg dosyalarını bu pencereye sürükle, Dosya ekle'ye bas ya da yukarıya bir YouTube / SoundCloud linki yapıştır. Ad, sanatçı ve kapak dosyanın içinden okunur; dosyalar kopyalanmaz."}
+            : "mp3, m4a, flac, wav, ogg dosyalarını bu pencereye sürükle, Dosya ekle'ye bas ya da yukarıya bir YouTube / SoundCloud linki yapıştır. YouTube playlist linki yapıştırırsan bütün liste iner ve kendi kasetine konur. Ad, sanatçı ve kapak dosyanın içinden okunur; dosyalar kopyalanmaz."}
         </Empty>
       ) : (
         <div class="tracklist kaset-list" tabIndex={0}>

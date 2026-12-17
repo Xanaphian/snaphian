@@ -31,6 +31,9 @@ pub struct Tape {
     pub track_ids: Vec<String>,
     #[serde(default)]
     pub color: Option<String>,
+    /// YouTube oynatma listesinden geldiyse listenin bağlantısı (yeniden eşitlemek için).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -236,6 +239,42 @@ impl Kaset {
                 t
             })
             .collect();
+        write_json(&self.path, &*lib)?;
+        Ok(lib.clone())
+    }
+
+    /// Dosya yolu kitaplıkta varsa şarkının kimliği.
+    pub fn id_for_path(&self, path: &str) -> Option<String> {
+        let id = id_for(path);
+        self.lib.lock().unwrap().tracks.iter().any(|t| t.id == id).then_some(id)
+    }
+
+    /// Oynatma listesi kasetini oluşturur ya da günceller (ad, bağlantı); verilen şarkıları
+    /// sonuna ekler (zaten olanlar tekrar eklenmez).
+    pub fn upsert_tape(&self, id: &str, name: &str, source: &str, color: Option<String>, add: &[String]) -> Result<Library, String> {
+        let mut lib = self.lib.lock().unwrap();
+        let idx = match lib.tapes.iter().position(|t| t.id == id) {
+            Some(i) => i,
+            None => {
+                lib.tapes.push(Tape { id: id.to_string(), name: String::new(), track_ids: vec![], color, source: None });
+                lib.tapes.len() - 1
+            }
+        };
+        let known: std::collections::HashSet<String> = lib.tracks.iter().map(|t| t.id.clone()).collect();
+        let tape = &mut lib.tapes[idx];
+        let n: String = name.trim().chars().take(60).collect();
+        if !n.is_empty() && tape.name.is_empty() {
+            tape.name = n;
+        }
+        if tape.name.is_empty() {
+            tape.name = "YouTube listesi".into();
+        }
+        tape.source = Some(source.to_string());
+        for a in add {
+            if known.contains(a) && !tape.track_ids.contains(a) {
+                tape.track_ids.push(a.clone());
+            }
+        }
         write_json(&self.path, &*lib)?;
         Ok(lib.clone())
     }

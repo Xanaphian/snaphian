@@ -1,7 +1,7 @@
 // Bağlantıdan MP3 ekleme: YouTube / SoundCloud ya da doğrudan ses dosyası adresi.
 // Hem Kasetçalar sayfası hem de çark (MP3) görünümü aynı işi ve ilerlemeyi kullanır.
 import { createStore } from "./store";
-import { importUrl, kaset, saveTapes } from "./kaset";
+import { cancelPlaylist, importPlaylist, importUrl, kaset, loadKaset, saveTapes } from "./kaset";
 import { isTauri, listen } from "./tauri";
 import { toast } from "./ui";
 
@@ -16,6 +16,9 @@ const URL_ERRORS: Record<string, string> = {
   media_geo: "Bu şarkı bulunduğun ülkede indirilemiyor.",
   windows_only: "Bağlantıdan MP3 indirme şimdilik sadece Windows'ta çalışır.",
   network: "Bağlantı kurulamadı. İnternetini kontrol et.",
+  not_playlist: "Bu bir YouTube oynatma listesi bağlantısı değil (içinde list= olmalı).",
+  playlist_empty: "Listede indirilebilecek şarkı yok (boş, özel ya da silinmiş videolar).",
+  playlist_busy: "Şu an başka bir liste iniyor. Bitmesini bekle ya da iptal et.",
 };
 
 export function urlErrorText(e: unknown) {
@@ -33,13 +36,128 @@ const STAGE_TEXT: Record<string, string> = {
   tools: "İlk kullanım: araçlar kuruluyor",
   download: "İndiriliyor",
   convert: "MP3'e çevriliyor…",
+  list: "Liste okunuyor…",
 };
+
+const TAPE_COLORS = ["#ff8a3d", "#3dd6ff", "#c3ff5c", "#ff5ca8", "#ffd65c", "#9b7bff"];
+
+/** YouTube oynatma listesi bağlantısı mı? (list= parametresi olan youtube.com / youtu.be adresi) */
+export function isPlaylistUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw.trim());
+    const h = u.hostname.toLowerCase();
+    const yt = ["youtube.com", "youtu.be", "music.youtube.com"].some((x) => h === x || h.endsWith(`.${x}`));
+    return yt && !!u.searchParams.get("list")?.trim();
+  } catch {
+    return false;
+  }
+}
+
+/** Listeli bağlantıda tek bir video da var mı (watch?v=…&list=… ya da youtu.be/…?list=…)? */
+export function hasSingleVideo(raw: string): boolean {
+  try {
+    const u = new URL(raw.trim());
+    return !!u.searchParams.get("v") || (u.hostname.toLowerCase().endsWith("youtu.be") && u.pathname.length > 1);
+  } catch {
+    return false;
+  }
+}
+
+export interface PlaylistJob {
+  busy: boolean;
+  /** İnen listenin kaseti (ilk ilerleme olayıyla gelir) */
+  tapeId: string | null;
+  name: string;
+  done: number;
+  total: number;
+  failed: number;
+  current: string;
+  /** Şu anki şarkının aşaması: "İndiriliyor %40" gibi */
+  stage: string;
+  err: string | null;
+  cancelling: boolean;
+}
+
+export const playlistJob = createStore<PlaylistJob>({
+  busy: false,
+  tapeId: null,
+  name: "",
+  done: 0,
+  total: 0,
+  failed: 0,
+  current: "",
+  stage: "",
+  err: null,
+  cancelling: false,
+});
+
+/**
+ * YouTube oynatma listesindeki bütün şarkıları indirip liste sırasıyla bir kasete koyar.
+ * `tapeId` verilirse o kaset güncellenir (yalnız yeni şarkılar iner). Kasetin kimliğini döndürür.
+ */
+export async function runPlaylistImport(raw: string, tapeId: string | null = null): Promise<string | null> {
+  const url = raw.trim();
+  if (!url || playlistJob.get().busy) return null;
+  if (!isTauri) {
+    toast("TARAYICI ÖNİZLEMESİNDE İNDİRME YOK", "info");
+    return null;
+  }
+  playlistJob.set({ busy: true, tapeId, name: "", done: 0, total: 0, failed: 0, current: "", stage: STAGE_TEXT.list, err: null, cancelling: false });
+  const uns: (() => void)[] = [];
+  let refresh: number | undefined;
+  try {
+    uns.push(
+      await listen<{ tape_id: string; name: string; done: number; total: number; failed: number; current: string }>("kaset-playlist", (p) => {
+        playlistJob.set({ tapeId: p.tape_id, name: p.name, done: p.done, total: p.total, failed: p.failed, current: p.current, stage: "" });
+        // Kaset her şarkıdan sonra kaydedilir: liste ekranda canlı dolsun.
+        clearTimeout(refresh);
+        refresh = window.setTimeout(() => loadKaset(), 150);
+      }),
+    );
+    uns.push(
+      await listen<{ stage: string; pct: number | null }>("kaset-stage", (p) => {
+        const base = STAGE_TEXT[p.stage] ?? "İndiriliyor";
+        playlistJob.set({ stage: p.stage === "convert" || p.stage === "list" || p.pct == null ? base : `${base} %${Math.round(p.pct)}` });
+      }),
+    );
+    const color = tapeId ? null : TAPE_COLORS[kaset.get().library.tapes.length % TAPE_COLORS.length];
+    const r = await importPlaylist(url, tapeId, color);
+    const ok = r.total - r.failed.length;
+    const msg = r.cancelled
+      ? `"${r.name}" İPTAL EDİLDİ · ${r.added} ŞARKI İNDİ`
+      : `"${r.name}" HAZIR · ${ok}/${r.total} ŞARKI${r.failed.length ? ` · ${r.failed.length} İNEMEDİ` : ""}`;
+    toast(msg.toLocaleUpperCase("tr-TR"), r.failed.length && !ok ? "info" : "ok");
+    playlistJob.set({
+      busy: false,
+      tapeId: r.tape_id,
+      err: r.failed.length ? `İnemeyen ${r.failed.length} şarkı: ${r.failed.slice(0, 5).join(", ")}${r.failed.length > 5 ? "…" : ""}` : null,
+    });
+    return r.tape_id;
+  } catch (e) {
+    playlistJob.set({ busy: false, err: urlErrorText(e) });
+    return null;
+  } finally {
+    clearTimeout(refresh);
+    uns.forEach((u) => u());
+    if (playlistJob.get().busy) playlistJob.set({ busy: false });
+  }
+}
+
+export async function stopPlaylistImport() {
+  if (!playlistJob.get().busy) return;
+  playlistJob.set({ cancelling: true, stage: "İptal ediliyor, bu şarkı bitince duracak…" });
+  await cancelPlaylist().catch(() => {});
+}
 
 export const linkJob = createStore<{ busy: boolean; label: string; err: string | null }>({ busy: false, label: "", err: null });
 
-/** Bağlantıyı indirir, kitaplığa (ve verilmişse kasete) ekler. Başarıyla eklendiyse true döner. */
-export async function runLinkImport(raw: string, tapeId: string | null = null): Promise<boolean> {
+/**
+ * Bağlantıyı indirir, kitaplığa (ve verilmişse kasete) ekler. Başarıyla eklendiyse true döner.
+ * YouTube oynatma listesi bağlantısıysa (`single` değilse) bütün liste kendi kasetine iner.
+ */
+export async function runLinkImport(raw: string, tapeId: string | null = null, single = false): Promise<boolean> {
   const url = raw.trim();
+  if (!single && isPlaylistUrl(url)) return (await runPlaylistImport(url)) !== null;
   if (!url || linkJob.get().busy) return false;
   if (!isTauri) {
     toast("TARAYICI ÖNİZLEMESİNDE İNDİRME YOK", "info");
