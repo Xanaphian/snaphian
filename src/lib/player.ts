@@ -678,6 +678,18 @@ function likedNow(): boolean | null {
   return v === undefined ? false : v;
 }
 
+// Pencere başlığı: görev çubuğu önizlemesinde ve Alt+Tab'da çalan şarkı görünsün.
+// Tauri'de document.title yerel pencere başlığına yansımaz; ayrıca setTitle çağrılır.
+let lastWindowTitle = "";
+function setWindowTitle(title: string) {
+  document.title = title;
+  if (!isTauri || title === lastWindowTitle) return;
+  lastWindowTitle = title;
+  import("@tauri-apps/api/window")
+    .then(({ getCurrentWindow }) => getCurrentWindow().setTitle(title))
+    .catch(() => {});
+}
+
 function pushPresence() {
   const key = presenceKey();
   if (key === lastStateKey) return;
@@ -703,8 +715,7 @@ function pushPresence() {
     const pos = positionNow();
     const artist = item?.artists.map((a) => a.name).join(", ") ?? "";
 
-    if (item) document.title = `${playing ? "▶" : "❚❚"} ${item.name} · ${artist} — Naphian`;
-    else document.title = "Naphian";
+    setWindowTitle(item?.name ? `${playing ? "▶" : "❚❚"} ${item.name}${artist ? ` · ${artist}` : ""} — Naphian` : "Naphian");
 
     if (!isTauri) return;
     invoke("media_update", {
