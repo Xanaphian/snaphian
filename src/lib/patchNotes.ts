@@ -37,6 +37,29 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.8.155",
+    date: "2026-12-18",
+    title: "Yeni MP3 çalar: gerçek alüminyum gövde",
+    items: [
+      {
+        title: "Çark'a yeni MP3 çalar gövdesi",
+        text: "Çark görünümü artık gerçek fotoğraf kalitesinde alüminyum bir gövdeyle geliyor: ekran, çark, orta tuş ve ses düğmesi gövdedeki oyuklara oturuyor. Metal, Mat ve Cila kaplamaların hepsinde çalışır, seçtiğin renk gövdeye, çarka, yan tuşlara ve açılan panellere uygulanır. Çarkı çevirince ışıltı eskisi gibi döner.",
+        img: "0.8.155-yeni-mp3.webp",
+        cap: "Metal gümüş, Mat siyah, Cila mavi, Metal kırmızı",
+      },
+      {
+        title: "Mini oynatıcı da yenilendi",
+        text: "Yatay mini oynatıcı da aynı alüminyum gövdeye geçti; kaplama ve rengi büyük çalarla aynı.",
+        img: "0.8.155-mini.webp",
+        cap: "Yeni mini oynatıcı",
+      },
+      {
+        title: "Eski görünümü seçebilirsin",
+        text: "Herkes yeni gövdeye otomatik geçer. Eskisini istersen çarkın hızlı ayarlar şeridinden ya da Ayarlar > Görünüm'den \"Eski MP3 çalar\"ı seç. Çark tarzı seçimi bunun yerine kalktı.",
+      },
+    ],
+  },
+  {
     version: "0.8.154",
     date: "2026-12-18",
     title: "Dinleme modu, Spotify gibi sağ tık menüsü, dinlenme sayıları ve dahası",

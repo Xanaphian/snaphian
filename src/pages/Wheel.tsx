@@ -253,7 +253,9 @@ export function WheelView() {
   const mix = useStore(smartMix, (s) => s);
   const quick = useStore(ui, (s) => s.quick);
   const fxOn = useStore(settings, (s) => s.fxMode !== "off" || s.fx16d);
-  const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "" }));
+  const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "", body: s.wheelBody ?? "yeni" }));
+  // yeni MP3 çalar: görsel metal gövde, seçilen kaplama ve renkle boyanır (tarz seçiliyken devre dışı)
+  const foto = skin.body === "yeni" && skin.finish !== "plain" && !skin.tarz;
   const isK = now.source === "kaset";
   const lsFx = true;
   // kaplama: açılır pencereler ve menüler de çalarla aynı renklerde olsun
@@ -1803,7 +1805,7 @@ export function WheelView() {
   }));
 
   return (
-    <div class={`wheel-app ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}>
+    <div class={`wheel-app ${foto ? "body-foto" : ""} ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : ""} ${quick ? "qs-on" : ""}`} style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}>
       <header class="wh-top" data-tauri-drag-region>
         <span class="wh-top-sp" data-tauri-drag-region />
         <QuickSettings />
@@ -1852,7 +1854,7 @@ export function WheelView() {
 
           {/* Cihaz */}
           <div
-            class={`wh-device ${skin.finish !== "plain" ? `skin sk-${skin.finish}` : ""}`}
+            class={`wh-device ${skin.finish !== "plain" ? `skin sk-${skin.finish}` : ""} ${foto ? "sk-foto" : ""}`}
             style={skinVars(skin.finish, skin.color)}
             onPointerDown={(e) => (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("wh-grab")) && dragWindow(e)}
           >

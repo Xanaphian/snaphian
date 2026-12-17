@@ -11537,6 +11537,254 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 @keyframes wj-mix-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .wj-mix.busy .wj-knob svg { animation: none; } .wj-mix-knob { transition: none; } }
 
+/* ===== Çark: görsel metal gövde (finish "foto") =====
+   Gövde görseli (src/assets/govde-metal.webp, en/boy 0.5376) cihazı kaplar; ekran, çark ve ses
+   düğmesi görseldeki ekran yuvası ve iki dairesel oyuğun üstüne yüzdeyle oturur. */
+:root .wheel-app .wh-device.sk-foto {
+  /* ekran ve çark eski boylarında kalsın diye gövde daha uzun (700 → 861), pencere yetmezse sığacak kadar küçülür */
+  --fh: clamp(540px, calc(100vh - 80px), 861px);
+  --fw: calc(var(--fh) * 0.5376);
+  width: var(--fw);
+  height: var(--fh);
+  padding: 0;
+  border-radius: calc(var(--fw) * 0.11);
+}
+/* boyama: görsel gri tonlu ve düz yüzeyi %50 gri; "hard-light" ile seçilen kaplama rengine ışık / gölge olarak biner.
+   Cila: üstte parlak yansıma; Mat: ışık-gölge yumuşatılır. */
+:root .wheel-app .wh-rig .wh-device.skin.sk-foto {
+  background: url("./assets/govde-metal.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: hard-light, normal;
+  box-shadow: var(--dv-drop);
+}
+:root .wheel-app.fin-gloss .wh-rig .wh-device.skin.sk-foto {
+  background:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.2) 0 16%, rgba(255, 255, 255, 0.05) 16.4% 34%, transparent 46%),
+    url("./assets/govde-metal.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: normal, hard-light, normal;
+}
+:root .wheel-app.fin-mat .wh-rig .wh-device.skin.sk-foto {
+  background: linear-gradient(color-mix(in srgb, var(--sk) 35%, transparent), color-mix(in srgb, var(--sk) 35%, transparent)), var(--dv-noise), url("./assets/govde-metal.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: normal, normal, hard-light, normal;
+}
+:root .wheel-app .wh-device.sk-foto::before { box-shadow: none; }
+:root .wheel-app .wh-device.sk-foto .wh-screen {
+  position: absolute;
+  left: 10.1%;
+  width: 79.7%;
+  top: 6.45%;
+  height: 34%;
+  min-height: 0;
+  margin: 0;
+  border-radius: calc(var(--fw) * 0.035);
+}
+:root .wheel-app .wh-device.sk-foto .wh-wheel {
+  position: absolute;
+  left: 50.1%;
+  top: 61.5%;
+  width: calc(var(--fw) * 0.545);
+  height: calc(var(--fw) * 0.545);
+  margin: 0;
+  translate: -50% -50%;
+}
+:root .wheel-app .wh-device.sk-foto .wh-volrow {
+  position: absolute;
+  left: 50%;
+  top: 87.45%;
+  margin: 0;
+  padding: 0;
+  translate: -50% -50%;
+}
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk-pct { position: absolute; top: calc(50% + var(--fh) * 0.078 + 2px); margin: 0; }
+:root .wheel-app .wh-device.sk-foto .wh-led { top: 14px; left: 22px; }
+
+/* Görsel gövde: yan sekmeler (govde-kanat.webp, 200x919) ve açılan paneller (govde-doku.webp) */
+:root .wheel-app.body-foto .ws-l .ws-d.ws-d,
+:root .wheel-app.body-foto .ws-r .ws-d.ws-d {
+  width: 50px;
+  height: 230px;
+  padding: 0;
+  border-radius: 25px;
+  background: url("./assets/govde-kanat.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: hard-light, normal;
+  box-shadow: none;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.3)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+:root .wheel-app.body-foto .ws-l .ws-d { margin-right: 4px; }
+:root .wheel-app.body-foto .ws-r .ws-d { margin-left: 4px; }
+:root .wheel-app.body-foto .ws29:hover .ws-d { box-shadow: none; }
+/* sayaç / lamba görseldeki yuvarlak oyuğun ortasında */
+:root .wheel-app.body-foto .ws-d-top { position: absolute; left: 50%; top: 24%; height: auto; translate: -50% -50%; }
+:root .wheel-app.body-foto .ws-d-name { position: absolute; left: 50%; top: 47.5%; translate: -50% -50%; font-size: 12px; }
+:root .wheel-app.body-foto .ws-l .ws-d-name { transform: rotate(180deg); }
+:root .wheel-app.body-foto .ws-d-grip { display: none; }
+:root .wheel-app.body-foto .ws-d-lamp { width: 13px; height: 13px; }
+:root .wheel-app.body-foto .wh-rig .wh-wing.open {
+  background: url("./assets/govde-doku.webp") center / cover, var(--sk);
+  background-blend-mode: hard-light, normal;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 8px 16px rgba(0, 0, 0, 0.32), 0 2px 5px rgba(0, 0, 0, 0.2);
+}
+/* ses düğmesi küçük oyuğu doldursun */
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk { width: calc(var(--fw) * 0.223) !important; height: calc(var(--fw) * 0.223) !important; }
+/* sayaç yuvarlak oyuğa sığan küçük yuvarlak rozet */
+:root .wheel-app.body-foto .ws-d-top small { min-width: 21px; height: 21px; padding: 0 4px; display: grid; place-items: center; border-radius: 11px; font-size: 9.5px; }
+/* LED ve tutamak: görseldeki oyuklar gibi işlenmiş, ekranın üst kenarıyla hizalı */
+:root .wheel-app .wh-device.sk-foto .wh-led {
+  top: calc(var(--fh) * 0.0322 - 4px);
+  left: calc(10.1% + 4px);
+  width: 8px;
+  height: 8px;
+  background: radial-gradient(circle at 40% 35%, #3a3c40, #0d0e10 70%);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--sk) 70%, black),
+    0 0 0 3px color-mix(in srgb, var(--sk) 55%, white),
+    0 1px 0 3px rgba(255, 255, 255, 0.35),
+    inset 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+:root .wheel-app .wh-device.sk-foto .wh-led[data-on="1"] {
+  background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--accent) 55%, white), var(--accent) 60%);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--sk) 70%, black),
+    0 0 0 3px color-mix(in srgb, var(--sk) 55%, white),
+    0 1px 0 3px rgba(255, 255, 255, 0.35),
+    0 0 9px 2px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+:root .wheel-app .wh-device.sk-foto .wh-grab { height: calc(var(--fh) * 0.064); }
+:root .wheel-app .wh-device.sk-foto .wh-grab::after {
+  top: calc(var(--fh) * 0.0322 - 3px);
+  width: 52px;
+  height: 6px;
+  margin-left: -26px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sk) 60%, black), color-mix(in srgb, var(--sk) 85%, black));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.55), 0 -1px 0 rgba(0, 0, 0, 0.12);
+  opacity: 0.85;
+}
+/* yan tuşlar: gövdenin kenarına gömülü ince metal düğmeler (govde-yantus.webp, yarısı gövdenin arkasında) */
+:root .wheel-app.body-foto .ws-l .ws-d.ws-d,
+:root .wheel-app.body-foto .ws-r .ws-d.ws-d {
+  width: 28px;
+  height: 180px;
+  border-radius: 14px;
+  background: url("./assets/govde-yantus.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: hard-light, normal;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+  box-shadow: none;
+}
+:root .wheel-app.body-foto .ws-l .ws-d.ws-d { margin-right: -4px; }
+:root .wheel-app.body-foto .ws-r .ws-d.ws-d { margin-left: -4px; }
+:root .wheel-app.body-foto .ws-l .ws-d.ws-d :is(.ws-d-top, .ws-d-name) { left: calc(50% - 4px); }
+:root .wheel-app.body-foto .ws-r .ws-d.ws-d :is(.ws-d-top, .ws-d-name) { left: calc(50% + 4px); }
+:root .wheel-app.body-foto .ws-d.ws-d .ws-d-top { top: 14px; translate: -50% 0; }
+:root .wheel-app.body-foto .ws-d.ws-d .ws-d-top small { min-width: 0; width: auto; height: auto; padding: 0; background: none; box-shadow: none; font-size: 9px; color: var(--sk-ink); opacity: 0.7; }
+:root .wheel-app.body-foto .ws-d.ws-d .ws-d-lamp { width: 6px; height: 6px; }
+:root .wheel-app.body-foto .ws-d.ws-d .ws-d-name { top: 56%; font-size: 9px; letter-spacing: 0.16em; color: color-mix(in srgb, var(--sk-ink) 70%, transparent); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35); }
+/* ses düğmesi: görsel düğme (govde-dugme.webp, çizgi saat 12'de), çarkın rengine boyanır ve --rot kadar döner */
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk > * { display: none; }
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk {
+  width: calc(var(--fw) * 0.232) !important;
+  height: calc(var(--fw) * 0.232) !important;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  rotate: var(--rot);
+  background: url("./assets/govde-dugme.webp") center / 100% 100%, var(--sk-wheel);
+  background-blend-mode: hard-light, normal;
+  -webkit-mask: url("./assets/govde-dugme.webp") center / 100% 100%;
+  mask: url("./assets/govde-dugme.webp") center / 100% 100%;
+  transition: rotate 0.12s ease-out;
+}
+/* ses seviyesi: düğmenin gösterge çizgisinin ucunda vurgu renginde küçük nokta */
+:root .wheel-app .wh-device.sk-foto .wh-volrow .wk::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  border-radius: 50%;
+  background: var(--wk-acc);
+  box-shadow: 0 0 5px var(--wk-acc);
+  transform: rotate(var(--rot)) translateY(calc(var(--fw) * -0.079));
+  transition: transform 0.12s ease-out;
+}
+:root .wheel-app .wh-device.sk-foto .vk-pct, :root .wheel-app .wh-device.sk-foto .wk-pct { color: color-mix(in srgb, var(--sk-ink) 65%, transparent); }
+/* çark: görsel halka (govde-cark.webp) seçilen çark rengine boyanır; mevcut çarktaki gibi çevirdikçe dönen ince doku üstte kalır */
+:root .wheel-app .wh-rig .wh-device.sk-foto .wh-wheel.wh-wheel {
+  background:
+    repeating-conic-gradient(from var(--a, 0deg), rgba(255, 255, 255, 0.07) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg),
+    conic-gradient(from var(--a, 0deg), rgba(255, 255, 255, 0.05) 0 9deg, transparent 21deg 97deg, rgba(0, 0, 0, 0.04) 110deg 121deg, transparent 135deg 203deg, rgba(255, 255, 255, 0.045) 214deg 223deg, transparent 236deg 300deg, rgba(0, 0, 0, 0.035) 312deg 326deg, transparent 340deg),
+    url("./assets/govde-cark.webp") center / 100% 100%,
+    var(--sk-wheel);
+  background-blend-mode: normal, normal, hard-light, normal;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28), 0 0 0 0.5px rgba(0, 0, 0, 0.3);
+}
+:root .wheel-app.fin-gloss .wh-rig .wh-device.sk-foto .wh-wheel.wh-wheel {
+  background:
+    radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.18), transparent 55%),
+    conic-gradient(from var(--a, 0deg), rgba(255, 255, 255, 0.06) 0 9deg, transparent 21deg 97deg, rgba(0, 0, 0, 0.04) 110deg 121deg, transparent 135deg 203deg, rgba(255, 255, 255, 0.05) 214deg 223deg, transparent 236deg 300deg),
+    url("./assets/govde-cark.webp") center / 100% 100%,
+    var(--sk-wheel);
+  background-blend-mode: normal, normal, hard-light, normal;
+}
+:root .wheel-app.fin-mat .wh-rig .wh-device.sk-foto .wh-wheel.wh-wheel {
+  background:
+    var(--dv-noise),
+    conic-gradient(from var(--a, 0deg), rgba(255, 255, 255, 0.04) 0 9deg, transparent 21deg 97deg, rgba(0, 0, 0, 0.03) 110deg 121deg, transparent 135deg 203deg, rgba(255, 255, 255, 0.035) 214deg 223deg, transparent 236deg 300deg),
+    linear-gradient(color-mix(in srgb, var(--sk-wheel) 30%, transparent), color-mix(in srgb, var(--sk-wheel) 30%, transparent)),
+    url("./assets/govde-cark.webp") center / 100% 100%,
+    var(--sk-wheel);
+  background-blend-mode: normal, normal, normal, hard-light, normal;
+}
+:root .wheel-app .wh-rig .wh-device.sk-foto .wh-wheel .wh-ring { display: none; }
+/* orta tuş: görsel düğme (govde-orta.webp) */
+:root .wheel-app .wh-rig .wh-device.sk-foto .wh-center.wh-center {
+  background: url("./assets/govde-orta.webp") center / 100% 100%, var(--sk-c1);
+  background-blend-mode: hard-light, normal;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(0, 0, 0, 0.35);
+}
+:root .wheel-app .wh-rig .wh-device.sk-foto .wh-center.wh-center:active,
+:root .wheel-app .wh-rig .wh-device.sk-foto .wh-center.wh-center.p { filter: brightness(0.92); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.25); }
+
+/* ===== Mini çalar (yatay, stil 1): görsel gövde (govde-mini.webp, en/boy 2.793) ===== */
+.wmp.body-foto .wmp-dev {
+  display: block;
+  width: 460px;
+  height: 165px;
+  padding: 0;
+  border-radius: 22px;
+  background: url("./assets/govde-mini.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: hard-light, normal;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+.wmp.fin-gloss.body-foto .wmp-dev {
+  background: linear-gradient(158deg, rgba(255, 255, 255, 0.2) 0 18%, rgba(255, 255, 255, 0.05) 18.4% 36%, transparent 48%), url("./assets/govde-mini.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: normal, hard-light, normal;
+}
+.wmp.fin-mat.body-foto .wmp-dev {
+  background: linear-gradient(color-mix(in srgb, var(--sk) 35%, transparent), color-mix(in srgb, var(--sk) 35%, transparent)), var(--dv-noise), url("./assets/govde-mini.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: normal, normal, hard-light, normal;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+.wmp.body-foto .wmp-screen { position: absolute; left: 2.09%; top: 5.94%; width: 55.8%; height: 87.9%; border-radius: 12px; }
+.wmp.body-foto .wmp-wheel {
+  position: absolute;
+  left: 75.4%;
+  top: 50.1%;
+  translate: -50% -50%;
+  margin: 0;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.07) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg), url("./assets/govde-cark.webp") center / 100% 100%, var(--sk-wheel);
+  background-blend-mode: normal, hard-light, normal;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28), 0 0 0 0.5px rgba(0, 0, 0, 0.3);
+}
+.wmp.fin-gloss.body-foto .wmp-wheel { background: radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.18), transparent 55%), url("./assets/govde-cark.webp") center / 100% 100%, var(--sk-wheel); background-blend-mode: normal, hard-light, normal; }
+.wmp.fin-mat.body-foto .wmp-wheel { background: var(--dv-noise), linear-gradient(color-mix(in srgb, var(--sk-wheel) 30%, transparent), color-mix(in srgb, var(--sk-wheel) 30%, transparent)), url("./assets/govde-cark.webp") center / 100% 100%, var(--sk-wheel); background-blend-mode: normal, normal, hard-light, normal; }
+.wmp.body-foto .wmp-c.wmp-c { background: url("./assets/govde-orta.webp") center / 100% 100%, var(--sk-c1); background-blend-mode: hard-light, normal; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(0, 0, 0, 0.35); }
+.wmp.body-foto .wmp-tools { right: 10px; top: 50%; translate: 0 -50%; }
 /* ===== Yama notları ===== */
 .tb-gear.tb-patch,
 .wh-nav.wh-patch { position: relative; }

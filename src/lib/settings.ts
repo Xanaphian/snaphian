@@ -65,6 +65,8 @@ export interface Settings {
   wheelMode: boolean;
   /** Çark cihaz kaplaması: sade (paletten), fırçalanmış metal ya da parlak cila */
   wheelFinish: "plain" | "alu" | "gloss" | "mat";
+  /** Çark gövdesi: "yeni" = görsel metal gövde (renk kaplamadan boyanır), "eski" = çizilmiş gövde */
+  wheelBody?: "eski" | "yeni";
   /** Kaplama rengi (WHEEL_COLORS id) */
   wheelColor: string;
   /** Çarkın tarzı (themes.ts'de pickable bir tarz id'si); boşsa kaplama geçerli */
@@ -255,6 +257,12 @@ export async function loadSettings() {
   if (fin === "plain" || fin === "ahsap") setSetting("wheelFinish", "alu");
   else if (fin === "karbon") setSetting("wheelFinish", "mat");
   else if (fin === "buzlu") setSetting("wheelFinish", "gloss");
+  // Yeni MP3 çalar: herkes bir kez yeni görsel gövdeye geçer (kaplama ve rengi korunur, çark tarzı
+  // seçimi kalktığı için tarz temizlenir). Ayarlardan "Eski MP3 çalar" seçen o seçimde kalır.
+  if (!settings.get().wheelBody) {
+    setSetting("wheelBody", "yeni");
+    if (settings.get().wheelTarz) setSetting("wheelTarz", "");
+  }
 }
 
 /** Ayarı hemen uygula, diske 400 ms sonra toplu yaz. */
