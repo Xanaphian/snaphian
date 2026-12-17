@@ -20,7 +20,7 @@ export const WHEEL_MINI_STYLES = ["Yatay çalar", "İnce şerit", "Kart", "Disk"
 const PREVIEW = Number(new URLSearchParams(location.search).get("mp") || 0);
 
 export function WheelMiniPlayer() {
-  const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "", style: s.wheelMiniStyle ?? 1, vol: s.volume }));
+  const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "", style: s.wheelMiniStyle ?? 1, vol: s.volume, body: s.wheelBody ?? "yeni" }));
   const v = PREVIEW || skin.style;
   const now = useNow();
   const pos = useTicker(positionNow, 250);
@@ -343,7 +343,7 @@ export function WheelMiniPlayer() {
   return (
     <div class="wmp-root">
       <div
-        class={`wmp wmp${v} ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : "fin-plain"}`}
+        class={`wmp wmp${v} ${skin.finish !== "plain" ? `skinned fin-${skin.finish}` : "fin-plain"} ${skin.body === "yeni" && skin.finish !== "plain" && !skin.tarz && v === 1 ? "body-foto" : ""}`}
         style={{ ...skinRackVars(skin.finish, skin.color, skin.tarz), ...skinVars(skin.finish, skin.color) }}
         onPointerDown={drag}
       >

@@ -11578,3 +11578,39 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 }
 :root .wheel-app .wh-rig .wh-device.sk-foto .wh-center.wh-center:active,
 :root .wheel-app .wh-rig .wh-device.sk-foto .wh-center.wh-center.p { filter: brightness(0.92); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.25); }
+
+/* ===== Mini çalar (yatay, stil 1): görsel gövde (govde-mini.webp, en/boy 2.793) ===== */
+.wmp.body-foto .wmp-dev {
+  display: block;
+  width: 460px;
+  height: 165px;
+  padding: 0;
+  border-radius: 22px;
+  background: url("./assets/govde-mini.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: hard-light, normal;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+.wmp.fin-gloss.body-foto .wmp-dev {
+  background: linear-gradient(158deg, rgba(255, 255, 255, 0.2) 0 18%, rgba(255, 255, 255, 0.05) 18.4% 36%, transparent 48%), url("./assets/govde-mini.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: normal, hard-light, normal;
+}
+.wmp.fin-mat.body-foto .wmp-dev {
+  background: linear-gradient(color-mix(in srgb, var(--sk) 35%, transparent), color-mix(in srgb, var(--sk) 35%, transparent)), var(--dv-noise), url("./assets/govde-mini.webp") center / 100% 100% no-repeat, var(--sk);
+  background-blend-mode: normal, normal, hard-light, normal;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+.wmp.body-foto .wmp-screen { position: absolute; left: 2.09%; top: 5.94%; width: 55.8%; height: 87.9%; border-radius: 12px; }
+.wmp.body-foto .wmp-wheel {
+  position: absolute;
+  left: 75.4%;
+  top: 50.1%;
+  translate: -50% -50%;
+  margin: 0;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.07) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg), url("./assets/govde-cark.webp") center / 100% 100%, var(--sk-wheel);
+  background-blend-mode: normal, hard-light, normal;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.28), 0 0 0 0.5px rgba(0, 0, 0, 0.3);
+}
+.wmp.fin-gloss.body-foto .wmp-wheel { background: radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.18), transparent 55%), url("./assets/govde-cark.webp") center / 100% 100%, var(--sk-wheel); background-blend-mode: normal, hard-light, normal; }
+.wmp.fin-mat.body-foto .wmp-wheel { background: var(--dv-noise), linear-gradient(color-mix(in srgb, var(--sk-wheel) 30%, transparent), color-mix(in srgb, var(--sk-wheel) 30%, transparent)), url("./assets/govde-cark.webp") center / 100% 100%, var(--sk-wheel); background-blend-mode: normal, normal, hard-light, normal; }
+.wmp.body-foto .wmp-c.wmp-c { background: url("./assets/govde-orta.webp") center / 100% 100%, var(--sk-c1); background-blend-mode: hard-light, normal; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(0, 0, 0, 0.35); }
+.wmp.body-foto .wmp-tools { right: 10px; top: 50%; translate: 0 -50%; }

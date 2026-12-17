@@ -2,16 +2,15 @@
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
 import { WHEEL_COLORS, WHEEL_FINISHES, swatchBg } from "../lib/wheelSkin";
-import { THEMES } from "../lib/themes";
 
 export function WheelSkinPicker() {
-  const st = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "" }));
+  const st = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "", body: s.wheelBody ?? "yeni" }));
   return (
     <div class="wsk">
-      <div class="wsk-tz" role="group" aria-label="Çark tarzı">
-        {[{ id: "", name: "KAPLAMA" }, ...THEMES.filter((t) => t.pickable)].map((t) => (
-          <button key={t.id || "yok"} class={`tz-card wsk-t ${st.tarz === t.id ? "on" : ""}`} data-t={t.id || "hifi"} onClick={() => setSetting("wheelTarz", t.id)}>
-            {t.name}
+      <div class="wsk-fin" role="group" aria-label="MP3 çalar">
+        {([["eski", "Eski MP3 çalar"], ["yeni", "Yeni MP3 çalar"]] as const).map(([id, name]) => (
+          <button key={id} class={`wsk-f ${!st.tarz && st.body === id ? "on" : ""}`} onClick={() => (setSetting("wheelTarz", ""), setSetting("wheelBody", id))}>
+            {name}
           </button>
         ))}
       </div>
