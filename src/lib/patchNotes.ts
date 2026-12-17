@@ -50,6 +50,14 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Gövdenin köşelerinde görünen renk çizgileri ve büyütme işaretleri kalktı; köşeden sürükleyerek büyütme aynen çalışır.",
       },
       {
+        title: "Küçük pencerede MP3 ekranı taşmıyor",
+        text: "Pencere kısa olduğunda (ya da çarkı büyütüp sonra pencereyi küçülttüğünde) ekrandaki kapak küçülüp Karışık/Tekrar/Sözler satırları kesiliyordu. Artık bütün çalar pencereye orantılı sığar; kapak, yazılar ve düğmeler birlikte küçülür. Büyütme ayarın kaybolmaz, pencere yeniden büyüyünce geri gelir.",
+      },
+      {
+        title: "Dar pencerede liste sekmeleri okunuyor",
+        text: "En küçük pencere boyunda çarkın Playlists kanadındaki Liste/Sanatçı/Albüm/Podcast/Kaset sekmelerinin yazıları birbirine giriyordu; artık sığacak kadar küçülüyor.",
+      },
+      {
         title: "Çark'ta sohbet Enter ile gönderilir",
         text: "Çark görünümündeki sohbette mesajı yazıp Enter'a basınca artık doğrudan gönderiliyor; Enter çarkın orta tuşuna basmış gibi davranmıyor. Yazı alanındayken çarkın ok ve Enter kısayolları devre dışı kalır.",
       },

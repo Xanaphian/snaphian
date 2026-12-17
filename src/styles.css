@@ -11998,3 +11998,10 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 }
 /* yeni gövdede köşe büyütme tutamakları görünmez (sürükleme çalışmaya devam eder) */
 :root .wheel-app .wh-device.sk-foto .wh-rsz::before { display: none; }
+/* dar pencerede (en küçük pencere boyu) çarkın liste kanadı daralınca sekme yazıları birbirine giriyordu */
+.wlb { container-type: inline-size; }
+.wlb-tab { overflow: hidden; }
+@container (max-width: 215px) {
+  .wlb-tabs { gap: 3px; }
+  .wlb-tab { padding-inline: 1px; letter-spacing: 0; font-size: 7px; }
+}
