@@ -2,14 +2,17 @@
 //!
 //! Spotify'ın açık Web API'si şarkıların dinlenme sayısını ve sanatçının aylık dinleyicisini
 //! vermiyor. Bu bilgiler yalnız Spotify'ın kendi uygulamalarının kullandığı GraphQL ucunda
-//! (api-partner.spotify.com/pathfinder) var. Bu uca, kullanıcının gömülü librespot motorunda
-//! açık olan kendi Spotify oturumunun anahtarıyla (login5) sorulur; motor kapalıysa ya da
-//! Soloist seçiliyse bilgi yoktur ve arayüz sütunu göstermez.
+//! (api-partner.spotify.com/pathfinder) var. Bu uca kullanıcının kendi Spotify oturumunun
+//! anahtarıyla (login5) sorulur: librespot motoru açıksa onun oturumu, değilse (Soloist) kayıtlı
+//! librespot girişiyle yalnız bu iş için açılan, çalma yapmayan ayrı bir oturum. Kayıtlı giriş
+//! yoksa Ayarlar > Ses motoru'ndan bir kez tarayıcıyla girilir (`login`); o zamana kadar arayüz
+//! dinlenme sütununu göstermez.
 //!
 //! Sorgular "kalıcı sorgu" adıyla ve bir özetle (sha256) çağrılır. Spotify özetleri zaman zaman
 //! değiştirir; eski özet reddedilince güncel özet web oynatıcının betiğinden bir kez okunur.
 
-use librespot_core::session::Session;
+use librespot_core::{authentication::Credentials, cache::Cache, config::SessionConfig, session::Session};
+use std::path::PathBuf;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -25,6 +28,64 @@ const DEFAULT_HASHES: &[(&str, &str)] = &[
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 static HASHES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+/// librespot'un giriş klasörü (credentials.json); motorla ortak.
+static ROOT: Mutex<Option<PathBuf>> = Mutex::new(None);
+/// Motor kapalıyken yalnız bu sorgular için açılan oturum.
+static OWN: tokio::sync::Mutex<Option<Session>> = tokio::sync::Mutex::const_new(None);
+
+pub fn set_cache_root(root: PathBuf) {
+    *ROOT.lock().unwrap() = Some(root);
+}
+
+fn cache() -> Option<Cache> {
+    let root = ROOT.lock().unwrap().clone()?;
+    Cache::new(Some(root.clone()), Some(root), None, None).ok()
+}
+
+/// Kayıtlı librespot girişiyle (yoksa hata) ayrı bir oturum açar ya da açık olanı verir.
+async fn own_session() -> Result<Session, String> {
+    let mut g = OWN.lock().await;
+    if let Some(s) = g.as_ref().filter(|s| !s.is_invalid()) {
+        return Ok(s.clone());
+    }
+    let cache = cache().ok_or("stats_no_session")?;
+    let creds = cache.credentials().ok_or("stats_no_session")?;
+    let s = Session::new(SessionConfig::default(), Some(cache));
+    s.connect(creds, true).await.map_err(|e| format!("stats_login: {e}"))?;
+    *g = Some(s.clone());
+    Ok(s)
+}
+
+/// Soloist kullananlar için: tarayıcıda Spotify girişi, giriş librespot klasörüne kaydedilir
+/// (sonradan librespot motoru seçilirse o da kullanır).
+pub async fn login() -> Result<(), String> {
+    let client_id = SessionConfig::default().client_id;
+    let token = tokio::task::spawn_blocking(move || {
+        librespot_oauth::OAuthClientBuilder::new(&client_id, crate::librespot::OAUTH_REDIRECT, vec!["streaming"])
+            .open_in_browser()
+            .with_custom_message("Naphian'a giriş tamam, bu sekmeyi kapatabilirsin.")
+            .build()
+            .and_then(|c| c.get_access_token())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| format!("stats_oauth: {e}"))?;
+    let cache = cache().ok_or("stats_cache")?;
+    let s = Session::new(SessionConfig::default(), Some(cache));
+    s.connect(Credentials::with_access_token(token.access_token), true).await.map_err(|e| format!("stats_login: {e}"))?;
+    let old = OWN.lock().await.replace(s);
+    if let Some(o) = old.filter(|o| !o.is_invalid()) {
+        o.shutdown();
+    }
+    Ok(())
+}
+
+/// Kayıtlı giriş silinince ayrı oturumu da kapatır.
+pub async fn forget() {
+    if let Some(o) = OWN.lock().await.take().filter(|o| !o.is_invalid()) {
+        o.shutdown();
+    }
+}
 
 /// librespot motoru Spotify'a bağlanınca oturumu bırakır; kapanınca `None` ile siler.
 pub fn set_session(s: Option<Session>) {
@@ -126,7 +187,10 @@ pub async fn query(op: &str, variables: Value) -> Result<Value, String> {
     if !DEFAULT_HASHES.iter().any(|(k, _)| *k == op) {
         return Err("stats_unknown_query".into());
     }
-    let session = session().ok_or("stats_no_session")?;
+    let session = match session() {
+        Some(s) => s,
+        None => own_session().await?,
+    };
     let mut v = post(&session, op, &variables).await?;
     if stale_hash(&v) {
         refresh_hashes().await?;

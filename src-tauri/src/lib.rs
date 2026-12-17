@@ -401,7 +401,8 @@ fn librespot_stop(s: S) {
 }
 
 #[tauri::command]
-fn librespot_forget(s: S) -> Result<(), String> {
+async fn librespot_forget(s: S<'_>) -> Result<(), String> {
+    stats::forget().await;
     s.librespot.forget()
 }
 
@@ -414,6 +415,12 @@ fn librespot_log_tail(s: S) -> String {
 #[tauri::command]
 async fn spotify_stats(op: String, variables: serde_json::Value) -> Result<serde_json::Value, String> {
     stats::query(&op, variables).await
+}
+
+/// Soloist kullananlar için dinlenme sayılarına tek seferlik Spotify girişi.
+#[tauri::command]
+async fn stats_login() -> Result<(), String> {
+    stats::login().await
 }
 
 /// Çark görünümünde pencere "çıplak" olur: başlık çubuğu ve boyutlandırma çerçevesi stilleri
@@ -921,6 +928,7 @@ pub fn run() {
             librespot_forget,
             librespot_log_tail,
             spotify_stats,
+            stats_login,
             open_folder,
             window_click_through,
             window_bare,
