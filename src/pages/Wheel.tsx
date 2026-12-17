@@ -1579,6 +1579,11 @@ export function WheelView() {
     if (!rows.length) return;
     setSelAt(Math.max(0, Math.min(rows.length - 1, cur + d)));
   }
+  /** çarkı çevirmek: her ekranda sesi ayarlar (listede gezmek ok tuşları / fare ile) */
+  function turn(d: number) {
+    if (onSalon) return salonStep(d);
+    setVolume(settings.get().volume + d * 2);
+  }
   function select() {
     if (onSalon) return salonSelect();
     if (special) {
@@ -1597,6 +1602,8 @@ export function WheelView() {
   }
   const stepRef = useRef(step);
   stepRef.current = step;
+  const turnRef = useRef(turn);
+  turnRef.current = turn;
   const selectRef = useRef(select);
   selectRef.current = select;
   const backRef = useRef(back);
@@ -1668,7 +1675,7 @@ export function WheelView() {
       d.moved = true;
       const dir = Math.sign(d.acc);
       d.acc -= dir * STEP_DEG;
-      stepRef.current(dir);
+      turnRef.current(dir);
     }
   };
   const onUp = (e: PointerEvent) => {
@@ -1699,7 +1706,7 @@ export function WheelView() {
     while (Math.abs(wheelAcc.current) >= 50) {
       const dir = Math.sign(wheelAcc.current);
       wheelAcc.current -= dir * 50;
-      stepRef.current(dir);
+      turnRef.current(dir);
     }
   };
   useEffect(() => {
@@ -2028,7 +2035,7 @@ export function WheelView() {
               }}
               onPointerLeave={() => setHz(null)}
               onWheel={onWheel}
-              title="Çevir: gez · Ortası: seç"
+              title="Çevir: ses · Ortası: seç"
             >
               <div class="wh-ring" style={{ "--a": `${angle}deg` }}>
                 <span class="wh-grip" />
