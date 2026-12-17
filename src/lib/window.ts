@@ -55,3 +55,22 @@ export async function setPinned(on: boolean) {
     logLine(`pin failed: ${e}`);
   }
 }
+
+/** Dinleme modu: pencereyi tam ekran yap; çıkınca yalnız biz açtıysak eski haline döndür. */
+let fsByUs = false;
+export async function setListenFullscreen(on: boolean) {
+  if (!isTauri) return;
+  try {
+    const { w } = await win();
+    if (on) {
+      if (await w.isFullscreen()) return;
+      await w.setFullscreen(true);
+      fsByUs = true;
+    } else if (fsByUs) {
+      fsByUs = false;
+      await w.setFullscreen(false);
+    }
+  } catch (e) {
+    logLine(`fullscreen failed: ${e}`);
+  }
+}

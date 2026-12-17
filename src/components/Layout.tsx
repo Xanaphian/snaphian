@@ -604,7 +604,7 @@ export function fxLabel(): string {
   return FX.find((f) => f.id === settings.get().fxMode)?.label ?? "";
 }
 
-function SeekBar({ durationMs }: { durationMs: number }) {
+export function SeekBar({ durationMs }: { durationMs: number }) {
   const [pos, setPos] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -814,6 +814,7 @@ export function PlayerBar() {
   const liked = useStore(player, (s) => (now.item ? s.liked[now.item.uri] : false));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
+  const std = useStore(settings, (s) => s.standardMode);
   const isK = now.source === "kaset";
   const shuffle = isK ? kSet.shuffle : sol.shuffle;
   const repeat = isK ? (kSet.repeat === "all" ? "context" : kSet.repeat === "one" ? "track" : "off") : sol.repeat;
@@ -846,6 +847,7 @@ export function PlayerBar() {
             data-l="DAHA"
             onClick={(e) =>
               openMenu(e, [
+                ...(std ? [{ label: "DİNLEME MODU  (F11)", run: () => ui.set({ view: "listen" }) }] : []),
                 { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
                 { label: "HI-FI GÖRÜNÜMÜ  (CTRL+D)", run: () => ui.set({ view: "deck" }) },
                 { label: "SÖZLER SAYFASI", run: () => go({ page: "lyrics" }) },
@@ -855,6 +857,13 @@ export function PlayerBar() {
           >
             <Icon name="more" />
           </button>,
+          ...(std
+            ? [
+                <button key="t6" class="tbtn" onClick={() => ui.set({ view: "listen" })} title="Dinleme modu (F11)" data-l="TAM">
+                  <Icon name="expand" />
+                </button>,
+              ]
+            : []),
   ];
 
   if (rack) return <HifiDeck shuffle={shuffle} repeat={repeat} liked={!!liked} isK={isK} tools={tools} />;
@@ -864,7 +873,7 @@ export function PlayerBar() {
       <div class="deck-now">
         {now.item ? (
           <>
-            <button class="deck-cover" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
+            <button class="deck-cover" onClick={() => ui.set({ view: std ? "listen" : "deck" })} title={std ? "Dinleme modu (F11)" : "Hi-Fi görünümü (Ctrl+D)"}>
               <Cover src={now.item.cover} size={56} label={now.item.name} />
               <span class="deck-cover-hint">
                 <Icon name="expand" size={14} />

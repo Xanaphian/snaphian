@@ -28,6 +28,7 @@ import { KasetPage } from "./pages/Kaset";
 import { SettingsPage } from "./pages/Settings";
 import { mockInvoke } from "./lib/mockInvoke";
 import { DeckView, MiniPlayer } from "./pages/Deck";
+import { ListenView } from "./components/ListenView";
 import { enterMini } from "./lib/window";
 import { WheelView } from "./pages/Wheel";
 import { DjView } from "./pages/Dj";
@@ -119,6 +120,13 @@ function useShortcuts() {
       if (e.altKey && e.key === "ArrowRight") {
         e.preventDefault();
         goForward();
+        return;
+      }
+      if (e.key === "F11" && !ctrl && !e.altKey) {
+        // Standart görünümde tam ekran dinleme modu
+        e.preventDefault();
+        const v = ui.get().view;
+        if (settings.get().standardMode && (v === "app" || v === "listen")) ui.set({ view: v === "listen" ? "app" : "listen" });
         return;
       }
       if (ctrl && (e.key === "d" || e.key === "D")) {
@@ -508,6 +516,7 @@ export function App() {
       ) : null}
       <PlayerBar />
       {view === "deck" ? <DeckView /> : null}
+      {view === "listen" && std ? <ListenView /> : null}
       <ContextMenu />
       <Dialogs />
       <CommandPalette />
