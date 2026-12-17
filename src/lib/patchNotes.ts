@@ -37,8 +37,9 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
-    version: NEXT,
-    title: "Yama notları",
+    version: "0.8.154",
+    date: "2026-12-18",
+    title: "Dinleme modu, Spotify gibi sağ tık menüsü, dinlenme sayıları ve dahası",
     items: [
       {
         title: "Yama notları geldi",
@@ -51,6 +52,54 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Çark görünümünde yama notları cihazın ekranının tam üstünde açılır.",
         img: "next-yama-cark.webp",
         cap: "Çark görünümünde yama notları",
+      },
+      {
+        title: "Tam ekran dinleme modu",
+        text: "Standart görünümde F11 ile sade, tam ekran bir dinleme ekranı açılır: arkada bulanık kapak, önde büyük kapak, şarkı adı, düğmeler ve ilerleme çubuğu. Sıra düğmesi sırayı sağdan kayan bir panelde açar; fare durunca imleç gizlenir.",
+        img: "0.8.154-dinleme.webp",
+        cap: "Standart görünümde dinleme modu",
+      },
+      {
+        title: "Spotify gibi sağ tık menüsü",
+        text: "Şarkı menüsünde solda simgeler, sağda kısayollar (P, L, Q, R, A, S) ve alt menüler var: çalma listesine ekle, uyku zamanlayıcı, sanatçıya git, paylaş. Alttaki çalan şarkı kartına sağ tıklayınca da aynı menü açılır.",
+        img: "0.8.154-sagtik.webp",
+        cap: "Şarkı sağ tık menüsü",
+      },
+      {
+        title: "Dinlenme sayıları ve aylık dinleyiciler",
+        text: "Sanatçı sayfasında aylık dinleyici sayısı ve popüler şarkıların dinlenme sayıları, albüm sayfasında her şarkının dinlenme sayısı görünür. Çark'ta da sanatçının en çok dinlenenlerinde yazar. Soloist motorunda bir kez Ayarlar › Ses motoru › Spotify ile bağlan demek gerekir.",
+        img: "0.8.154-dinlenme.webp",
+        cap: "Sanatçı sayfasında dinlenme sayıları",
+      },
+      {
+        title: "Seçili şarkılar döngüsü",
+        text: "Ayarlar › Görünüm › Çalma › Seçili şarkılar döngüsü açılınca şarkı listelerinde her satırın solunda bir kutu çıkar. İşaretlediğin şarkılar (ör. 1., 3. ve 5.) yalnız kendi aralarında döner. Sağ tık menüsünden de seçilebilir.",
+        img: "0.8.154-dongu.webp",
+        cap: "Üç şarkı döngü için seçili",
+      },
+      {
+        title: "Mini oynatıcıda kayan sözler",
+        text: "Mini oynatıcıda sözler açıkken önceki, çalan ve sonraki satır görünür; yeni satır gelince şerit yavaşça kayar, çalan satır kelime kelime dolar. Hem normal hem Çark mini oynatıcıda.",
+      },
+      {
+        title: "Kasetçalar: YouTube playlist",
+        text: "Kasetçalar'a bir YouTube playlist linki yapıştırınca bütün şarkılar MP3 olarak iner ve playlist adıyla kendi kasetine konur. İlerleme ve İptal düğmesi var; kasetin menüsündeki Playlisti güncelle yalnız yeni şarkıları indirir.",
+      },
+      {
+        title: "Aramada Profiller",
+        text: "Aramada yeni Profiller sekmesi var; Tümü'nde de en altta görünür. Karta tıklayınca profil uygulamanın içinde açılır.",
+      },
+      {
+        title: "Çark: menüde çevirince ses",
+        text: "Çark görünümünde tıklama çarkını çevirmek artık menülerde ve listelerde de sesi ayarlar. Listede gezmek için ok tuşları ve tıklama aynen çalışır.",
+      },
+      {
+        title: "Görev çubuğunda çalan şarkı",
+        text: "Windows görev çubuğu önizlemesinde ve Alt+Tab'da artık çalan şarkının adı ve sanatçısı yazar.",
+      },
+      {
+        title: "Düzeltmeler",
+        text: "Standart görünümde sohbet paneli kapanınca bozulan düzen düzeldi; bir bölüm çizilemezse artık yalnız o bölümde Tekrar dene çıkar. Soloist efektleri (EQ, DJ mikseri, 16D…) bir süre sonra kendiliğinden kapanmıyor.",
       },
     ],
   },
