@@ -419,7 +419,7 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
           onInput={(e) => setText((e.target as HTMLInputElement).value)}
           onKeyDown={(e) => {
             // Çarkın ok/Enter kısayolları yazarken devreye girmesin
-            if (e.key === "ArrowUp" || e.key === "ArrowDown") e.stopPropagation();
+            if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "Enter") e.stopPropagation();
             if (e.key === "Escape" && s.replyTo) {
               e.stopPropagation();
               setReply(null);

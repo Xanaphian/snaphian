@@ -37,6 +37,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Küçük düzeltmeler",
+    items: [
+      {
+        title: "Çark'ta sohbet Enter ile gönderilir",
+        text: "Çark görünümündeki sohbette mesajı yazıp Enter'a basınca artık doğrudan gönderiliyor; Enter çarkın orta tuşuna basmış gibi davranmıyor. Yazı alanındayken çarkın ok ve Enter kısayolları devre dışı kalır.",
+      },
+    ],
+  },
+  {
     version: "0.8.154",
     date: "2026-12-18",
     title: "Dinleme modu, Spotify gibi sağ tık menüsü, dinlenme sayıları ve dahası",
