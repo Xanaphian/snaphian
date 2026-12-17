@@ -39,7 +39,7 @@ export const PATCH_NOTES: PatchNote[] = [
   {
     version: "0.8.156",
     date: "2026-12-18",
-    title: "Yeni MP3 çalar düzeltmeleri",
+    title: "Hata ayıklama: yeni MP3 çalar ve genel düzeltmeler",
     items: [
       {
         title: "Gövde pencereye sığıyor",
@@ -48,6 +48,10 @@ export const PATCH_NOTES: PatchNote[] = [
       {
         title: "Köşeler temiz",
         text: "Gövdenin köşelerinde görünen renk çizgileri ve büyütme işaretleri kalktı; köşeden sürükleyerek büyütme aynen çalışır.",
+      },
+      {
+        title: "Çark'ta sohbet Enter ile gönderilir",
+        text: "Çark görünümündeki sohbette mesajı yazıp Enter'a basınca artık doğrudan gönderiliyor; Enter çarkın orta tuşuna basmış gibi davranmıyor. Yazı alanındayken çarkın ok ve Enter kısayolları devre dışı kalır.",
       },
     ],
   },
