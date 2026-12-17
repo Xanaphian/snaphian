@@ -11507,7 +11507,6 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 :root .wheel-app.body-foto .ws-d.ws-d .ws-d-top small { min-width: 0; width: auto; height: auto; padding: 0; background: none; box-shadow: none; font-size: 9px; color: var(--sk-ink); opacity: 0.7; }
 :root .wheel-app.body-foto .ws-d.ws-d .ws-d-lamp { width: 6px; height: 6px; }
 :root .wheel-app.body-foto .ws-d.ws-d .ws-d-name { top: 56%; font-size: 9px; letter-spacing: 0.16em; color: color-mix(in srgb, var(--sk-ink) 70%, transparent); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35); }
-:root .wheel-app.body-foto .wh-rig .wh-wing.ws-on { align-self: center; margin-top: 0; }
 /* ses düğmesi: görsel düğme (govde-dugme.webp, çizgi saat 12'de), çarkın rengine boyanır ve --rot kadar döner */
 :root .wheel-app .wh-device.sk-foto .wh-volrow .wk > * { display: none; }
 :root .wheel-app .wh-device.sk-foto .wh-volrow .wk {
@@ -11543,3 +11542,39 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
   transition: transform 0.12s ease-out;
 }
 :root .wheel-app .wh-device.sk-foto .vk-pct, :root .wheel-app .wh-device.sk-foto .wk-pct { color: color-mix(in srgb, var(--sk-ink) 65%, transparent); }
+/* çark: görsel halka (govde-cark.webp) seçilen çark rengine boyanır; mevcut çarktaki gibi çevirdikçe dönen ince doku üstte kalır */
+:root .wheel-app .wh-rig .wh-device.sk-foto .wh-wheel.wh-wheel {
+  background:
+    repeating-conic-gradient(from var(--a, 0deg), rgba(255, 255, 255, 0.07) 0 0.6deg, rgba(0, 0, 0, 0.03) 0.6deg 1.2deg),
+    conic-gradient(from var(--a, 0deg), rgba(255, 255, 255, 0.05) 0 9deg, transparent 21deg 97deg, rgba(0, 0, 0, 0.04) 110deg 121deg, transparent 135deg 203deg, rgba(255, 255, 255, 0.045) 214deg 223deg, transparent 236deg 300deg, rgba(0, 0, 0, 0.035) 312deg 326deg, transparent 340deg),
+    url("./assets/govde-cark.webp") center / 100% 100%,
+    var(--sk-wheel);
+  background-blend-mode: normal, normal, hard-light, normal;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28), 0 0 0 0.5px rgba(0, 0, 0, 0.3);
+}
+:root .wheel-app.fin-gloss .wh-rig .wh-device.sk-foto .wh-wheel.wh-wheel {
+  background:
+    radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.18), transparent 55%),
+    conic-gradient(from var(--a, 0deg), rgba(255, 255, 255, 0.06) 0 9deg, transparent 21deg 97deg, rgba(0, 0, 0, 0.04) 110deg 121deg, transparent 135deg 203deg, rgba(255, 255, 255, 0.05) 214deg 223deg, transparent 236deg 300deg),
+    url("./assets/govde-cark.webp") center / 100% 100%,
+    var(--sk-wheel);
+  background-blend-mode: normal, normal, hard-light, normal;
+}
+:root .wheel-app.fin-mat .wh-rig .wh-device.sk-foto .wh-wheel.wh-wheel {
+  background:
+    var(--dv-noise),
+    conic-gradient(from var(--a, 0deg), rgba(255, 255, 255, 0.04) 0 9deg, transparent 21deg 97deg, rgba(0, 0, 0, 0.03) 110deg 121deg, transparent 135deg 203deg, rgba(255, 255, 255, 0.035) 214deg 223deg, transparent 236deg 300deg),
+    linear-gradient(color-mix(in srgb, var(--sk-wheel) 30%, transparent), color-mix(in srgb, var(--sk-wheel) 30%, transparent)),
+    url("./assets/govde-cark.webp") center / 100% 100%,
+    var(--sk-wheel);
+  background-blend-mode: normal, normal, normal, hard-light, normal;
+}
+:root .wheel-app .wh-rig .wh-device.sk-foto .wh-wheel .wh-ring { display: none; }
+/* orta tuş: görsel düğme (govde-orta.webp) */
+:root .wheel-app .wh-rig .wh-device.sk-foto .wh-center.wh-center {
+  background: url("./assets/govde-orta.webp") center / 100% 100%, var(--sk-c1);
+  background-blend-mode: hard-light, normal;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(0, 0, 0, 0.35);
+}
+:root .wheel-app .wh-rig .wh-device.sk-foto .wh-center.wh-center:active,
+:root .wheel-app .wh-rig .wh-device.sk-foto .wh-center.wh-center.p { filter: brightness(0.92); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(0, 0, 0, 0.25); }
