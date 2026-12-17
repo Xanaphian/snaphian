@@ -21,6 +21,7 @@ import { invoke, isTauri, openUrl } from "../lib/tauri";
 import { NOW_FULL, NowVariant } from "./WheelNow";
 import { SalonView, salonSelect } from "../components/Salon";
 import { salon, stepSel as salonStep } from "../lib/salon";
+import { profilePlaylists } from "../lib/profiles";
 
 /** Önizleme: ?np=1..10 ile şimdi çalıyor düzeni */
 /** Şimdi çalıyor düzeni (Enes 3'ü seçti; ?np=N önizleme için). */
@@ -984,21 +985,11 @@ export function WheelView() {
     openList(
       `user:${id}`,
       name || "Profil",
-      async (append) => {
+      async () => {
         const plRow = (p: Playlist): Row => ({ key: p.id, label: p.name, sub: p.owner.id === id ? "Çalma listesi" : p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) });
-        const first = await sp.userPlaylists(id, 0);
-        let next = first.next;
-        let offset = 50;
-        // kalan sayfalar arkadan eklenir (en çok 200 liste)
-        void (async () => {
-          for (let i = 0; next && i < 3; i++, offset += 50) {
-            const pg = await sp.userPlaylists(id, offset).catch(() => null);
-            if (!pg) break;
-            append(pg.items.filter(Boolean).map(plRow));
-            next = pg.next;
-          }
-        })();
-        return [...first.items.filter(Boolean).map(plRow), web];
+        // Spotify kapattıysa kitaplıkta ve aramada bulunan listeler gelir (lib/profiles.ts)
+        const r = await profilePlaylists(id, name);
+        return [...r.items.map(plRow), web];
       },
       { fresh: true, empty: "Herkese açık çalma listesi yok" },
     );
