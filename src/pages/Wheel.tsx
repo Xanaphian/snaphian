@@ -1718,9 +1718,12 @@ export function WheelView() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      const typing = t.tagName === "INPUT";
+      const typing = t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable;
       const u = ui.get();
       if (u.dialog || u.palette || u.quick || u.menu || e.ctrlKey || e.metaKey || e.altKey) return;
+      // Sohbet gibi başka bir yazı alanındayken çarkın ok/Enter kısayolları devreye girmesin:
+      // Enter mesajı göndersin, orta tuşa basmasın. Yalnızca çarkın kendi arama kutusu çarkı sürer.
+      if (typing && t.id !== "wheel-search" && e.key !== "Escape") return;
       if (e.key === "ArrowDown") {
         e.preventDefault();
         stepRef.current(1);
