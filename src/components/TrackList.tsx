@@ -8,6 +8,8 @@ import { soloist } from "../lib/soloist";
 import { player, refreshLiked, setLiked, addToSpotifyQueue, startRadio } from "../lib/player";
 import { bestImage, idFromUri, openLink } from "../lib/spotify";
 import { go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
+import { settings } from "../lib/settings";
+import { pickLoop, playPickLoop, stopPickLoop } from "../lib/pickLoop";
 
 export interface TrackListProps {
   tracks: Track[];
@@ -35,6 +37,10 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dragOver, setDragOver] = useState<number | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  // Seçili şarkılar döngüsü (ayarlardan açılır): satır solundaki kutularla işaretlenen şarkılar
+  const pickOn = useStore(settings, (s) => s.pickLoop);
+  const loopUris = useStore(pickLoop, (s) => s.uris);
+  const [picks, setPicks] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     setSelected(new Set());
@@ -56,6 +62,22 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
     io.observe(sentinel.current);
     return () => io.disconnect();
   }, [limit, tracks.length]);
+
+  // işaretliler listedeki sırasıyla (listeden kalkan şarkı düşer)
+  const picked = pickOn ? tracks.filter((t) => picks.has(t.uri)).map((t) => t.uri) : [];
+  const pickedSet = new Set(picked);
+  const loopHere = loopUris.length > 0 && loopUris.some((u) => pickedSet.has(u));
+  const togglePick = (uris: string[], on?: boolean) => {
+    const s = new Set(picks);
+    const add = on ?? !uris.every((u) => s.has(u));
+    for (const u of uris) add ? s.add(u) : s.delete(u);
+    setPicks(s);
+  };
+  /** İşaretli bir şarkı açılınca yalnız işaretliler arasında döngü kurulur; öbürleri her zamanki gibi. */
+  const playRow = (t: Track, i: number) => {
+    if (picked.length && pickedSet.has(t.uri)) playPickLoop(picked, t.uri);
+    else onPlay(t, i);
+  };
 
   if (tracks.length === 0) return <div class="tracklist-empty">{emptyText ?? "BURADA ŞARKI YOK"}</div>;
 
@@ -89,6 +111,13 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
     const allLiked = list.every((t) => liked[t.uri]);
     const items: MenuItem[] = [
       { label: one ? "ÇAL" : `${list.length} ŞARKIYI ÇAL`, run: () => onPlay(list[0], tracks.indexOf(list[0])) },
+      ...(pickOn
+        ? [
+            { label: uris.every((u) => pickedSet.has(u)) ? "DÖNGÜ SEÇİMİNDEN ÇIKAR" : "DÖNGÜ İÇİN SEÇ", run: () => togglePick(uris) },
+            ...(!one ? [{ label: `BU ${list.length} ŞARKIYI DÖNGÜDE ÇAL`, run: () => (togglePick(uris, true), playPickLoop(uris)) }] : []),
+            ...(picked.length ? [{ label: `SEÇİLİ ${picked.length} ŞARKIYI DÖNGÜDE ÇAL`, run: () => playPickLoop(picked) }] : []),
+          ]
+        : []),
       ...(one?.type === "track" ? [{ label: "ÖNERİLEN SIRA BAŞLAT", run: () => startRadio(one) }] : []),
       { label: "SIRAYA EKLE", run: () => addToSpotifyQueue(uris) },
       { label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris } }) },
@@ -116,7 +145,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   const keydown = (e: KeyboardEvent) => {
     if (e.key === "Enter" && selected.size) {
       const i = Math.min(...selected);
-      onPlay(tracks[i], i);
+      playRow(tracks[i], i);
     } else if (e.key === "Delete" && onRemove && selected.size) {
       onRemove([...selected].map((k) => tracks[k]));
     } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && tracks.length) {
@@ -137,8 +166,44 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   const cols = ["num", "title", showAlbum ? "album" : "", showAdded ? "added" : "", "like", "dur"].filter(Boolean).join(" ");
 
   return (
-    <div class={`tracklist cols-${cols.replace(/ /g, "-")}`} tabIndex={0} onKeyDown={keydown}>
+    <div class={`tracklist cols-${cols.replace(/ /g, "-")} ${pickOn ? "picking" : ""}`} tabIndex={0} onKeyDown={keydown}>
+      {pickOn ? (
+        <div class={`tl-pickbar ${loopHere ? "looping" : ""}`}>
+          <span class="tl-pickinfo">
+            <Icon name="repeat" size={14} />
+            {loopHere
+              ? `${loopUris.length} SEÇİLİ ŞARKI DÖNGÜDE`
+              : picked.length
+                ? `${picked.length} ŞARKI SEÇİLİ`
+                : "DÖNGÜYE ALMAK İSTEDİĞİN ŞARKILARIN SOLUNDAKİ KUTUYU İŞARETLE"}
+          </span>
+          {picked.length ? (
+            <button class="btn sm" onClick={() => playPickLoop(picked)}>
+              SEÇİLENLERİ DÖNGÜDE ÇAL
+            </button>
+          ) : null}
+          {picked.length ? (
+            <button class="btn sm" onClick={() => setPicks(new Set())}>
+              SEÇİMİ TEMİZLE
+            </button>
+          ) : null}
+          {loopUris.length ? (
+            <button class="btn sm" onClick={() => stopPickLoop()}>
+              DÖNGÜYÜ BİTİR
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div class="tl-head">
+        {pickOn ? (
+          <button
+            class={`tl-pick ${picked.length && picked.length === tracks.length ? "on" : ""}`}
+            title={picked.length === tracks.length ? "Hiçbirini seçme" : "Hepsini seç"}
+            onClick={() => togglePick(tracks.map((t) => t.uri), picked.length !== tracks.length)}
+          >
+            <Icon name="check" size={11} />
+          </button>
+        ) : null}
         <span class="c-num">#</span>
         <span class="c-title">Başlık</span>
         {showAlbum ? <span class="c-album">Albüm</span> : null}
@@ -153,9 +218,9 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
           <div
             key={t.uri + ":" + (t.pos ?? i)}
             data-row={i}
-            class={`tl-row ${selected.has(i) ? "sel" : ""} ${isNow ? "now" : ""} ${t.playable === false ? "dim" : ""} ${dragOver === i ? "drop" : ""}`}
+            class={`tl-row ${pickOn && pickedSet.has(t.uri) ? "picked" : ""} ${selected.has(i) ? "sel" : ""} ${isNow ? "now" : ""} ${t.playable === false ? "dim" : ""} ${dragOver === i ? "drop" : ""}`}
             onClick={(e) => click(e, i)}
-            onDblClick={() => onPlay(t, i)}
+            onDblClick={() => playRow(t, i)}
             onContextMenu={(e) => menu(e, i)}
             draggable={!!onMove}
             onDragStart={() => setDragFrom(i)}
@@ -175,6 +240,20 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
               setDragOver(null);
             }}
           >
+            {pickOn ? (
+              <button
+                class={`tl-pick ${pickedSet.has(t.uri) ? "on" : ""}`}
+                title={pickedSet.has(t.uri) ? "Döngüden çıkar" : "Döngü için seç"}
+                aria-pressed={pickedSet.has(t.uri)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  togglePick([t.uri]);
+                }}
+                onDblClick={(e) => e.stopPropagation()}
+              >
+                <Icon name="check" size={11} />
+              </button>
+            ) : null}
             <span class="c-num">
               <span class="n">{isNow && playing ? <span class="eq-mini"><i /><i /><i /></span> : numbered ? (t as any).track_number ?? i + 1 : i + 1}</span>
               <button
@@ -182,7 +261,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
                 title="Çal"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onPlay(t, i);
+                  playRow(t, i);
                 }}
               >
                 <Icon name="play" size={12} />

@@ -11500,3 +11500,56 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 :root.wheel-mode .patch-title { font-size: 16px; }
 :root.wheel-mode .patch-nav { border-top-color: color-mix(in srgb, var(--vfd) 20%, transparent); }
 :root.wheel-mode .patch-shot { border-color: color-mix(in srgb, var(--vfd) 25%, transparent); }
+/* Seçili şarkılar döngüsü: satır solundaki seçim kutusu (ayarlardan açılır) */
+.tracklist.picking .tl-head,
+.tracklist.picking .tl-row {
+  position: relative;
+  padding-left: 40px;
+}
+.tl-pick {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid color-mix(in srgb, var(--text-dim) 70%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+}
+.tl-pick:hover {
+  border-color: var(--text);
+}
+.tl-pick.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg, #000);
+}
+.tl-row.picked .t-name {
+  color: var(--accent);
+}
+.tl-pickbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px 8px;
+  font-family: var(--f-label);
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+}
+.tl-pickinfo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+.tl-pickbar.looping .tl-pickinfo {
+  color: var(--accent);
+}
