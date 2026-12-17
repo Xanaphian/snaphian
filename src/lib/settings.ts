@@ -116,6 +116,8 @@ export interface Settings {
   setupDone: boolean;
   /** Erişim kodu bir kez doğru girildi (açılışta tekrar sorulmaz) */
   accessOk: boolean;
+  /** Okunan son yama notunun sürümü ("" = henüz bilinmiyor) */
+  patchSeen: string;
   crtLines: boolean;
   uiScale: number;
   recentSearches: string[];
@@ -164,6 +166,7 @@ export const defaults: Settings = {
   lastRoute: "home",
   setupDone: false,
   accessOk: false,
+  patchSeen: "",
   crtLines: true,
   uiScale: 1,
   recentSearches: [],

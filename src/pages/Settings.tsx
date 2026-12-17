@@ -21,6 +21,7 @@ import { setFx, setFx16d } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
 import { MAX_BG_BYTES, clearStdBg, loadStdBg, pickStdBg, stdBgFile } from "../lib/stdBg";
 import { getAutostart, setAutostart, type AutostartInfo } from "../lib/autostart";
+import { openPatchNotes } from "../lib/patchNotes";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
 const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
@@ -636,6 +637,11 @@ function About() {
               Denetle
             </button>
           )}
+        </SetRow>
+        <SetRow title="Yama notları" hint="Her sürümde neyin değiştiği, ekran görüntüleriyle.">
+          <button class="btn" onClick={openPatchNotes}>
+            Göster
+          </button>
         </SetRow>
       </SetCard>
       <SetCard title="Klavye kısayolları">

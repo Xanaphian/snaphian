@@ -47,6 +47,8 @@ const PROF_HEAD = 4,
   PROF_BAND = 10;
 import { QuickSettings } from "../components/QuickSettings";
 import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
+import { PatchNotesButton, useUnseenNotes } from "../components/PatchNotes";
+import { openPatchNotes } from "../lib/patchNotes";
 import { useStore } from "../lib/store";
 import { isOwn, library, loadLibrary } from "../lib/library";
 import { kaset, playKaset, coverSrc, moveKaset, jumpKaset, removeTracks, saveTapes } from "../lib/kaset";
@@ -1196,6 +1198,7 @@ export function WheelView() {
   useStore(settings, (s) => s.outputDevice);
   const likedMap = useStore(player, (s) => s.liked);
   const salonUnread = useStore(salon, (x) => x.unread);
+  const unseenNotes = useUnseenNotes();
   const salonOn = useStore(settings, (x) => x.salonOn);
   const menuRows: Row[] = [
     { key: "me", label: "Profilim", more: true, run: () => push({ kind: "profile" }) },
@@ -1219,6 +1222,7 @@ export function WheelView() {
     { key: "search", label: "Ara", more: true, run: () => document.getElementById("wheel-search")?.focus() },
     { key: "mini", label: "Mini oynatıcı", run: () => enterMini() },
     { key: "settings", label: "Ayarlar", more: true, run: () => ui.set({ quick: true }) },
+    { key: "patch", icon: "spark", label: "Yama notları", value: unseenNotes ? "YENİ" : "", more: true, run: openPatchNotes },
     { key: "dj", label: "DJ görünümü", run: () => setSetting("djMode", true) },
     { key: "std", label: "Standart görünüm", run: () => setSetting("standardMode", true) },
     { key: "exit", label: "Normal görünüme dön", run: () => setSetting("wheelMode", false) },
@@ -1871,6 +1875,7 @@ export function WheelView() {
                   <button type="button" class="wh-nav" onClick={forward} disabled={!fwd.length} title="İleri">
                     <Icon name="forward" size={12} />
                   </button>
+                  <PatchNotesButton class="wh-nav wh-patch" size={12} />
                   {salonOn ? (
                     <button type="button" class={`wh-nav wh-salon ${onSalon ? "on" : ""}`} onClick={() => (onSalon ? back() : push({ kind: "salon" }))} title="Sohbet">
                       <Icon name="chat" size={12} />

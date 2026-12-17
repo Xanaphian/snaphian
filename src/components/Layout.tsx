@@ -18,6 +18,8 @@ import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini } from "../lib/window";
 import { invoke, isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
+import { PatchNotesButton } from "./PatchNotes";
+import { openPatchNotes } from "../lib/patchNotes";
 import { VolumeKnob } from "./VolumeKnob";
 import { HifiDeck } from "./HifiDeck";
 import { InfoLcd } from "./InfoLcd";
@@ -473,6 +475,7 @@ export function TopBar() {
       { label: "İSTATİSTİKLER", run: () => go({ page: "stats" }) },
       { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
       { label: "AYARLAR", run: () => go({ page: "settings" }) },
+      { label: "YAMA NOTLARI", run: openPatchNotes },
       { label: "", sep: true },
       { label: "KOMUT PALETİ  (CTRL+K)", run: () => ui.set({ palette: true }) },
       ...(isTauri ? [{ label: "", sep: true }, { label: "TAMAMEN KAPAT", run: () => void invoke("app_quit") }] : []),
@@ -530,6 +533,7 @@ export function TopBar() {
             {sohbet.unread && !sohbet.panel ? <span class="sl-badge">{sohbet.unread > 99 ? "99+" : sohbet.unread}</span> : null}
           </button>
         ) : null}
+        <PatchNotesButton />
         <button class={`tb-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Görünüm ve ayarlar (Ctrl+,)" aria-expanded={quick}>
           <Icon name="settings" size={18} />
         </button>

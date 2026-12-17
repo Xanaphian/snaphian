@@ -34,6 +34,7 @@ import { WheelMiniPlayer } from "./pages/WheelMiniPlayer";
 import { WheelSetup } from "./pages/WheelSetup";
 import { maybeAskAutostart } from "./lib/autostart";
 import { maybeAskOwnApi } from "./lib/ownApi";
+import { announceNotes } from "./lib/patchNotes";
 import { checkAccessCode } from "./lib/access";
 import { initSalon, salon, stopSalon } from "./lib/salon";
 import { initEsle } from "./lib/esle";
@@ -255,6 +256,8 @@ export function App() {
     (async () => {
       const t0 = performance.now();
       await loadSettings();
+      // Yama notları: kurulumu bu açılıştan önce bitmiş olan (güncelleyen) kişiye yenilikleri haber ver
+      const wasSetUp = settings.get().setupDone;
       initSoloistEvents();
       initSoloistFx();
       initOutput();
@@ -315,6 +318,7 @@ export function App() {
       const wait = settings.get().motion ? 1150 - (performance.now() - t0) : 0;
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       setBooted(true);
+      window.setTimeout(() => announceNotes(wasSetUp), 2500);
     })();
   }, []);
 

@@ -6,6 +6,8 @@ import { closeMenu, go, toast, toastError, ui, type MenuSlider, type Route } fro
 import { library, loadLibrary, ownPlaylists } from "../lib/library";
 import { clearApiCache, sp } from "../lib/spotify";
 import { Icon } from "./Icon";
+import { PatchNotesDialog } from "./PatchNotes";
+import { openPatchNotes } from "../lib/patchNotes";
 import { Cover } from "./common";
 import { bestImage } from "../lib/spotify";
 import { player, setSleep, togglePlay, next, prev } from "../lib/player";
@@ -301,6 +303,7 @@ export function Dialogs() {
   if (d.kind === "sleep") return <SleepDialog />;
   if (d.kind === "autostart") return <AutostartDialog />;
   if (d.kind === "ownApi") return <OwnApiDialog />;
+  if (d.kind === "patchNotes") return <PatchNotesDialog />;
   if (d.kind === "confirm") return <ConfirmDialog text={d.text} ok={d.ok} danger={d.danger} done={d.done} />;
   if (d.kind === "prompt") return <PromptDialog title={d.title} value={d.value} done={d.done} />;
   return null;
@@ -592,6 +595,7 @@ export function CommandPalette() {
       { label: "Önceki şarkı", hint: "Ctrl+←", run: prev },
       { label: "Yeni çalma listesi", hint: "Komut", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
       { label: "Uyku zamanlayıcısı", hint: "Komut", run: () => ui.set({ dialog: { kind: "sleep" } }) },
+      { label: "Yama notları", hint: "Yenilikler", run: openPatchNotes },
       { label: "Kitaplığı yenile", hint: "Komut", run: () => loadLibrary(true) },
     ];
   }, [pls]);
