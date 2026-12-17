@@ -11542,7 +11542,10 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
    düğmesi görseldeki ekran yuvası ve iki dairesel oyuğun üstüne yüzdeyle oturur. */
 :root .wheel-app .wh-device.sk-foto {
   /* ekran ve çark eski boylarında kalsın diye gövde daha uzun (700 → 861), pencere yetmezse sığacak kadar küçülür */
-  --fh: clamp(540px, calc(100vh - 80px), 861px);
+  /* --wzoom: köşeden büyütme (sahnenin zoom'u); 100vh zoom'suz ölçüldüğü için bölünür, yoksa alt taraf pencereden taşar */
+  --fh: clamp(480px, calc((100vh - 80px) / var(--wzoom, 1)), 861px);
+  /* içerideki ekran düzenleri eski 700 px'lik boya göre yazıldı: aynı oranda küçülsünler */
+  --dh: calc(var(--fh) * 0.813);
   --fw: calc(var(--fh) * 0.5376);
   width: var(--fw);
   height: var(--fh);
@@ -11552,21 +11555,30 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 /* boyama: görsel gri tonlu ve düz yüzeyi %50 gri; "hard-light" ile seçilen kaplama rengine ışık / gölge olarak biner.
    Cila: üstte parlak yansıma; Mat: ışık-gölge yumuşatılır. */
 :root .wheel-app .wh-rig .wh-device.skin.sk-foto {
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.32)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+}
+/* gövde görseli ve rengi ayrı katmanda, görselin kendi saydam köşeleriyle maskelenir: köşelerde renk taşmaz */
+:root .wheel-app .wh-rig .wh-device.skin.sk-foto::before {
+  z-index: -1;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-mask: url("./assets/govde-metal.webp") center / 100% 100% no-repeat;
+  mask: url("./assets/govde-metal.webp") center / 100% 100% no-repeat;
   background: url("./assets/govde-metal.webp") center / 100% 100% no-repeat, var(--sk);
   background-blend-mode: hard-light, normal;
-  box-shadow: var(--dv-drop);
 }
-:root .wheel-app.fin-gloss .wh-rig .wh-device.skin.sk-foto {
+:root .wheel-app.fin-gloss .wh-rig .wh-device.skin.sk-foto::before {
   background:
     linear-gradient(158deg, rgba(255, 255, 255, 0.2) 0 16%, rgba(255, 255, 255, 0.05) 16.4% 34%, transparent 46%),
     url("./assets/govde-metal.webp") center / 100% 100% no-repeat, var(--sk);
   background-blend-mode: normal, hard-light, normal;
 }
-:root .wheel-app.fin-mat .wh-rig .wh-device.skin.sk-foto {
+:root .wheel-app.fin-mat .wh-rig .wh-device.skin.sk-foto::before {
   background: linear-gradient(color-mix(in srgb, var(--sk) 35%, transparent), color-mix(in srgb, var(--sk) 35%, transparent)), var(--dv-noise), url("./assets/govde-metal.webp") center / 100% 100% no-repeat, var(--sk);
   background-blend-mode: normal, normal, hard-light, normal;
 }
-:root .wheel-app .wh-device.sk-foto::before { box-shadow: none; }
 :root .wheel-app .wh-device.sk-foto .wh-screen {
   position: absolute;
   left: 10.1%;
@@ -11757,19 +11769,31 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
   height: 165px;
   padding: 0;
   border-radius: 22px;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+}
+/* gövde ayrı katmanda, görselin saydam köşeleriyle maskeli */
+.wmp.body-foto .wmp-dev::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-mask: url("./assets/govde-mini.webp") center / 100% 100% no-repeat;
+  mask: url("./assets/govde-mini.webp") center / 100% 100% no-repeat;
   background: url("./assets/govde-mini.webp") center / 100% 100% no-repeat, var(--sk);
   background-blend-mode: hard-light, normal;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
 }
-.wmp.fin-gloss.body-foto .wmp-dev {
+.wmp.fin-gloss.body-foto .wmp-dev::before {
   background: linear-gradient(158deg, rgba(255, 255, 255, 0.2) 0 18%, rgba(255, 255, 255, 0.05) 18.4% 36%, transparent 48%), url("./assets/govde-mini.webp") center / 100% 100% no-repeat, var(--sk);
   background-blend-mode: normal, hard-light, normal;
 }
-.wmp.fin-mat.body-foto .wmp-dev {
+.wmp.fin-mat.body-foto .wmp-dev::before {
   background: linear-gradient(color-mix(in srgb, var(--sk) 35%, transparent), color-mix(in srgb, var(--sk) 35%, transparent)), var(--dv-noise), url("./assets/govde-mini.webp") center / 100% 100% no-repeat, var(--sk);
   background-blend-mode: normal, normal, hard-light, normal;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
 }
+.wmp.body-foto .wmp-dev { isolation: isolate; }
 .wmp.body-foto .wmp-screen { position: absolute; left: 2.09%; top: 5.94%; width: 55.8%; height: 87.9%; border-radius: 12px; }
 .wmp.body-foto .wmp-wheel {
   position: absolute;
@@ -11972,3 +11996,5 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .tl-pickbar.looping .tl-pickinfo {
   color: var(--accent);
 }
+/* yeni gövdede köşe büyütme tutamakları görünmez (sürükleme çalışmaya devam eder) */
+:root .wheel-app .wh-device.sk-foto .wh-rsz::before { display: none; }
