@@ -5254,6 +5254,54 @@ input[type="range"]::-webkit-slider-thumb {
   font-size: 14px;
   padding: 6px 0;
 }
+/* YouTube playlist indirme ilerlemesi */
+.pl-job {
+  margin: -8px 0 18px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 14px;
+  background: var(--surface-hi);
+  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+.pl-job.busy {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.pl-job-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--f-ui);
+  font-size: 13px;
+}
+.pl-job-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pl-job-bar {
+  height: 4px;
+  margin: 8px 6px 2px 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+}
+.pl-job-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+.tape-src {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: #ff3b30;
+  color: #fff;
+}
 .link-err {
   margin: 8px 14px 0;
   font-family: var(--f-ui);
