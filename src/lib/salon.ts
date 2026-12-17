@@ -89,7 +89,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => window.setTimeout(() => rej(new Error("timeout")), ms))]);
 }
 
-async function auth(): Promise<boolean> {
+async function auth(quiet = false): Promise<boolean> {
   if (token && tokenExp - Date.now() > 60_000) return true;
   let spotifyToken = "";
   try {
@@ -98,7 +98,7 @@ async function auth(): Promise<boolean> {
     if (!spotifyToken) throw new Error("empty token");
   } catch (e) {
     logLine(`salon: spotify token failed ${e}`);
-    salon.set({ status: "error", error: "Sohbet için Spotify'a giriş yapmalısın." });
+    if (!quiet) salon.set({ status: "error", error: "Sohbet için Spotify'a giriş yapmalısın." });
     return false;
   }
   const s = settings.get();
@@ -113,7 +113,7 @@ async function auth(): Promise<boolean> {
     });
     logLine(`salon: auth status ${r.status}`);
     if (r.status === 403) {
-      salon.set({ status: "error", error: "Sohbete erişimin kapatıldı." });
+      if (!quiet) salon.set({ status: "error", error: "Sohbete erişimin kapatıldı." });
       return false;
     }
     if (r.status === 401) {
@@ -131,6 +131,48 @@ async function auth(): Promise<boolean> {
     return false;
   }
 }
+/** Sohbet ekranı açılmadan da Salon anahtarı al (profil araması için); aynı anda tek istek. */
+let quietAuth: Promise<boolean> | null = null;
+function authQuiet(): Promise<boolean> {
+  if (token && tokenExp - Date.now() > 60_000) return Promise.resolve(true);
+  quietAuth ??= auth(true).finally(() => (quietAuth = null));
+  return quietAuth;
+}
+
+/** Sohbet'e en az bir kez bağlanmış bir Naphian kullanıcısı (profil araması için). */
+export interface NaphianUser {
+  /** Spotify kullanıcı kimliği */
+  id: string;
+  name: string;
+  avatar: string | null;
+}
+
+async function usersApi<T>(path: string): Promise<T | null> {
+  // Sohbeti kapatan kullanıcı adına sunucuya hiç gidilmez
+  if (!isTauri || !settings.get().salonOn || !(await authQuiet())) return null;
+  try {
+    const r = await fetch(`${SALON_URL}/api/users${path}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
+    if (r.status === 401) token = ""; // anahtar eskimiş: bir dahakine yenisi alınır
+    // Sunucu bu ucu henüz bilmiyorsa (eski sürüm) 404 döner: sessizce boş geç
+    return r.ok ? ((await r.json()) as T) : null;
+  } catch (e) {
+    logLine(`salon: users ${path.slice(0, 40)} failed ${e}`);
+    return null;
+  }
+}
+
+/** Naphian kullanıcılarında ada ya da Spotify kimliğine göre arama. */
+export async function findNaphianUsers(q: string, limit = 10): Promise<NaphianUser[]> {
+  const j = await usersApi<{ users?: NaphianUser[] }>(`?q=${encodeURIComponent(q)}&limit=${limit}`);
+  return Array.isArray(j?.users) ? j!.users.filter((u) => u && typeof u.id === "string") : [];
+}
+
+/** Tek bir Naphian kullanıcısının adı ve fotoğrafı (yoksa null). */
+export async function naphianUser(id: string): Promise<NaphianUser | null> {
+  const j = await usersApi<NaphianUser>(`/${encodeURIComponent(id)}`);
+  return j && typeof j.id === "string" ? j : null;
+}
+
 function takeToken(j: any): boolean {
   if (!j?.token) return false;
   token = j.token;

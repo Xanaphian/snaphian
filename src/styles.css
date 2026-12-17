@@ -680,6 +680,12 @@ select {
 .btn.more {
   margin: 12px 0;
 }
+.search-note {
+  max-width: 640px;
+  margin: 16px 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
 .icon-btn {
   display: inline-grid;
   place-items: center;

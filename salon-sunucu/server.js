@@ -90,6 +90,7 @@ const rlMsg = limiter(5, 10_000);
 const rlUpload = limiter(20, 3600_000);
 const rlUploadIp = limiter(40, 3600_000);
 const rlConnIp = limiter(30, 60_000);
+const rlUsers = limiter(60, 60_000);
 
 function clientIp(req) {
   // Caddy X-Forwarded-For ekler; doğrudan bağlantıda soket adresi.
@@ -372,6 +373,36 @@ async function handleUpload(req, res) {
   return sendJson(res, 200, { image: name, url: `/u/${name}` });
 }
 
+/** Naphian kullanıcısını profil aramasına uygun biçime çevirir (Spotify kimliği önekisiz). */
+export function publicUser(u) {
+  return { id: String(u.uid).replace(/^spotify:/, ""), name: u.name, avatar: u.avatar ?? null };
+}
+
+/**
+ * Profil araması: Spotify Web API kullanıcı aramıyor (ve kişisel katmanda /users/{id} kapalı),
+ * bu yüzden Sohbet'e bir kez bağlanmış Naphian kullanıcıları ad ya da kimlikle bulunur.
+ * Yalnız giriş yapmış (Salon anahtarı olan) kullanıcılar arayabilir.
+ */
+function handleUsers(req, res, url) {
+  const auth = req.headers.authorization ?? "";
+  const uid = verify(auth.startsWith("Bearer ") ? auth.slice(7) : "");
+  const me = uid && store.getUser(uid);
+  if (!me || me.banned) return sendJson(res, 401, { error: "unauthorized" });
+  if (!rlUsers(uid)) return sendJson(res, 429, { error: "rate" });
+  const rest = url.pathname.slice("/api/users".length);
+  if (rest.startsWith("/")) {
+    const id = decodeURIComponent(rest.slice(1));
+    if (!id || id.length > 128) return sendJson(res, 404, { error: "not_found" });
+    const u = store.getUser(`spotify:${id}`);
+    if (!u || u.banned) return sendJson(res, 404, { error: "not_found" });
+    return sendJson(res, 200, publicUser(u));
+  }
+  const q = cleanText(url.searchParams.get("q") ?? "", 64).replace(/\s+/g, " ");
+  if (q.length < 2) return sendJson(res, 200, { users: [] });
+  const limit = Math.min(20, Math.max(1, Number(url.searchParams.get("limit")) || 10));
+  return sendJson(res, 200, { users: store.findUsers(q, limit).map(publicUser) });
+}
+
 const server = http.createServer(async (req, res) => {
   // Uygulama tauri:// ya da http://tauri.localhost kökeninden istek atar. Çerez yok, kimlik
   // Authorization başlığında; bu yüzden her kökene izin vermek güvenli.
@@ -406,6 +437,7 @@ const server = http.createServer(async (req, res) => {
       });
       return res.end(body);
     }
+    if (req.method === "GET" && (url.pathname === "/api/users" || url.pathname.startsWith("/api/users/"))) return handleUsers(req, res, url);
     if (req.method === "GET" && url.pathname === "/api/health") return sendJson(res, 200, { ok: true, online: onlineCount() });
     // Geliştirmede fotoğrafları da sun (üretimde Caddy doğrudan diskten sunar).
     if (req.method === "GET" && url.pathname.startsWith("/u/") && env.SALON_SERVE_UPLOADS === "1") {
