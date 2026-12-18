@@ -37,6 +37,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Düzeltmeler",
+    items: [
+      {
+        title: "Yeni MP3 çalar köşeden yine büyüyüp küçülüyor",
+        text: "Yeni gövdede köşeden sürükleyince çalar boyu değişmiyor, yalnız yan paneller büyüyüp küçülüyordu. Artık köşeden tutunca bütün çalar panelleriyle birlikte orantılı küçülür ve pencereye sığacak boya kadar büyür; çift tık varsayılan boya döndürür.",
+      },
+    ],
+  },
+  {
     version: "0.8.156",
     date: "2026-12-18",
     title: "Hata ayıklama: yeni MP3 çalar ve genel düzeltmeler",

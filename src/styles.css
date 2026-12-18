@@ -11543,7 +11543,8 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 :root .wheel-app .wh-device.sk-foto {
   /* ekran ve çark eski boylarında kalsın diye gövde daha uzun (700 → 861), pencere yetmezse sığacak kadar küçülür */
   /* --wzoom: köşeden büyütme (sahnenin zoom'u); 100vh zoom'suz ölçüldüğü için bölünür, yoksa alt taraf pencereden taşar */
-  --fh: clamp(480px, calc((100vh - 80px) / var(--wzoom, 1)), 861px);
+  /* --fbase: Wheel.tsx'in verdiği zoom'suz gövde boyu; köşe büyütmesi (zoom) bunun üstüne biner */
+  --fh: var(--fbase, clamp(480px, calc((100vh - 80px) / var(--wzoom, 1)), 861px));
   /* içerideki ekran düzenleri eski 700 px'lik boya göre yazıldı: aynı oranda küçülsünler */
   --dh: calc(var(--fh) * 0.813);
   --fw: calc(var(--fh) * 0.5376);
