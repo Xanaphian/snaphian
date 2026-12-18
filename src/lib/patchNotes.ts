@@ -37,6 +37,18 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Küçük düzenlemeler",
+    items: [
+      {
+        title: "Yeni yama notları penceresi",
+        text: "Yama notları baştan tasarlandı: geniş pencerede sürümler solda başlıklarıyla ve tarihleriyle listelenir, yenilikler numaralı ve ferah bir düzende okunur. Çark'ta ve dar pencerede sürümler üstte kaydırma çubuğu olmayan bir şeritte durur, alttaki gezinme düğmeleri hep görünür.",
+        img: "next-yama-notlari.webp",
+        cap: "Standart görünümde yeni yama notları",
+      },
+    ],
+  },
+  {
     version: "0.8.156",
     date: "2026-12-18",
     title: "Hata ayıklama: yeni MP3 çalar ve genel düzeltmeler",
