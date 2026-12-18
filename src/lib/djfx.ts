@@ -95,6 +95,10 @@ interface DjState {
 }
 export const djfx = createStore<DjState>({ p: { ...DJ_NEUTRAL }, macro: {} });
 
+/** GERİ ÇAL (reverse.ts): DJ görünümü açıkken Soloist sesi yakalansın (geri çalma Rust'taki
+ * yardımcı süreçte yapılır), arm: şu an çalan ses geri çalma tamponuna yazılıyor mu. */
+export const revBus = createStore<{ hold: boolean; arm: boolean }>({ hold: false, arm: false });
+
 const clamp = (v: number, [a, b]: [number, number]) => Math.max(a, Math.min(b, v));
 
 /** Sese giden son ayar: elle ayarlananlar + hazır karışımlar. */

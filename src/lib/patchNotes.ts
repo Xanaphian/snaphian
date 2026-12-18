@@ -70,6 +70,12 @@ export const PATCH_NOTES: PatchNote[] = [
         img: "next-akilli-remiks.webp",
         cap: "Üstte iki şarkının temposu, tonu ve uyum yüzdesi görünür",
       },
+      {
+        title: "Basılı tut, şarkı tersine aksın",
+        text: "DJ görünümünde sol çenenin üstüne GERİ tuşu geldi. Basılı tuttuğun sürece şarkı plağı elle geri çeviriyormuş gibi tersine, kesintisiz çalar (saniye saniye atlamaz). Bırakınca geri döndüğün yerden ileri devam eder. Son 30 saniyeye kadar geri gidebilirsin.",
+        img: "next-dj-geri-cal.webp",
+        cap: "Basılıyken tuş kırmızı yanar, sol plak ters döner",
+      },
     ],
   },
   {

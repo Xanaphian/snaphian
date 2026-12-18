@@ -32,6 +32,7 @@ import capTempo from "../assets/dj/cap-tempo.webp";
 import capXf from "../assets/dj/cap-xf.webp";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { invoke, isTauri } from "../lib/tauri";
+import { revState, startRev, startRevTracking, stopRev, stopRevTracking } from "../lib/reverse";
 
 const PAD_X = { l: [144, 195, 248, 300], r: [920, 972, 1024, 1076] };
 const PAD_Y = [574, 625];
@@ -143,7 +144,8 @@ export function DjView() {
   const beatStash = useRef<Partial<DjParams> | null>(null);
   const pos = useTicker(() => positionNow(), 250);
   const dur = now.durationMs || 0;
-  const shownPos = scrub ?? pos;
+  const rev = useStore(revState, (s) => s);
+  const shownPos = rev.posMs ?? scrub ?? pos;
   const pct = dur ? Math.min(1, shownPos / dur) : 0;
   const uri = now.item?.uri ?? "";
   const fxIndex = Math.max(0, FX_LIST.findIndex((f) => f.id === fx.mode));
@@ -168,6 +170,24 @@ export function DjView() {
       closeB();
     };
   }, []);
+
+  // GERİ ÇAL: çalan ses tampona yazılsın (basılı tutunca oradan tersine çalınır)
+  useEffect(() => {
+    startRevTracking();
+    return stopRevTracking;
+  }, []);
+  const revDown = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const why = startRev();
+    if (why) osd(why);
+    else osd("◀ GERİ ÇALIYOR");
+  };
+  const revUp = () => {
+    if (!revState.get().on) return;
+    stopRev();
+    osd("▶ İLERİ");
+  };
 
   // döngü: sona gelince başına dön
   useEffect(() => {
@@ -552,7 +572,7 @@ export function DjView() {
   const p = dj.p;
 
   return (
-    <div class={`dj-app ${explain ? "explain" : ""}`}>
+    <div class={`dj-app ${explain ? "explain" : ""} ${rev.on ? "reversing" : ""}`}>
       <div class="dj-stage" style={{ width: `${W * scale}px`, height: `${H * scale}px` }}>
         <div class="dj-dev" style={{ width: `${W}px`, height: `${H}px`, transform: `scale(${scale})` }}>
           <img class="dj-body" src={body} alt="" draggable={false} onPointerDown={dragWindow} title="Sürükleyerek pencereyi taşı" />
@@ -590,10 +610,29 @@ export function DjView() {
           </div>
 
           {/* ================= SOL DECK: çalma ================= */}
-          <Jog side="l" spin={now.playing && motion} cover={now.item?.cover} onTurn={turnL} onEnd={endL} onCap={togglePlay} onWheel={wheelL} title="Sol çene: elle çevir, şarkı ileri-geri sarılır · bırakınca oradan sürer · göbek: çal/duraklat" tip="SAR · göbek: ÇAL" />
+          <Jog side="l" spin={(now.playing || rev.on) && motion} cover={now.item?.cover} onTurn={turnL} onEnd={endL} onCap={togglePlay} onWheel={wheelL} title="Sol çene: elle çevir, şarkı ileri-geri sarılır · bırakınca oradan sürer · göbek: çal/duraklat" tip="SAR · göbek: ÇAL" />
           <Btn x={62} y={549} r={27} cls="cue" title="CUE: şarkının başına dön" tip="BAŞA DÖN" tipSide="inside" onClick={() => (seek(0), osd("CUE · BAŞA"))} />
           <Btn x={62} y={622} r={27} cls="play" on={now.playing} title="PLAY: çal / duraklat" tip="ÇAL/DUR" tipSide="inside" onClick={togglePlay} />
           <Fader x={398} y={462} len={171} value={pct} cap={capTempo} capW={28.5} capH={32.5} title="Şarkıda konum: sürükleyerek atla" tip="KONUM" tipSide="left" onChange={(v) => dur && (setScrub(v * dur), osd(fmtTime(v * dur)))} onEnd={(v) => (dur && seek(v * dur), setTimeout(() => setScrub(null), 250))} />
+          <button
+            class={`dj-rev ${rev.on ? "on" : ""}`}
+            style={{ left: "186px", top: "154px", width: "62px", height: "18px" }}
+            title="GERİ ÇAL: basılı tuttuğun sürece şarkı tersine çalar (plağı geri çevirmek gibi) · bırakınca oradan ileri sürer"
+            aria-label="Geri çal (basılı tut)"
+            onPointerDown={revDown}
+            onPointerUp={revUp}
+            onPointerCancel={revUp}
+            onLostPointerCapture={revUp}
+            onContextMenu={(e) => e.preventDefault()}
+            tabIndex={-1}
+          >
+            <span class="dj-rev-led" />◀ GERİ
+          </button>
+          {explain ? (
+            <span class="dj-tip dj-tip-below" style={{ left: "217px", top: "174px" }}>
+              BASILI TUT: TERSİNE ÇAL
+            </span>
+          ) : null}
           <Btn x={399} y={390} r={9} title="İleri 2 sn" tip="+2 SN" tipSide="left" onClick={() => nudge(2)} />
           <Btn x={399} y={425} r={9} title="Geri 2 sn" tip="−2 SN" tipSide="left" onClick={() => nudge(-2)} />
           {macroKnob("uzak", 139, 102, 13)}

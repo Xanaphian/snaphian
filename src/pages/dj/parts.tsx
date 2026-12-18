@@ -96,7 +96,7 @@ export function Jog({ side, spin, cover, onTurn, onEnd, onCap, onWheel, title, t
   return (
     <>
       <div
-        class={`dj-jog ${touch ? "touch" : ""}`}
+        class={`dj-jog dj-jog-${side} ${touch ? "touch" : ""}`}
         style={{ left: `${c.x - JOG.r1}px`, top: `${c.y - JOG.r1}px`, width: `${JOG.r1 * 2}px`, height: `${JOG.r1 * 2}px` }}
         onPointerDown={down}
         onWheel={(e) => {
