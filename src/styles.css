@@ -11828,36 +11828,69 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .wh-nav.wh-patch .patch-dot { top: 0; right: 1px; width: 5px; height: 5px; box-shadow: 0 0 4px #ff4d3d; }
 
 .modal.patch-modal {
-  width: min(760px, 94vw);
+  width: min(900px, 94vw);
   height: min(720px, 86vh);
   max-height: 86vh;
+  overflow: hidden;
+  container: patch / inline-size;
 }
+.patch-wrap { flex: 1; min-height: 0; display: flex; }
+/* Sürüm listesi: geniş pencerede solda dikey */
 .patch-tabs {
-  display: flex;
-  gap: 6px;
-  padding: 10px 14px;
-  overflow-x: auto;
   flex: none;
-  border-bottom: 1px solid var(--edge);
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  overflow-y: auto;
+  border-right: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--panel-2, #000) 55%, transparent);
   scrollbar-width: thin;
 }
 .patch-tab {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px 10px 8px 12px;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-dim);
-  font: 600 12px var(--f-vfd, ui-monospace), monospace;
-  letter-spacing: 0.04em;
+  text-align: left;
   cursor: pointer;
-  white-space: nowrap;
+  position: relative;
+  transition: background 0.12s, color 0.12s;
 }
-.patch-tab:hover { color: var(--text); border-color: var(--text-dim); }
-.patch-tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.patch-tab::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.patch-tab:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+.patch-tab.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); }
+.patch-tab.on::before { opacity: 1; }
+.patch-tab-top { display: flex; align-items: center; gap: 7px; }
+.patch-tab-ver { font: 600 13px var(--f-vfd, ui-monospace), monospace; letter-spacing: 0.04em; color: var(--text); }
+.patch-tab.on .patch-tab-ver { color: var(--accent); }
+.patch-tab-title {
+  font-size: 12px;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.patch-tab-date { font-size: 10.5px; opacity: 0.7; }
 .patch-tab-new {
   font: 700 9px var(--f-label, inherit);
   letter-spacing: 0.08em;
@@ -11866,47 +11899,143 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
   background: #ff4d3d;
   color: #fff;
 }
-.patch-body { flex: 1; min-height: 0; gap: 16px; padding: 16px 18px 18px; }
-.patch-head { display: flex; flex-direction: column; gap: 4px; }
+.patch-tab-cur { width: 6px; height: 6px; border-radius: 50%; background: var(--ok, #3ddc84); box-shadow: 0 0 5px var(--ok, #3ddc84); }
+
+.patch-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.patch-empty { align-items: center; justify-content: center; color: var(--text-dim); }
+.patch-body { flex: 1; min-height: 0; overflow-y: auto; padding: 22px 26px 20px; display: flex; flex-direction: column; gap: 18px; scrollbar-width: thin; }
+.patch-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--edge));
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
+    color-mix(in srgb, var(--text) 3%, transparent);
+}
 .patch-ver {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 600 12px var(--f-label, inherit);
-  letter-spacing: 0.12em;
+  font: 600 11px var(--f-label, inherit);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--text-dim);
+  color: var(--accent);
 }
 .patch-cur {
-  font-size: 10px;
+  font-size: 9.5px;
   letter-spacing: 0.06em;
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: 4px;
-  border: 1px solid currentColor;
   color: var(--ok, #3ddc84);
+  background: color-mix(in srgb, var(--ok, #3ddc84) 14%, transparent);
 }
-.patch-title { font-size: 20px; line-height: 1.25; color: var(--text); }
-.patch-date { color: var(--text-dim); font-size: 12px; }
-.patch-item { display: flex; flex-direction: column; gap: 6px; }
-.patch-item h4 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 14px; color: var(--text); }
-.patch-item h4 svg { color: var(--accent); flex: none; }
-.patch-item p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
-.patch-fig { margin: 4px 0 0; display: flex; flex-direction: column; gap: 5px; }
+.patch-title { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700; color: var(--text); text-wrap: balance; }
+.patch-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--text-dim); }
+.patch-meta > span + span::before { content: "·"; margin-right: 6px; opacity: 0.6; }
+
+.patch-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.patch-item { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid color-mix(in srgb, var(--edge) 70%, transparent); }
+.patch-item:first-child { border-top: 0; padding-top: 4px; }
+.patch-num {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  font: 600 13px var(--f-vfd, ui-monospace), monospace;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.patch-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding-top: 4px; }
+.patch-item h4 { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 650; color: var(--text); }
+.patch-item p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--text-dim); max-width: 68ch; }
+.patch-fig { margin: 6px 0 0; display: flex; flex-direction: column; gap: 6px; }
 .patch-shot {
+  position: relative;
   display: block;
   padding: 0;
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: 10px;
   overflow: hidden;
   background: #000;
   cursor: zoom-in;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
 }
-.patch-shot img { display: block; width: 100%; height: auto; }
+.patch-shot img { display: block; width: 100%; height: auto; transition: transform 0.2s; }
 .patch-shot:hover { border-color: var(--text-dim); }
-.patch-fig figcaption { font-size: 11px; color: var(--text-dim); }
-.patch-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--edge); }
+.patch-shot:hover img { transform: scale(1.015); }
+.patch-shot-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.patch-shot:hover .patch-shot-zoom { opacity: 1; }
+.patch-fig figcaption { font-size: 11.5px; color: var(--text-dim); font-style: italic; }
+.patch-nav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--edge);
+}
 .patch-nav .btn { display: inline-flex; align-items: center; gap: 5px; }
 .patch-count { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* Dar pencere (Çark, küçük pencere): sürümler üstte yatay şerit, kaydırma çubuğu yok, kenarlar solar */
+@container patch (max-width: 620px) {
+  .patch-wrap { flex-direction: column; }
+  .patch-tabs {
+    width: auto;
+    flex-direction: row;
+    gap: 6px;
+    padding: 10px 14px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--edge);
+    background: none;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 28px), transparent);
+  }
+  .patch-tabs::-webkit-scrollbar { display: none; }
+  .patch-tab { flex-direction: row; padding: 5px 11px; border: 1px solid var(--edge); border-radius: 999px; }
+  .patch-tab::before,
+  .patch-tab-title,
+  .patch-tab-date { display: none; }
+  .patch-tab-ver { font-size: 12px; color: inherit; }
+  .patch-tab.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .patch-tab.on .patch-tab-ver { color: inherit; }
+  .patch-body { padding: 14px 14px 16px; gap: 12px; }
+  .patch-head { padding: 14px; }
+  .patch-title { font-size: 17px; }
+  .patch-item { gap: 10px; padding: 12px 0; }
+  .patch-num { width: 24px; height: 24px; font-size: 12px; border-radius: 6px; }
+  .patch-item-body { padding-top: 2px; }
+  .patch-item h4 { font-size: 14px; }
+  .patch-item p { font-size: 13px; line-height: 1.55; }
+  .patch-tabs { scroll-padding-inline: 18px 32px; }
+  .patch-nav { padding: 8px 10px; }
+  .patch-nav .btn { white-space: nowrap; text-transform: capitalize; }
+  .patch-nav-long { display: none; }
+  .patch-count { white-space: nowrap; }
+}
+
 .patch-zoom {
   position: fixed;
   inset: 0;
@@ -11924,24 +12053,36 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .patch-zoom img { max-width: 100%; max-height: 88vh; border-radius: 8px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
 .patch-zoom span { color: #ddd; font-size: 13px; }
 
-/* Çark: pencere cihazın ekranı gibi */
+/* Çark: pencere cihazın ekranı gibi; yazılar ekran camında, gezinme metal gövdede */
 :root.wheel-mode .modal-back:not(.top) > .modal.patch-modal { max-height: none; }
-:root.wheel-mode .patch-tabs { border-bottom-color: rgba(0, 0, 0, 0.12); padding: 10px 14px; }
-:root.wheel-mode .patch-tab { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 30%, transparent); }
-:root.wheel-mode .patch-tab.on { background: var(--vfd-bg); color: var(--vfd); border-color: var(--vfd-bg); }
-:root.wheel-mode .patch-body {
+:root.wheel-mode .patch-tabs { border-bottom: 0; padding: 12px 14px 10px; }
+:root.wheel-mode .patch-tab { color: var(--ink); background: none; border-color: color-mix(in srgb, var(--ink) 28%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, white 40%, transparent); }
+:root.wheel-mode .patch-tab:hover { border-color: color-mix(in srgb, var(--ink) 55%, transparent); }
+:root.wheel-mode .patch-tab.on { background: var(--vfd-bg); color: var(--vfd); border-color: var(--vfd-bg); box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6); }
+:root.wheel-mode .patch-tab-cur { background: var(--ink); box-shadow: none; }
+:root.wheel-mode .patch-main {
   margin: 0 12px 12px;
-  padding: 14px;
-  border-radius: 10px;
+  border-radius: 12px;
+  overflow: hidden;
   background: var(--vfd-bg);
   color: var(--vfd);
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7), 0 1px 0 color-mix(in srgb, white 35%, transparent);
 }
+:root.wheel-mode .patch-body { padding: 14px 14px 16px; }
+:root.wheel-mode .patch-head {
+  border: 1px solid color-mix(in srgb, var(--vfd) 18%, transparent);
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--vfd) 12%, transparent), transparent 60%),
+    color-mix(in srgb, var(--vfd) 4%, transparent);
+}
+:root.wheel-mode .patch-ver { color: var(--vfd); }
+:root.wheel-mode .patch-cur { color: var(--vfd-bg); background: var(--vfd); }
 :root.wheel-mode .patch-body :is(.patch-title, .patch-item h4) { color: var(--vfd); }
-:root.wheel-mode .patch-body :is(.patch-ver, .patch-date, .patch-item p, .patch-fig figcaption, .patch-count) { color: color-mix(in srgb, var(--vfd) 72%, transparent); }
-:root.wheel-mode .patch-item h4 svg { color: var(--vfd); }
-:root.wheel-mode .patch-title { font-size: 16px; }
-:root.wheel-mode .patch-nav { border-top-color: color-mix(in srgb, var(--vfd) 20%, transparent); }
+:root.wheel-mode .patch-body :is(.patch-meta, .patch-item p, .patch-fig figcaption) { color: color-mix(in srgb, var(--vfd) 70%, transparent); }
+:root.wheel-mode .patch-num { color: var(--vfd); background: color-mix(in srgb, var(--vfd) 12%, transparent); }
+:root.wheel-mode .patch-item { border-top-color: color-mix(in srgb, var(--vfd) 14%, transparent); }
+:root.wheel-mode .patch-nav { border-top-color: color-mix(in srgb, var(--vfd) 16%, transparent); background: color-mix(in srgb, #000 25%, transparent); }
+:root.wheel-mode .patch-count { color: color-mix(in srgb, var(--vfd) 70%, transparent); }
 :root.wheel-mode .patch-shot { border-color: color-mix(in srgb, var(--vfd) 25%, transparent); }
 /* Seçili şarkılar döngüsü: satır solundaki seçim kutusu (ayarlardan açılır) */
 .tracklist.picking .tl-head,

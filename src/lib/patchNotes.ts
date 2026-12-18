@@ -54,6 +54,12 @@ export const PATCH_NOTES: PatchNote[] = [
         title: "Sesle oynayan sözler",
         text: "Çalan satır şarkının ses seviyesine göre büyür, bas vuruşlarında hafifçe sarsılır; kapağın arkasındaki renkli hale de sesle birlikte solur. Renkler kapaktan alınır. Hareketler kapalıyken ya da Tasarruf modunda sözler sabit durur.",
       },
+      {
+        title: "Yeni yama notları penceresi",
+        text: "Yama notları baştan tasarlandı: geniş pencerede sürümler solda başlıklarıyla ve tarihleriyle listelenir, yenilikler numaralı ve ferah bir düzende okunur. Çark'ta ve dar pencerede sürümler üstte kaydırma çubuğu olmayan bir şeritte durur, alttaki gezinme düğmeleri hep görünür.",
+        img: "next-yama-notlari.webp",
+        cap: "Standart görünümde yeni yama notları",
+      },
     ],
   },
   {
