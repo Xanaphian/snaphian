@@ -37,6 +37,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Küçük düzenlemeler",
+    items: [
+      {
+        title: "Tekrar düğmesi küçük düğmelerin yanında",
+        text: "MP3 çalar ekranında Tekrar artık beğen, sözler ve listeye ekle düğmelerinin yanında küçük bir kare düğme. Basınca kapalı → liste → şarkı arasında döner; açıkken yanar, şarkı tekrarında simgesinde 1 görünür. Böylece ekranda Karışık ve Sözler satırlarına yer açıldı.",
+      },
+    ],
+  },
+  {
     version: "0.8.156",
     date: "2026-12-18",
     title: "Hata ayıklama: yeni MP3 çalar ve genel düzeltmeler",
