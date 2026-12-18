@@ -319,7 +319,11 @@ export function WheelView() {
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, []);
-  const fitZoom = foto ? (winH - 80) / 664 : Math.max(1, (winH - 80) / 700);
+  // Yeni gövdenin zoom'suz (1x) boyu: pencere boyuna göre bir kez belirlenir, köşe büyütmesi bunun
+  // üstüne zoom olarak biner. (Önceden gövde boyu zoom'a bölündüğü için zoom ne olursa olsun gövde
+  // hep aynı boyda kalıyor, köşeden sürükleyince yalnız yan paneller büyüyüp küçülüyordu.)
+  const fotoBase = Math.min(861, Math.max(664, winH - 80));
+  const fitZoom = foto ? (winH - 80) / fotoBase : Math.max(1, (winH - 80) / 700);
   const zoom = liveZoom ?? Math.max(0.55, Math.min(savedZoom, fitZoom));
   const startResize = (e: PointerEvent) => {
     if (e.button !== 0) return;
@@ -341,7 +345,9 @@ export function WheelView() {
       if (b.width && b.height) (L = Math.min(L, b.left)), (R = Math.max(R, b.right));
     });
     const naturalW = (R - L) / z0;
-    const max = Math.max(0.7, Math.min(1.8, (window.innerHeight - 40) / natural, (window.innerWidth - 20) / naturalW));
+    const max = foto
+      ? Math.max(0.55, Math.min(1.8, fitZoom, (window.innerWidth - 20) / naturalW))
+      : Math.max(0.7, Math.min(1.8, (window.innerHeight - 40) / natural, (window.innerWidth - 20) / naturalW));
     let z = z0;
     const move = (ev: PointerEvent) => {
       const rr = dev.getBoundingClientRect();
@@ -1825,7 +1831,7 @@ export function WheelView() {
         <QuickSettings />
       </header>
 
-      <div class="wh-stage" style={{ zoom: String(zoom), "--wzoom": String(zoom) }}>
+      <div class="wh-stage" style={{ zoom: String(zoom), "--wzoom": String(zoom), "--fbase": `${fotoBase}px` }}>
         <div class="wh-rig">
           {/* PL: küçük pencere, tıklayınca sola açılır */}
           <aside class={`wh-wing w-l ${plOpen ? "open" : SHAPE ? "ws-on" : ""}`}>

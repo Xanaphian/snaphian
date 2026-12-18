@@ -76,6 +76,10 @@ export const PATCH_NOTES: PatchNote[] = [
         img: "next-dj-geri-cal.webp",
         cap: "Basılıyken tuş kırmızı yanar, sol plak ters döner",
       },
+      {
+        title: "Yeni MP3 çalar köşeden yine büyüyüp küçülüyor",
+        text: "Yeni gövdede köşeden sürükleyince çalar boyu değişmiyor, yalnız yan paneller büyüyüp küçülüyordu. Artık köşeden tutunca bütün çalar panelleriyle birlikte orantılı küçülür ve pencereye sığacak boya kadar büyür; çift tık varsayılan boya döndürür.",
+      },
     ],
   },
   {
