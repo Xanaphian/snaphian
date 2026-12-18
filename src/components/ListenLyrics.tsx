@@ -96,45 +96,63 @@ export function useLoudness(el: RefObject<HTMLElement | null>, on: boolean) {
 }
 
 /**
- * Bir yanın satırları (side 0: sol, çift sıradakiler; 1: sağ, tek sıradakiler). Odaktaki satır
- * (çalan ya da bu yanda sıradaki) dikeyde ortaya kayar; geçenler yukarıda, gelenler aşağıda söner.
+ * Kapağın yanındaki söz sütunu. Çalan satır dikeyde ortaya kayar; geçenler yukarıda, gelenler aşağıda
+ * söner. Sütun tutulup kapağın öbür yanına sürüklenebilir (bırakınca yer değiştirir).
  */
-export function LyricSide({ lines, idx, side }: { lines: LyricLine[]; idx: number; side: 0 | 1 }) {
+export function LyricColumn({ lines, idx, side, onSide }: { lines: LyricLine[]; idx: number; side: "left" | "right"; onSide: (s: "left" | "right") => void }) {
   const box = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
-  const focus = idx < 0 ? side : idx % 2 === side ? idx : idx + 1;
-  const active = idx >= 0 && idx % 2 === side;
+  const [drag, setDrag] = useState<{ x0: number; dx: number } | null>(null);
+  const focus = Math.max(0, idx);
 
-  // Odaktaki satırı ortala. Satır yükseklikleri (sarma, büyüme) farklı olduğu için ölçülür.
+  // Çalan satırı ortala. Satır yükseklikleri (sarma, büyüme) farklı olduğu için ölçülür.
   const place = () => {
     const b = box.current;
     const tr = track.current;
-    const f = tr?.querySelector<HTMLElement>(`[data-i="${focus}"]`) ?? (tr?.lastElementChild as HTMLElement | null);
+    const f = tr?.querySelector<HTMLElement>(`[data-i="${focus}"]`);
     if (!b || !tr || !f) return;
     const y = b.clientHeight / 2 - (f.offsetTop + f.offsetHeight / 2);
     tr.style.transform = `translateY(${Math.round(y)}px)`;
   };
-  useLayoutEffect(place, [focus, lines]);
+  useLayoutEffect(place, [focus, lines, side]);
   useEffect(() => {
     const ro = new ResizeObserver(place);
     if (box.current) ro.observe(box.current);
     return () => ro.disconnect();
-  }, [focus, lines]);
+  }, [focus, lines, side]);
+
+  const down = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDrag({ x0: e.clientX, dx: 0 });
+  };
+  const move = (e: PointerEvent) => drag && setDrag({ ...drag, dx: e.clientX - drag.x0 });
+  const up = (e: PointerEvent) => {
+    if (!drag) return;
+    setDrag(null);
+    // Ekranın ortasını geçtiyse öbür yana geç
+    const mid = window.innerWidth / 2;
+    if (side === "right" && e.clientX < mid && drag.dx < -40) onSide("left");
+    else if (side === "left" && e.clientX > mid && drag.dx > 40) onSide("right");
+  };
 
   return (
-    <div class={`lsn-lyr ${side ? "lsn-lyr-r" : "lsn-lyr-l"} ${active ? "active" : ""}`} ref={box}>
+    <div
+      class={`lsn-lyr ${drag ? "dragging" : ""}`}
+      ref={box}
+      style={drag ? { transform: `translateX(${drag.dx}px)` } : undefined}
+      title="Sözleri kapağın öbür yanına taşımak için sürükle"
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={() => setDrag(null)}
+    >
       <div class="lsn-lyr-track" ref={track}>
-        {lines.map((l, i) =>
-          i % 2 === side ? (
-            <div
-              key={i}
-              data-i={i}
-              class={`lsn-l ${i === idx ? "cur" : i === focus ? "next" : i < focus ? "past" : "later"}`}
-            >
-              <LyricWords text={l.text} />
-            </div>
-          ) : null,
-        )}
+        {lines.map((l, i) => (
+          <div key={i} data-i={i} class={`lsn-l ${i === idx ? "cur" : i === idx + 1 ? "next" : i < focus ? "past" : "later"}`}>
+            <LyricWords text={l.text} />
+          </div>
+        ))}
       </div>
     </div>
   );

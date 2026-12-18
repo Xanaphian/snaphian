@@ -41,8 +41,8 @@ export const PATCH_NOTES: PatchNote[] = [
     title: "Dinleme modunda sözler",
     items: [
       {
-        title: "Kapağın iki yanında sözler",
-        text: "Dinleme modunda (F11) zamanlı söz varsa kapak ortaya geçer, satırlar sırayla sola ve sağa düşer. Çalan satır kelime kelime dolar, öbür yanda sıradaki satır bekler. Üstteki söz düğmesiyle gizlenip açılır.",
+        title: "Kapağın yanında sözler",
+        text: "Dinleme modunda (F11) zamanlı söz varsa kapağın yanında sözler akar, çalan satır kelime kelime dolar. Sözleri tutup kapağın öbür yanına sürükleyebilir ya da üstteki ok düğmesiyle sola/sağa alabilirsin; seçimin hatırlanır. Söz düğmesiyle gizlenip açılır.",
         img: "next-dinleme-sozler.webp",
         cap: "Çalan satır şarkının sesiyle büyür ve titrer, kapağın rengiyle parlar",
       },

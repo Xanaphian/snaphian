@@ -13,7 +13,7 @@ import { cycleRepeat, next, player, prev, refreshLiked, setLiked, togglePlay, to
 import { setListenFullscreen } from "../lib/window";
 import { QueuePage } from "../pages/Misc";
 import { useLyricSync } from "./FlowLyrics";
-import { LyricSide, useCoverAccent, useLoudness, useNowLyrics } from "./ListenLyrics";
+import { LyricColumn, useCoverAccent, useLoudness, useNowLyrics } from "./ListenLyrics";
 
 const IDLE_MS = 3000;
 
@@ -23,6 +23,7 @@ export function ListenView() {
   const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat }));
   const eco = useStore(settings, (s) => s.perf === "eco");
   const lyrOn = useStore(settings, (s) => s.listenLyrics);
+  const lyrSide = useStore(settings, (s) => s.listenLyricsSide);
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
   const [queue, setQueue] = useState(false);
   const queueRef = useRef(false);
@@ -83,7 +84,7 @@ export function ListenView() {
   return (
     <div
       ref={root}
-      class={`listen ${idle && !queue ? "idle" : ""} ${queue ? "with-queue" : ""} ${eco ? "eco" : ""} ${hasLyr ? "with-lyrics" : ""}`}
+      class={`listen ${idle && !queue ? "idle" : ""} ${queue ? "with-queue" : ""} ${eco ? "eco" : ""} ${hasLyr ? `with-lyrics lyr-${lyrSide}` : ""}`}
       style={{ "--lsn-acc": acc }}
       role="dialog"
       aria-label="Dinleme modu"
@@ -103,13 +104,21 @@ export function ListenView() {
         >
           <Icon name="lyrics" size={17} />
         </button>
+        {hasLyr ? (
+          <button
+            class="lsn-icon"
+            onClick={() => setSetting("listenLyricsSide", lyrSide === "left" ? "right" : "left")}
+            title={lyrSide === "left" ? "Sözleri sağa al" : "Sözleri sola al"}
+          >
+            <Icon name={lyrSide === "left" ? "forward" : "back"} size={15} />
+          </button>
+        ) : null}
         <button class="lsn-icon" onClick={close} title="Dinleme modundan çık (Esc)">
           <Icon name="close" size={18} />
         </button>
       </div>
 
       <div class="lsn-stage" ref={stage}>
-        {hasLyr ? <LyricSide lines={lines!} idx={idx} side={0} /> : null}
         <div class="lsn-col">
           <div class="lsn-cover">
             <Cover src={cover} size="100%" label={now.item?.name ?? ""} />
@@ -157,7 +166,7 @@ export function ListenView() {
             <SeekBar durationMs={now.durationMs} />
           </div>
         </div>
-        {hasLyr ? <LyricSide lines={lines!} idx={idx} side={1} /> : null}
+        {hasLyr ? <LyricColumn lines={lines!} idx={idx} side={lyrSide} onSide={(v) => setSetting("listenLyricsSide", v)} /> : null}
       </div>
 
       {queue ? (

@@ -117,6 +117,8 @@ export interface Settings {
   lyricsFlow: boolean;
   /** Dinleme modunda (F11) kapağın iki yanında sözler */
   listenLyrics: boolean;
+  /** Dinleme modunda sözlerin durduğu yan (sürükleyerek değişir) */
+  listenLyricsSide: "left" | "right";
   motion: boolean;
   lastRoute: string;
   setupDone: boolean;
@@ -170,6 +172,7 @@ export const defaults: Settings = {
   sideCoverLayout: "side",
   lyricsFlow: true,
   listenLyrics: true,
+  listenLyricsSide: "right",
   motion: true,
   lastRoute: "home",
   setupDone: false,
