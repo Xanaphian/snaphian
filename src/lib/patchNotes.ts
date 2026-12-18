@@ -37,6 +37,18 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "DJ: Akıllı remiks",
+    items: [
+      {
+        title: "Tek tuşla remiks",
+        text: "DJ ekranının REMİKS sekmesinde AKILLI REMİKS tuşu var. Basınca çalan şarkının temposunu ve tonunu ölçer, kasetlerinden en uyan şarkıyı B'ye yükler; hızını eşitler, tonunu korur, basını keser, vuruşlarını hizalar ve karışımı yavaşça ortaya getirir. Beğenmezsen yine bas, başka bir şarkı dener. Hiçbir şey çalmıyorsa A'yı da kendisi seçer.",
+        img: "next-akilli-remiks.webp",
+        cap: "Üstte iki şarkının temposu, tonu ve uyum yüzdesi görünür",
+      },
+    ],
+  },
+  {
     version: "0.8.156",
     date: "2026-12-18",
     title: "Hata ayıklama: yeni MP3 çalar ve genel düzeltmeler",
