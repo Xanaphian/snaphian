@@ -64,6 +64,12 @@ export const PATCH_NOTES: PatchNote[] = [
         title: "YouTube Music hesabını bağla",
         text: "Ayarlar > Bağlantılar'da yeni bir YouTube Music hesabı anahtarı var; varsayılan olarak kapalı, açmazsan hiçbir şey değişmez. Açıp hesabını bağlarsan Kasetçalar'daki YouTube hesabım düğmesinden kendi listelerini ve beğendiğin şarkıları seçip MP3 olarak kasete indirebilirsin (gizli listeler dahil).",
       },
+      {
+        title: "Tek tuşla remiks",
+        text: "DJ ekranının REMİKS sekmesinde AKILLI REMİKS tuşu var. Basınca çalan şarkının temposunu ve tonunu ölçer, kasetlerinden en uyan şarkıyı B'ye yükler; hızını eşitler, tonunu korur, basını keser, vuruşlarını hizalar ve karışımı yavaşça ortaya getirir. Beğenmezsen yine bas, başka bir şarkı dener. Hiçbir şey çalmıyorsa A'yı da kendisi seçer.",
+        img: "next-akilli-remiks.webp",
+        cap: "Üstte iki şarkının temposu, tonu ve uyum yüzdesi görünür",
+      },
     ],
   },
   {

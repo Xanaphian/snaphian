@@ -8,12 +8,14 @@ import { seek } from "../../lib/player";
 import { coverSrc, importSearch, kaset } from "../../lib/kaset";
 import { FADE_STYLES, autoFade, brakeB, deckB, hitCue, loadB, nudgeB, playPad, resetFxB, restartBoth, seekB, setBaseVol, setBassCut, setFade, setFxB, setKeyLock, setLoop, setMix, setRateB, setRemix, syncTempo, toggleB, type Pad } from "../../lib/deckB";
 import { fmtTime } from "../../lib/format";
+import { smart, smartRemix } from "../../lib/smartRemix";
 import { Icon } from "../../components/Icon";
 import { osd } from "./parts";
 import type { Row } from "./Screen";
 
 export function RemixScreen({ sel, setSel, rowsOut }: { sel: number; setSel: (n: number) => void; rowsOut: (r: Row[]) => void }) {
   const b = useStore(deckB, (s) => s);
+  const sm = useStore(smart, (s) => s);
   const vol = (d: number) => {
     const v = Math.max(0, Math.min(100, deckB.get().baseVol + d));
     setBaseVol(v);
@@ -62,7 +64,26 @@ export function RemixScreen({ sel, setSel, rowsOut }: { sel: number; setSel: (n:
           <b>B:</b> {b.track ? `${b.track.title} · ${b.track.artist}` : "aşağıdan bir şarkı seç"}
         </span>
         {b.busy ? <em>{b.busy}</em> : null}
+        <button
+          class="dj-chip go dj-smart"
+          disabled={sm.busy}
+          onClick={() => void smartRemix().then(osd)}
+          title="Tek tuşla remiks: çalan şarkıyı ölçer, kasetlerden tempo ve tonu en uyan şarkıyı B'ye yükler; hızı eşitler, tonu korur, B'nin basını keser, vuruşları hizalar ve karışımı ortaya getirir. Yine basınca başka bir şarkı dener."
+        >
+          <Icon name="spark" size={9} /> AKILLI REMİKS
+        </button>
       </div>
+      {sm.last && b.track && sm.last.b.startsWith(b.track.title) ? (
+        <div class="dj-smart-sum">
+          <span>
+            <b>A</b> {sm.last.a}
+          </span>
+          <span>
+            <b>B</b> {sm.last.b}
+          </span>
+          <i>uyum %{sm.last.score}</i>
+        </div>
+      ) : null}
       {b.track ? (
         <>
           <div class="dj-chips">
