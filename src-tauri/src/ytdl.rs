@@ -111,7 +111,7 @@ fn extract_ffmpeg(zip_path: &Path, tools: &Path) -> Result<(), String> {
 }
 
 /// yt-dlp ve ffmpeg yoksa indirir.
-async fn ensure_tools(app: &AppHandle, tools: &Path) -> Result<(), String> {
+pub(crate) async fn ensure_tools(app: &AppHandle, tools: &Path) -> Result<(), String> {
     if !cfg!(windows) {
         return Err("windows_only".into());
     }

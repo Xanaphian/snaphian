@@ -115,6 +115,10 @@ export interface Settings {
   hifiTried: boolean;
   /** Standart görünümde sözler sayfası: kapağın renklerinden akan arka plan */
   lyricsFlow: boolean;
+  /** Dinleme modunda (F11) kapağın iki yanında sözler */
+  listenLyrics: boolean;
+  /** Dinleme modunda sözlerin durduğu yan (sürükleyerek değişir) */
+  listenLyricsSide: "left" | "right";
   motion: boolean;
   lastRoute: string;
   setupDone: boolean;
@@ -127,6 +131,8 @@ export interface Settings {
   recentSearches: string[];
   kasetRepeat: "off" | "all" | "one";
   kasetShuffle: boolean;
+  /** YouTube / YouTube Music hesabı bağlama (isteğe bağlı; açılmadıkça hiçbir şey değişmez) */
+  ytAccount: boolean;
   /** Görsel yük: eco (en az işlemci), normal, full (60 kare) */
   perf: "eco" | "normal" | "full";
 }
@@ -167,6 +173,8 @@ export const defaults: Settings = {
   deckScale: 1,
   sideCoverLayout: "side",
   lyricsFlow: true,
+  listenLyrics: true,
+  listenLyricsSide: "right",
   motion: true,
   lastRoute: "home",
   setupDone: false,
@@ -177,6 +185,7 @@ export const defaults: Settings = {
   recentSearches: [],
   kasetRepeat: "off",
   kasetShuffle: false,
+  ytAccount: false,
   perf: "normal",
   hifiTried: true,
   rackPalette: "raf",

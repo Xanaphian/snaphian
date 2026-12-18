@@ -133,6 +133,9 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
       <button class="wn-act" onClick={onLyrics} title="Sözler">
         <Icon name="lyrics" size={12} />
       </button>
+      <button class={`wn-act ${rep !== "off" ? "on" : ""}`} onClick={cycleRepeat} title={`Tekrar: ${rep === "off" ? "kapalı" : rep === "context" ? "liste" : "şarkı"} (kapalı → liste → şarkı)`}>
+        <Icon name={rep === "track" ? "repeatOne" : "repeat"} size={12} />
+      </button>
       {isSp ? (
         <button class="wn-act" onClick={() => ui.set({ dialog: { kind: "addToPlaylist", uris: [it.uri] } })} title="Listeye ekle">
           <Icon name="plus" size={12} />
@@ -140,7 +143,7 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
       ) : null}
     </div>
   );
-  // karışık ve tekrar: ekranın dilinde iki geniş anahtar
+  // karışık ve sözler: ekranın dilinde geniş anahtarlar (tekrar yukarıdaki küçük düğmelerde)
   const modes = (
     <div class="wv-modes">
       <button class={`wv-mode ${shuf ? "on" : ""}`} onClick={toggleShuffle} title={`Karışık çal: ${shuf ? "açık" : "kapalı"}`}>
@@ -148,13 +151,6 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
         <span class="wv-mode-t">
           <b>Karışık</b>
           <small>{shuf ? "Açık" : "Kapalı"}</small>
-        </span>
-      </button>
-      <button class={`wv-mode ${rep !== "off" ? "on" : ""}`} onClick={cycleRepeat} title={`Tekrar: ${rep === "off" ? "kapalı" : rep === "context" ? "liste" : "şarkı"} (kapalı → liste → şarkı)`}>
-        <Icon name={rep === "track" ? "repeatOne" : "repeat"} size={12} />
-        <span class="wv-mode-t">
-          <b>Tekrar</b>
-          <small>{rep === "off" ? "Kapalı" : rep === "context" ? "Liste" : "Şarkı"}</small>
         </span>
       </button>
       <button class="wv-mode" onClick={onLyrics} title="Şarkı sözlerini aç">

@@ -6,6 +6,7 @@ import { fileSrc, invoke, isTauri, logLine } from "./tauri";
 import { settings, setSetting, type FxMode } from "./settings";
 import fxUrl from "./fx-worklet.js?url";
 import pcmUrl from "./pcm-worklet.js?url";
+import revUrl from "./rev-worklet.js?url";
 
 export interface KasetTrack {
   id: string;
@@ -92,8 +93,8 @@ export interface PlaylistResult {
 }
 
 /** YouTube oynatma listesindeki bütün şarkıları indirip bir kasete koyar (tapeId verilirse o kaseti günceller). */
-export async function importPlaylist(url: string, tapeId: string | null = null, color: string | null = null): Promise<PlaylistResult> {
-  const r = await invoke<PlaylistResult>("kaset_import_playlist", { url, tapeId, color });
+export async function importPlaylist(url: string, tapeId: string | null = null, color: string | null = null, account = false): Promise<PlaylistResult> {
+  const r = await invoke<PlaylistResult>("kaset_import_playlist", { url, tapeId, color, account });
   kaset.set({ library: r.library });
   return r;
 }
@@ -227,6 +228,13 @@ export async function mixInput(): Promise<{ ctx: AudioContext; input: AudioNode 
   return { ctx: ctx!, input: djIn! };
 }
 let sleepTimer: number | undefined;
+let revNode: AudioWorkletNode | null = null;
+let revState: { arm: boolean } = { arm: false };
+/** GERİ ÇAL düğümüne ileti (ses motoru henüz kurulmadıysa kayıt durumu saklanır). */
+export function revMessage(m: { arm?: boolean; clear?: boolean; rev?: boolean; maxBackMs?: number; settleMs?: number }) {
+  if (m.arm !== undefined) revState = { arm: m.arm };
+  revNode?.port.postMessage(m);
+}
 
 /**
  * Ses yolu. Efekt kapalıyken dosya doğrudan hoparlöre gider (efekt işlemcisi
@@ -247,8 +255,18 @@ async function ensureGraph() {
     analyser.smoothingTimeConstant = 0.72;
     // DJ mikseri (EQ, filtre, yankı…): nötrde sesi değiştirmez
     const dj = createDjChain(ctx);
-    bus.connect(dj.input);
     djIn = dj.input;
+    // GERİ ÇAL (DJ): kayıt kapalıyken sesi olduğu gibi geçirir. B deck mikserin girişine
+    // doğrudan bağlandığı için yalnız çalan şarkı geri akar.
+    try {
+      await ctx.audioWorklet.addModule(revUrl);
+      revNode = new AudioWorkletNode(ctx, "dalga-rev", { outputChannelCount: [2] });
+      revNode.port.postMessage(revState);
+      bus.connect(revNode).connect(dj.input);
+    } catch (e) {
+      logLine(`rev worklet failed: ${e}`);
+      bus.connect(dj.input);
+    }
     dj.output.connect(analyser);
     analyser.connect(ctx.destination);
     try {

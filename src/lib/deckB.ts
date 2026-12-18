@@ -561,6 +561,10 @@ export const coverB = () => {
 // ---- bpm ölçümü ----
 
 const bpmCache = new Map<string, number | null>();
+/** Başka yerde ölçülmüş tempoyu kaydet (aynı dosya ikinci kez çözülmesin). */
+export function primeBpm(id: string, bpm: number | null) {
+  bpmCache.set(id, bpm);
+}
 /** Kaset dosyasının temposunu tahmin eder (vuruş enerjisinin öz ilintisi). Bulamazsa null. */
 export async function measureBpm(t: KasetTrack): Promise<number | null> {
   if (bpmCache.has(t.id)) return bpmCache.get(t.id)!;

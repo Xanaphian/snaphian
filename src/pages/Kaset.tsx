@@ -22,6 +22,48 @@ import { isTauri } from "../lib/tauri";
 import { askConfirm, askText, openMenu, toast, toastError } from "../lib/ui";
 import { player } from "../lib/player";
 import { hasSingleVideo, isPlaylistUrl, linkJob, playlistJob, runLinkImport, runPlaylistImport, stopPlaylistImport } from "../lib/linkImport";
+import { settings } from "../lib/settings";
+import { loadYtStatus, ytAccount, ytErrorText, ytPlaylists, type YtPlaylist } from "../lib/youtube";
+
+/** Bağlı YouTube hesabının listeleri: seçilen liste MP3 olarak kendi kasetine iner. */
+function YtAccountDialog({ onClose }: { onClose: () => void }) {
+  const [lists, setLists] = useState<YtPlaylist[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const channel = useStore(ytAccount, (x) => x.status?.channel ?? null);
+  useEffect(() => {
+    ytPlaylists()
+      .then(setLists)
+      .catch((e) => setErr(ytErrorText(e)));
+  }, []);
+  const pick = (p: YtPlaylist) => {
+    onClose();
+    runPlaylistImport(p.url);
+  };
+  return (
+    <div class="modal-back" onPointerDown={onClose}>
+      <div class="modal panel yt-lists" onPointerDown={(e) => e.stopPropagation()}>
+        <header class="modal-head">
+          <span>YOUTUBE HESABIM{channel ? ` · ${channel.toLocaleUpperCase("tr-TR")}` : ""}</span>
+          <button class="icon-btn" title="Kapat" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        </header>
+        <div class="modal-body">
+          <div class="dim small">Bir liste seç: bütün şarkılar MP3 olarak iner ve liste adıyla kendi kasetine konur.</div>
+          {err ? <div class="link-err">{err}</div> : null}
+          {!lists && !err ? <div class="dim">Listeler yükleniyor…</div> : null}
+          {lists?.map((p) => (
+            <button key={p.id} type="button" class="yt-list-row" onClick={() => pick(p)}>
+              {p.thumb ? <img src={p.thumb} alt="" loading="lazy" /> : <span class="yt-list-ph"><Icon name={p.id === "LL" ? "heart" : "queue"} /></span>}
+              <span class="yt-list-name">{p.title}</span>
+              <span class="dim small">{p.id === "LL" ? "beğendiğin şarkılar" : plural(p.count, "şarkı")}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /**
  * "Bağlantıdan ekle": YouTube / SoundCloud ya da doğrudan ses dosyası bağlantısını MP3 olarak indirip kasetlere ekler.
@@ -217,6 +259,13 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
     if (plTape) setTab(plTape);
   }, [plTape]);
   const plBusy = useStore(playlistJob, (x) => x.busy);
+  // YouTube hesabı düğmesi yalnız ayar açık ve hesap bağlıysa görünür.
+  const ytOn = useStore(settings, (x) => x.ytAccount);
+  const ytLinked = useStore(ytAccount, (x) => !!x.status?.logged_in);
+  const [ytOpen, setYtOpen] = useState(false);
+  useEffect(() => {
+    if (ytOn) loadYtStatus();
+  }, [ytOn]);
   const askPlaylist = async () => {
     const v = await askText("YOUTUBE PLAYLIST LİNKİ (TÜM ŞARKILAR MP3 OLARAK İNER)", "");
     if (!v?.trim()) return;
@@ -349,6 +398,11 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
             <button class="btn" disabled={plBusy} title="YouTube oynatma listesindeki bütün şarkıları indirip bir kasete koyar" onClick={askPlaylist}>
               <Icon name="queue" /> YouTube playlist
             </button>
+            {ytOn && ytLinked ? (
+              <button class="btn" disabled={plBusy} title="Bağlı YouTube / YouTube Music hesabındaki listelerden birini indir" onClick={() => setYtOpen(true)}>
+                <Icon name="heart" /> YouTube hesabım
+              </button>
+            ) : null}
             <button
               class="icon-btn"
               title="Daha fazla"
@@ -497,6 +551,7 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
       )}
       {dragging ? <div class="drop-hint">BIRAK: KASETLERE EKLENECEK</div> : null}
       {editing ? <EditDialog track={editing} onClose={() => setEditing(null)} /> : null}
+      {ytOpen ? <YtAccountDialog onClose={() => setYtOpen(false)} /> : null}
     </div>
   );
 }

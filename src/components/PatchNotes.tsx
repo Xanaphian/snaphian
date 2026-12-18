@@ -1,4 +1,5 @@
-// Yama notları penceresi: sürümler üstte, seçili sürümün yenilikleri ekran görüntüleriyle altta.
+// Yama notları penceresi: geniş pencerede sürümler solda liste, dar pencerede (Çark) üstte şerit;
+// seçili sürümün yenilikleri numaralı kartlar halinde, ekran görüntüleriyle.
 // Bütün görünümlerde (Standart, Retro, Çark, DJ) aynı pencere açılır; Çark'ta cihazın üstüne oturur.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
@@ -55,59 +56,82 @@ export function PatchNotesDialog() {
             <Icon name="close" />
           </button>
         </header>
-        <div class="patch-tabs" role="tablist" aria-label="Sürümler" ref={tabsRef}>
-          {notes.map((x, k) => (
-            <button key={x.version} role="tab" aria-selected={k === i} class={`patch-tab ${k === i ? "on" : ""}`} onClick={() => pick(k)} title={x.title}>
-              {noteVersion(x)}
-              {k === 0 ? <span class="patch-tab-new">YENİ</span> : null}
-            </button>
-          ))}
-        </div>
-        {n ? (
-          <div class="modal-body patch-body" ref={bodyRef}>
-            <div class="patch-head">
-              <span class="patch-ver">
-                Naphian {ver}
-                {ver === APP_VERSION ? <span class="patch-cur">Kurulu sürüm</span> : null}
-              </span>
-              <b class="patch-title">{n.title}</b>
-              {n.date ? <small class="patch-date">{trDate(n.date)}</small> : null}
-            </div>
-            {n.items.map((it, k) => {
-              const src = patchImg(it.img);
+        <div class="patch-wrap">
+          <nav class="patch-tabs" role="tablist" aria-label="Sürümler" ref={tabsRef}>
+            {notes.map((x, k) => {
+              const v = noteVersion(x);
               return (
-                <section key={k} class="patch-item">
-                  <h4>
-                    <Icon name="spark" size={13} />
-                    {it.title}
-                  </h4>
-                  {it.text ? <p>{it.text}</p> : null}
-                  {src ? (
-                    <figure class="patch-fig">
-                      <button class="patch-shot" onClick={() => setZoom({ src, cap: it.cap })} title="Büyüt">
-                        <img src={src} alt={it.cap ?? it.title} loading="lazy" />
-                      </button>
-                      {it.cap ? <figcaption>{it.cap}</figcaption> : null}
-                    </figure>
-                  ) : null}
-                </section>
+                <button key={x.version} role="tab" aria-selected={k === i} class={`patch-tab ${k === i ? "on" : ""}`} onClick={() => pick(k)} title={x.title}>
+                  <span class="patch-tab-top">
+                    <b class="patch-tab-ver">{v}</b>
+                    {k === 0 ? <span class="patch-tab-new">YENİ</span> : v === APP_VERSION ? <span class="patch-tab-cur" title="Kurulu sürüm" /> : null}
+                  </span>
+                  <span class="patch-tab-title">{x.title}</span>
+                  {x.date ? <small class="patch-tab-date">{trDate(x.date)}</small> : null}
+                </button>
               );
             })}
-            <div class="patch-nav">
-              <button class="btn sm" disabled={i <= 0} onClick={() => pick(i - 1)}>
-                <Icon name="back" size={12} /> Daha yeni
-              </button>
-              <span class="patch-count">
-                {i + 1} / {notes.length}
-              </span>
-              <button class="btn sm" disabled={i >= notes.length - 1} onClick={() => pick(i + 1)}>
-                Daha eski <Icon name="forward" size={12} />
-              </button>
+          </nav>
+          {n ? (
+            <div class="patch-main">
+              <div class="patch-body" ref={bodyRef}>
+                <div class="patch-head">
+                  <span class="patch-ver">
+                    <span>Naphian {ver}</span>
+                    {ver === APP_VERSION ? <span class="patch-cur">Kurulu sürüm</span> : null}
+                  </span>
+                  <h3 class="patch-title">{n.title}</h3>
+                  <span class="patch-meta">
+                    {n.date ? <span>{trDate(n.date)}</span> : null}
+                    <span>{n.items.length} yenilik</span>
+                  </span>
+                </div>
+                <ol class="patch-list">
+                  {n.items.map((it, k) => {
+                    const src = patchImg(it.img);
+                    return (
+                      <li key={k} class="patch-item">
+                        <span class="patch-num" aria-hidden="true">
+                          {String(k + 1).padStart(2, "0")}
+                        </span>
+                        <div class="patch-item-body">
+                          <h4>{it.title}</h4>
+                          {it.text ? <p>{it.text}</p> : null}
+                          {src ? (
+                            <figure class="patch-fig">
+                              <button class="patch-shot" onClick={() => setZoom({ src, cap: it.cap })} title="Büyüt">
+                                <img src={src} alt={it.cap ?? it.title} loading="lazy" />
+                                <span class="patch-shot-zoom" aria-hidden="true">
+                                  <Icon name="search" size={13} />
+                                </span>
+                              </button>
+                              {it.cap ? <figcaption>{it.cap}</figcaption> : null}
+                            </figure>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+              <footer class="patch-nav">
+                <button class="btn sm" disabled={i <= 0} onClick={() => pick(i - 1)} title="Daha yeni (←)">
+                  <Icon name="back" size={12} />
+                  <span class="patch-nav-long">Daha</span>yeni
+                </button>
+                <span class="patch-count">
+                  {i + 1} / {notes.length}
+                </span>
+                <button class="btn sm" disabled={i >= notes.length - 1} onClick={() => pick(i + 1)} title="Daha eski (→)">
+                  <span class="patch-nav-long">Daha</span>eski
+                  <Icon name="forward" size={12} />
+                </button>
+              </footer>
             </div>
-          </div>
-        ) : (
-          <div class="modal-body">Henüz not yok.</div>
-        )}
+          ) : (
+            <div class="patch-main patch-empty">Henüz not yok.</div>
+          )}
+        </div>
       </div>
       {zoom ? (
         <div

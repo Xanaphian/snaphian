@@ -4,6 +4,7 @@ import { createStore } from "./store";
 import { cancelPlaylist, importPlaylist, importUrl, kaset, loadKaset, saveTapes } from "./kaset";
 import { isTauri, listen } from "./tauri";
 import { toast } from "./ui";
+import { ytReady } from "./youtube";
 
 const URL_ERRORS: Record<string, string> = {
   bad_url: "Bu bir bağlantı değil. https:// ile başlayan bir adres yapıştır.",
@@ -19,6 +20,8 @@ const URL_ERRORS: Record<string, string> = {
   not_playlist: "Bu bir YouTube oynatma listesi bağlantısı değil (içinde list= olmalı).",
   playlist_empty: "Listede indirilebilecek şarkı yok (boş, özel ya da silinmiş videolar).",
   playlist_busy: "Şu an başka bir liste iniyor. Bitmesini bekle ya da iptal et.",
+  yt_session_expired: "YouTube oturumunun süresi dolmuş. Ayarlar > Bağlantılar'dan yeniden bağlan.",
+  yt_quota: "YouTube bugünlük istek sınırına ulaşıldı. Yarın yeniden dene.",
 };
 
 export function urlErrorText(e: unknown) {
@@ -121,7 +124,8 @@ export async function runPlaylistImport(raw: string, tapeId: string | null = nul
       }),
     );
     const color = tapeId ? null : TAPE_COLORS[kaset.get().library.tapes.length % TAPE_COLORS.length];
-    const r = await importPlaylist(url, tapeId, color);
+    // YouTube hesabı bağlıysa (Ayarlar'dan açılmışsa) liste hesabın izniyle okunur: özel listeler de iner.
+    const r = await importPlaylist(url, tapeId, color, ytReady());
     const ok = r.total - r.failed.length;
     const msg = r.cancelled
       ? `"${r.name}" İPTAL EDİLDİ · ${r.added} ŞARKI İNDİ`

@@ -11,6 +11,7 @@ mod deeplink;
 mod discord;
 mod fetch;
 mod ytdl;
+mod youtube;
 mod thumbbar;
 mod windowframe;
 mod lowmem;
@@ -39,6 +40,7 @@ pub struct App {
     dirs: store::Dirs,
     settings: settings::Settings,
     auth: auth::Auth,
+    youtube: youtube::YouTube,
     soloist: soloist::Soloist,
     librespot: librespot::Librespot,
     soloist_fx: soloist_fx::SoloistFx,
@@ -188,6 +190,44 @@ async fn auth_token(s: S<'_>, force: Option<bool>) -> Result<String, String> {
     s.auth.token(force.unwrap_or(false)).await
 }
 
+// ---- YouTube hesabı (isteğe bağlı, Ayarlar'dan açılır) ----
+
+#[tauri::command]
+fn yt_status(s: S) -> youtube::YtStatus {
+    s.youtube.status()
+}
+
+#[tauri::command]
+fn yt_set_client(s: S, client_id: String, client_secret: String) -> Result<youtube::YtStatus, String> {
+    s.youtube.set_client(&client_id, &client_secret)?;
+    Ok(s.youtube.status())
+}
+
+#[tauri::command]
+async fn yt_login(app: AppHandle, s: S<'_>) -> Result<youtube::YtStatus, String> {
+    let opener = app.clone();
+    s.youtube
+        .login(move |url| opener.opener().open_url(url, None::<&str>).map_err(|e| format!("open_browser: {e}")))
+        .await?;
+    Ok(s.youtube.status())
+}
+
+#[tauri::command]
+fn yt_cancel(s: S) {
+    s.youtube.cancel_login();
+}
+
+#[tauri::command]
+fn yt_logout(s: S) -> Result<youtube::YtStatus, String> {
+    s.youtube.logout()?;
+    Ok(s.youtube.status())
+}
+
+#[tauri::command]
+async fn yt_playlists(s: S<'_>) -> Result<Vec<youtube::YtPlaylist>, String> {
+    s.youtube.playlists().await
+}
+
 // ---- Soloist ----
 
 #[tauri::command]
@@ -308,6 +348,12 @@ fn urlencoding_decode(s: &str) -> String {
 #[tauri::command]
 fn fx_capture_dj(s: S, p: Vec<f32>) {
     s.soloist_fx.set_dj(&p);
+}
+
+/// GERİ ÇAL (DJ): "arm 0/1", "clear", "on <ms>", "off <ms>" (fxdsp::Rev).
+#[tauri::command]
+fn fx_capture_rev(s: S, cmd: String) {
+    s.soloist_fx.set_rev(&cmd);
 }
 
 #[tauri::command]
@@ -711,6 +757,7 @@ async fn kaset_import_playlist(
     url: String,
     tape_id: Option<String>,
     color: Option<String>,
+    account: Option<bool>,
 ) -> Result<PlaylistResult, String> {
     use std::sync::atomic::Ordering;
     let url = url.trim().to_string();
@@ -724,7 +771,23 @@ async fn kaset_import_playlist(
     PLAYLIST_CANCEL.store(false, Ordering::SeqCst);
     let tools = s.dirs.data.join("araclar");
     let dir = s.dirs.data.join("indirilenler");
-    let (name, entries) = ytdl::playlist_entries(&app, &tools, &url).await?;
+    // YouTube hesabı bağlıysa liste hesabın izniyle okunur (özel listeler ve Beğenilenler de iner);
+    // okunamazsa herkese açık listeler için eski yola (yt-dlp) düşülür.
+    let mut via_account = None;
+    if account.unwrap_or(false) && s.youtube.status().logged_in {
+        if let Some(id) = youtube::list_id(&url) {
+            ytdl::ensure_tools(&app, &tools).await?;
+            let _ = app.emit("kaset-stage", serde_json::json!({ "stage": "list", "pct": null }));
+            match s.youtube.playlist_entries(&id).await {
+                Ok(r) => via_account = Some(r),
+                Err(e) => store::log_line(&s.dirs, &format!("kaset liste: hesapla okunamadı ({e}), yt-dlp deneniyor")),
+            }
+        }
+    }
+    let (name, entries) = match via_account {
+        Some(r) => r,
+        None => ytdl::playlist_entries(&app, &tools, &url).await?,
+    };
     let tape_id = tape_id.filter(|t| !t.trim().is_empty()).unwrap_or_else(|| format!("yt{}", store::now_secs()));
     let kaset = &s.kaset;
     let mut library = kaset.upsert_tape(&tape_id, &name, &url, color, &[])?;
@@ -947,6 +1010,7 @@ pub fn run() {
             app.manage(App {
                 settings: settings::Settings::load(&dirs),
                 auth: auth::Auth::load(&dirs),
+                youtube: youtube::YouTube::load(&dirs),
                 soloist: soloist::Soloist::new(&dirs),
                 librespot: librespot::Librespot::new(&dirs),
                 soloist_fx: soloist_fx::SoloistFx::new(&dirs),
@@ -1037,6 +1101,7 @@ pub fn run() {
             fx_capture_device,
             fx_capture_d16,
             fx_capture_dj,
+            fx_capture_rev,
             save_bytes,
             fx_capture_stop,
             fx_capture_meter,
@@ -1058,6 +1123,12 @@ pub fn run() {
             kaset_import_search,
             kaset_import_playlist,
             kaset_playlist_cancel,
+            yt_status,
+            yt_set_client,
+            yt_login,
+            yt_cancel,
+            yt_logout,
+            yt_playlists,
             kaset_remove,
             kaset_edit,
             kaset_save_tapes,

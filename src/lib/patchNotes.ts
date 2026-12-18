@@ -37,6 +37,53 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.8.157",
+    date: "2026-12-18",
+    title: "Dinleme modunda sözler, akıllı remiks ve tersine çalma",
+    items: [
+      {
+        title: "Tekrar düğmesi küçük düğmelerin yanında",
+        text: "MP3 çalar ekranında Tekrar artık beğen, sözler ve listeye ekle düğmelerinin yanında küçük bir kare düğme. Basınca kapalı → liste → şarkı arasında döner; açıkken yanar, şarkı tekrarında simgesinde 1 görünür. Böylece ekranda Karışık ve Sözler satırlarına yer açıldı.",
+      },
+      {
+        title: "Kapağın yanında sözler",
+        text: "Dinleme modunda (F11) zamanlı söz varsa kapağın yanında sözler akar, çalan satır kelime kelime dolar. Sözleri tutup kapağın öbür yanına sürükleyebilir ya da üstteki ok düğmesiyle sola/sağa alabilirsin; seçimin hatırlanır. Söz düğmesiyle gizlenip açılır.",
+        img: "next-dinleme-sozler.webp",
+        cap: "Çalan satır şarkının sesiyle büyür ve titrer, kapağın rengiyle parlar",
+      },
+      {
+        title: "Sesle oynayan sözler",
+        text: "Çalan satır şarkının ses seviyesine göre büyür, bas vuruşlarında hafifçe sarsılır; kapağın arkasındaki renkli hale de sesle birlikte solur. Renkler kapaktan alınır. Hareketler kapalıyken ya da Tasarruf modunda sözler sabit durur.",
+      },
+      {
+        title: "Yeni yama notları penceresi",
+        text: "Yama notları baştan tasarlandı: geniş pencerede sürümler solda başlıklarıyla ve tarihleriyle listelenir, yenilikler numaralı ve ferah bir düzende okunur. Çark'ta ve dar pencerede sürümler üstte kaydırma çubuğu olmayan bir şeritte durur, alttaki gezinme düğmeleri hep görünür.",
+        img: "next-yama-notlari.webp",
+        cap: "Standart görünümde yeni yama notları",
+      },
+      {
+        title: "YouTube Music hesabını bağla",
+        text: "Ayarlar > Bağlantılar'da yeni bir YouTube Music hesabı anahtarı var; varsayılan olarak kapalı, açmazsan hiçbir şey değişmez. Açıp hesabını bağlarsan Kasetçalar'daki YouTube hesabım düğmesinden kendi listelerini ve beğendiğin şarkıları seçip MP3 olarak kasete indirebilirsin (gizli listeler dahil).",
+      },
+      {
+        title: "Tek tuşla remiks",
+        text: "DJ ekranının REMİKS sekmesinde AKILLI REMİKS tuşu var. Basınca çalan şarkının temposunu ve tonunu ölçer, kasetlerinden en uyan şarkıyı B'ye yükler; hızını eşitler, tonunu korur, basını keser, vuruşlarını hizalar ve karışımı yavaşça ortaya getirir. Beğenmezsen yine bas, başka bir şarkı dener. Hiçbir şey çalmıyorsa A'yı da kendisi seçer.",
+        img: "next-akilli-remiks.webp",
+        cap: "Üstte iki şarkının temposu, tonu ve uyum yüzdesi görünür",
+      },
+      {
+        title: "Basılı tut, şarkı tersine aksın",
+        text: "DJ görünümünde sol çenenin üstüne GERİ tuşu geldi. Basılı tuttuğun sürece şarkı plağı elle geri çeviriyormuş gibi tersine, kesintisiz çalar (saniye saniye atlamaz). Bırakınca geri döndüğün yerden ileri devam eder. Son 30 saniyeye kadar geri gidebilirsin.",
+        img: "next-dj-geri-cal.webp",
+        cap: "Basılıyken tuş kırmızı yanar, sol plak ters döner",
+      },
+      {
+        title: "Yeni MP3 çalar köşeden yine büyüyüp küçülüyor",
+        text: "Yeni gövdede köşeden sürükleyince çalar boyu değişmiyor, yalnız yan paneller büyüyüp küçülüyordu. Artık köşeden tutunca bütün çalar panelleriyle birlikte orantılı küçülür ve pencereye sığacak boya kadar büyür; çift tık varsayılan boya döndürür.",
+      },
+    ],
+  },
+  {
     version: "0.8.156",
     date: "2026-12-18",
     title: "Hata ayıklama: yeni MP3 çalar ve genel düzeltmeler",
