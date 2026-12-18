@@ -37,8 +37,9 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
-    version: NEXT,
-    title: "Küçük düzenlemeler",
+    version: "0.8.157",
+    date: "2026-12-18",
+    title: "Dinleme modunda sözler, akıllı remiks ve tersine çalma",
     items: [
       {
         title: "Tekrar düğmesi küçük düğmelerin yanında",
