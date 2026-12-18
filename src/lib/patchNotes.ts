@@ -37,6 +37,22 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Dinleme modunda sözler",
+    items: [
+      {
+        title: "Kapağın iki yanında sözler",
+        text: "Dinleme modunda (F11) zamanlı söz varsa kapak ortaya geçer, satırlar sırayla sola ve sağa düşer. Çalan satır kelime kelime dolar, öbür yanda sıradaki satır bekler. Üstteki söz düğmesiyle gizlenip açılır.",
+        img: "next-dinleme-sozler.webp",
+        cap: "Çalan satır şarkının sesiyle büyür ve titrer, kapağın rengiyle parlar",
+      },
+      {
+        title: "Sesle oynayan sözler",
+        text: "Çalan satır şarkının ses seviyesine göre büyür, bas vuruşlarında hafifçe sarsılır; kapağın arkasındaki renkli hale de sesle birlikte solur. Renkler kapaktan alınır. Hareketler kapalıyken ya da Tasarruf modunda sözler sabit durur.",
+      },
+    ],
+  },
+  {
     version: "0.8.156",
     date: "2026-12-18",
     title: "Hata ayıklama: yeni MP3 çalar ve genel düzeltmeler",
