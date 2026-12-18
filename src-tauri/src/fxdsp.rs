@@ -1715,3 +1715,200 @@ mod report {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// GERİ ÇAL (DJ): basılı tutulduğu sürece ses plak gibi tersine akar.
+// `src/lib/rev-worklet.js` ile aynı işlem (ikisi birlikte değiştirilmeli): son 30 sn
+// halka tampona yazılır; geri çalarken okuma başı 60 ms'de 0'dan -1 hıza çıkarak geriye
+// yürür, bırakınca 60 ms'de ileri döner ve köprü süresince tampondan ileri çalar, sonra
+// canlı sese yumuşakça geçilir. Giriş/çıkış iç içe stereo f32.
+
+const REV_HIST_SEC: f32 = 30.0;
+const REV_RAMP_SEC: f32 = 0.06;
+const REV_XFADE_SEC: f32 = 0.015;
+
+pub struct Rev {
+    sr: f32,
+    l: Vec<f32>,
+    r: Vec<f32>,
+    /// yazılan toplam kare (mutlak)
+    w: u64,
+    have: u64,
+    armed: bool,
+    /// 0 canlı, 1 geri, 2 köprü
+    mode: u8,
+    p: f64,
+    v: f64,
+    v_t: f64,
+    v_step: f64,
+    max_back: f64,
+    settle: i64,
+    mix: f32,
+    mix_step: f32,
+    g: f32,
+}
+
+impl Rev {
+    pub fn new(sr: f32) -> Self {
+        let cap = (sr * REV_HIST_SEC).ceil() as usize;
+        Self {
+            sr,
+            l: vec![0.0; cap],
+            r: vec![0.0; cap],
+            w: 0,
+            have: 0,
+            armed: false,
+            mode: 0,
+            p: 0.0,
+            v: 0.0,
+            v_t: 0.0,
+            v_step: 1.0 / (REV_RAMP_SEC * sr) as f64,
+            max_back: 0.0,
+            settle: 0,
+            mix: 1.0,
+            mix_step: 1.0 / (REV_XFADE_SEC * sr),
+            g: 1.0,
+        }
+    }
+
+    /// stdin komutu: "arm 0/1", "clear", "on <en çok geri ms>", "off <köprü ms>".
+    pub fn command(&mut self, cmd: &str, arg: f32) {
+        match cmd {
+            "arm" => self.armed = arg > 0.5,
+            "clear" if self.mode == 0 => self.have = 0,
+            "on" if self.mode == 0 && self.have > 2 => {
+                self.mode = 1;
+                self.p = self.w as f64 - 1.0;
+                self.v = 0.0;
+                self.v_t = -1.0;
+                self.g = 1.0;
+                self.max_back = (arg.max(0.0) / 1000.0 * self.sr) as f64;
+            }
+            "off" if self.mode == 1 => {
+                self.mode = 2;
+                self.v_t = 1.0;
+                self.settle = ((2.0 * REV_RAMP_SEC * self.sr).round() as i64).max((arg.max(0.0) / 1000.0 * self.sr).round() as i64);
+            }
+            _ => {}
+        }
+    }
+
+    fn join(&mut self) {
+        let head = self.w.min(self.p.floor().max(0.0) as u64 + 1);
+        self.have = self.have.saturating_sub(self.w - head);
+        self.w = head;
+        self.mode = 0;
+    }
+
+    pub fn process(&mut self, buf: &mut [f32]) {
+        if self.mode == 0 && self.mix >= 1.0 && !self.armed {
+            return;
+        }
+        let cap = self.l.len() as u64;
+        for fr in buf.chunks_exact_mut(2) {
+            let (xl, xr) = (fr[0], fr[1]);
+            if self.mode == 0 && self.armed {
+                let k = (self.w % cap) as usize;
+                self.l[k] = xl;
+                self.r[k] = xr;
+                self.w += 1;
+                if self.have < cap - 2 {
+                    self.have += 1;
+                }
+            }
+            if self.mode == 0 && self.mix >= 1.0 {
+                continue;
+            }
+            if self.v < self.v_t {
+                self.v = (self.v + self.v_step).min(self.v_t);
+            } else if self.v > self.v_t {
+                self.v = (self.v - self.v_step).max(self.v_t);
+            }
+            self.p += self.v;
+            let have_lim = self.have as f64 - 2.0;
+            let lim = if self.mode == 1 { self.max_back.min(have_lim) } else { have_lim };
+            let mut g_t = 1.0;
+            if self.w as f64 - self.p > lim {
+                self.p = self.w as f64 - lim;
+                if self.mode == 1 {
+                    self.v = 0.0;
+                    g_t = 0.0;
+                }
+            }
+            if self.p > self.w as f64 - 1.0 {
+                self.p = self.w as f64 - 1.0;
+                if self.mode == 2 {
+                    self.join();
+                }
+            }
+            if self.mode == 2 {
+                self.settle -= 1;
+                if self.settle <= 0 {
+                    self.join();
+                }
+            }
+            self.g += (g_t - self.g) * (100.0 / self.sr).min(1.0);
+            let i0 = self.p.floor();
+            let f = (self.p - i0) as f32;
+            let a = (i0.max(0.0) as u64 % cap) as usize;
+            let b = (a + 1) % cap as usize;
+            let hl = self.l[a] + (self.l[b] - self.l[a]) * f;
+            let hr = self.r[a] + (self.r[b] - self.r[a]) * f;
+            let m_t = if self.mode == 0 { 1.0 } else { 0.0 };
+            self.mix = if m_t > self.mix { (self.mix + self.mix_step).min(1.0) } else { (self.mix - self.mix_step).max(0.0) };
+            let h = (1.0 - self.mix) * self.g;
+            fr[0] = self.mix * xl + h * hl;
+            fr[1] = self.mix * xr + h * hr;
+        }
+    }
+}
+
+#[cfg(test)]
+mod rev_tests {
+    use super::Rev;
+
+    /// Artan bir rampa çalınır; geri çalarken çıkış azalmalı, bırakınca yine artıp canlı sese dönmeli.
+    #[test]
+    fn plays_backwards_then_rejoins() {
+        let sr = 1000.0;
+        let mut rev = Rev::new(sr);
+        rev.command("arm", 1.0);
+        let mut t = 0f32;
+        let mut block = |rev: &mut Rev, n: usize| -> Vec<f32> {
+            let mut b = Vec::with_capacity(n * 2);
+            for _ in 0..n {
+                b.push(t);
+                b.push(t);
+                t += 1.0;
+            }
+            rev.process(&mut b);
+            b.chunks(2).map(|c| c[0]).collect()
+        };
+        let out = block(&mut rev, 2000);
+        assert_eq!(out[1999], 1999.0);
+        rev.command("on", 1500.0);
+        let out = block(&mut rev, 500);
+        // 60 ms hızlanma + kısa geçişten sonra çıkış her karede 1 azalır
+        assert!((out[200] - out[201] - 1.0).abs() < 1e-3, "{} {}", out[200], out[201]);
+        assert!(out[499] < 1999.0 - 400.0);
+        rev.command("off", 200.0);
+        let out = block(&mut rev, 400);
+        // köprüde tampondan ileri çalar
+        assert!((out[150] - out[149] - 1.0).abs() < 1e-3);
+        // sonra canlı sese döner
+        assert_eq!(out[399], t - 1.0);
+    }
+
+    /// Sınır: en çok istenen kadar geri gider, sonra susar.
+    #[test]
+    fn stops_at_limit() {
+        let mut rev = Rev::new(1000.0);
+        rev.command("arm", 1.0);
+        let mut b: Vec<f32> = (0..1000).flat_map(|i| [i as f32, i as f32]).collect();
+        rev.process(&mut b);
+        rev.command("on", 100.0);
+        let mut z = vec![0.5f32; 2000];
+        rev.process(&mut z);
+        assert!(z[1998].abs() < 0.2, "{}", z[1998]);
+    }
+}

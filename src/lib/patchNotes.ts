@@ -37,6 +37,18 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "DJ: geri çal tuşu",
+    items: [
+      {
+        title: "Basılı tut, şarkı tersine aksın",
+        text: "DJ görünümünde sol çenenin üstüne GERİ tuşu geldi. Basılı tuttuğun sürece şarkı plağı elle geri çeviriyormuş gibi tersine, kesintisiz çalar (saniye saniye atlamaz). Bırakınca geri döndüğün yerden ileri devam eder. Son 30 saniyeye kadar geri gidebilirsin.",
+        img: "next-dj-geri-cal.webp",
+        cap: "Basılıyken tuş kırmızı yanar, sol plak ters döner",
+      },
+    ],
+  },
+  {
     version: "0.8.156",
     date: "2026-12-18",
     title: "Hata ayıklama: yeni MP3 çalar ve genel düzeltmeler",

@@ -10,7 +10,7 @@ import { settings } from "./settings";
 import { engineName, soloist } from "./soloist";
 import { pushVizPcm, stopVizPcm } from "./kaset";
 import { toast } from "./ui";
-import { djActive, djArray, djfx } from "./djfx";
+import { djActive, djArray, djfx, revBus } from "./djfx";
 
 let ws: WebSocket | null = null;
 let active = false;
@@ -63,7 +63,7 @@ const wantKey = () => {
 function wanted(): boolean {
   const s = soloist.get();
   const { fxMode, outputDevice, fx16d } = settings.get();
-  return isTauri && engineName() === "soloist" && (fxMode !== "off" || fx16d || !!outputDevice || djActive()) && s.connected && s.loggedIn && s.port != null;
+  return isTauri && engineName() === "soloist" && (fxMode !== "off" || fx16d || !!outputDevice || djActive() || revBus.get().hold) && s.connected && s.loggedIn && s.port != null;
 }
 
 async function start() {
@@ -75,6 +75,7 @@ async function start() {
     sentFx = `${fxMode}:${fxAmount}:${fx16d}`;
     sentDj = djArray().join(" ");
     invoke("fx_capture_dj", { p: djArray() }).catch(() => {});
+    invoke("fx_capture_rev", { cmd: `arm ${revBus.get().arm ? 1 : 0}` }).catch(() => {});
     if (!wanted()) {
       await invoke("fx_capture_stop").catch(() => {});
       return;
@@ -141,6 +142,9 @@ async function start() {
   }
 }
 
+/** Soloist sesi şu an yakalanıp yardımcı süreçte çalınıyor mu. */
+export const soloistCapturing = () => active;
+
 function stop() {
   active = false;
   if (watchdog) clearInterval(watchdog);
@@ -162,7 +166,7 @@ function sync() {
   }
   const want = wanted();
   if (!want) {
-    if ((settings.get().fxMode === "off" && !settings.get().fx16d && !settings.get().outputDevice && !djActive()) || engineName() !== "soloist") failedFor = null;
+    if ((settings.get().fxMode === "off" && !settings.get().fx16d && !settings.get().outputDevice && !djActive() && !revBus.get().hold) || engineName() !== "soloist") failedFor = null;
     if (active || ws) stop();
     return;
   }
@@ -193,5 +197,6 @@ export function initSoloistFx() {
   settings.sub(sync);
   soloist.sub(sync);
   djfx.sub(sync);
+  revBus.sub(sync);
   sync();
 }

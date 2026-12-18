@@ -279,6 +279,18 @@ impl SoloistFx {
         }
     }
 
+    /// GERİ ÇAL komutu (fxdsp::Rev::command): yardımcı sürece bildir.
+    pub fn set_rev(&self, cmd: &str) {
+        use std::io::Write;
+        let cmd: String = cmd.chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '.').collect();
+        if let Some(run) = self.running.lock().unwrap().as_mut() {
+            if let Some(stdin) = run.stdin.as_mut() {
+                let _ = writeln!(stdin, "rev {cmd}");
+                let _ = stdin.flush();
+            }
+        }
+    }
+
     /// Çıkış aygıtı değişti ("" = sistemin varsayılanı): yardımcı sürece bildir.
     pub fn set_device(&self, device: &str) {
         use std::io::Write;
@@ -374,7 +386,7 @@ fn spawn_restore(path: &Path, tries: u32) -> Option<std::process::Child> {
 /// ("-" ya da yoksa sistemin varsayılanı; varsayılan değişince onu izler)
 /// (arayüzden, WebView'den geçmez; ses önceliği MMCSS "Pro Audio"). Çalınan sesin bir
 /// kopyası görselleştirici için stdout'a yazılır (f32 LE, 44,1 kHz stereo).
-/// stdin satırları: "fx <mod> <miktar>", "dev [aygıt]", "d16 <0/1>", "dj <19 sayı>" (fxdsp::DjFx). stdin kapanınca durur, Soloist'in eski ses
+/// stdin satırları: "fx <mod> <miktar>", "dev [aygıt]", "d16 <0/1>", "dj <19 sayı>" (fxdsp::DjFx), "rev <komut> [sayı]" (fxdsp::Rev). stdin kapanınca durur, Soloist'in eski ses
 /// düzeyini geri koyar ve çıkar. Hazır olunca stderr'e "ready" yazar.
 pub fn capture_cli(args: &[String]) -> i32 {
     #[cfg(windows)]
@@ -393,11 +405,13 @@ pub fn capture_cli(args: &[String]) -> i32 {
         let d16 = Arc::new(AtomicBool::new(args.get(5).map(|a| a == "1").unwrap_or(false)));
         let fx_cmd: Arc<Mutex<Option<(String, f32)>>> = Arc::new(Mutex::new(None));
         let dj_cmd: Arc<Mutex<Option<[f32; crate::fxdsp::DJ_N]>>> = Arc::new(Mutex::new(None));
+        let rev_cmd: Arc<Mutex<Vec<(String, f32)>>> = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
         {
             let stop = stop.clone();
             let fx_cmd = fx_cmd.clone();
             let dj_cmd = dj_cmd.clone();
+            let rev_cmd = rev_cmd.clone();
             let device = device.clone();
             let d16 = d16.clone();
             std::thread::spawn(move || {
@@ -420,6 +434,11 @@ pub fn capture_cli(args: &[String]) -> i32 {
                                 }
                             }
                             *dj_cmd.lock().unwrap() = Some(p);
+                        }
+                        Some("rev") => {
+                            let c = it.next().unwrap_or("").to_string();
+                            let a = it.next().and_then(|a| a.parse().ok()).unwrap_or(0.0);
+                            rev_cmd.lock().unwrap().push((c, a));
                         }
                         _ => {}
                     }
@@ -454,6 +473,7 @@ pub fn capture_cli(args: &[String]) -> i32 {
             let queue = queue.clone();
             let fx_cmd = fx_cmd.clone();
             let dj_cmd = dj_cmd.clone();
+            let rev_cmd = rev_cmd.clone();
             let d16 = d16.clone();
             std::thread::spawn(move || {
                 if !crate::wincap::audio_priority() {
@@ -461,6 +481,7 @@ pub fn capture_cli(args: &[String]) -> i32 {
                 }
                 let mut fx = Fx::new(SR as f32);
                 let mut dj = crate::fxdsp::DjFx::new(SR as f32);
+                let mut rev = crate::fxdsp::Rev::new(SR as f32);
                 fx.set_now(Mode::parse(&mode0), amount0);
                 fx.set_d16(d16.load(Ordering::Relaxed));
                 let mut filling = true;
@@ -474,6 +495,9 @@ pub fn capture_cli(args: &[String]) -> i32 {
                         fx.set_d16(d16.load(Ordering::Relaxed));
                         if let Some(p) = dj_cmd.lock().unwrap().take() {
                             dj.set(p);
+                        }
+                        for (c, a) in rev_cmd.lock().unwrap().drain(..) {
+                            rev.command(&c, a);
                         }
                         {
                             let mut q = queue.lock().unwrap();
@@ -500,6 +524,7 @@ pub fn capture_cli(args: &[String]) -> i32 {
                             }
                         }
                         fx.process(buf);
+                        rev.process(buf);
                         dj.process(buf);
                         let _ = viz_tx.try_send(buf.to_vec());
                         if last_report.elapsed() > std::time::Duration::from_secs(30) && (underruns > 0 || trims > 0) {

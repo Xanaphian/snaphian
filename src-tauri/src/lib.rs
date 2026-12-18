@@ -310,6 +310,12 @@ fn fx_capture_dj(s: S, p: Vec<f32>) {
     s.soloist_fx.set_dj(&p);
 }
 
+/// GERİ ÇAL (DJ): "arm 0/1", "clear", "on <ms>", "off <ms>" (fxdsp::Rev).
+#[tauri::command]
+fn fx_capture_rev(s: S, cmd: String) {
+    s.soloist_fx.set_rev(&cmd);
+}
+
 #[tauri::command]
 fn fx_capture_device(s: S, device: String) {
     s.soloist_fx.set_device(&device);
@@ -1037,6 +1043,7 @@ pub fn run() {
             fx_capture_device,
             fx_capture_d16,
             fx_capture_dj,
+            fx_capture_rev,
             save_bytes,
             fx_capture_stop,
             fx_capture_meter,
