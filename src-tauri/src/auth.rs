@@ -127,19 +127,19 @@ pub fn valid_client_id(id: &str) -> bool {
     id.len() == 32 && id.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-fn random_string(len: usize) -> String {
+pub(crate) fn random_string(len: usize) -> String {
     const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
     let mut rng = rand::thread_rng();
     (0..len).map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char).collect()
 }
 
-fn challenge(verifier: &str) -> String {
+pub(crate) fn challenge(verifier: &str) -> String {
     let hash = Sha256::digest(verifier.as_bytes());
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(hash)
 }
 
 /// "GET /callback?code=..&state=.. HTTP/1.1" satırından sorgu parametrelerini çıkar.
-fn parse_callback(request: &str) -> Option<Vec<(String, String)>> {
+pub(crate) fn parse_callback(request: &str) -> Option<Vec<(String, String)>> {
     let line = request.lines().next()?;
     let target = line.split_whitespace().nth(1)?;
     let url = url::Url::parse(&format!("http://127.0.0.1{target}")).ok()?;
@@ -149,7 +149,7 @@ fn parse_callback(request: &str) -> Option<Vec<(String, String)>> {
     Some(url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect())
 }
 
-fn page(title: &str, body: &str) -> String {
+pub(crate) fn page(title: &str, body: &str) -> String {
     let html = format!(
         "<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><title>Naphian</title>\
 <style>body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#1b1410;color:#ffb54a;\

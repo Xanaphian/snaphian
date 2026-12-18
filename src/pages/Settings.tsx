@@ -22,6 +22,7 @@ import type { FxMode } from "../lib/settings";
 import { MAX_BG_BYTES, clearStdBg, loadStdBg, pickStdBg, stdBgFile } from "../lib/stdBg";
 import { getAutostart, setAutostart, type AutostartInfo } from "../lib/autostart";
 import { openPatchNotes } from "../lib/patchNotes";
+import { loadYtStatus, ytAccount, ytCancel, ytErrorText, ytLogin, ytLogout, ytSetClient } from "../lib/youtube";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
 const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
@@ -29,7 +30,7 @@ const TABS: { id: Tab; title: string; hint: string; icon: string }[] = [
   { id: "ses", title: "Ses", hint: "Kalite ve ses efektleri", icon: "volume" },
   { id: "motor", title: "Ses motoru", hint: "Spotify Connect bağlantısı", icon: "power" },
   { id: "hesap", title: "Hesap", hint: "Spotify girişi ve önbellek", icon: "heart" },
-  { id: "baglantilar", title: "Discord ve bildirimler", hint: "Dinliyor durumu, uyarılar", icon: "mic" },
+  { id: "baglantilar", title: "Bağlantılar", hint: "Discord, YouTube Music, bildirimler", icon: "mic" },
   { id: "hakkinda", title: "Hakkında", hint: "Sürüm, güncelleme, kısayollar", icon: "disc" },
 ];
 
@@ -598,6 +599,98 @@ function Account() {
   );
 }
 
+/**
+ * İsteğe bağlı YouTube / YouTube Music hesabı. Anahtar kapalıyken (varsayılan) hiçbir şey değişmez;
+ * açınca hesap bağlanabilir ve Kasetçalar'da hesabın listeleri görünür.
+ */
+function YouTubeAccount() {
+  const on = useStore(settings, (s) => s.ytAccount);
+  const yt = useStore(ytAccount, (x) => x);
+  const [cid, setCid] = useState("");
+  const [secret, setSecret] = useState("");
+  useEffect(() => {
+    if (on) loadYtStatus();
+  }, [on]);
+  useEffect(() => {
+    if (yt.status?.client_id) setCid(yt.status.client_id);
+  }, [yt.status?.client_id]);
+  const st = yt.status;
+  const needClient = !!st && !st.builtin && !st.client_id;
+  const connect = async () => {
+    toast("TARAYICIDA GOOGLE GİRİŞİ AÇILDI", "info");
+    try {
+      await ytLogin();
+      toast("YOUTUBE HESABI BAĞLANDI", "ok");
+    } catch (e) {
+      toast(ytErrorText(e).toLocaleUpperCase("tr-TR"), "info");
+    }
+  };
+  const disconnect = async () => {
+    if (!(await askConfirm("YOUTUBE HESABININ BAĞLANTISI KESİLSİN Mİ? İNEN ŞARKILAR SİLİNMEZ."))) return;
+    try {
+      await ytLogout();
+    } catch (e) {
+      toastError(e);
+    }
+  };
+  const saveClient = async () => {
+    try {
+      await ytSetClient(cid, secret);
+      setSecret("");
+      toast("KAYDEDİLDİ", "ok");
+    } catch (e) {
+      toast(ytErrorText(e).toLocaleUpperCase("tr-TR"), "info");
+    }
+  };
+  return (
+    <SetCard
+      title="YouTube Music hesabı"
+      hint="İsteğe bağlı. Açarsan YouTube ya da YouTube Music hesabını bağlayabilirsin: Kasetçalar'da kendi oynatma listelerin ve beğendiğin şarkılar çıkar, seçtiğin liste MP3 olarak kendi kasetine iner (gizli listeler dahil). Spotify tarafında hiçbir şey değişmez. Naphian hesabında yalnız okuma izni ister."
+    >
+      <SetRow title="YouTube hesabı bağlama" hint={on ? undefined : "Kapalı: Naphian YouTube hesabına hiç bağlanmaz."}>
+        <Switch label="YouTube hesabı bağlama" value={on} onChange={(v) => setSetting("ytAccount", v)} />
+      </SetRow>
+      {on && st ? (
+        <>
+          <SetRow
+            title={st.logged_in ? "Bağlı" : "Bağlı değil"}
+            hint={st.logged_in ? `${st.channel ? `Kanal: ${st.channel}. ` : ""}Listelerin Kasetçalar'daki "YouTube hesabım" düğmesinde.` : "Tarayıcıda Google hesabınla bir kez izin vermen yeterli."}
+          >
+            {st.logged_in ? (
+              <button class="btn" onClick={disconnect}>
+                Bağlantıyı kes
+              </button>
+            ) : yt.busy ? (
+              <button class="btn" onClick={ytCancel}>
+                Bekleniyor… İptal
+              </button>
+            ) : (
+              <button class="btn primary" disabled={needClient} onClick={connect}>
+                YouTube ile bağlan
+              </button>
+            )}
+          </SetRow>
+          {!st.builtin ? (
+            <SetRow
+              stack
+              title="Google Client ID"
+              hint="Bu sürümde hazır bir Google kaydı yok. Google Cloud Console'da YouTube Data API v3'ü aç, Kimlik bilgileri > OAuth istemci kimliği > Masaüstü uygulaması oluştur, Client ID ve gizli anahtarı buraya yapıştır."
+            >
+              <div class="link-row">
+                <input class="input" placeholder="…apps.googleusercontent.com" value={cid} spellcheck={false} onInput={(e) => setCid((e.target as HTMLInputElement).value)} />
+                <input class="input" type="password" placeholder="Client secret (GOCSPX-…)" value={secret} spellcheck={false} onInput={(e) => setSecret((e.target as HTMLInputElement).value)} />
+                <button class="btn" disabled={!cid.trim()} onClick={saveClient}>
+                  Kaydet
+                </button>
+              </div>
+            </SetRow>
+          ) : null}
+        </>
+      ) : null}
+    </SetCard>
+  );
+}
+
 function Connections() {
   const st = useStore(settings, (s) => ({ on: s.discordOn, notify: s.notifySong }));
   return (
@@ -612,6 +705,7 @@ function Connections() {
           <Switch label="Şarkı bildirimi" value={st.notify} onChange={(v) => setSetting("notifySong", v)} />
         </SetRow>
       </SetCard>
+      <YouTubeAccount />
     </>
   );
 }

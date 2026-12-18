@@ -37,6 +37,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "YouTube Music hesabı bağlama (isteğe bağlı)",
+    items: [
+      {
+        title: "YouTube Music hesabını bağla",
+        text: "Ayarlar > Bağlantılar'da yeni bir YouTube Music hesabı anahtarı var; varsayılan olarak kapalı, açmazsan hiçbir şey değişmez. Açıp hesabını bağlarsan Kasetçalar'daki YouTube hesabım düğmesinden kendi listelerini ve beğendiğin şarkıları seçip MP3 olarak kasete indirebilirsin (gizli listeler dahil).",
+      },
+    ],
+  },
+  {
     version: "0.8.156",
     date: "2026-12-18",
     title: "Hata ayıklama: yeni MP3 çalar ve genel düzeltmeler",
