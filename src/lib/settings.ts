@@ -131,6 +131,8 @@ export interface Settings {
   recentSearches: string[];
   kasetRepeat: "off" | "all" | "one";
   kasetShuffle: boolean;
+  /** YouTube / YouTube Music hesabı bağlama (isteğe bağlı; açılmadıkça hiçbir şey değişmez) */
+  ytAccount: boolean;
   /** Görsel yük: eco (en az işlemci), normal, full (60 kare) */
   perf: "eco" | "normal" | "full";
 }
@@ -183,6 +185,7 @@ export const defaults: Settings = {
   recentSearches: [],
   kasetRepeat: "off",
   kasetShuffle: false,
+  ytAccount: false,
   perf: "normal",
   hifiTried: true,
   rackPalette: "raf",

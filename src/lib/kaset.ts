@@ -92,8 +92,8 @@ export interface PlaylistResult {
 }
 
 /** YouTube oynatma listesindeki bütün şarkıları indirip bir kasete koyar (tapeId verilirse o kaseti günceller). */
-export async function importPlaylist(url: string, tapeId: string | null = null, color: string | null = null): Promise<PlaylistResult> {
-  const r = await invoke<PlaylistResult>("kaset_import_playlist", { url, tapeId, color });
+export async function importPlaylist(url: string, tapeId: string | null = null, color: string | null = null, account = false): Promise<PlaylistResult> {
+  const r = await invoke<PlaylistResult>("kaset_import_playlist", { url, tapeId, color, account });
   kaset.set({ library: r.library });
   return r;
 }

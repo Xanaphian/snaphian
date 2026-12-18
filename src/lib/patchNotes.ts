@@ -60,6 +60,10 @@ export const PATCH_NOTES: PatchNote[] = [
         img: "next-yama-notlari.webp",
         cap: "Standart görünümde yeni yama notları",
       },
+      {
+        title: "YouTube Music hesabını bağla",
+        text: "Ayarlar > Bağlantılar'da yeni bir YouTube Music hesabı anahtarı var; varsayılan olarak kapalı, açmazsan hiçbir şey değişmez. Açıp hesabını bağlarsan Kasetçalar'daki YouTube hesabım düğmesinden kendi listelerini ve beğendiğin şarkıları seçip MP3 olarak kasete indirebilirsin (gizli listeler dahil).",
+      },
     ],
   },
   {
