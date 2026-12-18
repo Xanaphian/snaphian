@@ -44,6 +44,16 @@ export const PATCH_NOTES: PatchNote[] = [
         title: "Tekrar düğmesi küçük düğmelerin yanında",
         text: "MP3 çalar ekranında Tekrar artık beğen, sözler ve listeye ekle düğmelerinin yanında küçük bir kare düğme. Basınca kapalı → liste → şarkı arasında döner; açıkken yanar, şarkı tekrarında simgesinde 1 görünür. Böylece ekranda Karışık ve Sözler satırlarına yer açıldı.",
       },
+      {
+        title: "Kapağın yanında sözler",
+        text: "Dinleme modunda (F11) zamanlı söz varsa kapağın yanında sözler akar, çalan satır kelime kelime dolar. Sözleri tutup kapağın öbür yanına sürükleyebilir ya da üstteki ok düğmesiyle sola/sağa alabilirsin; seçimin hatırlanır. Söz düğmesiyle gizlenip açılır.",
+        img: "next-dinleme-sozler.webp",
+        cap: "Çalan satır şarkının sesiyle büyür ve titrer, kapağın rengiyle parlar",
+      },
+      {
+        title: "Sesle oynayan sözler",
+        text: "Çalan satır şarkının ses seviyesine göre büyür, bas vuruşlarında hafifçe sarsılır; kapağın arkasındaki renkli hale de sesle birlikte solur. Renkler kapaktan alınır. Hareketler kapalıyken ya da Tasarruf modunda sözler sabit durur.",
+      },
     ],
   },
   {

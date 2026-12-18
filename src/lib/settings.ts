@@ -115,6 +115,10 @@ export interface Settings {
   hifiTried: boolean;
   /** Standart görünümde sözler sayfası: kapağın renklerinden akan arka plan */
   lyricsFlow: boolean;
+  /** Dinleme modunda (F11) kapağın iki yanında sözler */
+  listenLyrics: boolean;
+  /** Dinleme modunda sözlerin durduğu yan (sürükleyerek değişir) */
+  listenLyricsSide: "left" | "right";
   motion: boolean;
   lastRoute: string;
   setupDone: boolean;
@@ -167,6 +171,8 @@ export const defaults: Settings = {
   deckScale: 1,
   sideCoverLayout: "side",
   lyricsFlow: true,
+  listenLyrics: true,
+  listenLyricsSide: "right",
   motion: true,
   lastRoute: "home",
   setupDone: false,

@@ -7,11 +7,13 @@ import { Cover } from "./common";
 import { SeekBar } from "./Layout";
 import { useStore } from "../lib/store";
 import { ui } from "../lib/ui";
-import { settings } from "../lib/settings";
+import { setSetting, settings } from "../lib/settings";
 import { soloist } from "../lib/soloist";
 import { cycleRepeat, next, player, prev, refreshLiked, setLiked, togglePlay, toggleShuffle, useNow } from "../lib/player";
 import { setListenFullscreen } from "../lib/window";
 import { QueuePage } from "../pages/Misc";
+import { useLyricSync } from "./FlowLyrics";
+import { LyricColumn, useCoverAccent, useLoudness, useNowLyrics } from "./ListenLyrics";
 
 const IDLE_MS = 3000;
 
@@ -20,6 +22,8 @@ export function ListenView() {
   const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat }));
   const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat }));
   const eco = useStore(settings, (s) => s.perf === "eco");
+  const lyrOn = useStore(settings, (s) => s.listenLyrics);
+  const lyrSide = useStore(settings, (s) => s.listenLyricsSide);
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
   const [queue, setQueue] = useState(false);
   const queueRef = useRef(false);
@@ -67,9 +71,21 @@ export function ListenView() {
   const cover = now.item?.cover ?? "";
   const artists = now.item?.artists.map((a) => a.name).join(", ") ?? "";
 
+  // Sözler: zamanlı söz varsa kapak ortaya geçer, satırlar iki yanına düşer.
+  const lyr = useNowLyrics();
+  const lines = lyrOn ? lyr?.synced : undefined;
+  const hasLyr = !!lines?.length;
+  const root = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const idx = useLyricSync(hasLyr ? lines : null, stage, now.durationMs);
+  const acc = useCoverAccent(cover);
+  useLoudness(root, hasLyr && now.playing);
+
   return (
     <div
-      class={`listen ${idle && !queue ? "idle" : ""} ${queue ? "with-queue" : ""} ${eco ? "eco" : ""}`}
+      ref={root}
+      class={`listen ${idle && !queue ? "idle" : ""} ${queue ? "with-queue" : ""} ${eco ? "eco" : ""} ${hasLyr ? `with-lyrics lyr-${lyrSide}` : ""}`}
+      style={{ "--lsn-acc": acc }}
       role="dialog"
       aria-label="Dinleme modu"
       onPointerMove={wake}
@@ -81,12 +97,28 @@ export function ListenView() {
       <div class="lsn-shade" aria-hidden="true" />
 
       <div class="lsn-top">
+        <button
+          class={`lsn-icon ${lyrOn ? "on" : ""}`}
+          onClick={() => setSetting("listenLyrics", !lyrOn)}
+          title={lyrOn ? "Sözleri gizle" : "Sözleri göster"}
+        >
+          <Icon name="lyrics" size={17} />
+        </button>
+        {hasLyr ? (
+          <button
+            class="lsn-icon"
+            onClick={() => setSetting("listenLyricsSide", lyrSide === "left" ? "right" : "left")}
+            title={lyrSide === "left" ? "Sözleri sağa al" : "Sözleri sola al"}
+          >
+            <Icon name={lyrSide === "left" ? "forward" : "back"} size={15} />
+          </button>
+        ) : null}
         <button class="lsn-icon" onClick={close} title="Dinleme modundan çık (Esc)">
           <Icon name="close" size={18} />
         </button>
       </div>
 
-      <div class="lsn-stage">
+      <div class="lsn-stage" ref={stage}>
         <div class="lsn-col">
           <div class="lsn-cover">
             <Cover src={cover} size="100%" label={now.item?.name ?? ""} />
@@ -134,6 +166,7 @@ export function ListenView() {
             <SeekBar durationMs={now.durationMs} />
           </div>
         </div>
+        {hasLyr ? <LyricColumn lines={lines!} idx={idx} side={lyrSide} onSide={(v) => setSetting("listenLyricsSide", v)} /> : null}
       </div>
 
       {queue ? (
