@@ -37,6 +37,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Düzeltmeler",
+    items: [
+      {
+        title: "Beğendiğin şarkı Beğenilenler'de hemen görünür",
+        text: "MP3 çalarda bir şarkıyı beğenince ya da beğeniyi kaldırınca Beğenilenler listesi bir sonraki açılışta yeniden yüklenir. Eskiden uygulama açık kaldıkça ilk yüklenen liste gösteriliyordu, yeni beğeniler görünmüyordu.",
+      },
+    ],
+  },
+  {
     version: "0.8.157",
     date: "2026-12-18",
     title: "Dinleme modunda sözler, akıllı remiks ve tersine çalma",

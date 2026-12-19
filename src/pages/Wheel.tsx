@@ -57,6 +57,7 @@ import { soloist, type QueueEntry } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
 import {
   addToSpotifyQueue,
+  likesChanged,
   next,
   player,
   playFromUpcoming,
@@ -153,7 +154,8 @@ const ART_TABS: [ArtTab, string][] = [
 /** Beğenilen şarkıların hepsi (sanatçı profilindeki "Beğendiklerin" için); oturum boyunca 10 dk saklanır. */
 let likedAll: { at: number; p: Promise<Track[]> } | null = null;
 function allLiked(): Promise<Track[]> {
-  if (likedAll && Date.now() - likedAll.at < 10 * 60_000) return likedAll.p;
+  // beğeni değiştiyse (kalp, sağ tık, Ctrl+S) saklanan liste eskidir
+  if (likedAll && Date.now() - likedAll.at < 10 * 60_000 && likesChanged() <= likedAll.at) return likedAll.p;
   const p = (async () => {
     const out: Track[] = [];
     let off: number | null = 0;
@@ -697,7 +699,12 @@ export function WheelView() {
     });
   };
 
-  const openLiked = () =>
+  // Beğenilenler ekranı son ne zaman yüklendi: sonra bir şarkı beğenilip/çıkarıldıysa yeniden yüklenir
+  // (eskiden oturum boyunca ilk yüklenen liste gösteriliyordu, yeni beğeniler görünmüyordu)
+  const likedLoadedAt = useRef(0);
+  const openLiked = () => {
+    const fresh = likesChanged() > likedLoadedAt.current;
+    likedLoadedAt.current = Date.now();
     openList("liked", "Beğenilenler", (append) => {
       const me = library.get().me;
       return allPages(
@@ -708,7 +715,8 @@ export function WheelView() {
         },
         append,
       );
-    });
+    }, { fresh });
+  };
 
   function openAlbum(uri: string, name: string) {
     if (uri.startsWith("spotify:show:")) return openShow(uri, name);
