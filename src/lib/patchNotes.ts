@@ -37,6 +37,25 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.8.158",
+    date: "2026-12-20",
+    title: "Sözlere tıklayınca atla ve düzeltmeler",
+    items: [
+      {
+        title: "Söze tıkla, o saniyeye atla",
+        text: "Dinleme modunda (F11) kapağın yanındaki sözlerden birine tıklayınca şarkı o satırın başladığı yere atlar. Üstüne gelince satır belirginleşir. Sözleri tutup sürüklemek hâlâ öbür yana taşır.",
+      },
+      {
+        title: "Beğendiğin şarkı Beğenilenler'de hemen görünür",
+        text: "MP3 çalarda bir şarkıyı beğenince ya da beğeniyi kaldırınca Beğenilenler listesi bir sonraki açılışta yeniden yüklenir. Eskiden uygulama açık kaldıkça ilk yüklenen liste gösteriliyordu, yeni beğeniler görünmüyordu.",
+      },
+      {
+        title: "Çark'ta pencere taşınamıyor ve büyütülemiyordu",
+        text: "Arada bir (çoğunlukla bilgisayar uyuyup uyandıktan ya da uzun süre açık kaldıktan sonra) MP3 çalar tutup taşınamıyor, köşelerinden büyütülüp küçültülemiyordu; tıklamalar arkadaki pencereye geçiyordu. Artık imlecin cihazın neresinde olduğu her an doğru hesaplanıyor; sürükleme ve büyütme yarıda kopmuyor.",
+      },
+    ],
+  },
+  {
     version: "0.8.157",
     date: "2026-12-18",
     title: "Dinleme modunda sözler, akıllı remiks ve tersine çalma",

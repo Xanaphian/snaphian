@@ -57,6 +57,7 @@ import { soloist, type QueueEntry } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
 import {
   addToSpotifyQueue,
+  likesChanged,
   next,
   player,
   playFromUpcoming,
@@ -153,7 +154,8 @@ const ART_TABS: [ArtTab, string][] = [
 /** Beğenilen şarkıların hepsi (sanatçı profilindeki "Beğendiklerin" için); oturum boyunca 10 dk saklanır. */
 let likedAll: { at: number; p: Promise<Track[]> } | null = null;
 function allLiked(): Promise<Track[]> {
-  if (likedAll && Date.now() - likedAll.at < 10 * 60_000) return likedAll.p;
+  // beğeni değiştiyse (kalp, sağ tık, Ctrl+S) saklanan liste eskidir
+  if (likedAll && Date.now() - likedAll.at < 10 * 60_000 && likesChanged() <= likedAll.at) return likedAll.p;
   const p = (async () => {
     const out: Track[] = [];
     let off: number | null = 0;
@@ -357,17 +359,28 @@ export function WheelView() {
       z = Math.round(Math.min(max, Math.max(0.55, z0 * (d / d0))) * 100) / 100;
       setLiveZoom(z);
     };
+    // Fare bırakılmasa da (odak kaybı, iptal) büyütme her durumda biter: yarım kalan büyütme
+    // dinleyicileri ve "wh-resizing" sınıfı takılı kalmasın.
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("blur", up);
       document.body.classList.remove("wh-resizing");
       setSetting("wheelScale", z);
       setLiveZoom(null);
       setTimeout(() => window.dispatchEvent(new Event("resize")), 30);
     };
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* belge dinleyicileri yeter */
+    }
     document.body.classList.add("wh-resizing");
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("blur", up);
   };
 
   // uygulama açılınca son dinlenen şarkı ekranda olsun (Menü ile ana menüye dönülür)
@@ -697,7 +710,12 @@ export function WheelView() {
     });
   };
 
-  const openLiked = () =>
+  // Beğenilenler ekranı son ne zaman yüklendi: sonra bir şarkı beğenilip/çıkarıldıysa yeniden yüklenir
+  // (eskiden oturum boyunca ilk yüklenen liste gösteriliyordu, yeni beğeniler görünmüyordu)
+  const likedLoadedAt = useRef(0);
+  const openLiked = () => {
+    const fresh = likesChanged() > likedLoadedAt.current;
+    likedLoadedAt.current = Date.now();
     openList("liked", "Beğenilenler", (append) => {
       const me = library.get().me;
       return allPages(
@@ -708,7 +726,8 @@ export function WheelView() {
         },
         append,
       );
-    });
+    }, { fresh });
+  };
 
   function openAlbum(uri: string, name: string) {
     if (uri.startsWith("spotify:show:")) return openShow(uri, name);

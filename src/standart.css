@@ -1299,6 +1299,12 @@
 .listen .lsn-l.later {
   opacity: 0.22;
 }
+/* tıklanınca o satıra atlanır: üstüne gelince belirsin */
+.listen .lsn-lyr:not(.dragging) .lsn-l:not(.cur):hover {
+  opacity: 0.8;
+  filter: none;
+  cursor: pointer;
+}
 .listen .lsn-l.next {
   opacity: 0.55;
   filter: none;
