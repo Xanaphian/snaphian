@@ -38,11 +38,15 @@ export interface PatchNote {
 export const PATCH_NOTES: PatchNote[] = [
   {
     version: NEXT,
-    title: "Sözlere tıklayınca atla",
+    title: "Sözlere tıklayınca atla ve düzeltmeler",
     items: [
       {
         title: "Söze tıkla, o saniyeye atla",
         text: "Dinleme modunda (F11) kapağın yanındaki sözlerden birine tıklayınca şarkı o satırın başladığı yere atlar. Üstüne gelince satır belirginleşir. Sözleri tutup sürüklemek hâlâ öbür yana taşır.",
+      },
+      {
+        title: "Beğendiğin şarkı Beğenilenler'de hemen görünür",
+        text: "MP3 çalarda bir şarkıyı beğenince ya da beğeniyi kaldırınca Beğenilenler listesi bir sonraki açılışta yeniden yüklenir. Eskiden uygulama açık kaldıkça ilk yüklenen liste gösteriliyordu, yeni beğeniler görünmüyordu.",
       },
     ],
   },
