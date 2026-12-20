@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RefObject } from "preact";
 import { getLyrics, type LyricLine, type Lyrics } from "../lib/lyrics";
-import { useNow } from "../lib/player";
+import { seek, useNow } from "../lib/player";
 import { settings } from "../lib/settings";
 import { coverColor } from "../lib/stdBg";
 import { LyricWords } from "./FlowLyrics";
@@ -97,7 +97,8 @@ export function useLoudness(el: RefObject<HTMLElement | null>, on: boolean) {
 
 /**
  * Kapağın yanındaki söz sütunu. Çalan satır dikeyde ortaya kayar; geçenler yukarıda, gelenler aşağıda
- * söner. Sütun tutulup kapağın öbür yanına sürüklenebilir (bırakınca yer değiştirir).
+ * söner. Sütun tutulup kapağın öbür yanına sürüklenebilir (bırakınca yer değiştirir); bir satıra
+ * sürüklemeden tıklanırsa şarkı o satırın başına atlar.
  */
 export function LyricColumn({ lines, idx, side, onSide }: { lines: LyricLine[]; idx: number; side: "left" | "right"; onSide: (s: "left" | "right") => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -130,6 +131,14 @@ export function LyricColumn({ lines, idx, side, onSide }: { lines: LyricLine[]; 
   const up = (e: PointerEvent) => {
     if (!drag) return;
     setDrag(null);
+    // Kıpırdamadan bırakıldıysa tıklamadır: altındaki satıra atla. İşaretçi kutuya bağlı olduğundan
+    // hedef satır konumdan bulunur.
+    if (Math.abs(e.clientX - drag.x0) < 6) {
+      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(".lsn-l");
+      const line = el && box.current?.contains(el) ? lines[Number(el.dataset.i)] : undefined;
+      if (line) seek(line.ms);
+      return;
+    }
     // Ekranın ortasını geçtiyse öbür yana geç
     const mid = window.innerWidth / 2;
     if (side === "right" && e.clientX < mid && drag.dx < -40) onSide("left");
@@ -141,7 +150,7 @@ export function LyricColumn({ lines, idx, side, onSide }: { lines: LyricLine[]; 
       class={`lsn-lyr ${drag ? "dragging" : ""}`}
       ref={box}
       style={drag ? { transform: `translateX(${drag.dx}px)` } : undefined}
-      title="Sözleri kapağın öbür yanına taşımak için sürükle"
+      title="Satıra tıkla, oraya atla · sürükle, sözleri kapağın öbür yanına taşı"
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}

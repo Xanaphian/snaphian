@@ -37,6 +37,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Sözlere tıklayınca atla",
+    items: [
+      {
+        title: "Söze tıkla, o saniyeye atla",
+        text: "Dinleme modunda (F11) kapağın yanındaki sözlerden birine tıklayınca şarkı o satırın başladığı yere atlar. Üstüne gelince satır belirginleşir. Sözleri tutup sürüklemek hâlâ öbür yana taşır.",
+      },
+    ],
+  },
+  {
     version: "0.8.157",
     date: "2026-12-18",
     title: "Dinleme modunda sözler, akıllı remiks ve tersine çalma",
