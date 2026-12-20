@@ -37,6 +37,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Düzeltmeler",
+    items: [
+      {
+        title: "Çark'ta pencere taşınamıyor ve büyütülemiyordu",
+        text: "Arada bir (çoğunlukla bilgisayar uyuyup uyandıktan ya da uzun süre açık kaldıktan sonra) MP3 çalar tutup taşınamıyor, köşelerinden büyütülüp küçültülemiyordu; tıklamalar arkadaki pencereye geçiyordu. Artık imlecin cihazın neresinde olduğu her an doğru hesaplanıyor; sürükleme ve büyütme yarıda kopmuyor.",
+      },
+    ],
+  },
+  {
     version: "0.8.157",
     date: "2026-12-18",
     title: "Dinleme modunda sözler, akıllı remiks ve tersine çalma",

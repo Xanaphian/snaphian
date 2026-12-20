@@ -357,17 +357,28 @@ export function WheelView() {
       z = Math.round(Math.min(max, Math.max(0.55, z0 * (d / d0))) * 100) / 100;
       setLiveZoom(z);
     };
+    // Fare bırakılmasa da (odak kaybı, iptal) büyütme her durumda biter: yarım kalan büyütme
+    // dinleyicileri ve "wh-resizing" sınıfı takılı kalmasın.
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("blur", up);
       document.body.classList.remove("wh-resizing");
       setSetting("wheelScale", z);
       setLiveZoom(null);
       setTimeout(() => window.dispatchEvent(new Event("resize")), 30);
     };
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* belge dinleyicileri yeter */
+    }
     document.body.classList.add("wh-resizing");
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("blur", up);
   };
 
   // uygulama açılınca son dinlenen şarkı ekranda olsun (Menü ile ana menüye dönülür)
