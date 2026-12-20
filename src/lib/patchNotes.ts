@@ -37,7 +37,8 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
-    version: NEXT,
+    version: "0.8.158",
+    date: "2026-12-20",
     title: "Sözlere tıklayınca atla ve düzeltmeler",
     items: [
       {
@@ -47,6 +48,10 @@ export const PATCH_NOTES: PatchNote[] = [
       {
         title: "Beğendiğin şarkı Beğenilenler'de hemen görünür",
         text: "MP3 çalarda bir şarkıyı beğenince ya da beğeniyi kaldırınca Beğenilenler listesi bir sonraki açılışta yeniden yüklenir. Eskiden uygulama açık kaldıkça ilk yüklenen liste gösteriliyordu, yeni beğeniler görünmüyordu.",
+      },
+      {
+        title: "Çark'ta pencere taşınamıyor ve büyütülemiyordu",
+        text: "Arada bir (çoğunlukla bilgisayar uyuyup uyandıktan ya da uzun süre açık kaldıktan sonra) MP3 çalar tutup taşınamıyor, köşelerinden büyütülüp küçültülemiyordu; tıklamalar arkadaki pencereye geçiyordu. Artık imlecin cihazın neresinde olduğu her an doğru hesaplanıyor; sürükleme ve büyütme yarıda kopmuyor.",
       },
     ],
   },

@@ -42,8 +42,6 @@ export function startClickThrough(): () => void {
   (async () => {
     const { getCurrentWindow, cursorPosition } = await import("@tauri-apps/api/window");
     const win = getCurrentWindow();
-    let pos = await win.innerPosition();
-    let sf = await win.scaleFactor();
     let ignoring = false;
     // Uygulamanın kendi komutu: pencereyi öne getirmeden yalnız fare geçirgenliğini değiştirir
     // (setIgnoreCursorEvents her değişimde pencereyi gösterip arka plandayken öne fırlatıyordu).
@@ -55,15 +53,40 @@ export function startClickThrough(): () => void {
       lastSent = Date.now();
       invoke("window_click_through", { ignore: v }).catch(() => {});
     };
-    const unMove = await win.onMoved(async () => {
-      pos = await win.innerPosition();
-    });
-    const unScale = await win.onScaleChanged(({ payload }) => {
-      sf = payload.scaleFactor;
-    });
+    // Sürükleme, köşeden büyütme, düğme çevirme, sıra taşıma ya da açık bir menü varken saydam
+    // alan geçirgenliği açılmaz: imleç saydam alana kayınca fare bırakma olayı arkadaki pencereye
+    // gidip sürükleme yarım kalıyordu.
+    let pressed = false;
+    const busy = () => {
+      const u = ui.get();
+      const c = document.body.classList;
+      return pressed || !!(u.dialog || u.menu || u.quick || u.palette) || c.contains("q-dragging") || c.contains("wh-resizing") || c.contains(KNOB_DRAG_CLASS);
+    };
+    // Pencere fareyi yok saymıyorken web sayfası imleci kendisi görür: karar doğrudan olaydan
+    // verilir (konum hesabı gerekmez, hep doğrudur). Sorgulama yalnız yedek olarak çalışır.
+    let lastEvent = 0;
+    const onPointer = (e: PointerEvent) => {
+      pressed = e.buttons !== 0;
+      lastEvent = Date.now();
+      set(!busy() && isEmpty(document.elementFromPoint(e.clientX, e.clientY), e.clientX, e.clientY));
+    };
+    const onUp = (e: PointerEvent) => {
+      pressed = e.buttons !== 0;
+    };
+    const onBlur = () => {
+      pressed = false;
+    };
+    window.addEventListener("pointermove", onPointer, true);
+    window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    window.addEventListener("blur", onBlur);
     cleanup = () => {
-      unMove();
-      unScale();
+      window.removeEventListener("pointermove", onPointer, true);
+      window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+      window.removeEventListener("blur", onBlur);
       set(false, true);
     };
     if (stopped) return cleanup();
@@ -71,24 +94,29 @@ export function startClickThrough(): () => void {
     const tick = async () => {
       if (stopped) return;
       try {
-        const c = await cursorPosition();
-        // Fiziksel pikselden sayfa (CSS) pikseline: Windows ölçeği × uygulamanın "Arayüz boyutu"
-        // yakınlaştırması (webview setZoom). Yalnız Windows ölçeğine bölünürse arayüz %100 değilken
-        // imleç konumu kayar; cihazın üstündeki tıklamalar boş alana düşüp arkaya geçer.
-        const k = window.devicePixelRatio || sf;
+        // Pencere konumu ve boyu her turda yeniden sorulur. Önceden konum yalnız "taşındı"
+        // olayında güncelleniyordu; olay kaçınca ya da geç gelince (uyku, ekran değişimi,
+        // sürükleme sırasında) hesaplanan imleç konumu kayıyor, cihazın kenarları (tutup taşıma
+        // yeri, köşedeki büyütme tutamakları) boş alan sanılıp tıklamalar arkadaki pencereye
+        // geçiyordu: pencere taşınamıyor, büyütülüp küçültülemiyordu.
+        const [c, pos, size] = await Promise.all([cursorPosition(), win.innerPosition(), win.innerSize()]);
+        if (stopped) return;
+        // Fiziksel pikselden sayfa (CSS) pikseline: Windows ölçeği × "Arayüz boyutu" yakınlaştırması.
+        // Pencerenin fiziksel genişliğinin sayfa genişliğine oranı ikisini birden ve hep güncel verir.
+        const k = size.width > 0 && window.innerWidth > 0 ? size.width / window.innerWidth : window.devicePixelRatio || 1;
         const x = (c.x - pos.x) / k;
         const y = (c.y - pos.y) / k;
-        if (x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight) {
-          const u = ui.get();
-          const busy = !!(u.dialog || u.menu || u.quick || u.palette) || document.body.classList.contains("q-dragging") || document.body.classList.contains(KNOB_DRAG_CLASS);
-          const want = !busy && isEmpty(document.elementFromPoint(x, y), x, y);
+        const inside = x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+        // Sayfa az önce kendi fare olayını aldıysa karar onundur; sorgu sonucu ondan eski olabilir.
+        if (inside && Date.now() - lastEvent > 150) {
+          const want = !busy() && isEmpty(document.elementFromPoint(x, y), x, y);
           // pencere stilini başka bir işlem sıfırlamış olabilir: arada bir yeniden yaz
           set(want, Date.now() - lastSent > 1500);
         }
       } catch {
         /* bir sonraki turda yeniden dener */
       }
-      timer = window.setTimeout(tick, 50);
+      if (!stopped) timer = window.setTimeout(tick, 50);
     };
     tick();
   })().catch(() => {});
