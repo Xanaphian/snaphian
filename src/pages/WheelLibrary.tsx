@@ -9,7 +9,7 @@ import { settings } from "../lib/settings";
 import { library, loadLibrary } from "../lib/library";
 import { kaset } from "../lib/kaset";
 import { bestImage } from "../lib/spotify";
-import { openMenu, ui } from "../lib/ui";
+import { openMenu, toastError, ui } from "../lib/ui";
 import type { Playlist } from "../lib/types";
 
 export type WTab = "lists" | "artists" | "albums" | "shows" | "tapes";
@@ -258,7 +258,7 @@ export function WheelLibrary(a: LibActions) {
         label: "KİTAPLIĞI YENİLE",
         run: () => {
           loadLibrary(true);
-          if (tab !== "lists" && tab !== "tapes") loadLibTab(tab, true).then((items) => setExtra({ tab, items, loading: false, error: false }));
+          if (tab !== "lists" && tab !== "tapes") loadLibTab(tab, true).then((items) => setExtra({ tab, items, loading: false, error: false })).catch(toastError);
         },
       },
     ]);

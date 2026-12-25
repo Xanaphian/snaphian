@@ -465,6 +465,8 @@ export function prev() {
 export function seek(ms: number) {
   if (player.get().source === "kaset") return seekKaset(ms);
   ms = Math.max(0, Math.round(ms));
+  // Açılışta duraklatılmış gösterilen son şarkı sarıldıysa çalınca oradan başlasın
+  if (resumePending && resume && soloist.get().item?.uri === resume.item.uri) resume = { ...resume, pos: ms };
   send("seek", { position_ms: ms });
   soloist.set({ positionMs: ms, positionAt: performance.now() });
 }
@@ -529,7 +531,8 @@ export async function refreshLiked(uris: string[]) {
     const flags = await sp.libraryContains(unknown);
     player.set((s) => {
       const liked = { ...s.liked };
-      unknown.forEach((u, i) => (liked[u] = !!flags[i]));
+      // yanıt beklenirken elle beğenilen/kaldırılan şarkı eski bilgiyle ezilmesin
+      unknown.forEach((u, i) => u in liked || (liked[u] = !!flags[i]));
       return { liked };
     });
   } catch {}
@@ -646,6 +649,8 @@ kaset.sub(() => {
     }
     lastKaset = id;
   }
+  // Çalan kaset silindi: düğmeler ekranda görünen Spotify şarkısına dönsün
+  if (!id && player.get().source === "kaset") player.set({ source: "spotify" });
 });
 
 // ---- Discord, Windows medya kontrolleri, başlık ----
@@ -814,10 +819,7 @@ function showResume() {
   const s = soloist.get();
   if (s.status === "playing" || s.status === "buffering") {
     resumePending = false;
-    // motor aynı şarkıyı kendiliğinden baştan çalmaya başladıysa kaldığı yere atla
-    const r = resume;
-    if (s.item?.uri === r.item.uri && r.pos > 3000 && (!r.item.durationMs || r.pos < r.item.durationMs - 3000) && currentPosition(s) < r.pos - 3000) seek(r.pos);
-    return; // başka bir şey çaldıysa kayıt bırakılır
+    return; // çalma başka yerden (telefon, liste) başladı: kayıt bırakılır, başladığı yere dokunulmaz
   }
   if (!s.item) soloist.set({ item: resume.item, status: "paused", contextUri: resume.contextUri, positionMs: resume.pos, positionAt: performance.now() });
   else if (s.item.uri === resume.item.uri && Math.abs(s.positionMs - resume.pos) > 1500) soloist.set({ positionMs: resume.pos, positionAt: performance.now() });

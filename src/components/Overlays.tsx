@@ -85,7 +85,7 @@ export function ContextMenu() {
     if (!menu) return;
     const close = () => closeMenu();
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return closeMenu();
+      if (e.key === "Escape") return e.preventDefault(), closeMenu();
       // Kısayollar: önce açık alt menüde, sonra ana menüde ara
       const rows = [...(subItems ?? []), ...menu.items];
       const hit = rows.find((it) => it.key && !it.disabled && keyMatches(it.key, e));
@@ -201,10 +201,11 @@ export function Toasts() {
 
 function Modal({ title, children, onClose }: { title: string; children: any; onClose: () => void }) {
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // preventDefault: aynı Esc alttaki ekranı (DJ, dinleme modu) da kapatmasın
+    const k = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), onClose());
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, []);
+  }, [onClose]);
   return (
     <div class="modal-back" onPointerDown={onClose}>
       <div class="modal panel" onPointerDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
@@ -267,6 +268,8 @@ function PlaylistForm({ id, uris }: { id?: string; uris?: string[] }) {
   const [desc, setDesc] = useState(existing?.description ?? "");
   const [pub, setPub] = useState(existing?.public ?? false);
   const [busy, setBusy] = useState(false);
+  /** Liste oluştu ama şarkılar eklenemediyse yeniden denemede ikinci bir liste açılmasın. */
+  const made = useRef<{ id: string } | null>(null);
   const save = async (e: Event) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -277,7 +280,8 @@ function PlaylistForm({ id, uris }: { id?: string; uris?: string[] }) {
         toast("LİSTE GÜNCELLENDİ", "ok");
         await loadLibrary(true);
       } else {
-        const p = await sp.createPlaylist(name.trim(), desc.trim(), pub);
+        if (made.current) await sp.updatePlaylist(made.current.id, { name: name.trim(), description: desc.trim(), public: pub });
+        const p = (made.current ??= await sp.createPlaylist(name.trim(), desc.trim(), pub));
         if (uris?.length) await sp.addToPlaylist(p.id, uris);
         toast("LİSTE OLUŞTURULDU", "ok");
         await loadLibrary(true);
@@ -641,7 +645,7 @@ export function CommandPalette() {
     setSel(0);
     // autoFocus her zaman tutmuyor (odak başka bir düğmedeyken); elle odakla.
     requestAnimationFrame(() => inp.current?.focus());
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && ui.set({ palette: false });
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), ui.set({ palette: false }));
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
@@ -715,7 +719,7 @@ export function CommandPalette() {
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
               keyNav(Math.max(0, sel - 1));
-            } else if (e.key === "Enter") run(list[sel]);
+            } else if (e.key === "Enter") (e.preventDefault(), run(list[sel]));
           }}
         />
         <div class="pal-list" ref={listEl}>

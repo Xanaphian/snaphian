@@ -508,7 +508,7 @@ function Engine() {
       ) : null}
       <SetCard title="Sorun giderme">
         <div class="row gap wrap">
-          <button class="btn" onClick={() => invoke<string>(ls ? "librespot_log_tail" : "soloist_log_tail").then(setLog)}>
+          <button class="btn" onClick={() => invoke<string>(ls ? "librespot_log_tail" : "soloist_log_tail").then(setLog).catch(toastError)}>
             Son günlük satırlarını göster
           </button>
           {isTauri ? (
@@ -722,6 +722,8 @@ const KEYS: [string, string][] = [
   ["Ctrl + D", "Hi-Fi görünümü (Esc ile çık)"],
   ["Ctrl + Shift + M", "Mini oynatıcı"],
   ["Ctrl + J", "Çark görünümü (deneysel)"],
+  ["Ctrl + Shift + J", "DJ görünümü"],
+  ["F11", "Dinleme modu (Standart görünümde)"],
 ];
 
 /** Hata kodundan sonraki ham ayrıntı (Soloist günlüğünün son satırları). */

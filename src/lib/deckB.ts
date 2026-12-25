@@ -6,7 +6,7 @@ import { createStore } from "./store";
 import { coverSrc, kaset, mixInput, setKasetExtraLive, type KasetTrack } from "./kaset";
 import { fileSrc } from "./tauri";
 import { positionNow, setVolume } from "./player";
-import { settings } from "./settings";
+import { REMIX_VOL_KEY, settings } from "./settings";
 
 export interface DeckB {
   /** Remiks modu açık mı (crossfader A ↔ B karışımını yapar). */
@@ -295,11 +295,14 @@ export function hitCue(i: number, clear = false) {
 export function brakeB(sec = 1) {
   if (!audio || audio.paused) return;
   const a = audio;
+  const src = a.src;
   const r0 = deckB.get().rate;
   const lock = deckB.get().keyLock;
   (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
   const t0 = performance.now();
   const step = () => {
+    // fren sürerken B'ye başka şarkı kondu: yenisini yavaşlatma
+    if (a.src !== src) return;
     const k = Math.min(1, (performance.now() - t0) / (sec * 1000));
     a.playbackRate = Math.max(0.0625, r0 * (1 - k * k));
     if (k < 1) requestAnimationFrame(step);
@@ -397,6 +400,17 @@ export async function playPad(p: Pad) {
   setTimeout(() => out.disconnect(), 3500);
 }
 
+/**
+ * Remiks A'nın düzeyini ses ayarı üzerinden kısar. Uygulama remiks açıkken kapanırsa kısık düzey
+ * kalıcı olmasın diye asıl düzey ayrıca saklanır; loadSettings açılışta geri koyar.
+ */
+function keepBaseVol() {
+  try {
+    if (deckB.get().on) localStorage.setItem(REMIX_VOL_KEY, String(deckB.get().baseVol));
+    else localStorage.removeItem(REMIX_VOL_KEY);
+  } catch {}
+}
+
 function applyLevels() {
   const s = deckB.get();
   const g = mixGains(s.on ? s.mix : 0.5);
@@ -419,6 +433,7 @@ export async function setRemix(on: boolean) {
     setVolume(s.baseVol);
     deckB.set({ on: false });
   }
+  keepBaseVol();
   applyLevels();
 }
 
@@ -482,6 +497,7 @@ export function setMix(m: number) {
 /** Remiks açıkken ses düğmesi A'nın değil ikisinin ortak düzeyini ayarlar. */
 export function setBaseVol(v: number) {
   deckB.set({ baseVol: Math.max(0, Math.min(100, Math.round(v))) });
+  keepBaseVol();
   applyLevels();
 }
 
@@ -551,6 +567,7 @@ export function closeB() {
   pauseB();
   if (deckB.get().on) setVolume(deckB.get().baseVol);
   deckB.set({ on: false, playing: false });
+  keepBaseVol();
 }
 
 export const coverB = () => {

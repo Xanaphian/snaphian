@@ -60,6 +60,8 @@ export function QueueList({
   const hold = useRef<{ timer: number; x: number; y: number; i: number; id: number } | null>(null);
   const dragRef = useRef(drag);
   dragRef.current = drag;
+  // sıra basılı tutulurken kapanırsa (Esc) sürükleme sonradan başlamasın
+  useEffect(() => () => clearTimeout(hold.current?.timer), []);
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
 

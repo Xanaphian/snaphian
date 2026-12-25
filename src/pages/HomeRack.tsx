@@ -9,7 +9,7 @@ import { Icon } from "../components/Icon";
 import { go } from "../lib/ui";
 import { playSpotify } from "../lib/player";
 import { useStore } from "../lib/store";
-import { library } from "../lib/library";
+import { library, loadLibrary } from "../lib/library";
 import { greeting } from "../lib/format";
 import { kaset, playKaset, coverSrc } from "../lib/kaset";
 import { loadHome, type HomeData } from "./Home";
@@ -171,7 +171,7 @@ export function HomeRack() {
         </div>
       </div>
 
-      {lib.error ? <ErrorBox error={lib.error} /> : null}
+      {lib.error ? <ErrorBox error={lib.error} retry={() => loadLibrary(true)} /> : null}
       {err ? <ErrorBox error={err} retry={load} /> : null}
 
       {show("music") && pinned.length ? (

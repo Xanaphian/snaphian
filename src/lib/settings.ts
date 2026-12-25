@@ -234,6 +234,9 @@ export function pingUsage() {
   invoke("usage_ping", { id }).catch(() => {});
 }
 
+/** Remiks açıkken asıl ses düzeyinin yedeği (deckB.ts yazar). */
+export const REMIX_VOL_KEY = "naphian.remixVol";
+
 export async function loadSettings() {
   let raw: Partial<Settings> | null = null;
   try {
@@ -243,6 +246,12 @@ export async function loadSettings() {
     settings.set({ ...defaults });
   }
   loaded = true;
+  // Uygulama remiks sırasında kapandıysa ses kısık kaydedilmiş olabilir: asıl düzeyi geri koy.
+  try {
+    const v = localStorage.getItem(REMIX_VOL_KEY);
+    localStorage.removeItem(REMIX_VOL_KEY);
+    if (v !== null && Number.isFinite(Number(v))) setSetting("volume", Math.max(0, Math.min(100, Number(v))));
+  } catch {}
   // Erişim kodu yalnız ilk kez kuranlardan istenir: ayar dosyası doluysa (eski kurulum) kod sorulmaz.
   // İlk kurulumda 'false' diske yazılır ki sonraki açılışta eski kurulum sanılmasın.
   if (!raw || typeof raw.accessOk !== "boolean") setSetting("accessOk", !!raw && Object.keys(raw).length > 0);

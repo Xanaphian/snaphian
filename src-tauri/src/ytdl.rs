@@ -164,7 +164,8 @@ struct Run {
 async fn run_ytdlp(app: &AppHandle, tools: &Path, dir: &Path, url: &str, name_tpl: &str) -> Result<Run, String> {
     let template = dir.join(name_tpl);
     let mut cmd = Command::new(exe(tools, "yt-dlp"));
-    cmd.args(["--no-playlist", "--no-colors", "--newline", "--progress", "--windows-filenames", "--no-mtime"])
+    // utf-8: Türkçe Windows'ta yt-dlp yoksa kendi kod sayfasıyla yazar, "ş/ğ/ı" geçen satırda okuma dururdu.
+    cmd.args(["--encoding", "utf-8", "--no-playlist", "--no-colors", "--newline", "--progress", "--windows-filenames", "--no-mtime"])
         .args(["-x", "--audio-format", "mp3", "--audio-quality", "0"])
         .args(["--embed-metadata", "--embed-thumbnail", "--convert-thumbnails", "jpg"])
         .args(["--progress-template", "download:NAPH %(progress._percent_str)s"])
@@ -353,7 +354,7 @@ fn parse_playlist(json: &str) -> Result<(String, Vec<PlaylistEntry>), String> {
 
 async fn fetch_playlist_json(tools: &Path, url: &str) -> Result<(bool, String, Option<String>), String> {
     let mut cmd = Command::new(exe(tools, "yt-dlp"));
-    cmd.args(["--flat-playlist", "--yes-playlist", "-J", "--no-warnings", "--no-colors"])
+    cmd.args(["--encoding", "utf-8", "--flat-playlist", "--yes-playlist", "-J", "--no-warnings", "--no-colors"])
         .args(["--playlist-end", &PLAYLIST_MAX.to_string()])
         .arg("--")
         .arg(url)

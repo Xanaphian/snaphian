@@ -396,6 +396,8 @@ export function WheelView() {
   const [topRange, setTopRange] = useState<TopRange>("short_term");
   const [artMeta, setArtMeta] = useState<Record<string, { uri: string; name: string; image?: string; listeners?: number }>>({});
   const [lists, setLists] = useState<Record<string, ListData>>({});
+  /** Her liste için yükleme sırası (openList). */
+  const listSeq = useRef<Record<string, number>>({});
   const [angle, setAngle] = useState(0);
   const [press, setPress] = useState<string | null>(null);
   const [plOpen, setPlOpen] = useState(() => readOpen("wheel.pl", false));
@@ -838,7 +840,7 @@ export function WheelView() {
 
   const openShows = () =>
     openList("shows", "Podcastler", async () =>
-      (await sp.savedShows(0)).items.filter(Boolean).map((s) => ({ key: s!.uri, label: s!.name, sub: s!.publisher, cover: bestImage(s!.images, 64), more: true, run: () => openShow(s!.uri, s!.name) })),
+      (await sp.allSavedShows()).map((s) => ({ key: s.uri, label: s.name, sub: s.publisher, cover: bestImage(s.images, 64), more: true, run: () => openShow(s.uri, s.name) })),
     );
 
   const openTape = (id: string | null, name: string) =>
@@ -1014,12 +1016,25 @@ export function WheelView() {
     push({ kind: "list", id, title });
     if (!opt.fresh && lists[id] && !lists[id].error) return;
     setLists((m) => ({ ...m, [id]: { title, rows: [], loading: true } }));
-    // ilk sayfa gelince liste açılır, kalan sayfalar arkadan eklenir
-    const append = (more: Row[]) =>
-      more.length && setLists((m) => (m[id] ? { ...m, [id]: { ...m[id], rows: [...m[id].rows, ...more] } } : m));
+    // aynı liste yeniden açıldıysa eski yüklemenin geç gelen sayfaları yenisine karışmasın
+    const seq = (listSeq.current[id] = (listSeq.current[id] ?? 0) + 1);
+    const live = () => listSeq.current[id] === seq;
+    // ilk sayfa gelince liste açılır, kalan sayfalar arkadan eklenir; ilk sayfadan önce
+    // gelenler (önbellekten) kaybolmasın diye bekletilir
+    let early: Row[] | null = [];
+    const append = (more: Row[]) => {
+      if (!more.length || !live()) return;
+      if (early) return void early.push(...more);
+      setLists((m) => (m[id] ? { ...m, [id]: { ...m[id], rows: [...m[id].rows, ...more] } } : m));
+    };
     load(append)
-      .then((rows) => setLists((m) => ({ ...m, [id]: { title, rows, loading: false, empty: opt.empty } })))
-      .catch((e) => setLists((m) => ({ ...m, [id]: { title, rows: [], loading: false, error: String((e as Error)?.message ?? e) } })));
+      .then((first) => {
+        if (!live()) return;
+        const rows = [...first, ...(early ?? [])];
+        early = null;
+        setLists((m) => ({ ...m, [id]: { title, rows, loading: false, empty: opt.empty } }));
+      })
+      .catch((e) => live() && setLists((m) => ({ ...m, [id]: { title, rows: [], loading: false, error: String((e as Error)?.message ?? e) } })));
   }
 
   // Sohbetteki profil kartından "Spotify profilini aç": kişinin herkese açık listeleri çarkın ekranında
@@ -1255,7 +1270,7 @@ export function WheelView() {
     { key: "topar", label: "Favori sanatçıların", more: true, run: () => push({ kind: "top", what: "artists" }) },
     { key: "new", label: "Yeni çıkanlar", more: true, run: openNewReleases },
     { key: "rand", label: "Şansına bir albüm", run: randomAlbum },
-    { key: "salon", icon: "chat", label: "Sohbet", value: salonUnread ? String(salonUnread) : "", more: true, run: () => push({ kind: "salon" }) },
+    ...(salonOn ? [{ key: "salon", icon: "chat" as const, label: "Sohbet", value: salonUnread ? String(salonUnread) : "", more: true, run: () => push({ kind: "salon" }) }] : []),
     { key: "fx", label: "Ses efektleri", value: fxMode === "off" ? "" : FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "fx" })) },
     { key: "search", label: "Ara", more: true, run: () => document.getElementById("wheel-search")?.focus() },
     { key: "mini", label: "Mini oynatıcı", run: () => enterMini() },

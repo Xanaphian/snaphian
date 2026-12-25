@@ -21,7 +21,7 @@ use crate::store::Dirs;
 use futures_util::{SinkExt, StreamExt};
 use librespot_connect::{ConnectConfig, LoadRequest, LoadRequestOptions, Spirc};
 use librespot_core::{
-    authentication::Credentials, cache::Cache, config::DeviceType, config::SessionConfig, session::Session,
+    authentication::Credentials, cache::Cache, config::DeviceType, config::SessionConfig, error::ErrorKind, session::Session,
 };
 use librespot_metadata::audio::{AudioItem, UniqueFields};
 use librespot_metadata::{Metadata, Track};
@@ -308,6 +308,9 @@ impl Engine {
         let mut spirc: Option<Spirc> = None;
         let mut spirc_task: Option<std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>> = None;
         let mut reconnects: Vec<Instant> = vec![];
+        // Bağlantı kurulamadıysa (internet yok, Spotify yanıt vermiyor) yeniden deneme zamanı.
+        let mut retry_at: Option<tokio::time::Instant> = None;
+        let mut failures = 0u32;
 
         let emit = |v: Value| {
             let _ = out.send(Out::Text(Arc::from(v.to_string())));
@@ -327,6 +330,8 @@ impl Engine {
                         Some(c) => {
                             log::info!(target: "naphian", "Spotify uygulamasından eşleşme geldi");
                             credentials = Some(c);
+                            retry_at = None;
+                            failures = 0;
                             reconnects.clear();
                             if let Some(s) = spirc.take() { let _ = s.shutdown(); }
                             if let Some(t) = spirc_task.take() { tokio::spawn(t); }
@@ -340,14 +345,21 @@ impl Engine {
                     }
                 },
 
+                _ = tokio::time::sleep_until(retry_at.unwrap_or_else(tokio::time::Instant::now)), if retry_at.is_some() => {
+                    retry_at = None;
+                    connecting = true;
+                },
+
                 _ = async {}, if connecting && credentials.is_some() => {
                     connecting = false;
+                    retry_at = None;
                     if session.is_invalid() {
                         session = Session::new(session_config.clone(), self.cache.clone());
                         player.set_session(session.clone());
                     }
                     match Spirc::new(connect_config.clone(), session.clone(), credentials.clone().unwrap(), player.clone(), mixer.clone()).await {
                         Ok((s, task)) => {
+                            failures = 0;
                             spirc = Some(s);
                             spirc_task = Some(Box::pin(task));
                             let auth = {
@@ -361,14 +373,27 @@ impl Engine {
                         }
                         Err(e) => {
                             log::error!(target: "naphian", "bağlanılamadı: {e}");
-                            // Kayıtlı giriş artık geçerli değil: yeniden eşleşme beklenir.
-                            credentials = None;
+                            // Yarım kalan oturum yeniden kullanılamaz.
+                            if !session.is_invalid() { session.shutdown(); }
+                            let rejected = login_rejected(e.kind, &e.to_string());
+                            if rejected {
+                                // Kayıtlı giriş artık geçerli değil: yeniden eşleşme beklenir.
+                                credentials = None;
+                            } else {
+                                // İnternet koptu ya da Spotify yanıt vermiyor: giriş duruyor, kendiliğinden yeniden dene.
+                                failures += 1;
+                                let wait = retry_delay(failures);
+                                log::info!(target: "naphian", "{} sn sonra yeniden denenecek", wait.as_secs());
+                                retry_at = Some(tokio::time::Instant::now() + wait);
+                            }
                             let auth = {
                                 let mut st = state.lock().unwrap();
                                 st.logged_in = false;
                                 st.auth_json()
                             };
-                            emit(json!({ "type": "error", "message": format!("librespot_login: {e}") }));
+                            if rejected {
+                                emit(json!({ "type": "error", "message": format!("librespot_login: {e}") }));
+                            }
                             emit(auth);
                         }
                     }
@@ -408,6 +433,8 @@ impl Engine {
                     Cmd::Client(v) => on_command(v, &state, spirc.as_ref(), &cmd_tx, &client_id, &out),
                     Cmd::Credentials(c) => {
                         credentials = Some(c);
+                        retry_at = None;
+                        failures = 0;
                         reconnects.clear();
                         if let Some(s) = spirc.take() { let _ = s.shutdown(); }
                         if let Some(t) = spirc_task.take() { tokio::spawn(t); }
@@ -436,6 +463,18 @@ impl Engine {
         accept.abort();
         log::info!(target: "naphian", "librespot motoru kapandı");
     }
+}
+
+/// Spotify girişi reddetti mi (yeniden eşleşmek gerekir), yoksa yalnız bağlantı mı kurulamadı?
+/// (login5'in reddi genel bir hata türüyle gelir, yalnız metninden anlaşılır.)
+fn login_rejected(kind: ErrorKind, message: &str) -> bool {
+    matches!(kind, ErrorKind::PermissionDenied | ErrorKind::Unauthenticated | ErrorKind::InvalidArgument)
+        || message.contains("Login request was denied")
+}
+
+/// Bağlantı kurulamayınca bekleme: 3, 6, 12… sn, en çok 1 dakika.
+fn retry_delay(failures: u32) -> Duration {
+    Duration::from_secs((3u64 << failures.saturating_sub(1).min(5)).min(60))
 }
 
 async fn serve_client(stream: tokio::net::TcpStream, out: broadcast::Sender<Out>, cmd_tx: mpsc::UnboundedSender<Cmd>) {
@@ -893,6 +932,17 @@ mod tests {
         ls.stop();
         assert!(!ls.status().running);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn network_failure_keeps_login() {
+        assert!(login_rejected(ErrorKind::PermissionDenied, "Login failed with reason: Bad credentials"));
+        assert!(login_rejected(ErrorKind::FailedPrecondition, "Login request was denied: INVALID_CREDENTIALS"));
+        assert!(!login_rejected(ErrorKind::Unavailable, "Connection refused"));
+        assert!(!login_rejected(ErrorKind::Unknown, "client error (Connect)"));
+        assert_eq!(retry_delay(1), Duration::from_secs(3));
+        assert_eq!(retry_delay(3), Duration::from_secs(12));
+        assert_eq!(retry_delay(50), Duration::from_secs(60));
     }
 
     #[test]

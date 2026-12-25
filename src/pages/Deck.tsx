@@ -138,7 +138,8 @@ export function DeckView() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      // açık pencere, menü ya da komut paleti varken Esc önce onu kapatır
+      if (e.key === "Escape" && !e.defaultPrevented && !ui.get().dialog && !ui.get().palette && !ui.get().menu) {
         e.preventDefault();
         close();
       }
@@ -154,7 +155,7 @@ export function DeckView() {
     ["‖ DUR", !!now.item && !now.playing],
     ["KARIŞIK", d.shuffle],
     [d.repeat === "track" ? "TEKRAR 1" : "TEKRAR", d.repeat !== "off"],
-    [`FX ${FX_MODES.find((f) => f.id === d.set.fx)?.label ?? ""}`, isK && d.set.fx !== "off"],
+    [`FX ${FX_MODES.find((f) => f.id === d.set.fx)?.label ?? ""}`, d.set.fx !== "off"],
     ["UYKU", d.sleep],
     [energy.real ? "CANLI" : "SİMÜLE", now.playing],
   ];

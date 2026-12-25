@@ -140,7 +140,8 @@ async function connect() {
     }
   };
   sock.onclose = (ev) => {
-    if (ws === sock) ws = null;
+    if (ws !== sock) return; // kapatılan ya da yerine yenisi açılan eski bağlantı
+    ws = null;
     ready = false;
     if (ev.code === 4001) token = "";
     schedule();
@@ -204,7 +205,7 @@ function onState(m: any) {
 }
 
 async function apply(s: HostState | null, receivedAt: number) {
-  const { playSpotify, seek, positionNow } = await import("./player");
+  const { player, playSpotify, seek, positionNow } = await import("./player");
   const st = soloist.get();
   const playing = st.status === "playing" || st.status === "buffering";
   if (!s || !s.playing) {
@@ -213,7 +214,8 @@ async function apply(s: HostState | null, receivedAt: number) {
   }
   // Mesaj geldiğinden beri geçen süre de eklensin.
   const target = Math.round(s.pos + (performance.now() - receivedAt));
-  if (st.item?.uri !== s.uri) {
+  // Kaset çalarken de buraya: playSpotify kaseti susturur, yoksa ikisi üst üste çalar
+  if (st.item?.uri !== s.uri || player.get().source === "kaset") {
     await playSpotify({ uris: [s.uri], positionMs: target + 600 }, true);
     return;
   }

@@ -21,7 +21,8 @@ if (!isTauri && typeof location !== "undefined" && new URLSearchParams(location.
 }
 
 let busy = false;
-let pending: { install: () => Promise<void> } | null = null;
+/** İndirilmiş, kurulmayı bekleyen sürüm. */
+let pending: { version: string; install: () => Promise<void> } | null = null;
 
 /** Hazır güncellemeyi kurar ve Naphian'ı yeniden başlatır. */
 export async function installUpdate() {
@@ -95,7 +96,8 @@ export async function checkForUpdate(manual = false): Promise<"none" | "ready" |
     return "ready";
   } catch (e) {
     console.warn("güncelleme denetimi başarısız", e);
-    if (updates.get().phase === "downloading") updates.set({ phase: "idle", pct: null });
+    // Daha yenisi inemediyse önceden inen sürüm hâlâ kurulabilir: düğme kaybolmasın
+    if (updates.get().phase === "downloading") updates.set(pending ? { phase: "ready", version: pending.version, pct: null } : { phase: "idle", pct: null });
     if (manual) toast("GÜNCELLEME DENETLENEMEDİ, İNTERNETİ KONTROL ET", "error");
     return "error";
   } finally {

@@ -48,7 +48,7 @@ export function ListenView() {
   // Esc: önce sıra panelini, sonra dinleme modunu kapatır. Açılır pencere varken karışmaz.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || ui.get().dialog || ui.get().palette || ui.get().menu) return;
+      if (e.key !== "Escape" || e.defaultPrevented || ui.get().dialog || ui.get().palette || ui.get().menu) return;
       e.preventDefault();
       if (queueRef.current) setQueue(false);
       else close();

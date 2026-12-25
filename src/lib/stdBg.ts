@@ -69,8 +69,7 @@ export async function pickStdBg(): Promise<boolean> {
     i.type = "file";
     i.accept = "image/*,video/mp4,video/webm";
     i.onchange = () => res(i.files?.[0] ?? null);
-    // iptal edilince change gelmez; odak geri gelince boş say
-    window.addEventListener("focus", () => setTimeout(() => !i.files?.length && res(null), 400), { once: true });
+    i.addEventListener("cancel", () => res(null));
     i.click();
   });
   if (!file) return false;

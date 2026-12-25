@@ -161,17 +161,18 @@ export function currentPosition(s: SoloistState = soloist.get()): number {
   return s.item?.durationMs ? Math.min(pos, s.item.durationMs) : pos;
 }
 
-function applyPosition(p: { position_ms?: number; timestamp_ms?: number; speed?: number } | undefined) {
-  if (!p || typeof p.position_ms !== "number") return;
+type EnginePosition = { position_ms?: number; timestamp_ms?: number; speed?: number } | undefined;
+/** Motorun bildirdiği konumu, çalma durumuna göre gecikmesi eklenmiş alanlara çevirir (konum yoksa boş). */
+function positionPatch(p: EnginePosition, status: string): Partial<SoloistState> {
+  if (!p || typeof p.position_ms !== "number") return {};
   // timestamp_ms Soloist'in duvar saatine göre; aradaki farkı hesaba kat.
   const lag = typeof p.timestamp_ms === "number" ? Math.max(0, Date.now() - p.timestamp_ms) : 0;
   const speed = typeof p.speed === "number" ? p.speed : 1;
-  const st = soloist.get();
-  soloist.set({
-    positionMs: p.position_ms + (st.status === "playing" ? lag * speed : 0),
+  return {
+    positionMs: p.position_ms + (status === "playing" ? lag * speed : 0),
     positionAt: performance.now(),
     speed,
-  });
+  };
 }
 
 let ws: WebSocket | null = null;
@@ -310,8 +311,9 @@ function handle(ev: any) {
         shuffle: !!o.shuffle,
         repeat: o.repeat ?? "off",
         actions: ev.available_actions ?? {},
+        // Durumla birlikte: ayrı yazılınca dinleyenler yeni durumu eski konumla görüyordu
+        ...positionPatch(ev.position, ev.status ?? "idle"),
       });
-      applyPosition(ev.position);
       break;
     }
     case "track_changed":
@@ -336,7 +338,7 @@ function handle(ev: any) {
       soloist.set({ shuffle: !!ev.options?.shuffle, repeat: ev.options?.repeat ?? "off" });
       break;
     case "position_sync":
-      applyPosition(ev.position);
+      soloist.set(positionPatch(ev.position, soloist.get().status));
       break;
     case "queue_changed":
       markLoggedIn();

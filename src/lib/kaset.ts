@@ -126,7 +126,9 @@ export async function pruneMissing(): Promise<number> {
   kaset.set((s) => {
     const known = new Set(r.library.tracks.map((t) => t.id));
     const gone = s.index > 0 ? s.queue.slice(0, s.index).filter((q) => !known.has(q)).length : 0;
-    return { library: r.library, queue: s.queue.filter((q) => known.has(q)), index: s.index - gone };
+    // Çalan şarkının kendisi de gittiyse "sonraki" bir şarkı atlamasın
+    const self = s.index >= 0 && s.index < s.queue.length && !known.has(s.queue[s.index]) ? 1 : 0;
+    return { library: r.library, queue: s.queue.filter((q) => known.has(q)), index: s.index - gone - self };
   });
   return r.removed;
 }
@@ -311,7 +313,7 @@ function wire(fx: boolean) {
   if (!ctx || !srcNode || !bus) return;
   const useFx = fx && !!fxNode;
   if (wiredFx === useFx) return;
-  const apply = () => {
+  const apply = (useFx: boolean) => {
     srcNode!.disconnect();
     pcmGain?.disconnect();
     fxNode?.disconnect();
@@ -323,7 +325,7 @@ function wire(fx: boolean) {
     wiredFx = useFx;
   };
   if (wiredFx === null || (!kaset.get().playing && !pcmLive())) {
-    apply();
+    apply(useFx);
     return;
   }
   // Çalarken tık sesi olmasın: kısa kıs, bağla, aç.
@@ -332,7 +334,7 @@ function wire(fx: boolean) {
   bus.gain.setValueAtTime(bus.gain.value, now);
   bus.gain.linearRampToValueAtTime(0, now + 0.03);
   window.setTimeout(() => {
-    apply();
+    apply(needFx() && !!fxNode); // bu arada efekt yeniden değişmiş olabilir
     const t = ctx!.currentTime;
     bus!.gain.setValueAtTime(0, t);
     bus!.gain.linearRampToValueAtTime(1, t + 0.04);

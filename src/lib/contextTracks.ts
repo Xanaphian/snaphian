@@ -186,7 +186,6 @@ async function readSilently(contextUri: string): Promise<Learned | null> {
   const mark = userPlayMark().n;
   /** Okuma sürerken kullanıcı kendi bir şey başlattı mı (şarkı, liste, önerilen sıra, kaset)? */
   const moved = () => userPlayMark().n !== mark || kaset.get().playing;
-  const vol = Math.round(settings.get().volume);
   const t0 = performance.now();
   let learned: Learned | null = null;
   setSilentRead(true);
@@ -222,12 +221,13 @@ async function readSilently(contextUri: string): Promise<Learned | null> {
         await waitFor(() => moved() || soloist.get().status !== "playing", 2000);
       }
     } finally {
-      // Sesi yumuşakça geri aç.
+      // Sesi yumuşakça geri aç (okuma sırasında ses düğmesi çevrildiyse yeni düzeye).
+      const vol = () => Math.round(settings.get().volume);
       for (const f of [0.35, 0.7]) {
-        send("set_volume", { volume: Math.round(vol * f) });
+        send("set_volume", { volume: Math.round(vol() * f) });
         await new Promise((r) => window.setTimeout(r, 90));
       }
-      send("set_volume", { volume: vol });
+      send("set_volume", { volume: vol() });
       if (!moved()) player.set({ source: prev.source });
       setSilentRead(false);
     }

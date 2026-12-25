@@ -2,7 +2,7 @@
 // dinlenen şarkılar kaydedilir; son 60 gün tutulur.
 import { soloist } from "./soloist";
 import { kaset, coverSrc } from "./kaset";
-import { player } from "./player";
+import { isSilentRead, player } from "./player";
 
 export interface Play {
   uri: string;
@@ -51,6 +51,7 @@ function flush() {
 }
 
 function update() {
+  if (isSilentRead()) return; // liste okumak için geçici açılan şarkı dinlenmiş sayılmasın
   const src = player.get().source;
   let key = "",
     playing = false,
@@ -75,6 +76,8 @@ function update() {
     if (info) cur = { key, play: info, started: Date.now(), acc: 0, playing };
     return;
   }
+  // Spotify bazen şarkıyı önce adsız ve kapaksız bildirir: tam bilgi gelince kaydı tamamla
+  if (info?.name && (!cur.play.name || !cur.play.artist || !cur.play.cover)) cur.play = info;
   if (cur.playing !== playing) {
     if (cur.playing) cur.acc += Date.now() - cur.started;
     else cur.started = Date.now();

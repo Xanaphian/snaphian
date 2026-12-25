@@ -35,18 +35,9 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<"recent" | "name">("recent");
   const pls = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded, me: s.me }));
-  const albums = useAsync(async () => {
-    if (tab !== "albums") return [] as AlbumRef[];
-    const out: AlbumRef[] = [];
-    for (let off = 0; off < 1000; off += 50) {
-      const p = await sp.savedAlbums(off);
-      out.push(...p.items);
-      if (!p.next) break;
-    }
-    return out;
-  }, [tab]);
+  const albums = useAsync(async () => (tab === "albums" ? sp.allSavedAlbums() : ([] as AlbumRef[])), [tab]);
   const artists = useAsync(() => (tab === "artists" ? sp.followedArtists() : Promise.resolve([] as Artist[])), [tab]);
-  const shows = useAsync(async () => (tab === "shows" ? (await sp.savedShows()).items : ([] as Show[])), [tab]);
+  const shows = useAsync(async () => (tab === "shows" ? sp.allSavedShows() : ([] as Show[])), [tab]);
   const n = filter.trim().toLocaleLowerCase("tr-TR");
   const match = (s: string) => !n || s.toLocaleLowerCase("tr-TR").includes(n);
   const order = <T extends { name: string }>(list: T[]) => (sort === "name" ? [...list].sort((a, b) => a.name.localeCompare(b.name, "tr")) : list);

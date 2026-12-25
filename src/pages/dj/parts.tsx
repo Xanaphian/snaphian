@@ -148,10 +148,12 @@ export function Fader({ x, y, len, horiz, value, cap, capW, capH, onChange, onEn
     const up = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
       onEnd?.(v);
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
   };
   const box = horiz ? { left: x, top: y - capH / 2, width: len, height: capH } : { left: x - capW / 2, top: y, width: capW, height: len };
   const pos = horiz ? { left: `${value * 100}%`, top: "50%" } : { top: `${(1 - value) * 100}%`, left: "50%" };
@@ -226,9 +228,11 @@ export function Knob({ x, y, r, label, value, onChange, show, def = 0, steps, ti
     const up = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
   };
   const tp = tipSide === "above" ? { x, y: y - r - 3 } : tipSide === "left" ? { x: x - r - 3, y } : tipSide === "right" ? { x: x + r + 3, y } : { x, y: y + r + 2 };
   return (

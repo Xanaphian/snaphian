@@ -87,6 +87,13 @@ function maybeLogSummary() {
   if (reqLog.length) logLine(`spotify son 5 dk: ${requestSummary(5 * 60_000)}`);
 }
 export function clearApiCache(prefix?: string) {
+  // Şu an yolda olan okumalar değişiklikten önceki hâli getirebilir: sonuçları önbelleğe girmesin,
+  // sonraki okuma da onlara eklenmeyip yeni istek atsın.
+  for (const [url, p] of pending) {
+    if (prefix && !url.includes(prefix)) continue;
+    p.stale = true;
+    pending.delete(url);
+  }
   if (!prefix) cache.clear();
   else for (const k of cache.keys()) if (k.includes(prefix)) cache.delete(k);
 }
@@ -155,7 +162,12 @@ async function slot(): Promise<() => void> {
   };
 }
 /** Aynı adrese aynı anda giden GET'ler tek istekte birleşir. */
-const pending = new Map<string, Promise<unknown>>();
+interface Pending {
+  run: Promise<unknown>;
+  /** İstek yoldayken önbellek temizlendi: sonucu saklanmaz. */
+  stale: boolean;
+}
+const pending = new Map<string, Pending>();
 
 export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
   if (!isTauri) return mockApi(path, opts) as Promise<T>;
@@ -168,13 +180,19 @@ export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
   }
   if (method !== "GET") return send<T>(path, url, method, opts);
   const p = pending.get(url);
-  if (p) return p as Promise<T>;
-  const run = send<T>(path, url, method, opts).finally(() => pending.delete(url));
-  pending.set(url, run);
+  if (p) return p.run as Promise<T>;
+  const mine: Pending = { run: Promise.resolve(), stale: false };
+  const run = send<T>(path, url, method, opts, mine).finally(() => {
+    if (pending.get(url) === mine) pending.delete(url);
+  });
+  mine.run = run;
+  pending.set(url, mine);
   return run;
 }
 
-async function send<T>(path: string, url: string, method: string, opts: ReqOpts): Promise<T> {
+async function send<T>(path: string, url: string, method: string, opts: ReqOpts, self?: Pending): Promise<T> {
+  // POST iki kez işlenirse şarkı iki kez eklenir ya da liste iki kez oluşur: yanıtı bilinmiyorsa tekrarlanmaz
+  const repeatable = method !== "POST";
   const useCache = method === "GET" && opts.cache !== false;
   if (useCache) {
     const hit = cache.get(url);
@@ -203,7 +221,7 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
       });
     } catch {
       done();
-      if (attempt < 2) {
+      if (attempt < 2 && repeatable) {
         await sleep(800);
         continue;
       }
@@ -234,7 +252,7 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
       if (attempt < 1 && wait <= 3000) continue;
       throw limitError();
     }
-    if (res.status >= 500 && attempt < 1) {
+    if (res.status >= 500 && attempt < 1 && repeatable) {
       await sleep(1000);
       continue;
     }
@@ -250,8 +268,14 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
     // Çalma komutları (çal, aktar, sıraya ekle) kitaplığı değiştirmez: yalnız oynatıcı kayıtlarını at.
     if (method !== "GET") clearApiCache(path.startsWith("/me/player") ? "/me/player" : undefined);
     const text = await res.text();
-    const data = text ? JSON.parse(text) : null;
-    if (useCache) {
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch (e) {
+      // Oynatıcı komutları bazen JSON olmayan bir gövdeyle döner; işlem yine de başarılıdır
+      if (method === "GET") throw e;
+    }
+    if (useCache && !self?.stale) {
       cache.delete(url); // yeniden eklenince sıranın sonuna geçsin
       cache.set(url, { at: Date.now(), data });
       pruneCache();
@@ -357,6 +381,23 @@ function toShow(s: any): Show {
     images: s.images ?? [],
     total_episodes: s.total_episodes,
   };
+}
+
+/** Sayfalı bir listeyi sonuna kadar okur. İlk sayfa hata verirse hata döner; sonrakilerde eldekiyle yetinir. */
+async function everyPage<T>(get: (offset: number) => Promise<Page<T>>, max = 1000): Promise<T[]> {
+  const out: T[] = [];
+  for (let off = 0; off < max; off += 50) {
+    let p: Page<T>;
+    try {
+      p = await get(off);
+    } catch (e) {
+      if (!off) throw e;
+      break;
+    }
+    out.push(...p.items);
+    if (!p.next) break;
+  }
+  return out;
 }
 
 function page<T>(raw: any, map: (x: any) => T | null): Page<T> {
@@ -522,6 +563,10 @@ export const sp = {
 
   savedShows: async (offset = 0) =>
     page(await api<any>("/me/shows", { query: { limit: 50, offset } }), (it: any) => (it.show ? toShow(it.show) : null)),
+
+  /** Kaydedilen albümlerin / podcastlerin hepsi (en çok 1000). */
+  allSavedAlbums: () => everyPage((off) => sp.savedAlbums(off)),
+  allSavedShows: () => everyPage((off) => sp.savedShows(off)),
 
   show: async (id: string) => toShow(await api<any>(`/shows/${id}`)),
 

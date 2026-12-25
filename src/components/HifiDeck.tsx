@@ -82,10 +82,12 @@ function DeckResizer() {
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       setSetting("deckScale", Math.round(cur * 100) / 100);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
   return <div class="hd-resizer" onPointerDown={start} onDblClick={() => setSetting("deckScale", 1)} title="Sürükleyerek deck'i büyüt / küçült, çift tıklayınca eski haline döner" />;
 }

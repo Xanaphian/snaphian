@@ -16,6 +16,7 @@ export async function enterMini() {
   ui.set({ view: "mini", palette: false, dialog: null, menu: null });
   if (!isTauri) return;
   try {
+    await setListenFullscreen(false); // tam ekran dinleme modundan geçildiyse önce o kapansın (boy doğru ölçülsün)
     const { w, LogicalSize } = await win();
     const maximized = await w.isMaximized();
     if (maximized) await w.unmaximize();
@@ -58,8 +59,13 @@ export async function setPinned(on: boolean) {
 
 /** Dinleme modu: pencereyi tam ekran yap; çıkınca yalnız biz açtıysak eski haline döndür. */
 let fsByUs = false;
-export async function setListenFullscreen(on: boolean) {
-  if (!isTauri) return;
+/** Aç/kapat istekleri sırayla işler: biri sürerken gelen öteki onun bitmesini bekler. */
+let fsJob: Promise<void> = Promise.resolve();
+export function setListenFullscreen(on: boolean): Promise<void> {
+  if (!isTauri) return Promise.resolve();
+  return (fsJob = fsJob.then(() => applyFullscreen(on)));
+}
+async function applyFullscreen(on: boolean) {
   try {
     const { w } = await win();
     if (on) {

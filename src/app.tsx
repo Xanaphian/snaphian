@@ -89,8 +89,13 @@ function Page({ route }: { route: Route }) {
 
 function isTyping(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null;
+  // Kaydırma çubuğunda yazı yazılmaz: ses ya da efekt çubuğuna dokunduktan sonra da Boşluk çalışsın
+  if (t?.tagName === "INPUT" && (t as HTMLInputElement).type === "range") return false;
   return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
 }
+
+/** Pencerelerin (komut paleti, hızlı ayarlar…) göründüğü bir ekranda mıyız? Mini oynatıcıda ve kurulumda değil. */
+const inMain = () => ui.get().view !== "mini" && ui.get().route.page !== "setup";
 
 function useShortcuts() {
   useEffect(() => {
@@ -98,12 +103,12 @@ function useShortcuts() {
       const ctrl = e.ctrlKey || e.metaKey;
       if (ctrl && (e.key === "k" || e.key === "K" || e.key === "p" || e.key === "P")) {
         e.preventDefault();
-        ui.set({ palette: !ui.get().palette });
+        if (inMain()) ui.set({ palette: !ui.get().palette });
         return;
       }
       if (ctrl && e.key === ",") {
         e.preventDefault();
-        ui.set({ quick: !ui.get().quick });
+        if (inMain() && !settings.get().djMode) ui.set({ quick: !ui.get().quick });
         return;
       }
       if (ctrl && (e.key === "l" || e.key === "L")) {
@@ -127,23 +132,24 @@ function useShortcuts() {
         // Standart görünümde tam ekran dinleme modu
         e.preventDefault();
         const v = ui.get().view;
-        if (settings.get().standardMode && (v === "app" || v === "listen")) ui.set({ view: v === "listen" ? "app" : "listen" });
+        if (inMain() && settings.get().standardMode && (v === "app" || v === "listen")) ui.set({ view: v === "listen" ? "app" : "listen" });
         return;
       }
       if (ctrl && (e.key === "d" || e.key === "D")) {
         e.preventDefault();
-        if (ui.get().view !== "mini") ui.set({ view: ui.get().view === "deck" ? "app" : "deck" });
+        // Çark ve DJ'de bu görünüm yok: gizlice açılıp sonra normal görünüme geçince karşına çıkmasın
+        if (inMain() && !settings.get().wheelMode && !settings.get().djMode) ui.set({ view: ui.get().view === "deck" ? "app" : "deck" });
         return;
       }
       if (ctrl && e.shiftKey && (e.key === "j" || e.key === "J")) {
         e.preventDefault();
-        if (ui.get().view !== "mini" && ui.get().route.page !== "setup") setSetting("djMode", !settings.get().djMode);
+        if (inMain()) setSetting("djMode", !settings.get().djMode);
         return;
       }
       if (ctrl && !e.shiftKey && (e.key === "j" || e.key === "J")) {
         e.preventDefault();
         // mini oynatıcıda ve kurulumda görünüm değişmez (pencere boyu karışmasın)
-        if (ui.get().view !== "mini" && ui.get().route.page !== "setup") setSetting("wheelMode", !settings.get().wheelMode);
+        if (inMain()) setSetting("wheelMode", !settings.get().wheelMode);
         return;
       }
       if (ctrl && e.shiftKey && (e.key === "m" || e.key === "M")) {

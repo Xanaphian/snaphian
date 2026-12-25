@@ -439,6 +439,10 @@ impl Auth {
         match self.read_token_response(resp).await {
             Ok(tokens) => {
                 let mut t = self.tokens.lock().unwrap();
+                // Yenileme sürerken çıkış yapıldıysa ya da başka kayda geçildiyse eski oturum geri gelmesin.
+                if t.refresh_token.as_deref() != Some(refresh.as_str()) {
+                    return Err("not_logged_in".into());
+                }
                 t.access_token = Some(tokens.access_token.clone());
                 if tokens.refresh_token.is_some() {
                     t.refresh_token = tokens.refresh_token;
@@ -452,8 +456,11 @@ impl Auth {
             }
             Err(e) => {
                 if e.contains("invalid_grant") {
-                    // Yenileme jetonu iptal edilmiş: yeniden giriş gerekir.
-                    let _ = self.logout();
+                    // Yenileme jetonu iptal edilmiş: yeniden giriş gerekir. (Bu arada yeniden girildiyse yeni oturuma dokunma.)
+                    let same = self.tokens.lock().unwrap().refresh_token.as_deref() == Some(refresh.as_str());
+                    if same {
+                        let _ = self.logout();
+                    }
                     return Err("session_expired".into());
                 }
                 Err(e)

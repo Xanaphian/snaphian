@@ -116,8 +116,11 @@ export function DjView() {
   const vol = rmx.on ? rmx.base : settingsVol;
   const setVol = (v: number) => (deckB.get().on ? setBaseVol(v) : setVolume(v));
   const fx = useStore(settings, (s) => ({ mode: s.fxMode, amount: s.fxAmount, d16: s.fx16d }));
-  const shuffle = useStore(soloist, (s) => s.shuffle);
-  const repeat = useStore(soloist, (s) => s.repeat);
+  // kaset çalarken karışık ve tekrar kasetin kendi ayarlarıdır
+  const isK = now.source === "kaset";
+  const spMode = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat as string }));
+  const kMode = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat === "all" ? "context" : s.kasetRepeat === "one" ? "track" : "off" }));
+  const { shuffle, repeat } = isK ? kMode : spMode;
   const sleepOn = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const liked = useStore(player, (s) => !!(now.item && s.liked[now.item.uri]));
   const dj = useStore(djfx, (s) => s);
@@ -223,6 +226,9 @@ export function DjView() {
       const t = e.target as HTMLElement;
       const typing = t.tagName === "INPUT" && (t as HTMLInputElement).type !== "range";
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // açık pencere, menü ya da komut paleti kendi tuşlarını kullansın
+      const u = ui.get();
+      if (u.dialog || u.palette || u.menu || e.defaultPrevented) return;
       if (e.key === "ArrowDown") (e.preventDefault(), move(1));
       else if (e.key === "ArrowUp") (e.preventDefault(), move(-1));
       else if (e.key === "Enter") (e.preventDefault(), choose());
@@ -300,7 +306,8 @@ export function DjView() {
       return osd("DÖNGÜ KAPALI");
     }
     if (!dur) return;
-    setLoop({ start: positionNow(), len: len * 1000 });
+    // şarkının sonuna taşan döngü başa hiç dönmez, şarkı biterdi: sığacak kadar geri al
+    setLoop({ start: Math.max(0, Math.min(positionNow(), dur - len * 1000 - 400)), len: len * 1000 });
     osd(`DÖNGÜ ${len} SN`);
   };
   const toggleLike = () => {
@@ -316,11 +323,9 @@ export function DjView() {
     osd("RADYO: BENZER ŞARKILAR");
   };
   const repeatNext = () => {
+    // kapalı → liste → şarkı → kapalı
+    osd(repeat === "off" ? "LİSTEYİ TEKRARLA" : repeat === "context" ? "ŞARKIYI TEKRARLA" : "TEKRAR KAPALI");
     cycleRepeat();
-    setTimeout(() => {
-      const r = soloist.get().repeat;
-      osd(r === "off" ? "TEKRAR KAPALI" : r === "track" ? "ŞARKIYI TEKRARLA" : "LİSTEYİ TEKRARLA");
-    }, 150);
   };
   const toggleMute = () => {
     if (vol > 0) {
@@ -333,8 +338,11 @@ export function DjView() {
       osd("SES AÇIK");
     }
   };
+  const braking = useRef(false);
   const brake = () => {
+    if (braking.current) return; // fren sürerken yeniden basınca kısılmış ses "asıl ses" sanılmasın
     if (!now.playing) return togglePlay();
+    braking.current = true;
     const v0 = settings.get().volume;
     const t0 = performance.now();
     osd("FREN");
@@ -344,7 +352,10 @@ export function DjView() {
       if (k < 1) requestAnimationFrame(step);
       else {
         togglePlay();
-        setTimeout(() => setVolume(v0), 350);
+        setTimeout(() => {
+          setVolume(v0);
+          braking.current = false;
+        }, 350);
       }
     };
     requestAnimationFrame(step);
@@ -684,7 +695,7 @@ export function DjView() {
           <Btn x={820} y={163} r={14} cls="amber" title="Çalan şarkı ekranı" tip="ÇALIYOR" onClick={() => setTab("now")} />
           <Btn x={862} y={163} r={14} cls="amber" title="Ara" tip="ARA" onClick={() => setTab("search")} />
           <Btn x={909} y={163} r={10} cls="ring" title="Radyo: bu şarkıya benzer şarkılarla sıra kur" tip="RADYO" onClick={radio} />
-          <Btn x={1071} y={163} r={9} on={shuffle} title="Karışık çal" tip="KARIŞIK" onClick={() => (toggleShuffle(), osd(soloist.get().shuffle ? "KARIŞIK KAPALI" : "KARIŞIK AÇIK"))} />
+          <Btn x={1071} y={163} r={9} on={shuffle} title="Karışık çal" tip="KARIŞIK" onClick={() => (osd(shuffle ? "KARIŞIK KAPALI" : "KARIŞIK AÇIK"), toggleShuffle())} />
           <Btn x={1101} y={163} r={9} on={repeat !== "off"} title="Tekrar: kapalı / liste / şarkı" tip="TEKRAR" onClick={repeatNext} />
           <Btn x={1132} y={163} r={9} on={sleepOn} title="Uyku zamanlayıcısı" tip="UYKU" onClick={() => ui.set({ dialog: { kind: "sleep" } })} />
           <Btn x={1134} y={91} w={28} h={26} title="Mini oynatıcı" tip="MİNİ" tipSide="left" onClick={() => enterMini()} />

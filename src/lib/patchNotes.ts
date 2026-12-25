@@ -37,6 +37,36 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Genel tarama ve düzeltmeler",
+    items: [
+      {
+        title: "İnternet geç gelince yeniden eşleştirme istemez",
+        text: "librespot motorunda uygulama internetten önce açılırsa (bilgisayarla birlikte başlarken) kayıtlı Spotify girişi unutulmaz; bağlantı gelene kadar kendiliğinden yeniden dener.",
+      },
+      {
+        title: "Kitaplıkta bütün albümler ve podcastler",
+        text: "Kaydettiğin albümler ve podcastler 50 taneyle sınırlı değil, hepsi listelenir.",
+      },
+      {
+        title: "DJ ekranı",
+        text: "Karışık ve Tekrar düğmeleri kaset çalarken de çalışır. Şarkının sonuna yakın kurulan döngü şarkıyı bitirmez, fren düğmesine art arda basınca ses kısık kalmaz. Remiks açıkken uygulama kapanırsa ses düzeyin bir sonraki açılışta geri gelir.",
+      },
+      {
+        title: "Kısayollar ve Esc",
+        text: "Esc yalnız en üstteki pencereyi kapatır, alttaki ekrana dokunmaz. Ses ya da efekt çubuğuna tıkladıktan sonra Boşluk yine çalar/duraklatır. Kısayollar görünmeyen ekranları gizlice açmaz.",
+      },
+      {
+        title: "Listeler ve beğeniler",
+        text: "Bağlantı yavaşken şarkı listeye iki kez eklenmez, aynı liste iki kez oluşmaz. Yeni verdiğin beğeni eski bilgiyle geri dönmez.",
+      },
+      {
+        title: "Sohbet ve birlikte dinleme",
+        text: "Sohbeti ayardan kapatınca arkada yeniden bağlanmaz. Birlikte dinlemeye kaset çalarken katılınca iki ses üst üste çalmaz.",
+      },
+    ],
+  },
+  {
     version: "0.8.158",
     date: "2026-12-20",
     title: "Sözlere tıklayınca atla ve düzeltmeler",

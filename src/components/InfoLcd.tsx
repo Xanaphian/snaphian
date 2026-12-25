@@ -19,6 +19,7 @@ async function load(item: NowItem): Promise<Info> {
   if (hit) return hit;
   const id = item.uri.split(":")[2];
   const info: Info = { album: item.album?.name };
+  let ok = true;
   if (item.uri.startsWith("spotify:track:") && id) {
     try {
       const t = await api<any>(`/tracks/${id}`);
@@ -30,15 +31,16 @@ async function load(item: NowItem): Promise<Info> {
       info.total = t?.album?.total_tracks;
       const aid = t?.artists?.[0]?.id;
       if (aid) {
-        const a = await api<any>(`/artists/${aid}`).catch(() => null);
+        const a = await api<any>(`/artists/${aid}`).catch(() => ((ok = false), null));
         const g = a?.genres?.[0];
         if (g) info.genre = String(g);
       }
     } catch {
+      ok = false;
       /* sessizce eksik bırak: LCD yalnız bildiğini gösterir */
     }
   }
-  memo.set(item.uri, info);
+  if (ok) memo.set(item.uri, info); // alınamadıysa şarkı yeniden çalınca bir daha denensin
   return info;
 }
 

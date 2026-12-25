@@ -4,7 +4,7 @@ import { Icon } from "./Icon";
 import { Cover, Marquee } from "./common";
 import { Spectrum, VuMeters, posTickMs } from "./Visualizer";
 import { useStore } from "../lib/store";
-import { go, goBack, goForward, openMenu, ui, type MenuItem, type Route } from "../lib/ui";
+import { go, goBack, goForward, openMenu, toastError, ui, type MenuItem, type Route } from "../lib/ui";
 import { outputMenuItems, refreshOpenMenu } from "../lib/output";
 import { library, loadLibrary } from "../lib/library";
 import { bestImage, idFromUri, sp } from "../lib/spotify";
@@ -38,8 +38,8 @@ export async function loadLibTab(tab: Exclude<LibTab, "lists">, force = false): 
     tab === "artists"
       ? await sp.followedArtists()
       : tab === "albums"
-        ? (await sp.savedAlbums()).items
-        : (await sp.savedShows()).items;
+        ? await sp.allSavedAlbums()
+        : await sp.allSavedShows();
   libCache[tab] = { at: Date.now(), items: items.filter(Boolean) };
   return libCache[tab]!.items;
 }
@@ -84,7 +84,7 @@ export function Sidebar() {
     openMenu(e, [
       { label: "YENİ ÇALMA LİSTESİ", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
       { label: "KASETLERE DOSYA EKLE", run: () => go({ page: "kaset" }) },
-      { label: "KİTAPLIĞI YENİLE", run: () => { loadLibrary(true); if (tab !== "lists") loadLibTab(tab, true).then((items) => setExtra({ tab, items, loading: false, error: false })); } },
+      { label: "KİTAPLIĞI YENİLE", run: () => { loadLibrary(true); if (tab !== "lists") loadLibTab(tab, true).then((items) => setExtra({ tab, items, loading: false, error: false })).catch(toastError); } },
     ]);
   const TABS: [LibTab, string][] = [
     ["lists", "Liste"],
@@ -706,6 +706,7 @@ function StairVolume({ vol }: { vol: number }) {
       tabIndex={0}
       title={`Ses ${vol}`}
       onKeyDown={(e) => {
+        if (e.ctrlKey || e.metaKey) return; // Ctrl+ok genel kısayol: ikisi birden çalışmasın
         if (e.key === "ArrowRight" || e.key === "ArrowUp") setVolume(Math.min(100, vol + 5));
         if (e.key === "ArrowLeft" || e.key === "ArrowDown") setVolume(Math.max(0, vol - 5));
       }}
@@ -750,6 +751,7 @@ function LineVolume({ vol }: { vol: number }) {
       tabIndex={0}
       title={`Ses ${vol}`}
       onKeyDown={(e) => {
+        if (e.ctrlKey || e.metaKey) return; // Ctrl+ok genel kısayol: ikisi birden çalışmasın
         if (e.key === "ArrowRight" || e.key === "ArrowUp") setVolume(Math.min(100, vol + 5));
         if (e.key === "ArrowLeft" || e.key === "ArrowDown") setVolume(Math.max(0, vol - 5));
       }}
@@ -947,6 +949,7 @@ function MiniLyrics() {
   const [idx, setIdx] = useState(-1);
   useEffect(() => {
     setLyr(undefined);
+    setIdx(-1);
     if (!now.item) return;
     let alive = true;
     getLyrics(now.item.name, now.item.artists[0]?.name ?? "", now.item.album?.name ?? "", now.item.durationMs).then((l) => alive && setLyr(l));
@@ -970,7 +973,7 @@ function MiniLyrics() {
       ) : lines && lines.length ? (
         <>
           <span class="ml-prev">{lines[idx - 1]?.text ?? ""}</span>
-          <span class="ml-cur">{idx >= 0 ? lines[idx].text || "♪" : "♪"}</span>
+          <span class="ml-cur">{lines[idx]?.text || "♪"}</span>
           <span class="ml-next">{lines[idx + 1]?.text ?? ""}</span>
         </>
       ) : lyr?.plain ? (
