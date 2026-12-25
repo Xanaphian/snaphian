@@ -3,14 +3,17 @@
 import type { Track } from "./types";
 import type { NowItem } from "./soloist";
 import { player, setLiked, addToSpotifyQueue, startRadio, playUri, setSleep } from "./player";
-import { clearApiCache, idFromUri, openLink, sp } from "./spotify";
+import { idFromUri, openLink, sp } from "./spotify";
 import { library, loadLibrary, ownPlaylists } from "./library";
+import { addToList } from "./playlistAdd";
+import { hideArtist, hideTrack, isArtistHidden, isTrackHidden, showArtist, showTrack } from "./hidden";
 import { openUrl } from "./tauri";
-import { go, toast, toastError, ui, type MenuItem } from "./ui";
+import { go, toast, ui, type MenuItem } from "./ui";
 
 export interface TrackMenuTarget {
   uri: string;
   type: string;
+  name: string;
   artists: { id: string; name: string }[];
   albumId?: string;
   showId?: string;
@@ -34,15 +37,18 @@ const radioFor = (t: TrackMenuTarget) => {
     .catch(() => toast("ŞARKI BİLGİSİ ALINAMADI", "error"));
 };
 
-async function addTo(id: string, name: string, uris: string[]) {
-  try {
-    await sp.addToPlaylist(id, uris);
-    clearApiCache(`/playlists/${id}`);
-    loadLibrary(true);
-    toast(`${uris.length > 1 ? uris.length + " ŞARKI " : ""}"${name.toLocaleUpperCase("tr-TR")}" LİSTESİNE EKLENDİ`, "ok");
-  } catch (e) {
-    toastError(e);
-  }
+/** "Gizle" satırları: şarkıyı ya da ana sanatçısını bir daha çalma (geri alınabilir). */
+export function hideItems(t: { uri: string; name: string; artists: { name: string; uri?: string }[] }): MenuItem[] {
+  if (!t.uri.startsWith("spotify:track:")) return [];
+  const a = t.artists[0];
+  const off = isTrackHidden(t.uri);
+  const aOff = !!a && isArtistHidden(a);
+  return [
+    off
+      ? { label: "ŞARKININ GİZLEMESİNİ KALDIR", icon: "hide", run: () => showTrack(t.uri) }
+      : { label: "BU ŞARKIYI GİZLE", icon: "hide", run: () => hideTrack({ uri: t.uri, name: t.name, artist: t.artists.map((x) => x.name).join(", ") }) },
+    ...(a?.name ? [aOff ? { label: "SANATÇININ GİZLEMESİNİ KALDIR", icon: "hide", run: () => showArtist(a) } : { label: `Sanatçıyı gizle: ${a.name}`, raw: true, icon: "hide", run: () => hideArtist(a) }] : []),
+  ];
 }
 
 /** "Çalma listesine ekle" alt menüsü: yeni liste, arama ve kendi listelerin. */
@@ -53,7 +59,7 @@ function playlistSub(uris: string[]): MenuItem[] {
     { label: "LİSTE ARA…", icon: "search", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris } }) },
     { label: "YENİ ÇALMA LİSTESİ", icon: "plus", run: () => ui.set({ dialog: { kind: "newPlaylist", uris } }) },
     ...(own.length ? [{ label: "", sep: true } as MenuItem] : []),
-    ...own.map((p): MenuItem => ({ label: p.name, raw: true, run: () => addTo(p.id, p.name, uris) })),
+    ...own.map((p): MenuItem => ({ label: p.name, raw: true, run: () => addToList(p.id, p.name, uris) })),
   ];
 }
 
@@ -94,6 +100,8 @@ export function trackMenuItems(list: TrackMenuTarget[], { play, onRemove }: Trac
     if (one.type === "track" && one.albumId) nav.push({ label: "ALBÜME GİT", key: "a", run: () => go({ page: "album", id: one.albumId! }) });
     if (ep && one.showId) nav.push({ label: "PODCAST'E GİT", key: "a", run: () => go({ page: "show", id: one.showId! }) });
     if (nav.length) items.push({ label: "", sep: true }, ...nav);
+    const hide = hideItems({ uri: one.uri, name: one.name, artists: one.artists.map((a) => ({ name: a.name, uri: a.id ? `spotify:artist:${a.id}` : undefined })) });
+    if (hide.length) items.push({ label: "", sep: true }, ...hide);
     items.push(
       { label: "", sep: true },
       {
@@ -117,6 +125,7 @@ export function trackMenuItems(list: TrackMenuTarget[], { play, onRemove }: Trac
 export const trackTarget = (t: Track): TrackMenuTarget => ({
   uri: t.uri,
   type: t.type,
+  name: t.name,
   artists: t.artists.filter((a) => a.id).map((a) => ({ id: a.id!, name: a.name })),
   albumId: t.album?.id || undefined,
   showId: t.type === "episode" ? t.show?.id || undefined : undefined,
@@ -133,6 +142,7 @@ export function nowItemMenuItems(it: NowItem): MenuItem[] | null {
       {
         uri: it.uri,
         type,
+        name: it.name,
         artists: it.artists.filter((a) => a.uri?.startsWith("spotify:artist:")).map((a) => ({ id: idFromUri(a.uri!), name: a.name })),
         albumId: al?.startsWith("spotify:album:") ? idFromUri(al) : undefined,
         showId: al?.startsWith("spotify:show:") ? idFromUri(al) : undefined,

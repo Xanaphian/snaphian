@@ -12155,3 +12155,92 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .yt-list-row img, .yt-list-ph { width: 40px; height: 40px; border-radius: 4px; object-fit: cover; }
 .yt-list-ph { display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); }
 .yt-list-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Kitaplık klasörleri ---- */
+.lcover.fold { background: var(--surface-hi2); color: var(--text-dim); }
+.lrow .fold-arrow { flex: none; color: var(--text-dim); transition: transform 0.15s; }
+.lrow.folder.open .fold-arrow { transform: rotate(90deg); }
+.lrow.in-folder, .side-loading.in-folder { margin-left: 18px; }
+.wlb-ic.folder { background: linear-gradient(135deg, #7d8794, #4b535e); }
+.wlb-row.in-folder { padding-left: 22px; }
+@media (max-width: 1000px) { .lrow.in-folder { margin-left: 0; } .lrow .fold-arrow { display: none; } }
+
+/* ---- Gizlenen şarkı ---- */
+.tl-row.hid .t-name { text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+.t-hid { flex: none; margin-right: 4px; opacity: 0.8; vertical-align: -1px; }
+.hid-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; }
+.hid-row { display: flex; align-items: center; gap: 12px; padding: 6px 4px; }
+.hid-row .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* ---- Sıra: çıkar ve temizle ---- */
+.q-del { flex: none; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; opacity: 0; cursor: pointer; }
+.q-row:hover .q-del, .q-del:focus-visible { opacity: 0.7; }
+.q-row .q-del:hover { opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
+.q-head { align-items: center; gap: 12px; }
+
+/* ---- Çalar çubuğundaki "listeye ekle" ---- */
+.hd-like.hd-add { right: auto; left: -8px; }
+
+/* ---- Menüdeki başlık / bilgi satırı ---- */
+.ctx-item:disabled { opacity: 0.6; cursor: default; }
+
+/* ---- Ekolayzer ---- */
+.eqz { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.eqz-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.eqz-top .grow { flex: 1; }
+.eqz-top select { width: auto; min-width: 170px; }
+.eqz.off .eqz-curve, .eqz.off .eqz-bands { opacity: 0.45; }
+.eqz-curve { width: 100%; height: 96px; display: block; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.eqz-curve line { stroke: color-mix(in srgb, var(--text) 22%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.eqz-curve polyline { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.eqz-curve polygon { fill: color-mix(in srgb, var(--accent) 20%, transparent); stroke: none; }
+.eqz-bands { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.eqz-band { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); min-width: 0; }
+.eqz-band output { color: var(--text); font-variant-numeric: tabular-nums; }
+.eqz-band span { white-space: nowrap; }
+.eqz-band input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 130px; min-width: 0; margin: 0; padding: 0; cursor: pointer; appearance: none; -webkit-appearance: none; background: none; }
+.eqz-band input[type="range"]::-webkit-slider-runnable-track { width: 4px; height: 100%; border-radius: 4px; border: 0; box-shadow: none; background: color-mix(in srgb, var(--text) 24%, transparent); }
+.eqz-band input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin: 0 0 0 -6px; border: 0; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
+
+/* ---- Listeye şarkı önerileri ---- */
+.recs { margin-top: 28px; }
+.recs-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+.recs-head h2, .recs-head p { margin: 0; }
+.recs-row { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 6px; }
+.recs-row:hover { background: var(--surface-hi); }
+.recs-row .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.recs-play { position: relative; padding: 0; border: 0; background: none; cursor: pointer; color: #fff; display: grid; place-items: center; }
+.recs-play > * { grid-area: 1 / 1; }
+.recs-play .ico, .recs-play > svg { opacity: 0; z-index: 1; filter: drop-shadow(0 1px 3px #000); }
+.recs-row:hover .recs-play .ico, .recs-row:hover .recs-play > svg { opacity: 1; }
+.recs-dur { font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+/* ---- Yıl özeti ---- */
+.recap .tabs { margin-bottom: 14px; }
+.rc-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 28px; border-radius: 12px; color: #fff; background: radial-gradient(120% 160% at 100% 0, #ff8a5c, transparent 55%), radial-gradient(120% 160% at 0 100%, #e0457b, transparent 60%), #5a35c8; }
+.rc-kick { font-size: 15px; font-weight: 600; opacity: 0.9; }
+.rc-big { font-size: clamp(56px, 9vw, 104px); line-height: 1; font-weight: 800; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.rc-unit { font-size: 20px; font-weight: 700; }
+.rc-since { font-size: 14px; opacity: 0.9; }
+.rc-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.rc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; }
+.rc-card { min-width: 0; padding: 18px; border-radius: 12px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.rc-card h2 { margin: 0 0 10px; font-size: 18px; }
+.rc-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rc-row:not(:disabled):hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.rc-row:disabled { cursor: default; }
+.rc-row .tt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rc-n { width: 20px; text-align: center; font-weight: 700; color: var(--text-dim); }
+.rc-v { flex: none; font-size: 13px; color: var(--text-dim); }
+.rc-hours { display: flex; align-items: flex-end; gap: 3px; height: 110px; margin-top: 14px; }
+.rc-hours i { flex: 1; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--text) 26%, transparent); }
+.rc-hours i.top { background: var(--accent); }
+.rc-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--text-dim); }
+.rc-facts p { display: flex; flex-direction: column; margin: 0 0 14px; }
+.rc-facts b { font-size: 26px; }
+.rk-tiles.rk-foryou { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Dar pencerede şarkı adına yer kalsın: bu iki düğme sağ tık ve "Daha fazla" menüsünde de var */
+@media (max-width: 1150px) {
+  .deck-now .like.add, .deck-tools .t-mini { display: none; }
+  .deck-now .cover { flex: none; }
+}

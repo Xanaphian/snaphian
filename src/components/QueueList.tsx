@@ -8,6 +8,7 @@ import { useStore } from "../lib/store";
 import { player, setLiked } from "../lib/player";
 import { idFromUri, openLink } from "../lib/spotify";
 import { go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
+import { hideItems } from "../lib/trackMenu";
 
 export interface QItem {
   key: string;
@@ -41,6 +42,7 @@ export function QueueList({
   items,
   onMove,
   onPlay,
+  onRemove,
   past = false,
   nav = pageNav,
   numbered = false,
@@ -49,6 +51,8 @@ export function QueueList({
   items: QItem[];
   onMove?: (from: number, to: number) => void;
   onPlay?: (index: number) => void;
+  /** Sıradan çıkar (satırdaki çarpı ve sağ tık) */
+  onRemove?: (index: number) => void;
   past?: boolean;
   nav?: QueueNav;
   numbered?: boolean;
@@ -135,7 +139,7 @@ export function QueueList({
       begin(i);
       return;
     }
-    if (t.closest("a, .q-link, .q-play")) return;
+    if (t.closest("a, .q-link, .q-play, .q-del")) return;
     const timer = window.setTimeout(() => begin(i), HOLD_MS);
     hold.current = { timer, x: e.clientX, y: e.clientY, i, id: e.pointerId };
   };
@@ -163,6 +167,7 @@ export function QueueList({
       if (i < items.length - 1) its.push({ label: "BİR AŞAĞI", run: () => onMove(i, i + 1) });
       if (i < items.length - 1) its.push({ label: "EN ALTA TAŞI", run: () => onMove(i, items.length - 1) });
     }
+    if (onRemove) its.push({ label: "SIRADAN ÇIKAR", run: () => onRemove(i) });
     if (its.length) its.push({ label: "", sep: true });
     const ar = q.artists.find((a) => a.uri?.startsWith("spotify:artist:"));
     if (ar) its.push({ label: "SANATÇIYA GİT", run: () => nav.artist(ar.uri!, ar.name) });
@@ -174,6 +179,7 @@ export function QueueList({
       its.push({ label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: [q.uri!] } }) });
       its.push({ label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(q.uri!)).then(() => toast("BAĞLANTI KOPYALANDI", "ok")) });
     }
+    if (q.uri) its.push(...hideItems({ uri: q.uri, name: q.name, artists: q.artists }).map((x) => ({ ...x, icon: undefined })));
     if (its.length) openMenu(e, its);
   };
 
@@ -257,6 +263,18 @@ export function QueueList({
             </div>
             {q.badge ? <span class="badge src">{q.badge}</span> : null}
             {!compact ? <span class="lcd">{fmtTime(q.durationMs)}</span> : null}
+            {onRemove ? (
+              <button
+                class="q-del"
+                title="Sıradan çıkar"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRemove(i);
+                }}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            ) : null}
           </div>
         );
       })}

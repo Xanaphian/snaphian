@@ -13,6 +13,7 @@
 import { recentRequests, sp } from "./spotify";
 import type { Artist, Track } from "./types";
 import { logLine } from "./tauri";
+import { isHidden } from "./hidden";
 
 export const RADIO_SIZE = 60;
 
@@ -164,7 +165,7 @@ async function collect(seed: Track, spotifyPicks: Track[]): Promise<Cand[]> {
 
   const out: Cand[] = [];
   const add = (list: Track[], w: number) => {
-    for (const t of list) if (t && t.type === "track" && t.playable !== false) out.push({ t, w: w + Math.random() * 0.15 });
+    for (const t of list) if (t && t.type === "track" && t.playable !== false && !isHidden(t)) out.push({ t, w: w + Math.random() * 0.15 });
   };
   add(spotifyPicks, 1.3);
   add(mainTracks, 1);

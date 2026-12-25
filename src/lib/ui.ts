@@ -15,6 +15,8 @@ export type Route =
   | { page: "lyrics" }
   | { page: "kaset"; tape?: string }
   | { page: "stats" }
+  | { page: "mix"; id: string }
+  | { page: "recap" }
   | { page: "profile" }
   | { page: "user"; id: string; name?: string }
   | { page: "settings"; tab?: string }
@@ -37,7 +39,7 @@ interface UiState {
   quick: boolean;
   /** app: normal görünüm, deck: tam ekran hi-fi, mini: küçük pencere */
   view: "app" | "deck" | "mini" | "listen";
-  dialog: null | { kind: "addToPlaylist"; uris: string[] } | { kind: "newPlaylist"; uris?: string[] } | { kind: "editPlaylist"; id: string } | { kind: "sleep" } | { kind: "about" } | { kind: "patchNotes" } | { kind: "autostart" } | { kind: "ownApi" } | { kind: "confirm"; text: string; ok: string; danger?: boolean; done: (v: boolean) => void } | { kind: "prompt"; title: string; value: string; done: (v: string | null) => void };
+  dialog: null | { kind: "addToPlaylist"; uris: string[] } | { kind: "newPlaylist"; uris?: string[]; name?: string } | { kind: "editPlaylist"; id: string } | { kind: "sleep" } | { kind: "eq" } | { kind: "hidden" } | { kind: "keys" } | { kind: "about" } | { kind: "patchNotes" } | { kind: "autostart" } | { kind: "ownApi" } | { kind: "confirm"; text: string; ok: string; danger?: boolean; done: (v: boolean) => void } | { kind: "prompt"; title: string; value: string; done: (v: string | null) => void };
   menu: null | { x: number; y: number; items: MenuItem[] };
   scrollMemory: Record<string, number>;
 }

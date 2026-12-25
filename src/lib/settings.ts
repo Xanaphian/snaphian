@@ -77,6 +77,14 @@ export interface Settings {
   wheelScale: number;
   /** Playlists panelinde en üste sabitlenen çalma listeleri (id), son sabitlenen başta */
   wheelPins: string[];
+  /** Çalma listesi klasörleri (yalnız Naphian'da; folders.ts) */
+  listFolders: { id: string; name: string; open: boolean; ids: string[] }[];
+  /** Gizlenen şarkılar ve sanatçılar: sırada atlanır, önerilere girmez (hidden.ts) */
+  hiddenTracks: { uri: string; name: string; artist: string }[];
+  hiddenArtists: { uri?: string; name: string }[];
+  /** Ekolayzer: açık mı ve 6 bandın kazancı (dB, eq.ts) */
+  eqOn: boolean;
+  eqBands: number[];
   /** "DJ" görünümü: iki çenesi, mikseri ve pedleri olan kontrolcü; ortadaki ekranda uygulama. Çarkla birlikte açık olmaz. */
   djMode: boolean;
   /** Naphian'da gösterilen profil fotoğrafı (data: JPEG); boşsa Spotify'daki */
@@ -198,6 +206,11 @@ export const defaults: Settings = {
   wheelMiniStyle: 1,
   wheelScale: 1,
   wheelPins: [],
+  listFolders: [],
+  hiddenTracks: [],
+  hiddenArtists: [],
+  eqOn: false,
+  eqBands: [0, 0, 0, 0, 0, 0],
   djMode: false,
   profilePhoto: "",
   profileName: "",

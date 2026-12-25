@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { Icon } from "./Icon";
 import { Cover, Marquee } from "./common";
 import { VolumeKnob } from "./VolumeKnob";
-import { cycleRepeat, next, positionNow, prev, seek, setLiked, toggleShuffle, togglePlay, useNow } from "../lib/player";
+import { cycleRepeat, next, positionNow, prev, seek, seekBy, setLiked, toggleShuffle, togglePlay, useNow } from "../lib/player";
 import { fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
@@ -97,11 +97,15 @@ interface Props {
   repeat: string;
   liked: boolean;
   isK: boolean;
+  /** Podcast bölümü çalıyor: karıştır ve tekrar yerine 15 saniye geri / ileri */
+  episode: boolean;
+  mix: boolean;
+  onShuffleMenu: (e: MouseEvent) => void;
   tools: ComponentChildren[];
 }
 
 /** Hi-Fi Raf: üstteki tuner ile alttaki çubuğu tek, simetrik bir kaset deck'te birleştirir. */
-export function HifiDeck({ shuffle, repeat, liked, isK, tools }: Props) {
+export function HifiDeck({ shuffle, repeat, liked, isK, episode, mix, onShuffleMenu, tools }: Props) {
   const now = useNow();
   const vol = useStore(settings, (s) => s.volume);
   const item = now.item;
@@ -131,6 +135,11 @@ export function HifiDeck({ shuffle, repeat, liked, isK, tools }: Props) {
                 <Icon name={liked ? "heart" : "heartOutline"} size={14} />
               </button>
             ) : null}
+            {item?.uri.startsWith("spotify:track:") && !isK ? (
+              <button class="hd-like hd-add" title="Çalma listesine ekle" onClick={() => ui.set({ dialog: { kind: "addToPlaylist", uris: [item.uri] } })}>
+                <Icon name="plus" size={14} />
+              </button>
+            ) : null}
           </div>
         </div>
         <div class="hd-tools l">{tools.slice(0, 3)}</div>
@@ -141,10 +150,17 @@ export function HifiDeck({ shuffle, repeat, liked, isK, tools }: Props) {
             <SegSeek durationMs={now.durationMs || 0} />
           </div>
           <div class="hd-keys">
-            <button class={`hd-key ${shuffle ? "lit" : ""}`} onClick={toggleShuffle} title={shuffle ? "Karıştırmayı kapat" : "Karıştır"}>
-              <Icon name="shuffle" size={15} />
-              <span>KARIŞIK</span>
-            </button>
+            {episode ? (
+              <button class="hd-key" onClick={() => seekBy(-15000)} title="15 saniye geri (Shift+←)">
+                <Icon name="back15" size={17} />
+                <span>15 SN</span>
+              </button>
+            ) : (
+              <button class={`hd-key ${shuffle || mix ? "lit" : ""}`} onClick={toggleShuffle} onContextMenu={onShuffleMenu} title={`${shuffle ? "Karıştırmayı kapat" : "Karıştır"} (Ctrl+Shift+S) · sağ tık: Akıllı Mix${mix ? " açık" : ""}`}>
+                <Icon name={mix ? "mixSmart" : "shuffle"} size={15} />
+                <span>{mix ? "AKILLI" : "KARIŞIK"}</span>
+              </button>
+            )}
             <button class="hd-key" onClick={prev} title="Önceki (Ctrl+←)">
               <Icon name="prev" size={15} />
               <span>GERİ</span>
@@ -157,10 +173,17 @@ export function HifiDeck({ shuffle, repeat, liked, isK, tools }: Props) {
               <Icon name="next" size={15} />
               <span>İLERİ</span>
             </button>
-            <button class={`hd-key ${repeat !== "off" ? "lit" : ""}`} onClick={cycleRepeat} title={repeat === "track" ? "Tekrar: şarkı" : repeat === "context" ? "Tekrar: liste" : "Tekrarla"}>
-              <Icon name={repeat === "track" ? "repeatOne" : "repeat"} size={15} />
-              <span>{repeat === "track" ? "TEKRAR 1" : "TEKRAR"}</span>
-            </button>
+            {episode ? (
+              <button class="hd-key" onClick={() => seekBy(15000)} title="15 saniye ileri (Shift+→)">
+                <Icon name="fwd15" size={17} />
+                <span>15 SN</span>
+              </button>
+            ) : (
+              <button class={`hd-key ${repeat !== "off" ? "lit" : ""}`} onClick={cycleRepeat} title={repeat === "track" ? "Tekrar: şarkı" : repeat === "context" ? "Tekrar: liste" : "Tekrarla"}>
+                <Icon name={repeat === "track" ? "repeatOne" : "repeat"} size={15} />
+                <span>{repeat === "track" ? "TEKRAR 1" : "TEKRAR"}</span>
+              </button>
+            )}
           </div>
         </div>
         <div class="hd-tools r">{tools.slice(3, 6)}</div>

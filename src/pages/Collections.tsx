@@ -5,12 +5,16 @@ import { bestImage, clearApiCache, openLink, sp } from "../lib/spotify";
 import type { AlbumRef, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, Shelf, Skeleton, useAsync } from "../components/common";
 import { TrackList } from "../components/TrackList";
+import { PlaylistRecs } from "../components/PlaylistRecs";
 import { albumPlays, artistStats, fmtPlays } from "../lib/stats";
 import { Icon } from "../components/Icon";
 import { go, openMenu, toast, toastError, ui } from "../lib/ui";
-import { likesChanged, player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue } from "../lib/player";
+import { likesChanged, player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue, startRadio } from "../lib/player";
 import { useStore } from "../lib/store";
 import { isOwn, library, loadLibrary } from "../lib/library";
+import { moveToFolderMenu, togglePin } from "../lib/folders";
+import { hideArtist, isArtistHidden, showArtist } from "../lib/hidden";
+import { settings } from "../lib/settings";
 import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
@@ -155,6 +159,7 @@ export function PlaylistPage({ id }: { id: string }) {
   const [learned, setLearned] = useState<Learned | null>(null);
   const [learning, setLearning] = useState(false);
   const ctxUri = useStore(soloist, (s) => s.contextUri);
+  const pinned = useStore(settings, (s) => (s.wheelPins ?? []).includes(id));
 
   // Her yüklemede artar: yarıda kalan eski yükleme (başka liste, yenileme) sonucu üstüne yazmasın.
   const loadSeq = useRef(0);
@@ -312,6 +317,8 @@ export function PlaylistPage({ id }: { id: string }) {
           title="Daha fazla"
           onClick={(e) =>
             openMenu(e, [
+              { label: pinned ? "SABİTLEMEYİ KALDIR" : "KİTAPLIKTA SABİTLE", run: () => togglePin(id) },
+              moveToFolderMenu(id),
               ...(own ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id } }) }] : []),
               ...(viewTracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", run: () => addToSpotifyQueue(viewTracks.map((t) => t.uri)) }] : []),
               ...(viewTracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: viewTracks.map((t) => t.uri) } }) }] : []),
@@ -355,6 +362,7 @@ export function PlaylistPage({ id }: { id: string }) {
           emptyText={viewTracks.length ? "EŞLEŞEN ŞARKI YOK" : "LİSTE BOŞ. ŞARKILARA SAĞ TIKLAYIP 'LİSTEYE EKLE' DİYEBİLİRSİN."}
         />
       ) : null}
+      {own && tracks && !loadingMore && !itemsErr ? <PlaylistRecs key={id} id={id} tracks={tracks} onAdded={(t) => setTracks((l) => [...(l ?? []), { ...t, added_at: new Date().toISOString(), pos: l?.length ?? 0 }])} /> : null}
       {loadingMore ? <div class="dim pad">DEVAMI YÜKLENİYOR…</div> : null}
     </div>
   );
@@ -434,8 +442,31 @@ export function ArtistPage({ id }: { id: string }) {
   return (
     <div class="page">
       <Header plain img={bestImage(artist.images, 300)} round kind="SANATÇI" title={artist.name} meta={[data.listeners !== undefined ? `${fmtPlays(data.listeners)} aylık dinleyici` : "", artist.genres?.length ? upper(artist.genres.slice(0, 4).join(" · ")) : ""].filter(Boolean).join(" · ") || undefined}>
-        <PlayButtons onPlay={() => playSpotify({ contextUri: artist.uri })} />
+        <PlayButtons onPlay={() => playSpotify({ contextUri: artist.uri })} onShuffle={data.top.length ? () => playSpotify({ uris: shuffled(data.top.map((t) => t.uri)) }) : undefined} />
         <SaveButton uri={artist.uri} />
+        {data.top.length ? (
+          <button class="btn" title="Bu sanatçıya yakın şarkılarla sıra kur" onClick={() => (toast("ÖNERİLEN SIRA KURULUYOR…", "info"), startRadio(data.top[Math.floor(Math.random() * Math.min(5, data.top.length))]))}>
+            <Icon name="radio" /> Radyo
+          </button>
+        ) : null}
+        <button
+          class="icon-btn"
+          title="Daha fazla"
+          onClick={(e) =>
+            openMenu(e, [
+              ...(data.top.length
+                ? [
+                    { label: "POPÜLER ŞARKILARI SIRAYA EKLE", run: () => addToSpotifyQueue(data.top.map((t) => t.uri)) },
+                    { label: "POPÜLER ŞARKILARI LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist" as const, uris: data.top.map((t) => t.uri) } }) },
+                  ]
+                : []),
+              isArtistHidden(artist) ? { label: "GİZLEMEYİ KALDIR", run: () => showArtist(artist) } : { label: "SANATÇIYI GİZLE", run: () => hideArtist(artist) },
+              { label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(artist.uri)).then(() => toast("KOPYALANDI", "ok")) },
+            ])
+          }
+        >
+          <Icon name="more" />
+        </button>
       </Header>
       {data.top.length ? (
         <section class="shelf">
@@ -519,6 +550,20 @@ export function LikedPage() {
         <button class="icon-btn" title="Yenile" onClick={() => load(true)}>
           <Icon name="refresh" />
         </button>
+        {tracks?.length ? (
+          <button
+            class="icon-btn"
+            title="Daha fazla"
+            onClick={(e) =>
+              openMenu(e, [
+                { label: "İLK 100 ŞARKIYI SIRAYA EKLE", run: () => addToSpotifyQueue(list.slice(0, 100).map((t) => t.uri)) },
+                { label: "HEPSİNİ BİR LİSTEYE KOPYALA…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: list.map((t) => t.uri) } }) },
+              ])
+            }
+          >
+            <Icon name="more" />
+          </button>
+        ) : null}
       </Header>
       {tracks?.length ? controls : null}
       {err ? <ErrorBox error={err} retry={() => load(true)} /> : null}
@@ -561,6 +606,9 @@ export function ShowPage({ id }: { id: string }) {
       <Header img={bestImage(data.show.images, 300)} kind="PODCAST" title={data.show.name} desc={stripHtml(data.show.description).slice(0, 300)} meta={data.show.publisher}>
         <PlayButtons onPlay={() => eps[0] && playSpotify({ contextUri: data.show.uri, startUri: eps[0].uri })} />
         <SaveButton uri={data.show.uri} />
+        <button class="icon-btn" title="Bağlantıyı kopyala" onClick={() => navigator.clipboard.writeText(openLink(data.show.uri)).then(() => toast("KOPYALANDI", "ok"))}>
+          <Icon name="share" />
+        </button>
       </Header>
       <div class="episodes">
         {eps.map((e) => {
@@ -581,6 +629,9 @@ export function ShowPage({ id }: { id: string }) {
                   </div>
                 ) : null}
               </div>
+              <button class="icon-btn" title="Sıraya ekle" onClick={() => addToSpotifyQueue([e.uri])}>
+                <Icon name="queue" />
+              </button>
               <button class="key" title="Çal" onClick={() => playSpotify({ contextUri: data.show.uri, startUri: e.uri, positionMs: e.fully_played ? 0 : e.resume_ms })}>
                 <Icon name="play" />
               </button>

@@ -1218,6 +1218,80 @@ impl Fx {
 }
 
 
+// ---- Ekolayzer ----
+// Efektlerden sonra, GERİ ÇAL'dan önce çalışır. Tarayıcı karşılığı src/lib/eq.ts'tedir (kaset ve
+// librespot); ikisi birlikte değiştirilmeli. Hepsi 0 dB iken ses aynen geçer.
+
+pub const EQ_N: usize = 6;
+const EQ_MAX_DB: f32 = 12.0;
+const EQ_FREQ: [f32; EQ_N] = [100.0, 150.0, 400.0, 1000.0, 2400.0, 8000.0];
+
+pub struct Eq {
+    sr: f32,
+    goal: [f32; EQ_N],
+    cur: [f32; EQ_N],
+    pre: f32,
+    f: [[Biquad; 2]; EQ_N],
+}
+
+impl Eq {
+    pub fn new(sr: f32) -> Self {
+        Self { sr, goal: [0.0; EQ_N], cur: [0.0; EQ_N], pre: 1.0, f: [[Biquad::new(); 2]; EQ_N] }
+    }
+
+    pub fn set(&mut self, p: [f32; EQ_N]) {
+        for (g, v) in self.goal.iter_mut().zip(p) {
+            *g = if v.is_finite() { v.clamp(-EQ_MAX_DB, EQ_MAX_DB) } else { 0.0 };
+        }
+    }
+
+    pub fn process(&mut self, buf: &mut [f32]) {
+        let flat = |a: &[f32; EQ_N]| a.iter().all(|v| *v == 0.0);
+        if flat(&self.cur) && flat(&self.goal) {
+            return;
+        }
+        // 64 karelik adımlarla hedefe yaklaş: kaydırırken cızırtı olmasın
+        for chunk in buf.chunks_mut(64 * 2) {
+            for i in 0..EQ_N {
+                let d = self.goal[i] - self.cur[i];
+                if d == 0.0 {
+                    continue;
+                }
+                self.cur[i] = if d.abs() < 0.02 { self.goal[i] } else { self.cur[i] + d * 0.05 };
+                let (kind, q) = match i {
+                    0 => (Kind::Lowshelf, std::f32::consts::FRAC_1_SQRT_2),
+                    5 => (Kind::Highshelf, std::f32::consts::FRAC_1_SQRT_2),
+                    _ => (Kind::Peaking, 0.9),
+                };
+                for b in self.f[i].iter_mut() {
+                    b.set(kind, EQ_FREQ[i], q, self.cur[i], self.sr);
+                }
+            }
+            // Yükseltilen bant sesi patlatmasın: en yüksek artış kadar kıs
+            let top = self.cur.iter().fold(0f32, |a, v| a.max(*v));
+            let pre1 = 10f32.powf(-top / 20.0);
+            let n = (chunk.len() / 2).max(1) as f32;
+            let step = (pre1 - self.pre) / n;
+            for fr in chunk.chunks_exact_mut(2) {
+                self.pre += step;
+                for c in 0..2 {
+                    let mut x = fr[c] * self.pre;
+                    for b in self.f.iter_mut() {
+                        x = b[c].run(x);
+                    }
+                    fr[c] = limit(x);
+                }
+            }
+            self.pre = pre1;
+        }
+        if flat(&self.cur) && flat(&self.goal) {
+            // Tamamen düz: süzgeç belleği bir sonraki açılışa kalmasın
+            self.f = [[Biquad::new(); 2]; EQ_N];
+            self.pre = 1.0;
+        }
+    }
+}
+
 // ---- DJ mikseri ----
 // Efektlerden (Fx) sonra, ayrı bir aşama olarak çalışır. Aynı zincirin tarayıcı karşılığı
 // src/lib/djfx.ts'tedir (kaset ve librespot); ikisi birlikte değiştirilmeli.
@@ -1456,6 +1530,37 @@ mod tests {
 
     fn rms(v: &[f32]) -> f32 {
         (v.iter().map(|s| s * s).sum::<f32>() / v.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn eq_flat_is_bit_exact_and_bands_work() {
+        let src = sine(44100, 60.0);
+        let mut b = src.clone();
+        let mut eq = Eq::new(44100.0);
+        eq.process(&mut b);
+        assert_eq!(src, b);
+        // -12 dB bas: 60 Hz belirgin kısılır, 5 kHz neredeyse aynı kalır
+        for (hz, lo, hi) in [(60.0, 0.2, 0.45), (5000.0, 0.95, 1.05)] {
+            let src = sine(44100, hz);
+            let mut b = src.clone();
+            let mut eq = Eq::new(44100.0);
+            eq.set([-12.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+            eq.process(&mut b);
+            let k = rms(&b[44100..]) / rms(&src[44100..]);
+            assert!(k > lo && k < hi, "{hz} Hz: {k}");
+        }
+        // Artış ön kısmayla dengelenir: tam seviyeli ses patlamaz; geri sıfırlanınca yine aynen geçer
+        let mut b = sine(44100, 60.0).iter().map(|v| v * 2.0).collect::<Vec<_>>();
+        let mut eq = Eq::new(44100.0);
+        eq.set([12.0; EQ_N]);
+        eq.process(&mut b);
+        assert!(b.iter().all(|v| v.abs() <= 1.0));
+        eq.set([0.0; EQ_N]);
+        eq.process(&mut b);
+        let src = sine(4410, 440.0);
+        let mut c = src.clone();
+        eq.process(&mut c);
+        assert_eq!(src, c);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 // Deneysel "Çark" görünümü: ortada çarkla sürülen taşınabilir bir çalar. Yanında iki küçük
 // pencere: PL (çalma listeleri, tıklayınca sola açılır) ve JAM·VS (çalan şarkı + sıra +
 // görselleştirici, tıklayınca sağa açılır).
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
 import { Cover } from "../components/common";
 import { Spectrum } from "../components/Visualizer";
@@ -57,6 +57,7 @@ import { soloist, type QueueEntry } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
 import {
   addToSpotifyQueue,
+  clearUpcoming,
   likesChanged,
   next,
   player,
@@ -65,7 +66,9 @@ import {
   positionNow,
   prev,
   refreshLiked,
+  removeFromUpcoming,
   seek,
+  seekBy,
   setLiked,
   setSpotifyUpcoming,
   setVolume,
@@ -74,20 +77,24 @@ import {
   togglePlay,
   useNow,
 } from "../lib/player";
-import { setFx, setFx16d } from "../lib/kaset";
+import { removeFromKasetQueue, setFx, setFx16d } from "../lib/kaset";
+import { hideItems } from "../lib/trackMenu";
 import { outputChoices, outputLabel, outputs, refreshOutputs, setOutput } from "../lib/output";
-import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileBand, ProfileHead, TopHero, ago, profStats, releaseAt, type TopRange } from "./WheelExtras";
+import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileBand, ProfileHead, TopHero, ago, profStats, type TopRange } from "./WheelExtras";
 import { pickSquarePhoto } from "../lib/playlistCover";
 import { clearApiCache } from "../lib/spotify";
 import { history } from "../lib/history";
-import { dailyMix, weeklyDiscover } from "../lib/discover";
+import { eqActive } from "../lib/eq";
+import { folderMenu, groupLists, moveToFolderMenu, togglePin as togglePinId } from "../lib/folders";
+import { listenerType, recapImage, recapOf, recapYears } from "../lib/recap";
+import { dailyMix, latestReleases, momentMix, momentTitle, weeklyDiscover } from "../lib/discover";
 import { bestImage, idFromUri, openLink, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, type Lyrics } from "../lib/lyrics";
 import { LyricWords, useLyricSync } from "../components/FlowLyrics";
 import { linkJob, runLinkImport } from "../lib/linkImport";
 import { askConfirm, askText, go, openMenu, toast, toastError, ui, userOpen, type MenuItem } from "../lib/ui";
-import type { AlbumRef, Playlist, Track } from "../lib/types";
+import type { Playlist, Track } from "../lib/types";
 import { artistStats, fmtPlays } from "../lib/stats";
 
 interface TrackRef {
@@ -887,30 +894,7 @@ export function WheelView() {
       "new",
       "Yeni çıkanlar",
       async () => {
-        const [top, fol] = await Promise.all([sp.topArtists("short_term").then((p) => p.items).catch(() => []), sp.followedArtists().catch(() => [])]);
-        const ids: string[] = [];
-        for (const a of [...top, ...fol]) if (a?.id && !ids.includes(a.id)) ids.push(a.id);
-        const pick = ids.slice(0, 16);
-        const since = Date.now() - 120 * 86400_000;
-        const found = new Map<string, { a: AlbumRef; at: number }>();
-        // aynı anda 4 istek: Spotify'ı boğmadan
-        let k = 0;
-        await Promise.all(
-          Array.from({ length: 4 }, async () => {
-            while (k < pick.length) {
-              const id = pick[k++];
-              const pg = await sp.artistLatest(id).catch(() => null);
-              for (const a of pg?.items ?? []) {
-                const at = a ? releaseAt(a.release_date) : null;
-                if (a && at && at >= since && !found.has(a.id)) found.set(a.id, { a, at });
-              }
-            }
-          }),
-        );
-        if (!found.size && !ids.length) throw new Error("Sanatçı bilgisi alınamadı");
-        return [...found.values()]
-          .sort((x, y) => y.at - x.at)
-          .slice(0, 60)
+        return (await latestReleases())
           .map(({ a, at }) => ({
             key: a.uri,
             label: a.name,
@@ -941,6 +925,43 @@ export function WheelView() {
   const openDaily = (fresh = false) =>
     openList("daily", "Günün karışımı", async () => mixRows(await dailyMix(fresh), "Karışımı", "her gün yenilenir", () => openDaily(true)), { fresh });
 
+  /** Günün saatine göre karışım (Spotify'daki "daylist" gibi). */
+  const openMoment = (fresh = false) =>
+    openList("moment", momentTitle(), async () => mixRows(await momentMix(fresh), "Karışımı", "günde dört kez değişir", () => openMoment(true)), { fresh: true });
+
+  /** Yıl özeti (Wrapped gibi): sayılar ve en çok dinlenenler; paylaşılacak görsel panoya kopyalanır. */
+  const recapY = useMemo(() => Math.max(...Object.keys(recapYears(history())).map(Number), 0) || new Date().getFullYear(), []);
+  const openRecap = () =>
+    openList(
+      "recap",
+      `${recapY} özetin`,
+      async () => {
+        const y = recapY;
+        const t = recapYears(history())[y];
+        if (!t) return [];
+        const r = recapOf(t, y);
+        const nf = (n: number) => n.toLocaleString("tr-TR");
+        return [
+          { key: "min", icon: "spark", label: `${nf(r.minutes)} dakika müzik`, sub: `${nf(r.plays)} dinleme · ${nf(r.trackCount)} farklı şarkı`, run: () => {} },
+          {
+            key: "img",
+            icon: "image",
+            label: "Görseli kopyala",
+            sub: "Sohbete ya da paylaşıma yapıştır",
+            run: () =>
+              navigator.clipboard
+                .write([new ClipboardItem({ "image/png": recapImage(r, `${y} özetim`, settings.get().profileName || library.get().me?.display_name || "") })])
+                .then(() => toast("GÖRSEL KOPYALANDI, İSTEDİĞİN YERE YAPIŞTIR", "ok"))
+                .catch(toastError),
+          },
+          { key: "type", icon: "moon", label: listenerType(r.peakHour).name, sub: `En çok saat ${String(r.peakHour).padStart(2, "0")}.00 civarı · ${r.streak} gün art arda`, run: () => {} },
+          ...r.tracks.map((x, i) => ({ key: x.uri, label: x.name, sub: x.artist, cover: x.cover, value: `#${i + 1}`, run: () => (playSpotify({ uris: r.tracks.map((q) => q.uri), startUri: x.uri }), goNow()) })),
+          ...r.artists.map((x, i) => ({ key: `ar:${x.name}`, icon: "mic", label: x.name, sub: `${nf(x.minutes)} dakika`, value: `#${i + 1}`, run: () => setQ(x.name) })),
+        ] as Row[];
+      },
+      { fresh: true, empty: "Naphian'da dinledikçe yıl özetin burada birikir" },
+    );
+
   /** Takip: Spotify takipçilerin kim olduğunu uygulamalara vermiyor; sayısı, takip ettiğin sanatçılar
    *  ve Spotify'daki takipçi / takip sayfalarına bağlantı. */
   const openFollow = () =>
@@ -958,6 +979,22 @@ export function WheelView() {
         ] as Row[];
       },
       { fresh: true },
+    );
+
+  /** Spotify Connect cihazları: çalmayı seçilen cihaza aktarır. */
+  const openDeviceList = () =>
+    openList(
+      "devices",
+      "Bir cihaza bağlan",
+      async () => ((await sp.devices()) as { id: string | null; name: string; is_active: boolean; is_restricted?: boolean }[]).filter((d) => d?.id && !d.is_restricted).map((d) => ({
+        key: d.id!,
+        icon: "devices",
+        label: d.name,
+        sub: d.is_active ? "Şu an burada çalıyor" : "Çalmayı buraya aktar",
+        value: d.is_active ? "●" : "",
+        run: () => void sp.transfer(d.id!, true).then(() => (toast(`ÇALMA "${d.name.toLocaleUpperCase("tr-TR")}" CİHAZINA GEÇTİ`, "ok"), goNow()), toastError),
+      })),
+      { fresh: true, empty: "Başka cihaz yok. Telefonunda Spotify'ı açınca burada görünür." },
     );
 
   /** Kayıtlı albümlerden rastgele birini çalar. */
@@ -1066,12 +1103,7 @@ export function WheelView() {
   };
   // ana menüye sabitlenen listeler
   const pins = useStore(settings, (s) => s.wheelPins ?? []);
-  const togglePin = (p: Playlist) => {
-    const cur = settings.get().wheelPins ?? [];
-    const on = cur.includes(p.id);
-    setSetting("wheelPins", on ? cur.filter((x) => x !== p.id) : [p.id, ...cur]);
-    toast(on ? "SABİTLEME KALDIRILDI" : "SABİTLENDİ", "ok");
-  };
+  const togglePin = (p: Playlist) => togglePinId(p.id);
   /** Kitaplıkta çift tık: öğeyi hemen çal. */
   function playOpt(o: WOpt) {
     if (o.kind === "liked") {
@@ -1115,6 +1147,7 @@ export function WheelView() {
             openOptions(o); // seçenekler yerinde yenilenir
           },
         },
+        { key: "folder", icon: "folder", label: "Klasöre taşı", more: true, run: () => void setTimeout(() => ui.set({ menu: { x: innerWidth / 2, y: innerHeight / 3, items: moveToFolderMenu(p.id).sub ?? [] } })) },
         ...(mine
           ? [
               { key: "cover", label: "Kapağı değiştir", run: () => changePlaylistCover(p.id) },
@@ -1241,11 +1274,23 @@ export function WheelView() {
     list.splice(to, 0, x);
     setSpotifyUpcoming(list);
   };
+  const removeQueue = (i: number) => (isK ? removeFromKasetQueue([kq.index + 1 + i]) : removeFromUpcoming(i));
+  const clearQueue = () => {
+    if (isK) {
+      removeFromKasetQueue(queueRows.map((_, i) => kq.index + 1 + i));
+      return;
+    }
+    const before = soloist.get().upcoming;
+    clearUpcoming();
+    toast("SIRA TEMİZLENDİ", "ok", { label: "GERİ AL", run: () => setSpotifyUpcoming(before) });
+  };
 
   // ---- Menü ----
   const fxMode = useStore(settings, (s) => s.fxMode);
   const fxAmount = useStore(settings, (s) => s.fxAmount);
   const fx16d = useStore(settings, (s) => s.fx16d);
+  const eqOn = useStore(settings, () => eqActive());
+  const hiddenN = useStore(settings, (s) => s.hiddenTracks.length + s.hiddenArtists.length);
   // Ses çıkışı satırları: aygıt listesi ya da seçim değişince yeniden çiz
   useStore(outputs, (s) => s.list);
   useStore(settings, (s) => s.outputDevice);
@@ -1265,16 +1310,20 @@ export function WheelView() {
     { key: "lyrics", label: "Sözler", more: true, run: () => push({ kind: "lyrics" }) },
     { key: "weekly", label: "Haftalık keşif", more: true, run: openWeekly },
     { key: "daily", label: "Günün karışımı", more: true, run: openDaily },
+    { key: "moment", label: momentTitle(), more: true, run: () => openMoment() },
     { key: "recent", label: "Son çalınanlar", more: true, run: openRecent },
     { key: "toptr", label: "Çok dinlediklerin", more: true, run: () => push({ kind: "top", what: "tracks" }) },
     { key: "topar", label: "Favori sanatçıların", more: true, run: () => push({ kind: "top", what: "artists" }) },
     { key: "new", label: "Yeni çıkanlar", more: true, run: openNewReleases },
+    { key: "recap", icon: "spark", label: `${recapY} özetin`, more: true, run: openRecap },
     { key: "rand", label: "Şansına bir albüm", run: randomAlbum },
     ...(salonOn ? [{ key: "salon", icon: "chat" as const, label: "Sohbet", value: salonUnread ? String(salonUnread) : "", more: true, run: () => push({ kind: "salon" }) }] : []),
     { key: "fx", label: "Ses efektleri", value: fxMode === "off" ? "" : FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "fx" })) },
+    { key: "eq", label: "Ekolayzer", value: eqOn ? "AÇIK" : "", more: true, run: () => ui.set({ dialog: { kind: "eq" } }) },
     { key: "search", label: "Ara", more: true, run: () => document.getElementById("wheel-search")?.focus() },
     { key: "mini", label: "Mini oynatıcı", run: () => enterMini() },
     { key: "settings", label: "Ayarlar", more: true, run: () => ui.set({ quick: true }) },
+    ...(hiddenN ? [{ key: "hidden", label: "Gizlenenler", value: String(hiddenN), more: true, run: () => ui.set({ dialog: { kind: "hidden" } }) }] : []),
     { key: "patch", icon: "spark", label: "Yama notları", value: unseenNotes ? "YENİ" : "", more: true, run: openPatchNotes },
     { key: "dj", label: "DJ görünümü", run: () => setSetting("djMode", true) },
     { key: "std", label: "Standart görünüm", run: () => setSetting("standardMode", true) },
@@ -1304,6 +1353,13 @@ export function WheelView() {
             .then((t) => (t ? (toast("ÖNERİLEN SIRA KURULUYOR…", "info"), startRadio(t)) : toast("ŞARKI BİLGİSİ ALINAMADI", "error")))
             .catch(() => toast("ŞARKI BİLGİSİ ALINAMADI", "error")),
       });
+    if (it.uri.startsWith("spotify:episode:"))
+      out.push(
+        { key: "b15", icon: "back15", label: "15 saniye geri", run: () => seekBy(-15000) },
+        { key: "f15", icon: "fwd15", label: "15 saniye ileri", run: () => seekBy(15000) },
+      );
+    for (const h of hideItems(it)) out.push({ key: `hide:${h.label}`, icon: "hide", label: h.raw ? h.label : h.label[0] + h.label.slice(1).toLocaleLowerCase("tr-TR"), run: () => h.run?.() });
+    if (isSp) out.push({ key: "dev", icon: "devices", label: "Bir cihaza bağlan", sub: "Telefon, hoparlör, başka bilgisayar", run: openDeviceList });
     out.push({ key: "lyr", icon: "lyrics", label: "Sözleri göster", more: true, run: () => push({ kind: "lyrics" }) });
     if (ar) out.push({ key: "artist", icon: "mic", label: "Sanatçıya git", sub: ar.name, more: true, run: () => openArtist(ar.uri!, ar.name) });
     if (al) out.push({ key: "album", icon: "disc", label: al.uri!.startsWith("spotify:show:") ? "Podcast'e git" : "Albüme git", sub: al.name, more: true, run: () => openAlbum(al.uri!, al.name) });
@@ -1414,7 +1470,14 @@ export function WheelView() {
     run: () => setOutput(c.id),
   }));
 
-  const playlistRows: Row[] = orderPlaylists(lib.playlists, pins).map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
+  const playlistRow = (p: Playlist): Row => ({ key: p.id, label: p.name, sub: p.owner.display_name, cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) });
+  const folders = useStore(settings, (s) => s.listFolders);
+  const groups = groupLists(orderPlaylists(lib.playlists, pins), pins, folders);
+  const playlistRows: Row[] = [
+    ...groups.pinned.map(playlistRow),
+    ...groups.folders.map(({ f, lists: inside }): Row => ({ key: f.id, icon: "folder", label: f.name, sub: `Klasör · ${inside.length} liste`, more: true, run: () => push({ kind: "list", id: `folder:${f.id}`, title: f.name }) })),
+    ...groups.rest.map(playlistRow),
+  ];
 
   const job = useStore(linkJob, (x) => x);
   const linkRow: Row = {
@@ -1499,6 +1562,11 @@ export function WheelView() {
   } else if (screen.kind === "list" && screen.id.startsWith("tape:")) {
     title = screen.title;
     rows = [linkRow, ...tapeTrackRows(screen.id === "tape:all" ? null : screen.id.slice(5))];
+  } else if (screen.kind === "list" && screen.id.startsWith("folder:")) {
+    // Klasör her çizimde ayarlardan taze kurulur
+    title = screen.title;
+    emptyNote = "Bu klasör boş. Bir listeye sağ tıklayıp Klasöre taşı de.";
+    rows = groups.folders.find(({ f }) => f.id === screen.id.slice(7))?.lists.map(playlistRow) ?? [];
   } else if (screen.kind === "list") {
     const d = lists[artistId ? `${screen.id}:${tabOf(artistId)}` : screen.id];
     title = screen.title;
@@ -1540,6 +1608,8 @@ export function WheelView() {
       if (r.qi > 0) items.push({ label: "EN ÜSTE TAŞI", run: () => moveQueue(r.qi!, 0) });
       if (r.qi > 0) items.push({ label: "BİR YUKARI", run: () => moveQueue(r.qi!, r.qi! - 1) });
       if (r.qi < n - 1) items.push({ label: "BİR AŞAĞI", run: () => moveQueue(r.qi!, r.qi! + 1) });
+      items.push({ label: "SIRADAN ÇIKAR", run: () => removeQueue(r.qi!) });
+      items.push({ label: "SIRAYI TEMİZLE", run: () => clearQueue() });
     }
     if (t?.uri.startsWith("spotify:")) {
       const on = !!player.get().liked[t.uri];
@@ -1551,12 +1621,16 @@ export function WheelView() {
       if (ar) items.push({ label: "SANATÇIYA GİT", run: () => openArtist(ar.uri!, ar.name) });
       if (t.album?.uri?.startsWith("spotify:album:")) items.push({ label: "ALBÜME GİT", run: () => openAlbum(t.album!.uri!, t.album!.name) });
       if (t.album?.uri?.startsWith("spotify:show:")) items.push({ label: "PODCAST'E GİT", run: () => openShow(t.album!.uri!, t.album!.name) });
+      items.push(...hideItems({ ...t, name: r.label }).map((h) => ({ ...h, icon: undefined })));
       items.push({ label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(t.uri)).then(() => toast("BAĞLANTI KOPYALANDI", "ok")) });
     }
     if (r.pl) {
       const p = r.pl;
       items.push({ label: pins.includes(p.id) ? "SABİTLEMEYİ KALDIR" : "SABİTLE", run: () => togglePin(p) });
+      items.push(moveToFolderMenu(p.id));
     }
+    const fo = folders.find((f) => f.id === r.key);
+    if (fo) items.push(...folderMenu(fo).slice(1).map((m) => ({ ...m, icon: undefined })));
     const listId = !searching && screen.kind === "list" ? screen.id : "";
     // Kendi (ya da ortak) listende: şarkıyı listeden çıkar. Başkasının listesinde gösterilmez.
     const ownPl = t && listId.startsWith("pl:") ? lib.playlists.find((p) => p.id === listId.slice(3)) : undefined;
@@ -2144,7 +2218,7 @@ export function WheelView() {
                 </div>
                 <div class="q-scroll">
                   {jamItems.length ? (
-                    <QueueList numbered items={jamItems} nav={nav} onMove={moveQueue} onPlay={(i) => queueRows[i]?.run()} />
+                    <QueueList numbered items={jamItems} nav={nav} onMove={moveQueue} onRemove={removeQueue} onPlay={(i) => queueRows[i]?.run()} />
                   ) : (
                     <div class="wl-note">Sıra boş</div>
                   )}

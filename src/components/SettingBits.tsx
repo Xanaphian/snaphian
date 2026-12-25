@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { KEYS } from "../lib/keys";
 
 /** Spotify tarzı ayar satırı: solda başlık ve kısa açıklama, sağda denetim. */
 export function SetRow({ title, hint, children, stack = false }: { title: string; hint?: ComponentChildren; children: ComponentChildren; stack?: boolean }) {
@@ -94,4 +95,25 @@ export function themeLabel(name: string) {
   const plain = name.replace(/\s*\(HAREKETLİ\)/, "");
   const l = plain.toLocaleLowerCase("tr-TR").replace("hı-fı", "Hi-Fi");
   return l.charAt(0).toLocaleUpperCase("tr-TR") + l.slice(1);
+}
+
+/** Klavye kısayolları (Ayarlar > Hakkında ve Ctrl + / penceresi). */
+export function KeysList() {
+  return (
+    <div class="keys-list">
+      {KEYS.map(([k, v]) => (
+        <div key={k} class="key-row">
+          <span>{v}</span>
+          <span class="kbd-group">
+            {k.split(" + ").map((p, i) => (
+              <>
+                {i ? <span class="plus">+</span> : null}
+                <kbd>{p}</kbd>
+              </>
+            ))}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 }

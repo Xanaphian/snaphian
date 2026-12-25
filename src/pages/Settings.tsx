@@ -15,13 +15,16 @@ import { Icon } from "../components/Icon";
 import { checkForUpdate, installUpdate, updates } from "../lib/updater";
 import { useStore as useUpd } from "../lib/store";
 import { bestImage } from "../lib/spotify";
-import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
+import { FX_OPTS, PERF_OPTS, SCALE_OPTS, KeysList, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { OwnApiStep, SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx, setFx16d } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
 import { MAX_BG_BYTES, clearStdBg, loadStdBg, pickStdBg, stdBgFile } from "../lib/stdBg";
 import { getAutostart, setAutostart, type AutostartInfo } from "../lib/autostart";
 import { openPatchNotes } from "../lib/patchNotes";
+import { toggleSmartMix } from "../lib/smartMix";
+import { Equalizer } from "../components/Equalizer";
+import { HiddenList } from "../components/HiddenList";
 import { loadYtStatus, ytAccount, ytCancel, ytErrorText, ytLogin, ytLogout, ytSetClient } from "../lib/youtube";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
@@ -179,7 +182,7 @@ function StdReadability() {
 }
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, pick: s.pickLoop, std: s.standardMode }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, pick: s.pickLoop, mix: s.smartMix, std: s.standardMode }));
   return (
     <>
       <SetCard title="Standart görünüm" hint="Retro süsler olmadan sade, tanıdık bir müzik uygulaması düzeni. Arka planını ve renklerini değiştirebilirsin.">
@@ -258,9 +261,15 @@ function Appearance() {
         <SetRow title="Önerilen sıra" hint="Aramadan ya da bir listeden tek şarkı açınca Spotify'daki gibi 60 şarkılık karışık bir sıra kurulur. Aynı albümden şarkılar art arda gelmez. Albüm ve çalma listeleri kendi sırasıyla çalar.">
           <Switch label="Önerilen sıra" value={st.radio} onChange={(v) => setSetting("radioOnPlay", v)} />
         </SetRow>
+        <SetRow title="Akıllı Mix" hint="Kendi listeni dinlerken araya aynı havada, listede olmayan şarkılar karışır (Spotify'daki akıllı karıştırma gibi). Tek şarkı açınca sıra o tarzda sürer.">
+          <Switch label="Akıllı Mix" value={st.mix} onChange={() => toggleSmartMix()} />
+        </SetRow>
         <SetRow title="Seçili şarkılar döngüsü" hint="Açıkken şarkı listelerinde her satırın solunda bir seçim kutusu çıkar. İstediğin şarkıları (ör. 1., 3. ve 5.) işaretle, 'Seçilenleri döngüde çal' de: yalnız onlar sırayla ve başa sararak çalar. Başka bir şey açınca döngü biter.">
           <Switch label="Seçili şarkılar döngüsü" value={st.pick} onChange={(v) => setSetting("pickLoop", v)} />
         </SetRow>
+      </SetCard>
+      <SetCard title="Gizlenenler" hint="Gizlediğin şarkı ve sanatçılar sırada gelince atlanır, önerilen sıraya ve karışımlara girmez. Kendin açarsan yine çalar.">
+        <HiddenList />
       </SetCard>
       <SetCard title="Performans" hint="Ses kalitesi bu ayardan etkilenmez.">
         <SetRow title="Görsel yük" hint={perfHint(st.perf)}>
@@ -308,6 +317,9 @@ function Sound() {
         <SetRow title="Spotify akışı" hint={ls ? "Efekt kapalıyken ses olduğu gibi çalar; yalnız çıkış aygıtının örnekleme hızına çevrilir." : "Naphian'da ayrı bir kalite ayarı yok. Kaliteyi Spotify belirler."}>
           <span class="pill-note">{ls ? "320 kbps" : "İşlemsiz"}</span>
         </SetRow>
+      </SetCard>
+      <SetCard title="Ekolayzer" hint="Bas, orta ve tiz sesleri ayarla ya da hazır bir ayar seç. Kasetlerde ve Spotify şarkılarında çalışır; kapalıyken ses hiçbir işlemden geçmez.">
+        <Equalizer />
       </SetCard>
       <SetCard
         title="Ses efekti"
@@ -710,22 +722,6 @@ function Connections() {
   );
 }
 
-const KEYS: [string, string][] = [
-  ["Boşluk", "Çal / duraklat"],
-  ["Ctrl + → / ←", "Sonraki / önceki"],
-  ["Ctrl + ↑ / ↓", "Ses aç / kıs"],
-  ["Ctrl + S", "Çalan şarkıyı beğen"],
-  ["Ctrl + K", "Komut paleti"],
-  ["Ctrl + L", "Aramaya git"],
-  ["Ctrl + ,", "Hızlı ayarlar"],
-  ["Alt + ← / →", "Geri / ileri"],
-  ["Ctrl + D", "Hi-Fi görünümü (Esc ile çık)"],
-  ["Ctrl + Shift + M", "Mini oynatıcı"],
-  ["Ctrl + J", "Çark görünümü (deneysel)"],
-  ["Ctrl + Shift + J", "DJ görünümü"],
-  ["F11", "Dinleme modu (Standart görünümde)"],
-];
-
 /** Hata kodundan sonraki ham ayrıntı (Soloist günlüğünün son satırları). */
 function errDetail(e: string) {
   const i = e.indexOf(":");
@@ -784,21 +780,7 @@ function About() {
         </SetRow>
       </SetCard>
       <SetCard title="Klavye kısayolları">
-        <div class="keys-list">
-          {KEYS.map(([k, v]) => (
-            <div key={k} class="key-row">
-              <span>{v}</span>
-              <span class="kbd-group">
-                {k.split(" + ").map((p, i) => (
-                  <>
-                    {i ? <span class="plus">+</span> : null}
-                    <kbd>{p}</kbd>
-                  </>
-                ))}
-              </span>
-            </div>
-          ))}
-        </div>
+        <KeysList />
       </SetCard>
       {info ? <p class="note">Veriler: {info.data}</p> : null}
       <p class="note">Naphian'ın Spotify AB ile resmi bir bağlantısı yoktur. Spotify, Spotify'ın tescilli markasıdır.</p>

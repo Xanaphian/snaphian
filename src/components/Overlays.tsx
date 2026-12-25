@@ -10,6 +10,11 @@ import { PatchNotesDialog } from "./PatchNotes";
 import { openPatchNotes } from "../lib/patchNotes";
 import { Cover } from "./common";
 import { bestImage } from "../lib/spotify";
+import { addToList } from "../lib/playlistAdd";
+import { MIXES } from "../lib/discover";
+import { Equalizer } from "./Equalizer";
+import { HiddenList } from "./HiddenList";
+import { KeysList } from "./SettingBits";
 import { player, setSleep, togglePlay, next, prev } from "../lib/player";
 import { setAutostart } from "../lib/autostart";
 import { invoke, openUrl } from "../lib/tauri";
@@ -232,13 +237,8 @@ function AddToPlaylist({ uris }: { uris: string[] }) {
   const add = async (id: string, name: string) => {
     setBusy(true);
     try {
-      await sp.addToPlaylist(id, uris);
-      clearApiCache(`/playlists/${id}`);
-      loadLibrary(true); // kitaplıktaki şarkı sayısı ve kapak tazelensin
-      toast(`${uris.length > 1 ? uris.length + " ŞARKI " : ""}"${name.toLocaleUpperCase("tr-TR")}" LİSTESİNE EKLENDİ`, "ok");
-      close();
-    } catch (e) {
-      toastError(e);
+      if (await addToList(id, name, uris)) close();
+    } finally {
       setBusy(false);
     }
   };
@@ -262,9 +262,9 @@ function AddToPlaylist({ uris }: { uris: string[] }) {
   );
 }
 
-function PlaylistForm({ id, uris }: { id?: string; uris?: string[] }) {
+function PlaylistForm({ id, uris, suggest }: { id?: string; uris?: string[]; suggest?: string }) {
   const existing = useStore(library, (s) => (id ? s.playlists.find((p) => p.id === id) : undefined));
-  const [name, setName] = useState(existing?.name ?? "");
+  const [name, setName] = useState(existing?.name ?? suggest ?? "");
   const [desc, setDesc] = useState(existing?.description ?? "");
   const [pub, setPub] = useState(existing?.public ?? false);
   const [busy, setBusy] = useState(false);
@@ -375,9 +375,27 @@ export function Dialogs() {
   const d = useStore(ui, (s) => s.dialog);
   if (!d) return null;
   if (d.kind === "addToPlaylist") return <AddToPlaylist uris={d.uris} />;
-  if (d.kind === "newPlaylist") return <PlaylistForm uris={d.uris} />;
+  if (d.kind === "newPlaylist") return <PlaylistForm uris={d.uris} suggest={d.name} />;
   if (d.kind === "editPlaylist") return <PlaylistForm id={d.id} />;
   if (d.kind === "sleep") return <SleepDialog />;
+  if (d.kind === "eq")
+    return (
+      <Modal title="EKOLAYZER" onClose={close}>
+        <Equalizer />
+      </Modal>
+    );
+  if (d.kind === "hidden")
+    return (
+      <Modal title="GİZLENENLER" onClose={close}>
+        <HiddenList />
+      </Modal>
+    );
+  if (d.kind === "keys")
+    return (
+      <Modal title="KLAVYE KISAYOLLARI" onClose={close}>
+        <KeysList />
+      </Modal>
+    );
   if (d.kind === "autostart") return <AutostartDialog />;
   if (d.kind === "ownApi") return <OwnApiDialog />;
   if (d.kind === "patchNotes") return <PatchNotesDialog />;
@@ -659,6 +677,8 @@ export function CommandPalette() {
       ["Sıradakiler", { page: "queue" }],
       ["Sözler", { page: "lyrics" }],
       ["İstatistikler", { page: "stats" }],
+      ...MIXES.map((m): [string, Route] => [m.title(), { page: "mix", id: m.id }]),
+      ["Yıl özeti", { page: "recap" }],
       ["Ayarlar", { page: "settings" }],
     ];
     return [
@@ -672,6 +692,9 @@ export function CommandPalette() {
       { label: "Önceki şarkı", hint: "Ctrl+←", run: prev },
       { label: "Yeni çalma listesi", hint: "Komut", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
       { label: "Uyku zamanlayıcısı", hint: "Komut", run: () => ui.set({ dialog: { kind: "sleep" } }) },
+      { label: "Ekolayzer", hint: "Ses", run: () => ui.set({ dialog: { kind: "eq" } }) },
+      { label: "Gizlenen şarkılar", hint: "Komut", run: () => ui.set({ dialog: { kind: "hidden" } }) },
+      { label: "Klavye kısayolları", hint: "Ctrl+/", run: () => ui.set({ dialog: { kind: "keys" } }) },
       { label: "Yama notları", hint: "Yenilikler", run: openPatchNotes },
       { label: "Kitaplığı yenile", hint: "Komut", run: () => loadLibrary(true) },
     ];

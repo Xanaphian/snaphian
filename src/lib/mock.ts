@@ -148,7 +148,14 @@ export async function mockApi(path: string, opts: any): Promise<unknown> {
   if (p === "/me/top/tracks") return pageOf(tracks.slice(5, 17));
   if (p === "/me/top/artists") return pageOf(artists);
   if (p === "/me/library/contains") return (opts?.query?.uris ?? "").split(",").map((_: string, i: number) => i % 3 === 0);
-  if (p === "/me/player/devices") return { devices: [] };
+  if (p === "/me/player/devices")
+    return {
+      devices: [
+        { id: "d1", name: "Naphian", type: "Computer", is_active: true, is_restricted: false, volume_percent: 70 },
+        { id: "d2", name: "Telefonum", type: "Smartphone", is_active: false, is_restricted: false, volume_percent: 50 },
+        { id: "d3", name: "Salon Hoparlörü", type: "Speaker", is_active: false, is_restricted: false, volume_percent: 40 },
+      ],
+    };
   if (p === "/me/player/queue") return { currently_playing: tracks[2], queue: tracks.slice(3, 9) };
   return null;
 }

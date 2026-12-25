@@ -4,12 +4,12 @@ import { bestImage, idFromUri, sp } from "../lib/spotify";
 import type { AlbumRef, Artist, Show, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, SkeletonGrid, useAsync } from "../components/common";
 import { TrackList } from "../components/TrackList";
-import { go, openMenu, ui } from "../lib/ui";
-import { playSpotify, useNow, seek, setSpotifyUpcoming, playFromUpcoming } from "../lib/player";
+import { go, openMenu, toast, ui } from "../lib/ui";
+import { playSpotify, useNow, seek, setSpotifyUpcoming, playFromUpcoming, removeFromUpcoming, clearUpcoming } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library, loadLibrary } from "../lib/library";
 import { soloist, send, type QueueEntry } from "../lib/soloist";
-import { kaset, coverSrc, moveKaset, jumpKaset } from "../lib/kaset";
+import { kaset, coverSrc, moveKaset, jumpKaset, removeFromKasetQueue } from "../lib/kaset";
 import { QueueList, type QItem } from "../components/QueueList";
 import { getLyrics, type Lyrics } from "../lib/lyrics";
 import { setSetting, settings } from "../lib/settings";
@@ -148,6 +148,26 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
 
 // ---------------- Sıra ----------------
 
+function QueueHead({ onClear }: { onClear?: () => void }) {
+  return (
+    <div class="row between q-head">
+      <h2 class="sub-title">SIRADAKİLER</h2>
+      {onClear ? (
+        <button class="btn sm" onClick={onClear}>
+          <Icon name="trash" size={14} /> Sırayı temizle
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Sırayı boşaltır; bildirimdeki düğmeyle eski sıra geri gelir. */
+function clearQueue() {
+  const before = soloist.get().upcoming;
+  clearUpcoming();
+  toast("SIRA TEMİZLENDİ", "ok", { label: "GERİ AL", run: () => setSpotifyUpcoming(before) });
+}
+
 export function QueuePage() {
   const now = useNow();
   const s = useStore(soloist, (x) => ({ upcoming: x.upcoming, previous: x.previous, connected: x.connected, ctx: x.contextName }));
@@ -176,9 +196,9 @@ export function QueuePage() {
             <QueueList items={[cur]} />
           </>
         ) : null}
-        <h2 class="sub-title">SIRADAKİLER</h2>
+        <QueueHead onClear={up.length ? () => removeFromKasetQueue(up.map((x) => x.abs)) : undefined} />
         {up.length ? (
-          <QueueList items={up} onMove={(f, t) => moveKaset(up[f].abs, up[t].abs)} onPlay={(i) => jumpKaset(up[i].abs)} />
+          <QueueList items={up} onMove={(f, t) => moveKaset(up[f].abs, up[t].abs)} onPlay={(i) => jumpKaset(up[i].abs)} onRemove={(i) => removeFromKasetQueue([up[i].abs])} />
         ) : (
           <div class="dim pad">SIRADA ŞARKI YOK</div>
         )}
@@ -221,9 +241,9 @@ export function QueuePage() {
           </div>
         </>
       ) : null}
-      <h2 class="sub-title">SIRADAKİLER</h2>
+      <QueueHead onClear={s.upcoming.length ? clearQueue : undefined} />
       {s.upcoming.length ? (
-        <QueueList items={upcoming.map((q, i) => toItem(q, i))} onMove={move} onPlay={(i) => playFromUpcoming(i)} />
+        <QueueList items={upcoming.map((q, i) => toItem(q, i))} onMove={move} onPlay={(i) => playFromUpcoming(i)} onRemove={removeFromUpcoming} />
       ) : (
         <div class="dim pad">SIRADA ŞARKI YOK</div>
       )}
@@ -349,7 +369,12 @@ export function StatsPage() {
   }, [local]);
   return (
     <div class="page">
-      <h1 class="page-title">İSTATİSTİK</h1>
+      <div class="row between">
+        <h1 class="page-title">İSTATİSTİK</h1>
+        <button class="btn primary" onClick={() => go({ page: "recap" })}>
+          <Icon name="spark" /> {new Date().getFullYear()} özetin
+        </button>
+      </div>
       <section class="panel-inset stats-chart">
         <div class="row between">
           <h2 class="sub-title keep">Son 14 gün · Naphian'da</h2>

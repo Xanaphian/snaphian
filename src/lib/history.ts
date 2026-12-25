@@ -3,6 +3,7 @@
 import { soloist } from "./soloist";
 import { kaset, coverSrc } from "./kaset";
 import { isSilentRead, player } from "./player";
+import { addToRecap } from "./recap";
 
 export interface Play {
   uri: string;
@@ -11,6 +12,9 @@ export interface Play {
   cover?: string;
   at: number;
   ms: number;
+  /** Şarkının süresi ve ilk sanatçısı (eski kayıtlarda yok) */
+  dur?: number;
+  lead?: string;
   source: "spotify" | "kaset";
 }
 
@@ -44,7 +48,9 @@ function flush() {
   const ms = cur.acc + (cur.playing ? Date.now() - cur.started : 0);
   if (ms >= 30000) {
     const list = history();
-    list.push({ ...cur.play, at: Date.now(), ms });
+    const play = { ...cur.play, at: Date.now(), ms };
+    addToRecap(play, list);
+    list.push(play);
     write(list);
   }
   cur = null;
@@ -61,14 +67,14 @@ function update() {
     if (k.current) {
       key = "kaset:" + k.current.id;
       playing = k.playing;
-      info = { uri: key, name: k.current.title, artist: k.current.artist, cover: coverSrc(k.current), source: "kaset" };
+      info = { uri: key, name: k.current.title, artist: k.current.artist, cover: coverSrc(k.current), dur: k.current.duration_ms, source: "kaset" };
     }
   } else {
     const s = soloist.get();
     if (s.item) {
       key = s.item.uri;
       playing = s.status === "playing";
-      info = { uri: s.item.uri, name: s.item.name, artist: s.item.artists.map((a) => a.name).join(", "), cover: s.item.cover, source: "spotify" };
+      info = { uri: s.item.uri, name: s.item.name, artist: s.item.artists.map((a) => a.name).join(", "), cover: s.item.cover, dur: s.item.durationMs, lead: s.item.artists[0]?.name, source: "spotify" };
     }
   }
   if (!cur || cur.key !== key) {

@@ -18,6 +18,7 @@ import { esle, esleUrl, hostUpdate } from "./esle";
 import { fetchMeta, useFilledItem } from "./fillMeta";
 import { sp, SpotifyError } from "./spotify";
 import { buildRadio, RADIO_SIZE } from "./radio";
+import { allowHidden, hiddenAllowed, isHidden } from "./hidden";
 import type { Track } from "./types";
 import { invoke, isTauri, listen, logLine } from "./tauri";
 import { toast } from "./ui";
@@ -265,6 +266,10 @@ let userPlayAt = -1e9;
 /** Kullanıcının elle yaptığı şarkı değişimleri (çal, ileri, geri): eşlik bunu görünce biter. */
 let manualChanges = 0;
 export const manualChangeCount = () => manualChanges;
+/** Son ileri/geri düğmesi hangi yöne gitti (gizli şarkı aynı yöne atlansın). */
+let skipDir: "next" | "prev" = "next";
+let skipAt = -1e9;
+export const lastSkipDir = () => (performance.now() - skipAt < 5000 ? skipDir : "next");
 
 function markUserPlay() {
   manualChanges++;
@@ -314,6 +319,7 @@ async function waitSpotifyAutoplay(seq: number): Promise<boolean> {
 /** Şarkıyı hemen çalar, ardından önerilen sırayı kurup şarkının kaldığı yerden sırayla sürdürür. */
 export async function startRadio(seed: Track, opts: { quiet?: boolean } = {}) {
   markUserPlay();
+  allowHidden(seed.uri);
   radioBuilding++;
   try {
     await buildAndPlayRadio(seed, opts);
@@ -370,6 +376,8 @@ export async function playSpotify(req: PlayRequest, internal = false) {
   if (!internal) {
     radioSeq++; // yeni bir çalma, yarım kalan öneri kurulumunu iptal eder
     markUserPlay();
+    // Kullanıcının kendi açtığı şarkı gizli olsa da çalar
+    allowHidden(req.startUri ?? (req.uris?.length === 1 ? req.uris[0] : undefined));
   }
   if (req.radio && settings.get().radioOnPlay !== false) return startRadio(req.radio);
   if (!isTauri) {
@@ -452,12 +460,15 @@ export function togglePlay() {
 
 export function next() {
   manualChanges++;
+  skipDir = "next";
   if (player.get().source === "kaset") return nextKaset();
   send("skip_next");
 }
 
 export function prev() {
   manualChanges++;
+  skipDir = "prev";
+  skipAt = performance.now();
   if (player.get().source === "kaset") return prevKaset();
   send("skip_prev");
 }
@@ -469,6 +480,13 @@ export function seek(ms: number) {
   if (resumePending && resume && soloist.get().item?.uri === resume.item.uri) resume = { ...resume, pos: ms };
   send("seek", { position_ms: ms });
   soloist.set({ positionMs: ms, positionAt: performance.now() });
+}
+
+/** Konumu şu ankine göre oynat (podcastte 15 sn, klavyeyle 5 sn). */
+export function seekBy(ms: number) {
+  const dur = (player.get().source === "kaset" ? kaset.get().current?.duration_ms : soloist.get().item?.durationMs) ?? 0;
+  if (!dur) return;
+  seek(Math.max(0, Math.min(dur - 1000, positionNow() + ms)));
 }
 
 let volTimer: number | undefined;
@@ -484,6 +502,14 @@ export function setVolume(v: number) {
   if (now - volSentAt >= 40) flushVolume();
   else if (!volTimer) volTimer = window.setTimeout(flushVolume, 40 - (now - volSentAt));
 }
+/** Sessize al; yeniden basınca eski düzeye döner. */
+let volBefore = 50;
+export function toggleMute() {
+  const v = settings.get().volume;
+  if (v) volBefore = v;
+  setVolume(v ? 0 : volBefore);
+}
+
 let pendingVol: number | null = null;
 let volSentAt = 0;
 function flushVolume() {
@@ -770,6 +796,7 @@ let notifiedUri = "";
 async function notifySong() {
   const s = soloist.get();
   if (silentRead || !settings.get().notifySong || !s.item || s.item.uri === notifiedUri || s.status !== "playing") return;
+  if (isHidden(s.item) && !hiddenAllowed(s.item.uri)) return; // birazdan atlanacak
   notifiedUri = s.item.uri;
   if (document.hasFocus()) return;
   try {
@@ -898,6 +925,12 @@ export async function setSpotifyUpcoming(entries: QueueEntry[]) {
   if (entries.length > 99) toast("SIRANIN İLK 99 ŞARKISI KORUNDU", "info");
   window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
 }
+
+/** Sıradan bir şarkıyı çıkar. */
+export const removeFromUpcoming = (index: number) => setSpotifyUpcoming(soloist.get().upcoming.filter((_, i) => i !== index));
+
+/** Sırayı boşalt: çalan şarkı sürer, bitince Spotify otomatik oynatmaya geçer. */
+export const clearUpcoming = () => setSpotifyUpcoming([]);
 
 /** Sıradaki bir şarkıya atla (öncekiler sıradan düşer). */
 export async function playFromUpcoming(index: number) {

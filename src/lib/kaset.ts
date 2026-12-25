@@ -2,6 +2,7 @@
 // Ses yolu: <audio> → AudioWorklet (efektler) → Analyser (görselleştirici) → hoparlör
 import { createStore } from "./store";
 import { createDjChain } from "./djfx";
+import { createEqChain, eqActive, eqArray, type EqChain } from "./eq";
 import { fileSrc, invoke, isTauri, logLine } from "./tauri";
 import { settings, setSetting, type FxMode } from "./settings";
 import fxUrl from "./fx-worklet.js?url";
@@ -231,6 +232,12 @@ export async function mixInput(): Promise<{ ctx: AudioContext; input: AudioNode 
 }
 let sleepTimer: number | undefined;
 let revNode: AudioWorkletNode | null = null;
+/** Ekolayzer yalnız açıkken yola girer; kapalıyken ses hiçbir süzgeçten geçmez. */
+let eqChain: EqChain | null = null;
+/** Ekolayzerden sonraki düğüm (GERİ ÇAL ya da DJ mikseri). */
+let afterEq: AudioNode | null = null;
+let eqWired = false;
+let eqOffTimer: number | undefined;
 let revState: { arm: boolean } = { arm: false };
 /** GERİ ÇAL düğümüne ileti (ses motoru henüz kurulmadıysa kayıt durumu saklanır). */
 export function revMessage(m: { arm?: boolean; clear?: boolean; rev?: boolean; maxBackMs?: number; settleMs?: number }) {
@@ -264,11 +271,14 @@ async function ensureGraph() {
       await ctx.audioWorklet.addModule(revUrl);
       revNode = new AudioWorkletNode(ctx, "dalga-rev", { outputChannelCount: [2] });
       revNode.port.postMessage(revState);
-      bus.connect(revNode).connect(dj.input);
+      afterEq = revNode;
+      revNode.connect(dj.input);
     } catch (e) {
       logLine(`rev worklet failed: ${e}`);
-      bus.connect(dj.input);
+      afterEq = dj.input;
     }
+    bus.connect(afterEq);
+    applyEq();
     dj.output.connect(analyser);
     analyser.connect(ctx.destination);
     try {
@@ -304,6 +314,37 @@ async function ensureGraph() {
   })();
   return graphReady;
 }
+
+/** Ekolayzeri ayarlara göre yola sok, ayarla ya da çıkar. */
+function applyEq() {
+  if (!ctx || !bus || !afterEq) return;
+  const on = eqActive();
+  if (!on && !eqWired) return;
+  eqChain ??= createEqChain(ctx);
+  clearTimeout(eqOffTimer);
+  if (on && !eqWired) {
+    bus.disconnect();
+    bus.connect(eqChain.input);
+    eqChain.output.connect(afterEq);
+    eqWired = true;
+  }
+  eqChain.set(eqArray());
+  // Kapanınca önce düzleşsin, sonra yoldan çıksın (tık sesi olmasın)
+  if (!on)
+    eqOffTimer = window.setTimeout(() => {
+      bus!.disconnect();
+      eqChain!.output.disconnect();
+      bus!.connect(afterEq!);
+      eqWired = false;
+    }, 400);
+}
+let lastEq = "";
+settings.sub(() => {
+  const k = eqArray().join();
+  if (k === lastEq) return;
+  lastEq = k;
+  applyEq();
+});
 
 /** Efekt yolu gerekli mi: efekt ya da 16D açıksa. */
 const needFx = () => settings.get().fxMode !== "off" || settings.get().fx16d;
@@ -612,6 +653,15 @@ export function moveKaset(from: number, to: number) {
     else if (from < idx && to >= idx) idx--;
     else if (from > idx && to <= idx) idx++;
     return { queue: q, index: idx };
+  });
+}
+
+/** Sıradan şarkı çıkar (çalan şarkı çıkmaz). */
+export function removeFromKasetQueue(indexes: number[]) {
+  kaset.set((s) => {
+    const drop = new Set(indexes.filter((i) => i !== s.index));
+    if (!drop.size) return {};
+    return { queue: s.queue.filter((_, i) => !drop.has(i)), index: s.index - [...drop].filter((i) => i < s.index).length };
   });
 }
 

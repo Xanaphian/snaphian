@@ -12,6 +12,7 @@ import { kaset, playKaset, coverSrc } from "../lib/kaset";
 import { settings } from "../lib/settings";
 import { themeById } from "../lib/themes";
 import { HomeRack } from "./HomeRack";
+import { ForYou } from "./Mix";
 
 export interface HomeData {
   recent: Track[];
@@ -141,6 +142,8 @@ function HomeClassic() {
           ))}
         </div>
       ) : null}
+
+      {show("music") && lib.me ? <ForYou /> : null}
 
       {!data && !err && chip !== "kaset" ? <SkeletonGrid n={6} /> : null}
 

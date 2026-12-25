@@ -8,6 +8,7 @@ import { useStore } from "../lib/store";
 import { settings } from "../lib/settings";
 import { library, loadLibrary } from "../lib/library";
 import { kaset } from "../lib/kaset";
+import { folderMenu, groupLists, newFolder, toggleFolder, type ListFolder } from "../lib/folders";
 import { bestImage } from "../lib/spotify";
 import { openMenu, toastError, ui } from "../lib/ui";
 import type { Playlist } from "../lib/types";
@@ -75,16 +76,21 @@ interface Row {
   name: string;
   sub: string;
   cover?: string;
-  icon?: "heart" | "tape";
+  icon?: "heart" | "tape" | "folder";
   color?: string | null;
   round?: boolean;
   run: () => void;
   pin?: boolean;
-  opt: WOpt;
+  /** Klasör satırı: tıklayınca altındaki listeler açılır */
+  folder?: ListFolder;
+  /** Klasörün içindeki liste */
+  inside?: boolean;
+  opt?: WOpt;
 }
 
 export function WheelLibrary(a: LibActions) {
   const pins = useStore(settings, (s) => s.wheelPins ?? []);
+  const folders = useStore(settings, (s) => s.listFolders);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded }));
   const tapes = useStore(kaset, (s) => s.library);
   const [tab, setTabRaw] = useState<WTab>(readTab);
@@ -200,13 +206,17 @@ export function WheelLibrary(a: LibActions) {
 
   let rows: Row[] = [];
   if (tab === "lists") {
+    const pl = (p: Playlist, more?: Partial<Row>): Row => ({ key: p.id, active: `pl:${p.id}`, name: p.name, sub: p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), run: () => a.openPlaylist(p), opt: { kind: "playlist", p }, ...more });
+    // Ararken klasörler açılır, sonuç düz liste olur
+    const g = groupLists(lib.playlists, pins, filter ? [] : folders);
     rows = [
       { key: "liked", active: "liked", name: "Beğenilen Şarkılar", sub: "Çalma listesi", icon: "heart", run: a.openLiked, pin: true, opt: { kind: "liked" } },
-      ...pins
-        .map((id) => lib.playlists.find((p) => p.id === id))
-        .filter((p): p is Playlist => !!p)
-        .map((p) => ({ key: p.id, active: `pl:${p.id}`, name: p.name, sub: p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), run: () => a.openPlaylist(p), pin: true, opt: { kind: "playlist", p } as WOpt })),
-      ...lib.playlists.filter((p) => !pins.includes(p.id)).map((p) => ({ key: p.id, active: `pl:${p.id}`, name: p.name, sub: p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), run: () => a.openPlaylist(p), opt: { kind: "playlist", p } as WOpt })),
+      ...g.pinned.map((p) => pl(p, { pin: true })),
+      ...g.folders.flatMap(({ f: fo, lists }): Row[] => [
+        { key: fo.id, active: fo.id, name: fo.name, sub: `Klasör · ${lists.length} liste`, icon: "folder", run: () => toggleFolder(fo.id), pin: true, folder: fo },
+        ...(fo.open ? lists.map((p) => pl(p, { key: `f:${p.id}`, pin: true, inside: true })) : []),
+      ]),
+      ...g.rest.map((p) => pl(p)),
     ];
   } else if (tab === "tapes") {
     rows = [
@@ -254,6 +264,7 @@ export function WheelLibrary(a: LibActions) {
   const plus = (e: MouseEvent) =>
     openMenu(e, [
       { label: "YENİ ÇALMA LİSTESİ", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
+      { label: "YENİ KLASÖR", run: () => newFolder() },
       {
         label: "KİTAPLIĞI YENİLE",
         run: () => {
@@ -300,23 +311,24 @@ export function WheelLibrary(a: LibActions) {
           return (
           <button
             key={r.key}
-            class={`wlb-row ${a.active === r.active ? "on" : ""} ${dr ? "dr" : ""} ${drag && ri === drag.to ? "lift" : ""}`}
+            class={`wlb-row ${a.active === r.active ? "on" : ""} ${dr ? "dr" : ""} ${drag && ri === drag.to ? "lift" : ""} ${r.inside ? "in-folder" : ""} ${r.folder?.open ? "open" : ""}`}
             onClick={() => {
               if (Date.now() - dragged.current < 250) return;
               r.run();
             }}
             onDblClick={() => {
               if (Date.now() - dragged.current < 250) return;
-              a.onPlay?.(r.opt);
+              if (r.opt) a.onPlay?.(r.opt);
             }}
             onPointerDown={dr ? (e) => down(e, ri) : undefined}
             onDragStart={(e) => e.preventDefault()}
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              a.onOptions(r.opt);
+              if (r.folder) openMenu(e, folderMenu(r.folder));
+              else if (r.opt) a.onOptions(r.opt);
             }}
-            title={dr ? `${r.name} · çift tık: çal · basılı tutup sürükle: yerini değiştir · sağ tık: seçenekler` : `${r.name} · çift tık: çal · sağ tık: seçenekler`}
+            title={r.folder ? `${r.name} · sağ tık: klasör seçenekleri` : dr ? `${r.name} · çift tık: çal · basılı tutup sürükle: yerini değiştir · sağ tık: seçenekler` : `${r.name} · çift tık: çal · sağ tık: seçenekler`}
           >
             {r.icon ? (
               <span class={`wlb-ic ${r.icon}`} style={r.color ? { background: r.color } : undefined}>
@@ -327,7 +339,7 @@ export function WheelLibrary(a: LibActions) {
             )}
             <span class="wlb-t">
               <span class="wlb-name">
-                {r.opt.kind === "playlist" && pins.includes(r.opt.p.id) ? (
+                {r.opt?.kind === "playlist" && pins.includes(r.opt.p.id) ? (
                   <span class="wlb-pin" title="Sabitli">
                     <Icon name="pin" size={11} />
                   </span>

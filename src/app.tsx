@@ -10,7 +10,8 @@ import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
 import { initSoloistFx } from "./lib/soloistFx";
 import { initOutput } from "./lib/output";
 import { loadKaset } from "./lib/kaset";
-import { initPlayer, next, prev, setLiked, setVolume, togglePlay, useNow, player } from "./lib/player";
+import { cycleRepeat, initPlayer, next, prev, seekBy, setLiked, setVolume, toggleMute, togglePlay, toggleShuffle, useNow, player } from "./lib/player";
+import { initHiddenSkip } from "./lib/hiddenSkip";
 import { initSmartMix } from "./lib/smartMix";
 import { initPickLoop } from "./lib/pickLoop";
 import { initHistory } from "./lib/history";
@@ -25,6 +26,8 @@ import { HomePage } from "./pages/Home";
 import { SearchPage } from "./pages/Search";
 import { AlbumPage, ArtistPage, LikedPage, PlaylistPage, ShowPage } from "./pages/Collections";
 import { LibraryPage, LyricsPage, QueuePage, StatsPage } from "./pages/Misc";
+import { MixPage } from "./pages/Mix";
+import { RecapPage } from "./pages/Recap";
 import { KasetPage } from "./pages/Kaset";
 import { SettingsPage } from "./pages/Settings";
 import { mockInvoke } from "./lib/mockInvoke";
@@ -80,12 +83,31 @@ function Page({ route }: { route: Route }) {
       return <UserPage id={route.id} name={route.name} />;
     case "stats":
       return <StatsPage />;
+    case "mix":
+      return <MixPage id={route.id} />;
+    case "recap":
+      return <RecapPage />;
     case "settings":
       return <SettingsPage tab={route.tab} />;
     default:
       return <HomePage />;
   }
 }
+
+/** Alt + Shift + tuş: sayfaya git (Spotify'ın kısayolları). */
+const GO_KEYS: Record<string, Route> = {
+  KeyH: { page: "home" },
+  KeyS: { page: "liked" },
+  KeyQ: { page: "queue" },
+  KeyM: { page: "mix", id: "weekly" },
+  KeyN: { page: "mix", id: "releases" },
+  Digit0: { page: "library" },
+  Digit1: { page: "library", tab: "playlists" },
+  Digit2: { page: "library", tab: "shows" },
+  Digit3: { page: "library", tab: "artists" },
+  Digit4: { page: "library", tab: "albums" },
+};
+const nowIsEpisode = () => !!(window as any).__dalgaNowUri?.startsWith("spotify:episode:");
 
 function isTyping(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null;
@@ -117,6 +139,41 @@ function useShortcuts() {
         el?.focus();
         el?.select();
         return;
+      }
+      if (ctrl && !e.altKey && (e.key === "/" || e.key === "?")) {
+        e.preventDefault();
+        if (inMain() && !ui.get().dialog) ui.set({ dialog: { kind: "keys" } });
+        return;
+      }
+      if (ctrl && !e.shiftKey && !e.altKey && (e.key === "f" || e.key === "F")) {
+        // Açık listede ara (yoksa üstteki arama kutusu). Tarayıcının kendi arama çubuğu açılmasın.
+        e.preventDefault();
+        const box = document.querySelector<HTMLInputElement>(".list-tools input") ?? document.querySelector<HTMLInputElement>("#global-search, #wheel-search");
+        box?.focus();
+        box?.select();
+        return;
+      }
+      if (ctrl && !e.altKey && (e.key === "r" || e.key === "R")) {
+        // Pencere yeniden yüklenmesin (müzik kesilirdi): Spotify'daki gibi tekrar düğmesi
+        e.preventDefault();
+        if (!e.repeat && inMain()) cycleRepeat();
+        return;
+      }
+      if (e.altKey && e.shiftKey && !ctrl) {
+        // Spotify'daki sayfa kısayolları. Harf yerine tuşun yeri okunur (Shift rakamı değiştirir).
+        const to = GO_KEYS[e.code];
+        const appView = inMain() && !settings.get().wheelMode && !settings.get().djMode;
+        if (to && appView) {
+          e.preventDefault();
+          ui.set({ view: "app" });
+          go(to);
+          return;
+        }
+        if (e.code === "KeyR" && appView) {
+          e.preventDefault();
+          setSetting("rightPanel", !settings.get().rightPanel);
+          return;
+        }
       }
       if (e.altKey && e.key === "ArrowLeft") {
         e.preventDefault();
@@ -165,6 +222,16 @@ function useShortcuts() {
         const t = e.target as HTMLElement | null;
         if (t && (t.tagName === "BUTTON" || t.getAttribute("role") === "slider")) t.blur();
         togglePlay();
+      } else if (!ctrl && !e.altKey && e.shiftKey && (e.key === "ArrowRight" || e.key === "ArrowLeft") && (e.target as HTMLElement | null)?.getAttribute("role") !== "slider") {
+        e.preventDefault();
+        const step = nowIsEpisode() ? 15000 : 5000;
+        seekBy(e.key === "ArrowRight" ? step : -step);
+      } else if (!ctrl && !e.altKey && !e.shiftKey && !settings.get().djMode && (e.key === "m" || e.key === "M")) {
+        e.preventDefault();
+        toggleMute();
+      } else if (ctrl && e.shiftKey && (e.key === "s" || e.key === "S")) {
+        e.preventDefault();
+        toggleShuffle();
       } else if (ctrl && e.key === "ArrowRight") {
         e.preventDefault();
         next();
@@ -280,6 +347,7 @@ export function App() {
       initPlayer();
       initSmartMix();
       initPickLoop();
+      initHiddenSkip();
       initEsle();
       initHistory();
       startEnergyLoop();

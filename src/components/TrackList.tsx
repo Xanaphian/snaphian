@@ -11,6 +11,7 @@ import { bestImage, idFromUri } from "../lib/spotify";
 import { go, openMenu, type MenuItem } from "../lib/ui";
 import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 import { settings } from "../lib/settings";
+import { isHidden } from "../lib/hidden";
 import { pickLoop, playPickLoop, stopPickLoop } from "../lib/pickLoop";
 
 export interface TrackListProps {
@@ -35,6 +36,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   const nowUri = useStore(soloist, (s) => (player.get().source === "spotify" ? s.item?.uri : null));
   const playing = useStore(soloist, (s) => s.status === "playing");
   const liked = useStore(player, (s) => s.liked);
+  useStore(settings, (s) => [s.hiddenTracks, s.hiddenArtists]); // gizlenince satır hemen solsun
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
   const [limit, setLimit] = useState(PAGE);
@@ -206,7 +208,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
           <div
             key={t.uri + ":" + (t.pos ?? i)}
             data-row={i}
-            class={`tl-row ${pickOn && pickedSet.has(t.uri) ? "picked" : ""} ${selected.has(i) ? "sel" : ""} ${isNow ? "now" : ""} ${t.playable === false ? "dim" : ""} ${dragOver === i ? "drop" : ""}`}
+            class={`tl-row ${pickOn && pickedSet.has(t.uri) ? "picked" : ""} ${selected.has(i) ? "sel" : ""} ${isNow ? "now" : ""} ${t.playable === false || isHidden(t) ? "dim" : ""} ${isHidden(t) ? "hid" : ""} ${dragOver === i ? "drop" : ""}`}
             onClick={(e) => click(e, i)}
             onDblClick={() => playRow(t, i)}
             onContextMenu={(e) => menu(e, i)}
@@ -259,6 +261,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
               {showCover ? <Cover src={img} size={36} label={t.name} /> : null}
               <span class="tt">
                 <span class="t-name">
+                  {isHidden(t) ? <Icon name="hide" size={12} class="t-hid" /> : null}
                   {t.explicit ? <span class="badge">E</span> : null}
                   {t.name}
                 </span>
