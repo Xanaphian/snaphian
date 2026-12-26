@@ -632,6 +632,10 @@ export async function setLiked(uris: string[], value: boolean): Promise<boolean>
 
 // ---- Uyku zamanlayıcısı ----
 
+/** Hazır süreler (dakika): sağ tık menüsü ve uyku penceresi aynı listeyi gösterir. */
+export const SLEEP_MINUTES = [5, 10, 15, 30, 45, 60, 90];
+export const sleepEndLabel = () => (soloist.get().item?.uri.startsWith("spotify:episode:") && player.get().source !== "kaset" ? "BÖLÜM BİTİNCE" : "ŞARKI BİTİNCE");
+
 let sleepTimer: number | undefined;
 export function setSleep(minutes: number | "end" | null) {
   clearTimeout(sleepTimer);
@@ -641,7 +645,7 @@ export function setSleep(minutes: number | "end" | null) {
   }
   if (minutes === "end") {
     player.set({ sleepAt: null, sleepEndOfTrack: true });
-    toast("ŞARKI BİTİNCE DURACAK", "ok");
+    toast(`${sleepEndLabel()} DURACAK`, "ok");
     return;
   }
   const at = Date.now() + minutes * 60000;

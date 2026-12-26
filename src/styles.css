@@ -12396,3 +12396,10 @@ button.rp-ctxname:hover { text-decoration: underline; }
 .rp-about-bio { display: -webkit-box; overflow: hidden; margin: 8px 0 0; padding: 0; border: 0; background: none; color: var(--text-dim); font: 13px/1.5 var(--f-ui); text-align: left; cursor: pointer; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
 .ep-tabs { flex-wrap: wrap; align-items: center; }
 .ep-tabs .input { width: 180px; }
+
+/* ---- Paylaşım kartı ---- */
+.modal:has(.share-card) { width: 440px; }
+.share-card .ls-card, .share-card .ls-card canvas { height: auto; max-height: min(460px, calc(100vh - 350px)); }
+.share-card .ls-card { min-height: min(460px, calc(100vh - 350px)); }
+.share-card .ls-colors { justify-content: center; }
+.share-card .ls-btns { justify-content: center; flex-wrap: wrap; }

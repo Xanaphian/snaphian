@@ -88,7 +88,7 @@ export function MixPage({ id }: { id: string }) {
     return () => void seq.current++;
   }, [m.id]);
   // Buradan gizlenen şarkı listeden de düşsün
-  useStore(settings, (s) => [s.hiddenTracks, s.hiddenArtists]);
+  useStore(settings, (s) => [s.hiddenTracks, s.hiddenArtists, s.noExplicit]);
   const list = (tracks ?? []).filter((t) => !isHidden(t));
   const total = list.reduce((s, t) => s + t.duration_ms, 0);
   return (

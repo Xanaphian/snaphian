@@ -69,7 +69,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   const nowUri = useStore(soloist, (s) => (player.get().source === "spotify" ? s.item?.uri : null));
   const playing = useStore(soloist, (s) => s.status === "playing");
   const liked = useStore(player, (s) => s.liked);
-  useStore(settings, (s) => [s.hiddenTracks, s.hiddenArtists]); // gizlenince satır hemen solsun
+  useStore(settings, (s) => [s.hiddenTracks, s.hiddenArtists, s.noExplicit]); // gizlenince satır hemen solsun
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
   const tight = useStore(settings, (s) => s.trackView === "compact");

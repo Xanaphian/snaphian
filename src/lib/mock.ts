@@ -14,7 +14,7 @@ const palette = [
 
 export function fakeCover(seed: number, label = ""): string {
   const [a, b] = palette[seed % palette.length];
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='200' height='200' fill='url(#g)'/><circle cx='${60 + (seed * 37) % 80}' cy='${70 + (seed * 53) % 60}' r='${30 + (seed * 11) % 40}' fill='rgba(255,255,255,.18)'/><text x='14' y='186' font-family='monospace' font-size='22' fill='rgba(255,255,255,.85)'>${label}</text></svg>`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 200 200'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='200' height='200' fill='url(#g)'/><circle cx='${60 + (seed * 37) % 80}' cy='${70 + (seed * 53) % 60}' r='${30 + (seed * 11) % 40}' fill='rgba(255,255,255,.18)'/><text x='14' y='186' font-family='monospace' font-size='22' fill='rgba(255,255,255,.85)'>${label}</text></svg>`;
   return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
 }
 

@@ -79,6 +79,7 @@ import {
 } from "../lib/player";
 import { removeFromKasetQueue, setFx, setFx16d } from "../lib/kaset";
 import { hideItems } from "../lib/trackMenu";
+import { kindOf, remember } from "../lib/recentOpened";
 import { outputChoices, outputLabel, outputs, refreshOutputs, setOutput } from "../lib/output";
 import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileBand, ProfileHead, TopHero, ago, profStats, type TopRange } from "./WheelExtras";
 import { pickSquarePhoto } from "../lib/playlistCover";
@@ -501,14 +502,14 @@ export function WheelView() {
     setSearch({ title: "ARA", rows: [], loading: true });
     let dead = false;
     let retryT: ReturnType<typeof setTimeout> | undefined;
-    const artistRow = (a: any): Row => ({ key: a.uri, label: a.name, sub: "Sanatçı", cover: bestImage(a.images, 64), more: true, run: () => openArtist(a.uri, a.name) });
+    const artistRow = (a: any): Row => ({ key: a.uri, label: a.name, sub: "Sanatçı", cover: bestImage(a.images, 64), more: true, run: () => (remember({ uri: a.uri, name: a.name, sub: "", img: bestImage(a.images) }), openArtist(a.uri, a.name)) });
     const albumRow = (a: any): Row => ({
       key: a.uri,
       label: a.name,
       sub: `Albüm · ${names(a.artists ?? [])}`,
       cover: bestImage(a.images, 64),
       more: true,
-      run: () => openAlbum(a.uri, a.name),
+      run: () => (remember({ uri: a.uri, name: a.name, sub: names(a.artists ?? []), img: bestImage(a.images) }), openAlbum(a.uri, a.name)),
     });
     const listRow = (p: Playlist): Row => ({
       key: p.uri,
@@ -516,7 +517,7 @@ export function WheelView() {
       sub: `Liste · ${p.owner?.display_name ?? ""}`,
       cover: bestImage(p.images, 64),
       more: true,
-      run: () => openPlaylist(p),
+      run: () => (remember({ uri: p.uri, name: p.name, sub: p.owner?.display_name ?? "", img: bestImage(p.images) }), openPlaylist(p)),
     });
     const trackRows2 = (tracks: Track[]): Row[] =>
       tracks.map((t) => ({
@@ -526,6 +527,7 @@ export function WheelView() {
         cover: bestImage(t.album?.images, 64),
         track: trackRef(t),
         run: () => {
+          remember({ uri: t.uri, name: t.name, sub: names(t.artists), img: bestImage(t.album?.images) });
           playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri, radio: t });
           goNow();
         },
@@ -996,6 +998,28 @@ export function WheelView() {
   /** Tekrar listeleri, tür ve yıl karışımları. */
   const openMix = (m: MixInfo, fresh = false) =>
     openList(`mix:${m.id}`, m.title(), async () => mixRows(await loadMix(m.id, fresh), "Karışımı", m.note.toLocaleLowerCase("tr-TR"), () => openMix(m, true)), { fresh: true });
+  /** Arama ekranı: kutuya yazmadan önce son baktıkların ve son aramalar durur. */
+  const openSearch = () => {
+    const { recentOpened, recentSearches } = settings.get();
+    const seen = recentOpened.map((o): Row => {
+      const kind = kindOf(o.uri);
+      const id = idFromUri(o.uri);
+      const open = () => {
+        if (kind === "artist") return openArtist(o.uri, o.name);
+        if (kind === "album") return openAlbum(o.uri, o.name);
+        if (kind === "show") return openShow(o.uri, o.name);
+        if (kind === "playlist") return openPlaylist({ id, uri: o.uri, name: o.name, images: o.img ? [{ url: o.img }] : [], owner: { id: "" } });
+        sp.track(id).then(
+          (t) => (playSpotify({ uris: [o.uri], radio: t ?? undefined }), goNow()),
+          () => (playSpotify({ uris: [o.uri] }), goNow()),
+        );
+      };
+      return { key: o.uri, label: o.name, sub: o.sub, cover: o.img, more: kind !== "track", run: () => (remember(o), open()) };
+    });
+    const typed = recentSearches.map((r): Row => ({ key: `q:${r}`, icon: "search", label: r, sub: "Son arama", run: () => setQ(r) }));
+    if (seen.length + typed.length) openList("seen", "Ara", async () => [...seen, ...typed], { fresh: true });
+    document.getElementById("wheel-search")?.focus();
+  };
   const openMixes = () =>
     openList("mixes", "Karışımların", async () => {
       const [ar, tr] = await Promise.all([sp.topArtists("medium_term"), sp.topTracks("short_term")]);
@@ -1405,7 +1429,7 @@ export function WheelView() {
     ...(salonOn ? [{ key: "salon", icon: "chat" as const, label: "Sohbet", value: salonUnread ? String(salonUnread) : "", more: true, run: () => push({ kind: "salon" }) }] : []),
     { key: "fx", label: "Ses efektleri", value: fxMode === "off" ? "" : FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "fx" })) },
     { key: "eq", label: "Ekolayzer", value: eqOn ? "AÇIK" : "", more: true, run: () => ui.set({ dialog: { kind: "eq" } }) },
-    { key: "search", label: "Ara", more: true, run: () => document.getElementById("wheel-search")?.focus() },
+    { key: "search", label: "Ara", more: true, run: openSearch },
     { key: "mini", label: "Mini oynatıcı", run: () => enterMini() },
     { key: "settings", label: "Ayarlar", more: true, run: () => ui.set({ quick: true }) },
     ...(hiddenN ? [{ key: "hidden", label: "Gizlenenler", value: String(hiddenN), more: true, run: () => ui.set({ dialog: { kind: "hidden" } }) }] : []),
@@ -1451,6 +1475,7 @@ export function WheelView() {
     if (al) out.push({ key: "album", icon: "disc", label: al.uri!.startsWith("spotify:show:") ? "Podcast'e git" : "Albüme git", sub: al.name, more: true, run: () => openAlbum(al.uri!, al.name) });
     if (isSp) {
       out.push({ key: "link", icon: "pin", label: "Bağlantıyı kopyala", run: () => copyLink(it.uri) });
+      out.push({ key: "card", icon: "image", label: "Görsel olarak paylaş", more: true, run: () => ui.set({ dialog: { kind: "shareCard", uri: it.uri } }) });
       out.push({ key: "web", icon: "external", label: "Spotify'da aç", run: () => openUrl(openLink(it.uri)) });
     }
     return out;

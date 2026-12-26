@@ -192,7 +192,19 @@ function QueueHead({ onClear, onMix, uris }: { onClear?: () => void; /** Sıray�
 
 const clearQueue = () => changeQueue([], "SIRA TEMİZLENDİ");
 
-export function QueuePage() {
+/** Sıra ile Son dinlediklerin arasında geçiş (Spotify'daki sıra panelinin iki sekmesi). */
+export const QueueTabs = ({ on }: { on: "queue" | "recent" }) => (
+  <div class="tabs ep-tabs">
+    <button class={`tab ${on === "queue" ? "on" : ""}`} onClick={() => go({ page: "queue" })}>
+      Sıra
+    </button>
+    <button class={`tab ${on === "recent" ? "on" : ""}`} onClick={() => go({ page: "recent" })}>
+      Son dinlediklerin
+    </button>
+  </div>
+);
+
+export function QueuePage({ tabs = true }: { tabs?: boolean }) {
   const now = useNow();
   const s = useStore(soloist, (x) => ({ upcoming: x.upcoming, previous: x.previous, connected: x.connected, ctx: x.contextName }));
   const k = useStore(kaset, (x) => ({ queue: x.queue, index: x.index, lib: x.library }));
@@ -214,6 +226,7 @@ export function QueuePage() {
     return (
       <div class="page">
         <h1 class="page-title">SIRA · KASET</h1>
+        {tabs ? <QueueTabs on="queue" /> : null}
         {cur ? (
           <>
             <h2 class="sub-title keep">Şimdi çalıyor</h2>
@@ -256,6 +269,7 @@ export function QueuePage() {
   return (
     <div class="page">
       <h1 class="page-title">SIRA</h1>
+      {tabs ? <QueueTabs on="queue" /> : null}
       {!s.connected ? <Empty title="SES MOTORU BAĞLI DEĞİL">Bir şarkı çalınca sıra burada görünür.</Empty> : null}
       {now.item ? (
         <>

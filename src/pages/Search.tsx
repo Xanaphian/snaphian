@@ -1,3 +1,4 @@
+import { kindOf, remember, type Opened } from "../lib/recentOpened";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BROWSE } from "../lib/browse";
 import { bestImage, idFromUri, parseLink, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
@@ -10,7 +11,7 @@ import { Icon } from "../components/Icon";
 import { playSpotify } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library } from "../lib/library";
-import { settings, setSetting, type Settings } from "../lib/settings";
+import { settings, setSetting } from "../lib/settings";
 import { sentence, year } from "../lib/format";
 import { searchProfiles, type ProfileHit } from "../lib/profiles";
 
@@ -43,16 +44,6 @@ function saveRecent(q: string) {
   setSetting("recentSearches", [q, ...cur.filter((x) => x.toLocaleLowerCase("tr-TR") !== q.toLocaleLowerCase("tr-TR"))].slice(0, 10));
 }
 
-type Opened = Settings["recentOpened"][number];
-const KINDS: Record<string, string> = { track: "Şarkı", artist: "Sanatçı", album: "Albüm", playlist: "Liste", show: "Podcast" };
-/** Açılan sonucu "Son baktıkların"ın başına koyar. */
-function remember(o: Opened) {
-  const kind = KINDS[kindOf(o.uri)] ?? "";
-  // Kart karışık listede duracağı için türü de yazılır
-  const sub = !o.sub ? kind : /^(Şarkı|Sanatçı|Albüm|Liste|Podcast|Çalma listesi)( ·|$)/.test(o.sub) ? o.sub : `${kind} · ${o.sub}`;
-  setSetting("recentOpened", [{ ...o, sub }, ...settings.get().recentOpened.filter((x) => x.uri !== o.uri)].slice(0, 14));
-}
-const kindOf = (uri: string) => uri.split(":")[1];
 /** Sonuca git: şarkıysa çal, değilse sayfasını aç. */
 async function openHit(o: Opened) {
   remember(o);

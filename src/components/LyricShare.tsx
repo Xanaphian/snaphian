@@ -1,11 +1,9 @@
 // "Sözleri paylaş" penceresi: art arda en çok 6 satır seçilir, kartın önizlemesi yanda görünür.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { CARD_COLORS, MAX_LINES, cardBlob, drawLyricCard } from "../lib/lyricCard";
-import { copyImage, saveImage } from "../lib/image";
+import { CARD_COLORS, MAX_LINES, drawLyricCard } from "../lib/lyricCard";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { positionNow, useNow } from "../lib/player";
-import { toast, toastError } from "../lib/ui";
-import { Icon } from "./Icon";
+import { ShareSide } from "./ShareImage";
 
 export function LyricShare() {
   const now = useNow();
@@ -14,9 +12,7 @@ export function LyricShare() {
   const [lyr, setLyr] = useState<Lyrics | null | undefined>(undefined);
   const [range, setRange] = useState<[number, number]>([0, 0]);
   const [color, setColor] = useState(CARD_COLORS[0]);
-  const [busy, setBusy] = useState(false);
   const list = useRef<HTMLDivElement>(null);
-  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!song) return setLyr(null);
@@ -46,30 +42,6 @@ export function LyricShare() {
   };
 
   const make = () => drawLyricCard({ lines: picked, title: song?.name ?? "", artist: song?.artists.map((a) => a.name).join(", ") ?? "", cover: song?.cover, color });
-  useEffect(() => {
-    if (!picked.length) return;
-    let alive = true;
-    make().then((c) => alive && box.current?.replaceChildren(c), toastError);
-    return () => {
-      alive = false;
-    };
-  }, [range, color, lines]);
-
-  const share = async (how: "copy" | "save") => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const blob = make().then(cardBlob);
-      if (how === "copy") {
-        await copyImage(blob);
-        toast("GÖRSEL KOPYALANDI, İSTEDİĞİN YERE YAPIŞTIR", "ok");
-      } else if (await saveImage(await blob, `${song?.name ?? "Sözler"}.png`.replace(/[\\/:*?"<>|]/g, " "))) toast("GÖRSEL KAYDEDİLDİ", "ok");
-    } catch (e) {
-      toastError(e);
-    }
-    setBusy(false);
-  };
-
   if (lyr === undefined) return <div class="dim pad">Sözler aranıyor…</div>;
   if (!lines.length) return <div class="dim pad">Bu şarkının sözleri bulunamadı.</div>;
   return (
@@ -81,23 +53,7 @@ export function LyricShare() {
           </button>
         ))}
       </div>
-      <div class="ls-side">
-        <div class="ls-card" ref={box} />
-        <div class="ls-colors" role="group" aria-label="Kart rengi">
-          {CARD_COLORS.map((c) => (
-            <button key={c} class={color === c ? "on" : ""} style={{ background: c }} aria-label="Renk" aria-pressed={color === c} onClick={() => setColor(c)} />
-          ))}
-        </div>
-        <div class="row gap">
-          <button class="btn primary" disabled={busy} onClick={() => share("copy")}>
-            <Icon name="share" size={14} /> Görseli kopyala
-          </button>
-          <button class="btn" disabled={busy} onClick={() => share("save")}>
-            Kaydet
-          </button>
-        </div>
-        <p class="note">Art arda en çok {MAX_LINES} satır seçebilirsin.</p>
-      </div>
+      <ShareSide draw={picked.length ? make : null} deps={[range, color, lines]} name={song?.name ?? "Sözler"} colors={CARD_COLORS} color={color} onColor={setColor} note={`Art arda en çok ${MAX_LINES} satır seçebilirsin.`} />
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { setSetting, settings } from "../lib/settings";
 import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
 import { allLiked, keepLiked, knownLiked } from "../lib/liked";
+import { shareItem, tasteItem } from "../lib/collectionMenu";
 import { playlistOps } from "../lib/playlistOps";
 import { profileInfo } from "../lib/profiles";
 import { releaseAt } from "../lib/discover";
@@ -394,14 +395,14 @@ export function PlaylistPage({ id }: { id: string }) {
           title="Daha fazla"
           onClick={(e) =>
             openMenu(e, [
-              { label: pinned ? "SABİTLEMEYİ KALDIR" : "KİTAPLIKTA SABİTLE", run: () => togglePin(id) },
+              { label: pinned ? "SABİTLEMEYİ KALDIR" : "KİTAPLIKTA SABİTLE", icon: "pin", run: () => togglePin(id) },
               moveToFolderMenu(id),
-              ...(own ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id } }) }] : []),
-              ...(viewTracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", run: () => addToSpotifyQueue(viewTracks.map((t) => t.uri)) }] : []),
-              ...(viewTracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: viewTracks.map((t) => t.uri) } }) }] : []),
-              { label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(pl.uri)).then(() => toast("KOPYALANDI", "ok")) },
+              ...(own ? [{ label: "DÜZENLE", icon: "settings", run: () => ui.set({ dialog: { kind: "editPlaylist", id } }) }] : []),
+              ...(viewTracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", icon: "queue", run: () => addToSpotifyQueue(viewTracks.map((t) => t.uri)) }] : []),
+              ...(viewTracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", icon: "plus", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: viewTracks.map((t) => t.uri) } }) }] : []),
+              { label: "BAĞLANTIYI KOPYALA", icon: "share", run: () => navigator.clipboard.writeText(openLink(pl.uri)).then(() => toast("KOPYALANDI", "ok")) }, shareItem(pl.uri), tasteItem(pl.uri),
               ...(pl.owner.id === me?.id ? playlistOps(pl) : []),
-              { label: "YENİLE", run: () => { clearApiCache(id); meta.reload(); loadItems(); loadLibrary(true); } },
+              { label: "YENİLE", icon: "refresh", run: () => { clearApiCache(id); meta.reload(); loadItems(); loadLibrary(true); } },
             ])
           }
         >
@@ -480,9 +481,9 @@ export function AlbumPage({ id }: { id: string }) {
         <PlayButtons onPlay={() => playSpotify({ contextUri: al.uri })} onShuffle={() => playSpotify({ uris: shuffled(al.tracks.map((t) => t.uri)) })} />
         <SaveButton uri={al.uri} />
         <button class="icon-btn" title="Daha fazla" onClick={(e) => openMenu(e, [
-          { label: "HEPSİNİ SIRAYA EKLE", run: () => addToSpotifyQueue(al.tracks.map((t) => t.uri)) },
-          { label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: al.tracks.map((t) => t.uri) } }) },
-          { label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(al.uri)).then(() => toast("KOPYALANDI", "ok")) },
+          { label: "HEPSİNİ SIRAYA EKLE", icon: "queue", run: () => addToSpotifyQueue(al.tracks.map((t) => t.uri)) },
+          { label: "LİSTEYE EKLE…", icon: "plus", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: al.tracks.map((t) => t.uri) } }) },
+          { label: "BAĞLANTIYI KOPYALA", icon: "share", run: () => navigator.clipboard.writeText(openLink(al.uri)).then(() => toast("KOPYALANDI", "ok")) }, shareItem(al.uri), tasteItem(al.uri),
         ])}>
           <Icon name="more" />
         </button>
@@ -551,12 +552,12 @@ export function ArtistPage({ id }: { id: string }) {
             openMenu(e, [
               ...(data.top.length
                 ? [
-                    { label: "POPÜLER ŞARKILARI SIRAYA EKLE", run: () => addToSpotifyQueue(data.top.map((t) => t.uri)) },
-                    { label: "POPÜLER ŞARKILARI LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist" as const, uris: data.top.map((t) => t.uri) } }) },
+                    { label: "POPÜLER ŞARKILARI SIRAYA EKLE", icon: "queue", run: () => addToSpotifyQueue(data.top.map((t) => t.uri)) },
+                    { label: "POPÜLER ŞARKILARI LİSTEYE EKLE…", icon: "plus", run: () => ui.set({ dialog: { kind: "addToPlaylist" as const, uris: data.top.map((t) => t.uri) } }) },
                   ]
                 : []),
-              isArtistHidden(artist) ? { label: "GİZLEMEYİ KALDIR", run: () => showArtist(artist) } : { label: "SANATÇIYI GİZLE", run: () => hideArtist(artist) },
-              { label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(artist.uri)).then(() => toast("KOPYALANDI", "ok")) },
+              isArtistHidden(artist) ? { label: "GİZLEMEYİ KALDIR", icon: "hide", run: () => showArtist(artist) } : { label: "SANATÇIYI GİZLE", icon: "hide", run: () => hideArtist(artist) },
+              { label: "BAĞLANTIYI KOPYALA", icon: "share", run: () => navigator.clipboard.writeText(openLink(artist.uri)).then(() => toast("KOPYALANDI", "ok")) }, shareItem(artist.uri),
             ])
           }
         >

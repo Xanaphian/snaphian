@@ -5,6 +5,7 @@ import type { AlbumRef, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, Skeleton, SkeletonGrid } from "../components/common";
 import { Icon } from "../components/Icon";
 import { EpisodeRow } from "./Episodes";
+import { QueueTabs } from "./Misc";
 import { latestReleases } from "../lib/discover";
 import { newEpisodes } from "../lib/episodes";
 import { clearHistory, history, type Play } from "../lib/history";
@@ -209,6 +210,7 @@ export function RecentPage() {
           ) : null}
         </div>
       </div>
+      <QueueTabs on="recent" />
       {!list.length ? (
         <Empty icon="clock" title={n ? "EŞLEŞEN ŞARKI YOK" : "HENÜZ GEÇMİŞ YOK"}>
           {n ? "Başka bir ad dene." : "Dinlediğin şarkılar burada gün gün sıralanır."}

@@ -2,7 +2,7 @@
 // aynı menüyü kullanır. Menü açıkken sağdaki harfe basmak satırı çalıştırır.
 import type { Track } from "./types";
 import type { NowItem } from "./soloist";
-import { player, setLiked, addToSpotifyQueue, startRadio, playUri, setSleep } from "./player";
+import { player, setLiked, addToSpotifyQueue, startRadio, playUri, setSleep, SLEEP_MINUTES, sleepEndLabel } from "./player";
 import { idFromUri, openLink, sp } from "./spotify";
 import { library, loadLibrary, ownPlaylists } from "./library";
 import { addToList } from "./playlistAdd";
@@ -37,16 +37,21 @@ const radioFor = (t: TrackMenuTarget) => {
     .catch(() => toast("ŞARKI BİLGİSİ ALINAMADI", "error"));
 };
 
+/** Bıkılan şarkıya ara verme süresi (Spotify'daki "ertele" gibi) */
+const SNOOZE_DAYS = 30;
+
 /** "Gizle" satırları: şarkıyı ya da ana sanatçısını bir daha çalma (geri alınabilir). */
 export function hideItems(t: { uri: string; name: string; artists: { name: string; uri?: string }[] }): MenuItem[] {
   if (!t.uri.startsWith("spotify:track:")) return [];
   const a = t.artists[0];
   const off = isTrackHidden(t.uri);
+  const song = { uri: t.uri, name: t.name, artist: t.artists.map((x) => x.name).join(", ") };
   const aOff = !!a && isArtistHidden(a);
   return [
     off
       ? { label: "ŞARKININ GİZLEMESİNİ KALDIR", icon: "hide", run: () => showTrack(t.uri) }
-      : { label: "BU ŞARKIYI GİZLE", icon: "hide", run: () => hideTrack({ uri: t.uri, name: t.name, artist: t.artists.map((x) => x.name).join(", ") }) },
+      : { label: "BU ŞARKIYI GİZLE", icon: "hide", run: () => hideTrack(song) },
+    ...(off ? [] : [{ label: `${SNOOZE_DAYS} gün gizle`, raw: true, icon: "moon", run: () => hideTrack(song, SNOOZE_DAYS) }]),
     ...(a?.name ? [aOff ? { label: "SANATÇININ GİZLEMESİNİ KALDIR", icon: "hide", run: () => showArtist(a) } : { label: `Sanatçıyı gizle: ${a.name}`, raw: true, icon: "hide", run: () => hideArtist(a) }] : []),
   ];
 }
@@ -65,8 +70,8 @@ function playlistSub(uris: string[]): MenuItem[] {
 
 function sleepSub(): MenuItem[] {
   const { sleepAt, sleepEndOfTrack } = player.get();
-  const out: MenuItem[] = [15, 30, 45, 60, 90].map((m) => ({ label: `${m} DAKİKA`, run: () => setSleep(m) }));
-  out.push({ label: "ŞARKI BİTİNCE", run: () => setSleep("end") });
+  const out: MenuItem[] = SLEEP_MINUTES.map((m) => ({ label: `${m} DAKİKA`, run: () => setSleep(m) }));
+  out.push({ label: sleepEndLabel(), run: () => setSleep("end") });
   if (sleepAt || sleepEndOfTrack) out.push({ label: "", sep: true }, { label: "ZAMANLAYICIYI KAPAT", run: () => setSleep(null) });
   return out;
 }
@@ -110,6 +115,7 @@ export function trackMenuItems(list: TrackMenuTarget[], { play, onRemove }: Trac
         key: "s",
         sub: [
           { label: ep ? "BÖLÜM BAĞLANTISINI KOPYALA" : "ŞARKI BAĞLANTISINI KOPYALA", icon: "pin", run: () => copyLink(one.uri) },
+          { label: "GÖRSEL OLARAK PAYLAŞ", icon: "image", run: () => ui.set({ dialog: { kind: "shareCard", uri: one.uri } }) },
           { label: "SPOTIFY'DA AÇ", icon: "external", run: () => openUrl(openLink(one.uri)) },
         ],
       },

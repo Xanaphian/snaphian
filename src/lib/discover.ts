@@ -89,6 +89,21 @@ function interleave(lists: Track[][], skip: Set<string>, max: number): Track[] {
   return out;
 }
 
+/** Yalnız karışımlara katılmayan listelerden (settings.noTaste) dinlenmiş şarkılar. */
+function offTaste(): Set<string> {
+  const off = new Set<string>();
+  const on = new Set<string>();
+  for (const p of history()) (p.off ? off : on).add(p.uri);
+  for (const u of on) off.delete(u);
+  return off;
+}
+/** Spotify'ın çok dinlediklerin listesi, katılmayanlar çıkarılmış. */
+const topOf = (range: string) =>
+  tracksOf(sp.topTracks(range)).then((l) => {
+    const off = offTaste();
+    return off.size ? l.filter((t) => !off.has(t.uri)) : l;
+  });
+
 const tracksOf = (p: Promise<{ items: (Track | null)[] }>) => p.then((x) => x.items.filter(Boolean) as Track[]).catch(() => [] as Track[]);
 
 /**
@@ -103,11 +118,11 @@ export async function weeklyDiscover(fresh = false): Promise<Track[]> {
   }
   const r = rng(week() * 7919 + (fresh ? Date.now() : 0));
   const [short, mid, recent] = await Promise.all([
-    tracksOf(sp.topTracks("short_term")),
-    tracksOf(sp.topTracks("medium_term")),
+    topOf("short_term"),
+    topOf("medium_term"),
     sp.recentlyPlayed().then((x: { track: Track }[]) => x.map((i) => i.track)).catch(() => [] as Track[]),
   ]);
-  const known = new Set([...short, ...mid, ...recent].map((t) => t.uri));
+  const known = new Set([...[...short, ...mid, ...recent].map((t) => t.uri), ...offTaste()]);
   const seeds = pickSeeds(short.length >= 3 ? short : [...short, ...mid], 3, r);
   if (!seeds.length) throw new Error("Önce biraz dinlemen lazım: keşif çok dinlediklerinden kurulur.");
   const lists: Track[][] = [];
@@ -133,7 +148,7 @@ export async function dailyMix(fresh = false): Promise<Track[]> {
     if (c) return c;
   }
   const r = rng(day() * 104729 + (fresh ? Date.now() : 0));
-  const [mid, long] = await Promise.all([tracksOf(sp.topTracks("medium_term")), tracksOf(sp.topTracks("long_term"))]);
+  const [mid, long] = await Promise.all([topOf("medium_term"), topOf("long_term")]);
   const pool = [...mid, ...long];
   const seeds = pickSeeds(pool, 1, r);
   if (!seeds.length) throw new Error("Önce biraz dinlemen lazım: karışım çok dinlediklerinden kurulur.");
@@ -149,7 +164,7 @@ export async function dailyMix(fresh = false): Promise<Track[]> {
 function countPlays(want: (p: Play) => boolean): { n: number; t: Track }[] {
   const count = new Map<string, { n: number; t: Track }>();
   for (const p of history()) {
-    if (p.source !== "spotify" || !p.uri.startsWith("spotify:track:") || !want(p)) continue;
+    if (p.source !== "spotify" || !p.uri.startsWith("spotify:track:") || p.off || !want(p)) continue;
     const e = count.get(p.uri);
     if (e) e.n++;
     else
@@ -169,7 +184,7 @@ export async function onRepeat(fresh = false): Promise<Track[]> {
     if (c) return c;
   }
   const since = Date.now() - 30 * 86400_000;
-  const top = await tracksOf(sp.topTracks("short_term"));
+  const top = await topOf("short_term");
   const full = new Map(top.map((t) => [t.uri, t]));
   const mine = countPlays((p) => p.at > since)
     .filter((e) => e.n > 1)
@@ -188,7 +203,7 @@ export async function rewind(fresh = false): Promise<Track[]> {
     if (c) return c;
   }
   const r = rng(week() * 6151 + (fresh ? Date.now() : 0));
-  const [short, mid, long] = await Promise.all([tracksOf(sp.topTracks("short_term")), tracksOf(sp.topTracks("medium_term")), tracksOf(sp.topTracks("long_term"))]);
+  const [short, mid, long] = await Promise.all([topOf("short_term"), topOf("medium_term"), topOf("long_term")]);
   const since = Date.now() - 30 * 86400_000;
   const now = new Set([...short.map((t) => t.uri), ...countPlays((p) => p.at > since).map((e) => e.t.uri)]);
   const out = interleave([shuffle(long, r), shuffle(mid, r)], now, 30);
@@ -208,7 +223,7 @@ async function tasteMix(id: string, want: (t: Track) => boolean, what: string, f
     if (c) return c;
   }
   const r = rng(week() * 7349 + [...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) + (fresh ? Date.now() : 0));
-  const pool = (await Promise.all(["short_term", "medium_term", "long_term"].map((x) => tracksOf(sp.topTracks(x))))).flat();
+  const pool = (await Promise.all(["short_term", "medium_term", "long_term"].map((x) => topOf(x)))).flat();
   if (id.startsWith("genre:")) await learnGenres(pool, () => {});
   const fav = shuffle(pool.filter(want), r);
   const seeds = pickSeeds(fav, 2, r);
@@ -249,7 +264,7 @@ export async function momentMix(fresh = false): Promise<Track[]> {
   }
   const r = rng(d * 15485863 + m.length + m.charCodeAt(0) + (fresh ? Date.now() : 0));
   const counted = countPlays((p) => inMoment(m, new Date(p.at).getHours()));
-  const top = await tracksOf(sp.topTracks("short_term"));
+  const top = await topOf("short_term");
   // Geçmiş kaydı kısa bilgi tutar; şarkı çok dinlenenlerde de varsa tam bilgisini kullan
   const full = new Map(top.map((t) => [t.uri, t]));
   const mine = counted.slice(0, 25).map((e) => full.get(e.t.uri) ?? e.t);

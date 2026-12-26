@@ -175,7 +175,7 @@ export function ListenView() {
             <Icon name="close" size={16} />
           </button>
           <div class="lsn-queue-scroll">
-            <QueuePage />
+            <QueuePage tabs={false} />
           </div>
         </aside>
       ) : null}

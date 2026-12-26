@@ -182,7 +182,7 @@ function StdReadability() {
 }
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, pick: s.pickLoop, mix: s.smartMix, std: s.standardMode }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, pick: s.pickLoop, clean: s.noExplicit, mix: s.smartMix, std: s.standardMode }));
   return (
     <>
       <SetCard title="Standart görünüm" hint="Retro süsler olmadan sade, tanıdık bir müzik uygulaması düzeni. Arka planını ve renklerini değiştirebilirsin.">
@@ -266,6 +266,9 @@ function Appearance() {
         </SetRow>
         <SetRow title="Seçili şarkılar döngüsü" hint="Açıkken şarkı listelerinde her satırın solunda bir seçim kutusu çıkar. İstediğin şarkıları (ör. 1., 3. ve 5.) işaretle, 'Seçilenleri döngüde çal' de: yalnız onlar sırayla ve başa sararak çalar. Başka bir şey açınca döngü biter.">
           <Switch label="Seçili şarkılar döngüsü" value={st.pick} onChange={(v) => setSetting("pickLoop", v)} />
+        </SetRow>
+        <SetRow title="Müstehcen şarkıları çalma" hint="Spotify'ın E işareti koyduğu şarkılar listelerde soluk görünür, sırada gelince ya da açınca atlanır, karışımlara girmez.">
+          <Switch label="Müstehcen şarkıları çalma" value={st.clean} onChange={(v) => setSetting("noExplicit", v)} />
         </SetRow>
       </SetCard>
       <SetCard title="Gizlenenler" hint="Gizlediğin şarkı ve sanatçılar sırada gelince atlanır, önerilen sıraya ve karışımlara girmez. Kendin açarsan yine çalar.">

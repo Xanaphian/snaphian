@@ -5,7 +5,7 @@ import { addToSpotifyQueue, player, playSpotify, refreshLiked, setLiked } from "
 import { moveToFolderMenu, togglePin } from "./folders";
 import { hideArtist, isArtistHidden, showArtist } from "./hidden";
 import { playlistOps } from "./playlistOps";
-import { settings } from "./settings";
+import { setSetting, settings } from "./settings";
 import { go, openMenu, toast, toastError, ui, type MenuItem, type Route } from "./ui";
 
 /** Uzun listelerde istek sınırı için en çok bu kadar şarkı alınır. */
@@ -22,6 +22,22 @@ async function uris(type: string, id: string): Promise<string[]> {
   return out;
 }
 const withUris = (type: string, id: string, run: (u: string[]) => void) => uris(type, id).then((u) => (u.length ? run(u) : toast("BURADA ŞARKI YOK", "info")), toastError);
+
+export const shareItem = (uri: string): MenuItem => ({ label: "GÖRSEL OLARAK PAYLAŞ", icon: "image", run: () => ui.set({ dialog: { kind: "shareCard", uri } }) });
+
+/** Çocuk şarkıları, uyku sesleri gibi listeler dinlenince karışımları bozmasın. */
+export function tasteItem(uri: string): MenuItem {
+  const off = settings.get().noTaste.includes(uri);
+  return {
+    label: off ? "KARIŞIMLARIMA YENİDEN KAT" : "KARIŞIMLARIMA KATMA",
+    icon: "spark",
+    run: () => {
+      const rest = settings.get().noTaste.filter((u) => u !== uri);
+      setSetting("noTaste", off ? rest : [...rest, uri]);
+      toast(off ? "BURADAN ÇALDIKLARIN KARIŞIMLARINA YENİDEN KATILACAK" : "BURADAN ÇALDIKLARIN KARIŞIMLARINA KATILMAYACAK", "ok");
+    },
+  };
+}
 
 function items(uri: string, name: string): MenuItem[] {
   const type = uri.split(":")[1];
@@ -44,8 +60,10 @@ function items(uri: string, name: string): MenuItem[] {
     ...(owner ? [] : [{ label: saved ? "KİTAPLIKTAN ÇIKAR" : type === "artist" ? "TAKİP ET" : "KİTAPLIĞA EKLE", icon: saved ? "heart" : "heartOutline", run: () => setLiked([uri], !saved) }]),
     ...(pl ? [{ label: (settings.get().wheelPins ?? []).includes(id) ? "SABİTLEMEYİ KALDIR" : "SABİTLE", icon: "pin", run: () => togglePin(id) }, moveToFolderMenu(id)] : []),
     ...(owner ? [{ label: "DÜZENLE", icon: "settings", run: () => ui.set({ dialog: { kind: "editPlaylist", id } }) }, ...playlistOps(pl!)] : []),
+    ...(type === "playlist" || type === "album" ? [tasteItem(uri)] : []),
     ...(type === "artist" ? [isArtistHidden(artist) ? { label: "GİZLEMEYİ KALDIR", icon: "hide", run: () => showArtist(artist) } : { label: "SANATÇIYI GİZLE", icon: "hide", run: () => hideArtist(artist) }] : []),
     { label: "BAĞLANTIYI KOPYALA", icon: "share", run: () => navigator.clipboard.writeText(openLink(uri)).then(() => toast("KOPYALANDI", "ok"), toastError) },
+    shareItem(uri),
   ];
 }
 

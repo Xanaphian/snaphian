@@ -16,8 +16,9 @@ import { addToList, dropFromList, inList, peekLists } from "../lib/playlistAdd";
 import { MIXES } from "../lib/discover";
 import { Equalizer } from "./Equalizer";
 import { HiddenList } from "./HiddenList";
+import { ShareCard } from "./ShareImage";
 import { KeysList } from "./SettingBits";
-import { player, playSpotify, setSleep, togglePlay, next, prev } from "../lib/player";
+import { player, playSpotify, setSleep, SLEEP_MINUTES, sleepEndLabel, togglePlay, next, prev } from "../lib/player";
 import { setAutostart } from "../lib/autostart";
 import { invoke, openUrl } from "../lib/tauri";
 import { setSetting, settings } from "../lib/settings";
@@ -366,9 +367,9 @@ function SleepDialog() {
   return (
     <Modal title="UYKU ZAMANLAYICISI" onClose={close}>
       {s.at ? <div class="lcd big center">{`${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`} KALDI</div> : null}
-      {s.end ? <div class="lcd center">ŞARKI BİTİNCE DURACAK</div> : null}
+      {s.end ? <div class="lcd center">{sleepEndLabel()} DURACAK</div> : null}
       <div class="btn-grid">
-        {[15, 30, 45, 60, 90].map((m) => (
+        {SLEEP_MINUTES.map((m) => (
           <button
             class="btn"
             key={m}
@@ -387,8 +388,13 @@ function SleepDialog() {
             close();
           }}
         >
-          ŞARKI BİTİNCE
+          {sleepEndLabel()}
         </button>
+        {s.at ? (
+          <button class="btn" onClick={() => setSleep(Math.ceil((s.at! - Date.now()) / 60000) + 10)}>
+            10 DK UZAT
+          </button>
+        ) : null}
         {s.at || s.end ? (
           <button
             class="btn danger"
@@ -428,6 +434,12 @@ export function Dialogs() {
     return (
       <Modal title="SÖZLERİ PAYLAŞ" onClose={close}>
         <LyricShare />
+      </Modal>
+    );
+  if (d.kind === "shareCard")
+    return (
+      <Modal title="GÖRSEL OLARAK PAYLAŞ" onClose={close}>
+        <ShareCard uri={d.uri} />
       </Modal>
     );
   if (d.kind === "keys")

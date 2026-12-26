@@ -62,7 +62,11 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Şarkı ve sanatçı gizleme",
-        text: "Sağ tıkla gizlediğin şarkı ya da sanatçı sırada gelince atlanır, karışımlara ve önerilere girmez. Kendin açarsan yine çalar. Gizlediklerin Ayarlar > Görünüm'de durur.",
+        text: "Sağ tıkla gizlediğin şarkı ya da sanatçı sırada gelince atlanır, karışımlara ve önerilere girmez. Kendin açarsan yine çalar. Bıktığın şarkıyı yalnız 30 gün de gizleyebilirsin. Ayarlar > Görünüm'deki Müstehcen şarkıları çalma düğmesi E işaretli şarkıları atlar.",
+      },
+      {
+        title: "Karışımlarıma katma",
+        text: "Uyku sesleri ya da çocuk şarkıları gibi bir listeye sağ tıklayıp bunu seçersen, oradan dinlediklerin karışımlarını etkilemez.",
       },
       {
         title: "Klasörler, sabitleme ve öneriler",
@@ -112,6 +116,11 @@ export const PATCH_NOTES: PatchNote[] = [
         img: "next-soz-paylas.webp",
       },
       {
+        title: "Şarkıyı, albümü, listeyi görsel olarak paylaş",
+        text: "Sağ tık menüsündeki Görsel olarak paylaş, kapağın renginde bir kart hazırlar. Kopyalayıp sohbete yapıştırabilir ya da hikâyene koymak için kaydedebilirsin.",
+        img: "next-kart.webp",
+      },
+      {
         title: "Listede var işareti",
         text: "Listeye ekle penceresi şarkının hangi listelerde olduğunu gösterir. Yuvarlak düğmeyle pencereyi kapatmadan birkaç listeye ekleyebilir ya da listeden çıkarabilirsin.",
         img: "next-listede-var.webp",
@@ -131,7 +140,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Sırada çoklu seçim",
-        text: "Ctrl ve Shift ile birden çok şarkı seç, birlikte çıkar ya da en üste al. Yeniden karıştır düğmesi sıradaki şarkıları baştan karıştırır.",
+        text: "Ctrl ve Shift ile birden çok şarkı seç, birlikte çıkar ya da en üste al. Yeniden karıştır düğmesi sıradaki şarkıları baştan karıştırır. Son dinlediklerin de Sıra sayfasında bir sekme.",
       },
       {
         title: "Sanatçı ve podcast sayfaları",

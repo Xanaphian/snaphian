@@ -84,8 +84,12 @@ export interface Settings {
   /** Çalma listesi klasörleri (yalnız Naphian'da; folders.ts) */
   listFolders: { id: string; name: string; open: boolean; ids: string[] }[];
   /** Gizlenen şarkılar ve sanatçılar: sırada atlanır, önerilere girmez (hidden.ts) */
-  hiddenTracks: { uri: string; name: string; artist: string }[];
+  hiddenTracks: { uri: string; name: string; artist: string; /** Süreli gizleme: bu ana kadar (ms) */ until?: number }[];
   hiddenArtists: { uri?: string; name: string }[];
+  /** Müstehcen işaretli (E) şarkı ve bölümler çalmasın */
+  noExplicit: boolean;
+  /** Dinlenince karışımlara katılmayan liste ve albümler (Spotify'daki "zevk profilinden çıkar") */
+  noTaste: string[];
   /** Ekolayzer: açık mı ve 6 bandın kazancı (dB, eq.ts) */
   eqOn: boolean;
   eqBands: number[];
@@ -228,6 +232,8 @@ export const defaults: Settings = {
   listFolders: [],
   hiddenTracks: [],
   hiddenArtists: [],
+  noExplicit: false,
+  noTaste: [],
   eqOn: false,
   eqBands: [0, 0, 0, 0, 0, 0],
   mono: false,

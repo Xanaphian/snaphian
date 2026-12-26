@@ -5,6 +5,7 @@
 import { invoke, isTauri, logLine } from "./tauri";
 import type { Album, AlbumRef, Artist, ArtistRef, Img, Page, Playlist, Show, Track, User } from "./types";
 import { mockApi } from "./mock";
+import { noteExplicit } from "./explicit";
 
 const BASE = "https://api.spotify.com/v1";
 
@@ -320,6 +321,7 @@ function albumRef(a: any): AlbumRef | undefined {
 export function toTrack(t: any, extra: Partial<Track> = {}): Track | null {
   if (!t || !t.uri) return null;
   if (t.type === "episode") {
+    noteExplicit(t.uri, t.explicit);
     return {
       id: t.id,
       uri: t.uri,
@@ -337,6 +339,7 @@ export function toTrack(t: any, extra: Partial<Track> = {}): Track | null {
       ...extra,
     };
   }
+  noteExplicit(t.uri, t.explicit);
   return {
     id: t.id ?? t.uri,
     uri: t.uri,
