@@ -137,7 +137,7 @@ export const PATCH_NOTES: PatchNote[] = [
       { title: "Okunaklı yazılar", text: "Bazı renklerde zemine karışan yazılar düzeldi: açık renk raflarda yama notları, komut paleti ve sağ tık menüsü, Çark'ın turuncu, mavi ve gri kasaları, Buzlu Cam ve Ukiyo-e tarzları, Standart görünümde yeşil düğmeler." },
       {
         title: "Küçük pencere",
-        text: "Uzun şarkı adları alttaki kapağı ezmez. Dar pencerede sol alttaki kapak yerine sığar. Mini oynatıcı daraltılınca düğmeler kenarda kesilmez.",
+        text: "Uzun şarkı adları alttaki kapağı ezmez. Dar pencerede sol alttaki kapak yerine sığar. Mini oynatıcı daraltılınca düğmeler kenarda kesilmez. Arayüz %110 ya da %120 büyütülünce mini oynatıcının büyütme düğmesi ve alttaki ses çubuğu dışarıda kalmaz.",
       },
       {
         title: "Daha sağlam",

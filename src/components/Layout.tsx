@@ -911,7 +911,7 @@ export function PlayerBar() {
                   <Icon name="devices" />
                 </button>,
               ]),
-          <button key="t3" class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
+          <button key="t3" class={`tbtn t-sleep ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
             <Icon name="moon" />
           </button>,
           <button key="t4" class={`tbtn ${eqOn || kSet.fx !== "off" && (isK || kSet.lsFx) ? "lit" : ""} ${isK || kSet.lsFx ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={`Ekolayzer ve efekt: ${FX.find((f) => f.id === kSet.fx)?.label}`}>
@@ -930,6 +930,7 @@ export function PlayerBar() {
                 { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
                 { label: "HI-FI GÖRÜNÜMÜ  (CTRL+D)", run: () => ui.set({ view: "deck" }) },
                 { label: "SÖZLER SAYFASI", run: () => go({ page: "lyrics" }) },
+                { label: "UYKU ZAMANLAYICISI…", run: () => ui.set({ dialog: { kind: "sleep" } }) },
                 { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
               ])
             }
@@ -941,7 +942,7 @@ export function PlayerBar() {
                 <button key="tm" class="tbtn t-mini" onClick={enterMini} title="Mini oynatıcı (Ctrl+Shift+M)" data-l="MİNİ">
                   <Icon name="mini" />
                 </button>,
-                <button key="t6" class="tbtn" onClick={() => ui.set({ view: "listen" })} title="Dinleme modu (F11)" data-l="TAM">
+                <button key="t6" class="tbtn t-full" onClick={() => ui.set({ view: "listen" })} title="Dinleme modu (F11)" data-l="TAM">
                   <Icon name="expand" />
                 </button>,
               ]

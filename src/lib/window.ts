@@ -1,5 +1,6 @@
 // Pencere boyutu: mini oynatıcı (küçük, her zaman üstte) ve geri dönüş.
 import { isTauri, logLine } from "./tauri";
+import { settings } from "./settings";
 import { ui } from "./ui";
 
 const MINI = { w: 480, h: 176 };
@@ -28,8 +29,10 @@ async function shrink() {
     const f = await w.scaleFactor();
     const s = (await w.innerSize()).toLogical(f);
     before = { w: Math.round(s.width), h: Math.round(s.height), maximized };
-    await w.setMinSize(new LogicalSize(MINI.w - 20, MINI.h));
-    await w.setSize(new LogicalSize(MINI.w, MINI.h));
+    // Arayüz %110-120 büyütülmüşse içerik de büyür: pencere aynı oranda büyüsün, büyütme düğmesi dışarıda kalmasın
+    const k = settings.get().uiScale || 1;
+    await w.setMinSize(new LogicalSize(Math.round((MINI.w - 20) * k), Math.round(MINI.h * k)));
+    await w.setSize(new LogicalSize(Math.round(MINI.w * k), Math.round(MINI.h * k)));
     await w.setAlwaysOnTop(true);
   } catch (e) {
     logLine(`mini mode failed: ${e}`);
