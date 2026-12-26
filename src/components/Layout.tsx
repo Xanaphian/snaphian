@@ -353,7 +353,9 @@ function SideCover() {
   const innerW = width - (pixel ? 32 : 24);
   // Üst üste: kapak genişliği kadar, altına ad + saat satırı sığsın.
   // Yan yana: kapak yükseklik kadar, sağdaki bilgi sütununa en az 120 piksel kalsın.
-  const art = stack ? Math.max(64, Math.min(innerW, inner - 44)) : Math.max(64, Math.min(inner, innerW - 132));
+  // Dar pencerede sol sütun yalnız simgelerden oluşur: kapak o genişliğe sığar, yazılar görünmez.
+  const rail = width < 130;
+  const art = rail ? Math.max(40, width - 12) : stack ? Math.max(64, Math.min(innerW, inner - 44)) : Math.max(64, Math.min(inner, innerW - 132));
   const item = now.item;
   const dur = now.durationMs || 0;
   const pct = dur ? Math.min(1, pos / dur) : 0;
@@ -361,12 +363,12 @@ function SideCover() {
   const lit = Math.round(pct * dashes);
   const big = art >= 200;
   return (
-    <section ref={ref} class={`side-box side-cover ${big ? "big" : ""} ${stack ? "stack" : ""}`} style={{ height: `${size}px` }}>
+    <section ref={ref} class={`side-box side-cover ${big ? "big" : ""} ${rail ? "rail" : stack ? "stack" : ""}`} style={{ height: rail ? "auto" : `${size}px` }}>
       <div class="sc-grip" onPointerDown={startDrag} onDblClick={() => setSetting("sideCoverSize", COVER_DEFAULT)} title="Sürükleyerek boyutlandır, çift tıklayınca eski haline döner" />
       <button class="sc-art" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
         <Cover src={item?.cover} size={art} label={item?.name ?? "N"} />
       </button>
-      {stack ? (
+      {rail ? null : stack ? (
         <div class="sc-row">
           <div class="sc-text">
             {item ? <Marquee text={item.name} class="sc-title" /> : <div class="sc-title">Bir şarkı seç</div>}
@@ -940,7 +942,7 @@ export function PlayerBar() {
                   <Icon name="devices" />
                 </button>,
               ]),
-          <button key="t3" class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
+          <button key="t3" class={`tbtn t-sleep ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
             <Icon name="moon" />
           </button>,
           <button key="t4" class={`tbtn ${eqOn || kSet.fx !== "off" && (isK || kSet.lsFx) ? "lit" : ""} ${isK || kSet.lsFx ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={`Ekolayzer ve efekt: ${FX.find((f) => f.id === kSet.fx)?.label}`}>
@@ -960,6 +962,7 @@ export function PlayerBar() {
                 { label: "HI-FI GÖRÜNÜMÜ  (CTRL+D)", run: () => ui.set({ view: "deck" }) },
                 { label: "ÇALAN ŞARKIYA GİT  (ALT+SHIFT+J)", run: jumpToPlaying },
                 { label: "SÖZLER SAYFASI", run: () => go({ page: "lyrics" }) },
+                { label: "UYKU ZAMANLAYICISI…", run: () => ui.set({ dialog: { kind: "sleep" } }) },
                 { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
               ])
             }
@@ -971,7 +974,7 @@ export function PlayerBar() {
                 <button key="tm" class="tbtn t-mini" onClick={enterMini} title="Mini oynatıcı (Ctrl+Shift+M)" data-l="MİNİ">
                   <Icon name="mini" />
                 </button>,
-                <button key="t6" class="tbtn" onClick={() => ui.set({ view: "listen" })} title="Dinleme modu (F11)" data-l="TAM">
+                <button key="t6" class="tbtn t-full" onClick={() => ui.set({ view: "listen" })} title="Dinleme modu (F11)" data-l="TAM">
                   <Icon name="expand" />
                 </button>,
               ]

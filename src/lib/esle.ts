@@ -11,6 +11,7 @@ import { settings } from "./settings";
 import { library, onAccountSwitch } from "./library";
 import { soloist, send as soloistSend } from "./soloist";
 import { toast } from "./ui";
+import { heartbeat } from "./wsBeat";
 
 const SERVER = "https://sohbet.xanaphian.com";
 const WS_URL = SERVER.replace(/^http/, "ws") + "/esle/ws";
@@ -72,7 +73,7 @@ async function auth(): Promise<boolean> {
     const spotifyToken = await invoke<string>("auth_token", { force }).catch(() => "");
     if (!spotifyToken) return false;
     try {
-      const r = await fetch(`${SERVER}/api/esle-auth`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spotifyToken, name }) });
+      const r = await fetch(`${SERVER}/api/esle-auth`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spotifyToken, name }), signal: AbortSignal.timeout(15_000) });
       if (r.status === 401 && !force) continue;
       if (!r.ok) return false;
       const j = await r.json();
@@ -126,6 +127,7 @@ async function connect() {
     if (m.t === "ready") {
       ready = true;
       retry = 0;
+      heartbeat(sock);
       setCode(m.code);
       if (wantHost && lastHost !== undefined) sendHost();
       const f = esle.get().following;

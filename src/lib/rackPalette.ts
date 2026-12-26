@@ -53,6 +53,20 @@ export function luma(c: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 const light = (c: string) => luma(c) > 0.32;
+/** WCAG karşıtlık oranı (1..21) */
+export const contrast = (a: string, b: string) => {
+  const x = luma(a), y = luma(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+/** Rengi, verilen zeminlerin hepsinde `min` karşıtlığa ulaşana kadar siyaha ya da beyaza çeker. */
+export const readable = (c: string, to: string, on: string[], min: number) => {
+  const worst = (x: string) => Math.min(...on.map((b) => contrast(x, b)));
+  for (let k = 0; k < 1; k += 0.1) {
+    const x = mix(c, to, k);
+    if (worst(x) >= min) return x;
+  }
+  return to;
+};
 
 /** Tohumlardan bütün raf değişkenlerini üretir. */
 export function deriveRack(s: RackSeeds): Record<string, string> {
@@ -112,6 +126,10 @@ export function deriveRack(s: RackSeeds): Record<string, string> {
     "wink-2": mix(F, W, 0.74),
     "wink-dim": mix(F, W, 0.5),
   };
+  // orta ton panellerde (bakır, titanyum) soluk yazılar panele karışmasın
+  const to = faceLight ? K : W, metal = [v["alu-1"], v["alu-2"]];
+  v["ink-2"] = readable(v["ink-2"], to, metal, 3.8);
+  v["ink-dim"] = readable(v["ink-dim"], to, metal, 3);
   return v;
 }
 
@@ -316,7 +334,7 @@ export const TARZ_PALETTES: Record<string, { seeds: RackSeeds; over?: Record<str
   },
   blok: {
     seeds: { face: "#5e5e62", vfd: "#8cff6a", acc: "#5aa832", key: "#a37a44" },
-    over: { "vfd-bg": "#16181a", well: "#1b1d20", "well-2": "#222428", "lcd-1": "#8cff6a", "lcd-2": "#5aa832", "lcd-ink": "#102008", "key-text": "#fff6e0", "face-vfd": "#ffffff", ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#e6e6e6", "ink-dim": "#a0a0a0" },
+    over: { "vfd-bg": "#16181a", well: "#1b1d20", "well-2": "#222428", "lcd-1": "#8cff6a", "lcd-2": "#5aa832", "lcd-ink": "#102008", "key-text": "#fff6e0", "face-vfd": "#ffffff", ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#e6e6e6", "ink-dim": "#d2d2d2" },
   },
   orgu: {
     seeds: { face: "#262c40", vfd: "#f4e3c8", acc: "#d0485a", key: "#c8955a" },

@@ -756,6 +756,16 @@
   }
 }
 
+/* En küçük pencerede arayüz %110-120 büyütülmüşse ses çubuğu dışarı taşmasın: gizlenenler "Daha fazla" menüsünde de var */
+@media (max-width: 900px) {
+  :root.std-mode .app.std .deck {
+    grid-template-columns: minmax(170px, 1fr) minmax(220px, 1.5fr) minmax(max-content, 1fr);
+  }
+  :root.std-mode .app.std .deck-tools :is(.t-sleep, .t-full) {
+    display: none;
+  }
+}
+
 /* ---------- Akan sözler: kapağın renklerinden sıvı arka plan, bulanıklaşan uzak satırlar ---------- */
 .main-scroll:has(.lyrics-page.flow) .page-anim {
   height: 100%;

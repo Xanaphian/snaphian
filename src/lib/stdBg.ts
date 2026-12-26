@@ -2,6 +2,7 @@
 // kısa video. Dosya büyük olabileceği için settings.json'a değil tarayıcının IndexedDB'sine yazılır;
 // ayarlarda yalnız seçim (stdBg) ve görünüm değerleri tutulur.
 import { createStore } from "./store";
+import { contrast } from "./rackPalette";
 
 const DB = "naphian-std-bg";
 const STORE = "files";
@@ -158,9 +159,8 @@ function liven([r, g, b]: number[]): string {
 
 /** #rrggbb üzerine yazılacak yazı rengi (siyah ya da beyaz). */
 export function inkFor(hex: string): string {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#000000" : "#ffffff";
+  // sabit parlaklık sınırı varsayılan yeşilde beyaz yazı veriyordu (karşıtlık 1,9): beyaz ancak okunuyorsa
+  return contrast("#ffffff", hex) >= 3 ? "#ffffff" : "#000000";
 }
 
 const lumaCache = new Map<string, number>();

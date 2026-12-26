@@ -211,6 +211,23 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Başka bir Spotify hesabına geçince beğenilenler, karışımlar ve son çalınanlar eski hesaptan kalmaz. Tarayıcıdaki giriş sekmesini kapattıysan yeniden deneyebilirsin. Açılan pencerelerde yazı alanı her zaman yazmaya hazır gelir.",
       },
       {
+        title: "Ses",
+        text: "DJ'de \"Bu haliyle kaydet\" tek kanallı (mono) şarkıları iki hoparlöre de yazar, sağ taraf sessiz kalmaz; ekolayzer açıksa kayda da işlenir. Remikste ses kısayolu iki şarkıyı birlikte kısar. Tempo eşleme, Spotify çalarken eski kasetin temposunu kullanmaz. Uygulama saatlerce açık kalınca kaset ve su altı gibi efektlerin dalgalanması bozulmaz.",
+      },
+      {
+        title: "Klavye",
+        text: "Ctrl + L artık Hi-Fi görünümünden, dinleme modundan ve Çark'tan da aramayı açar. Tuşu basılı tutmak görünümü ya da çalmayı durmadan açıp kapatmaz. Açık pencerede Tab arkadaki sayfaya kaçmaz, Esc yalnız en üsttekini kapatır.",
+      },
+      {
+        title: "Sohbet",
+        text: "Bilgisayar uykudan dönünce ya da internet değişince sohbet ve Eşlik et kendiliğinden yeniden bağlanır, bu arada yazılanlar okunmamış sayılır. İsimler açık renkli görünümlerde de okunur.",
+      },
+      { title: "Okunaklı yazılar", text: "Bazı renklerde zemine karışan yazılar düzeldi: açık renk raflarda yama notları, komut paleti ve sağ tık menüsü, Çark'ın turuncu, mavi ve gri kasaları, Buzlu Cam ve Ukiyo-e tarzları, Standart görünümde yeşil düğmeler." },
+      {
+        title: "Küçük pencere",
+        text: "Uzun şarkı adları alttaki kapağı ezmez. Dar pencerede sol alttaki kapak yerine sığar. Mini oynatıcı daraltılınca düğmeler kenarda kesilmez. Arayüz %110 ya da %120 büyütülünce mini oynatıcının büyütme düğmesi ve alttaki ses çubuğu dışarıda kalmaz.",
+      },
+      {
         title: "Daha sağlam",
         text: "Spotify'da silinmiş tek bir şarkı ya da liste, Beğenilenler'in ve kitaplığın açılmasını artık engellemez. 100'den çok şarkı listeden bir kerede kaldırılabilir. Kaset kitaplığı bilgisayar aniden kapansa da korunur. Art arda şarkı açınca hep son seçtiğin çalar. Tekrar açıkken dinlediğin her tur istatistiklere ayrı yazılır.",
       },

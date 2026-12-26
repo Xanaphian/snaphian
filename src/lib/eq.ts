@@ -54,8 +54,8 @@ const filterSpec = (i: number): { type: BiquadFilterType; freq: number; q: numbe
 export interface EqChain {
   input: AudioNode;
   output: AudioNode;
-  /** 6 bant, sonra mono 0/1 (eqParams). */
-  set: (p: number[]) => void;
+  /** p: 6 bant, sonra mono 0/1 (eqParams). instant: çevrimdışı kayıtta (süzülmeden, ilk örnekten itibaren) */
+  set: (p: number[], instant?: boolean) => void;
 }
 
 export function createEqChain(ctx: BaseAudioContext): EqChain {
@@ -75,11 +75,16 @@ export function createEqChain(ctx: BaseAudioContext): EqChain {
   return {
     input: pre,
     output: fs[fs.length - 1],
-    set(p) {
+    set(p, instant) {
       const t = ctx.currentTime;
       const bands = p.slice(0, EQ_BANDS.length);
       const ch = p[EQ_BANDS.length] ? 1 : 2;
       if (pre.channelCount !== ch) pre.channelCount = ch;
+      if (instant) {
+        pre.gain.value = preamp(bands);
+        fs.forEach((f, i) => (f.gain.value = bands[i] ?? 0));
+        return;
+      }
       pre.gain.setTargetAtTime(preamp(bands), t, 0.03);
       fs.forEach((f, i) => f.gain.setTargetAtTime(bands[i] ?? 0, t, 0.03));
     },

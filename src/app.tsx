@@ -130,25 +130,41 @@ function isTyping(e: KeyboardEvent) {
 /** Pencerelerin (komut paleti, hızlı ayarlar…) göründüğü bir ekranda mıyız? Mini oynatıcıda ve kurulumda değil. */
 const inMain = () => ui.get().view !== "mini" && ui.get().route.page !== "setup";
 
+/** Ses kısayolu. DJ remiksinde ses ayarı yalnız A'nın payıdır: orada ikisinin ortak düzeyi değişir. */
+function nudgeVolume(d: number) {
+  if (!settings.get().djMode) return setVolume(settings.get().volume + d);
+  import("./lib/deckB").then(({ deckB, setBaseVol }) => (deckB.get().on ? setBaseVol(deckB.get().baseVol + d) : setVolume(settings.get().volume + d)));
+}
+
+/** Geri/ileri yalnız sayfaların göründüğü ekranda: Hi-Fi, dinleme modu, çark ve DJ'de arkadaki sayfa gizlice değişmesin. */
+const onPages = () => inMain() && ui.get().view === "app" && !settings.get().wheelMode && !settings.get().djMode;
+
 function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const ctrl = e.ctrlKey || e.metaKey;
+      // Tuş basılı tutulunca aç/kapat türü kısayollar durmadan gidip gelmesin (tarayıcının kendi işi yine engellenir)
+      const first = !e.repeat;
       if (ctrl && (e.key === "k" || e.key === "K" || e.key === "p" || e.key === "P")) {
         e.preventDefault();
-        if (inMain()) ui.set({ palette: !ui.get().palette });
+        if (first && inMain()) ui.set({ palette: !ui.get().palette });
         return;
       }
       if (ctrl && e.key === ",") {
         e.preventDefault();
-        if (inMain() && !settings.get().djMode) ui.set({ quick: !ui.get().quick });
+        if (first && inMain() && ui.get().view === "app" && !settings.get().djMode) ui.set({ quick: !ui.get().quick });
         return;
       }
       if (ctrl && (e.key === "l" || e.key === "L")) {
         e.preventDefault();
-        const el = document.getElementById("global-search") as HTMLInputElement | null;
-        el?.focus();
-        el?.select();
+        if (!first || !inMain() || ui.get().dialog) return;
+        // Hi-Fi görünümü ve dinleme modu arama kutusunu örter: önce sayfaya dön
+        ui.set({ palette: false, view: "app" });
+        requestAnimationFrame(() => {
+          const el = document.querySelector<HTMLInputElement>("#global-search, #wheel-search");
+          el?.focus();
+          el?.select();
+        });
         return;
       }
       if (ctrl && !e.altKey && (e.key === "/" || e.key === "?")) {
@@ -159,6 +175,7 @@ function useShortcuts() {
       if (ctrl && !e.shiftKey && !e.altKey && (e.key === "f" || e.key === "F")) {
         // Açık listede ara (yoksa üstteki arama kutusu). Tarayıcının kendi arama çubuğu açılmasın.
         e.preventDefault();
+        if (ui.get().dialog || ui.get().palette || ui.get().view !== "app") return;
         const box = document.querySelector<HTMLInputElement>(".list-tools input") ?? document.querySelector<HTMLInputElement>("#global-search, #wheel-search");
         box?.focus();
         box?.select();
@@ -177,7 +194,7 @@ function useShortcuts() {
       if (ctrl && !e.altKey && (e.key === "r" || e.key === "R")) {
         // Pencere yeniden yüklenmesin (müzik kesilirdi): Spotify'daki gibi tekrar düğmesi
         e.preventDefault();
-        if (!e.repeat && inMain()) cycleRepeat();
+        if (first && inMain()) cycleRepeat();
         return;
       }
       if (e.altKey && e.shiftKey && !ctrl) {
@@ -198,7 +215,7 @@ function useShortcuts() {
         if (e.code === "KeyB") {
           e.preventDefault();
           const uri = (window as any).__dalgaNowUri as string | undefined;
-          if (inMain() && uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+          if (first && inMain() && uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
           return;
         }
         if (e.code === "KeyP" && inMain()) {
@@ -213,42 +230,42 @@ function useShortcuts() {
         }
         if (e.code === "KeyR" && appView) {
           e.preventDefault();
-          setSetting("rightPanel", !settings.get().rightPanel);
+          if (first) setSetting("rightPanel", !settings.get().rightPanel);
           return;
         }
       }
       if (e.altKey && e.key === "ArrowLeft") {
         e.preventDefault();
-        goBack();
+        if (onPages()) goBack();
         return;
       }
       if (e.altKey && e.key === "ArrowRight") {
         e.preventDefault();
-        goForward();
+        if (onPages()) goForward();
         return;
       }
       if (e.key === "F11" && !ctrl && !e.altKey) {
         // Standart görünümde tam ekran dinleme modu
         e.preventDefault();
         const v = ui.get().view;
-        if (inMain() && settings.get().standardMode && (v === "app" || v === "listen")) ui.set({ view: v === "listen" ? "app" : "listen" });
+        if (first && inMain() && settings.get().standardMode && (v === "app" || v === "listen")) ui.set({ view: v === "listen" ? "app" : "listen" });
         return;
       }
       if (ctrl && (e.key === "d" || e.key === "D")) {
         e.preventDefault();
         // Çark ve DJ'de bu görünüm yok: gizlice açılıp sonra normal görünüme geçince karşına çıkmasın
-        if (inMain() && !settings.get().wheelMode && !settings.get().djMode) ui.set({ view: ui.get().view === "deck" ? "app" : "deck" });
+        if (first && inMain() && !settings.get().wheelMode && !settings.get().djMode) ui.set({ view: ui.get().view === "deck" ? "app" : "deck" });
         return;
       }
       if (ctrl && e.shiftKey && (e.key === "j" || e.key === "J")) {
         e.preventDefault();
-        if (inMain()) setSetting("djMode", !settings.get().djMode);
+        if (first && inMain()) setSetting("djMode", !settings.get().djMode);
         return;
       }
       if (ctrl && !e.shiftKey && (e.key === "j" || e.key === "J")) {
         e.preventDefault();
         // mini oynatıcıda ve kurulumda görünüm değişmez (pencere boyu karışmasın)
-        if (inMain()) setSetting("wheelMode", !settings.get().wheelMode);
+        if (first && inMain()) setSetting("wheelMode", !settings.get().wheelMode);
         return;
       }
       if (ctrl && e.shiftKey && (e.key === "m" || e.key === "M")) {
@@ -263,17 +280,17 @@ function useShortcuts() {
         // Odaktaki düğme boşlukla bir de kendisi tıklanmasın (çift çal/duraklat olmasın)
         const t = e.target as HTMLElement | null;
         if (t && (t.tagName === "BUTTON" || t.getAttribute("role") === "slider")) t.blur();
-        togglePlay();
+        if (first) togglePlay();
       } else if (!ctrl && !e.altKey && e.shiftKey && (e.key === "ArrowRight" || e.key === "ArrowLeft") && (e.target as HTMLElement | null)?.getAttribute("role") !== "slider") {
         e.preventDefault();
         const step = nowIsEpisode() ? 15000 : 5000;
         seekBy(e.key === "ArrowRight" ? step : -step);
       } else if (!ctrl && !e.altKey && !e.shiftKey && !settings.get().djMode && (e.key === "m" || e.key === "M")) {
         e.preventDefault();
-        toggleMute();
+        if (first) toggleMute();
       } else if (ctrl && e.shiftKey && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
-        toggleShuffle();
+        if (first) toggleShuffle();
       } else if (ctrl && e.key === "ArrowRight") {
         e.preventDefault();
         next();
@@ -282,18 +299,19 @@ function useShortcuts() {
         prev();
       } else if (ctrl && e.key === "ArrowUp") {
         e.preventDefault();
-        setVolume(settings.get().volume + 5);
+        nudgeVolume(5);
       } else if (ctrl && e.key === "ArrowDown") {
         e.preventDefault();
-        setVolume(settings.get().volume - 5);
+        nudgeVolume(-5);
       } else if (ctrl && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
         const uri = (window as any).__dalgaNowUri as string | undefined;
-        if (uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+        if (first && uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
       }
     };
     // Fare yan tuşları ile geri/ileri
     const onMouse = (e: MouseEvent) => {
+      if (!onPages()) return;
       if (e.button === 3) goBack();
       if (e.button === 4) goForward();
     };

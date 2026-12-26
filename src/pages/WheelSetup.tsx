@@ -7,7 +7,7 @@ import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText } from "../lib/soloist";
 import { invoke, isTauri, listen, openUrl } from "../lib/tauri";
-import { go, toast, ui, focusOnMount } from "../lib/ui";
+import { replaceRoute, toast, ui, focusOnMount } from "../lib/ui";
 import { signedIn } from "../lib/library";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
@@ -136,7 +136,7 @@ export function WheelSetup() {
   const finish = () => {
     setSetting("setupDone", true);
     setSetting("ownApiAsked", true); // API adımı kurulumda soruldu
-    go({ page: "home" });
+    replaceRoute({ page: "home" });
   };
 
   const canNext = step === 0 || (step === 1 && ownApi(auth)) || (step === 2 && !!auth?.logged_in) || (step === 3 && (ls || (!!sol?.installed && !!sol?.has_key))) || step === LAST;

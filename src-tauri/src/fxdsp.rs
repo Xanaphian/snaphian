@@ -215,6 +215,14 @@ impl Allpass {
     }
 }
 
+fn clean(x: f32) -> f32 {
+    if x.is_finite() {
+        x.clamp(-8.0, 8.0)
+    } else {
+        0.0
+    }
+}
+
 fn limit(x: f32) -> f32 {
     if x.abs() <= 0.95 {
         x
@@ -780,9 +788,12 @@ impl Fx {
                 self.target = 1.0;
             }
             self.t += 1.0 / sr as f64;
-            let t = self.t as f32;
+            // Salınımların hepsi 200 sn'de tam sayıda tur atar (0,005 Hz'in katları): saatler sonra f32
+            // hassasiyeti düşüp salınım basamaklanmasın.
+            let t = (self.t % 200.0) as f32;
             let s = self.strength();
-            let (l, r) = (frame[0], frame[1]);
+            // Bozuk tek bir örnek (NaN, sonsuz) süzgeçlerde kalıp sesi kalıcı susturmasın
+            let (l, r) = (clean(frame[0]), clean(frame[1]));
             let (mut yl, mut yr) = (l, r);
             // Gürültü kapısı: giriş -60 dBFS'in altındaysa (duraklatıldı, şarkı yok)
             // efektin kendi gürültüsü yumuşakça kapanır.
@@ -1626,6 +1637,39 @@ mod tests {
                 // Giriş rms ~0,354; eşitleme sonrası yakın olmalı.
                 assert!(r > 0.2 && r < 0.6, "{m} {amount}: rms {r}");
             }
+        }
+    }
+
+    #[test]
+    fn bad_sample_does_not_mute() {
+        // Ses kartından gelen tek bir bozuk örnek efekti kalıcı susturmamalı.
+        for m in ["plak", "salon", "bas", "eko", "uzay", "ruya"] {
+            let mut fx = Fx::new(44100.0);
+            fx.set_now(Mode::parse(m), 0.5);
+            let mut b = sine(44100, 440.0);
+            b[100] = f32::NAN;
+            b[301] = f32::INFINITY;
+            fx.process(&mut b);
+            assert!(b.iter().all(|s| s.is_finite() && s.abs() <= 1.0), "{m}");
+            assert!(rms(&b[44100..]) > 0.1, "{m}");
+        }
+    }
+
+    #[test]
+    fn wobble_same_after_a_day() {
+        // Bir gün açık kalan uygulamada salınım ilk dakikadaki kadar pürüzsüz olmalı.
+        for m in ["sualti", "ruya", "eko"] {
+            let run = |t0: f64| {
+                let mut fx = Fx::new(44100.0);
+                fx.set_now(Mode::parse(m), 1.0);
+                fx.t = t0;
+                let mut b = sine(44100, 2000.0);
+                fx.process(&mut b);
+                b
+            };
+            let (a, b) = (run(0.0), run(200.0 * 432.0));
+            let d = a.iter().zip(&b).fold(0f32, |m, (x, y)| m.max((x - y).abs()));
+            assert!(d < 0.01, "{m}: fark {d}");
         }
     }
 

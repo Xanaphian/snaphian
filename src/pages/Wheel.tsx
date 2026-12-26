@@ -1987,6 +1987,7 @@ export function WheelView() {
         setAngle((x) => x - STEP_DEG);
       } else if (e.key === "Enter") {
         e.preventDefault();
+        if (e.repeat) return; // basılı tutulan Enter menülerde kendi kendine ilerlemesin
         flash("center");
         selectRef.current();
       } else if (e.key === "Escape" || (e.key === "Backspace" && !typing)) {
