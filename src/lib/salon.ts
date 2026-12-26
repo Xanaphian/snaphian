@@ -4,10 +4,11 @@
 import { createStore } from "./store";
 import { invoke, isTauri, logLine } from "./tauri";
 import { settings } from "./settings";
-import { library } from "./library";
+import { library, onAccountSwitch } from "./library";
 import { player, positionNow } from "./player";
 import { soloist } from "./soloist";
 import { kaset } from "./kaset";
+import { heartbeat } from "./wsBeat";
 
 export const SALON_URL = "https://sohbet.xanaphian.com";
 const WS_URL = SALON_URL.replace(/^http/, "ws") + "/ws";
@@ -120,7 +121,7 @@ async function auth(quiet = false): Promise<boolean> {
       // Spotify anahtarı eskimiş olabilir: bir kez yenileyip dene
       spotifyToken = await invoke<string>("auth_token", { force: true }).catch(() => "");
       if (!spotifyToken) return false;
-      const r2 = await fetch(`${SALON_URL}/api/auth`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spotifyToken, name }) });
+      const r2 = await fetch(`${SALON_URL}/api/auth`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spotifyToken, name }), signal: AbortSignal.timeout(15_000) });
       if (!r2.ok) return false;
       return takeToken(await r2.json());
     }
@@ -189,9 +190,13 @@ function schedule() {
 }
 
 async function connect() {
-  if (ws && ws.readyState <= 1) return;
+  if (!started || (ws && ws.readyState <= 1)) return;
   salon.set({ status: "connecting", error: "" });
-  if (!(await auth())) {
+  const ok = await auth();
+  // Kimlik beklenirken sohbet kapatılmış ya da başka bir bağlantı kurulmuş olabilir
+  if (!started) return void salon.set({ status: "off", error: "" });
+  if (ws && ws.readyState <= 1) return;
+  if (!ok) {
     if (salon.get().status !== "error") salon.set({ status: "error", error: "Sohbete bağlanılamadı." });
     return schedule();
   }
@@ -205,11 +210,16 @@ async function connect() {
     } catch {
       return;
     }
+    if (p.t === "ready") heartbeat(sock);
     onPacket(p);
   };
   sock.onclose = (ev) => {
     logLine(`salon: ws closed ${ev.code}`);
-    if (ws === sock) ws = null;
+    // Kapatılan (sohbet ayardan kapandı) ya da yerine yenisi açılan eski bağlantı: yeniden bağlanma
+    if (ws !== sock) return;
+    ws = null;
+    // Yanıtı artık gelmeyecek istekler düğmeleri kilitli bırakmasın
+    salon.set({ sending: false, loadingMore: false });
     if (ev.code === 4003) {
       salon.set({ status: "error", error: "Sohbete erişimin kapatıldı." });
       return;
@@ -236,17 +246,36 @@ function onPacket(p: any) {
         // Yukarı kaydırınca gelen eski mesajlar: seçim aynı mesajda kalsın
         const sel = s.sel >= 0 ? s.sel + msgs.length : s.sel;
         salon.set({ msgs: [...msgs, ...s.msgs], more: !!p.more, loadingMore: false, sel });
-      } else salon.set({ msgs, more: !!p.more, loadingMore: false });
+      } else {
+        // Yeniden bağlanıldı: bağlantı yokken yazılanlar da okunmamış sayılsın
+        const last = s.msgs[s.msgs.length - 1]?.id;
+        const missed = last === undefined || s.viewing ? 0 : msgs.filter((m) => m.id > last && m.uid && m.uid !== s.uid && !m.deleted).length;
+        salon.set({ msgs, more: !!p.more, loadingMore: false, sel: -1, unread: s.unread + missed });
+      }
       return;
     }
     case "msg": {
       if (s.msgs.some((m) => m.id === p.m.id)) return;
       const mine = p.m.uid === s.uid;
-      salon.set({ msgs: [...s.msgs, p.m].slice(-400), unread: s.viewing || mine ? s.unread : s.unread + 1, sending: mine ? false : s.sending });
+      // En çok 400 mesaj tutulur: baştan düşen kadar seçim de kayar, düşenler yukarı kaydırınca yeniden gelir
+      const all = [...s.msgs, p.m];
+      const drop = Math.max(0, all.length - 400);
+      salon.set({
+        msgs: drop ? all.slice(drop) : all,
+        ...(drop ? { more: true, sel: s.sel >= 0 ? Math.max(0, s.sel - drop) : s.sel } : {}),
+        unread: s.viewing || mine ? s.unread : s.unread + 1,
+        sending: mine ? false : s.sending,
+      });
       return;
     }
     case "deleted":
-      salon.set({ msgs: s.msgs.map((m) => (m.id === p.id ? { ...m, deleted: true, text: "", track: null, image: null } : m)) });
+      // Silinen mesajı alıntılayan yanıtlarda da metni kalmasın
+      salon.set({
+        msgs: s.msgs.map((m) =>
+          m.id === p.id ? { ...m, deleted: true, text: "", track: null, image: null } : m.reply?.id === p.id ? { ...m, reply: { ...m.reply!, deleted: true, text: "" } } : m,
+        ),
+        ...(s.replyTo?.id === p.id ? { replyTo: null } : {}),
+      });
       return;
     case "online":
       salon.set({ online: p.n });
@@ -275,17 +304,32 @@ export function initSalon() {
   started = true;
   logLine("salon: init");
   connect();
-  // Uygulama uykudan dönünce bağlantı kopmuş olabilir
-  window.addEventListener("online", () => ws?.readyState !== 1 && (clearTimeout(retryTimer), connect()));
 }
+// Uygulama uykudan dönünce bağlantı kopmuş olabilir
+if (isTauri) window.addEventListener("online", () => started && ws?.readyState !== 1 && (clearTimeout(retryTimer), connect()));
+
+// Başka hesaba geçilince eski hesabın adıyla yazılmasın: kimlik yeniden alınır
+onAccountSwitch(() => {
+  token = "";
+  const sock = ws;
+  ws = null;
+  sock?.close(1000);
+  salon.set({ uid: "", admin: false, replyTo: null, sending: false, loadingMore: false });
+  if (!started) return;
+  retry = 0;
+  clearTimeout(retryTimer);
+  // yeni hesabın adı bu çağrıdan hemen sonra yazılır: onunla bağlansın
+  retryTimer = window.setTimeout(connect, 0);
+});
 
 export function stopSalon() {
   if (!started) return;
   started = false;
   clearTimeout(retryTimer);
-  ws?.close(1000);
+  const sock = ws;
   ws = null;
-  salon.set({ status: "off" });
+  sock?.close(1000);
+  salon.set({ status: "off", sending: false, loadingMore: false });
 }
 
 export function setViewing(on: boolean) {
@@ -295,8 +339,7 @@ export function setViewing(on: boolean) {
 export function loadOlder() {
   const s = salon.get();
   if (!s.more || s.loadingMore || !s.msgs.length) return;
-  salon.set({ loadingMore: true });
-  send({ t: "history", before: s.msgs[0].id });
+  if (send({ t: "history", before: s.msgs[0].id })) salon.set({ loadingMore: true });
 }
 
 export function sendText(text: string): boolean {
@@ -360,7 +403,9 @@ export async function sendImage(file: Blob): Promise<void> {
       body = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Fotoğraf okunamadı."))), "image/webp", 0.85));
     }
     if (body.size > 5 * 1024 * 1024) throw new Error("Fotoğraf 5 MB'tan büyük.");
-    const r = await fetch(`${SALON_URL}/api/upload`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": body.type || "application/octet-stream" }, body });
+    const r = await fetch(`${SALON_URL}/api/upload`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": body.type || "application/octet-stream" }, body, signal: AbortSignal.timeout(60_000) }).catch(() => {
+      throw new Error("Fotoğraf gönderilemedi, bağlantını kontrol et.");
+    });
     if (r.status === 429) throw new Error("Çok fazla fotoğraf gönderdin, biraz bekle.");
     if (!r.ok) throw new Error("Fotoğraf gönderilemedi.");
     const j = await r.json();

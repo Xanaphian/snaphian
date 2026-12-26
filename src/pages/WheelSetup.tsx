@@ -7,8 +7,8 @@ import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText } from "../lib/soloist";
 import { invoke, isTauri, listen, openUrl } from "../lib/tauri";
-import { go, toast, ui } from "../lib/ui";
-import { loadLibrary } from "../lib/library";
+import { replaceRoute, toast, ui, focusOnMount } from "../lib/ui";
+import { signedIn } from "../lib/library";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { DEV_CREATE_URL, DEFAULT_REDIRECT, authErrorText, clientIdFromClipboard, looksLikeClientId, ownApi, type AuthStatus, type SoloistStatus } from "./Setup";
@@ -95,7 +95,7 @@ export function WheelSetup() {
     try {
       setAuth(await invoke<AuthStatus>("auth_login"));
       toast("SPOTIFY GİRİŞİ TAMAM", "ok");
-      loadLibrary(true);
+      signedIn();
     } catch (e) {
       setErr(authErrorText(e));
     }
@@ -136,7 +136,7 @@ export function WheelSetup() {
   const finish = () => {
     setSetting("setupDone", true);
     setSetting("ownApiAsked", true); // API adımı kurulumda soruldu
-    go({ page: "home" });
+    replaceRoute({ page: "home" });
   };
 
   const canNext = step === 0 || (step === 1 && ownApi(auth)) || (step === 2 && !!auth?.logged_in) || (step === 3 && (ls || (!!sol?.installed && !!sol?.has_key))) || step === LAST;
@@ -416,7 +416,7 @@ export function WheelSetup() {
                   }}
                 >
                   <input
-                    autoFocus
+                    ref={focusOnMount}
                     class="mono"
                     type={(field === "key" ? "password" : "text") as "text"}
                     placeholder={placeholder}

@@ -33,11 +33,24 @@ impl Dirs {
 }
 
 /// JSON dosyasını oku; yoksa ya da bozuksa varsayılanı döndür.
+/// Dosya var ama okunamıyorsa (virüs tarayıcısı kilitlemiş, içerik bozulmuş) yanına bir kopyası
+/// ayrılır: sonraki kayıt boş veriyi üstüne yazınca kaset kitaplığı ya da ayarlar yok olmasın.
 pub fn read_json<T: DeserializeOwned + Default>(path: &Path) -> T {
-    match std::fs::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_default(),
-        Err(_) => T::default(),
+    for attempt in 0..5 {
+        match std::fs::read(path) {
+            Ok(bytes) => {
+                if let Ok(v) = serde_json::from_slice(&bytes) {
+                    return v;
+                }
+                break;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return T::default(),
+            Err(_) if attempt < 4 => std::thread::sleep(std::time::Duration::from_millis(100)),
+            Err(_) => {}
+        }
     }
+    let _ = std::fs::copy(path, path.with_extension("bozuk.json"));
+    T::default()
 }
 
 /// JSON dosyasını önce geçici dosyaya yazıp sonra yerine taşıyarak kaydet.
@@ -48,7 +61,13 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     }
     let tmp = path.with_extension("tmp");
     let bytes = serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?;
-    std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    {
+        use std::io::Write;
+        let mut f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+        f.write_all(&bytes).map_err(|e| e.to_string())?;
+        // Elektrik kesilirse yeni ad boş bir dosyayı göstermesin: içerik önce diske insin
+        f.sync_all().map_err(|e| e.to_string())?;
+    }
     std::fs::rename(&tmp, path).map_err(|e| e.to_string())
 }
 
@@ -69,5 +88,25 @@ pub fn log_line(dirs: &Dirs, line: &str) {
     }
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
         let _ = writeln!(f, "[{}] {}", now_secs(), line);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn broken_json_is_kept_aside() {
+        let d = std::env::temp_dir().join(format!("naph-store-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("kaset.json");
+        assert_eq!(read_json::<Vec<u8>>(&p), Vec::<u8>::new());
+        assert!(!d.join("kaset.bozuk.json").exists());
+        write_json(&p, &vec![1u8, 2]).unwrap();
+        assert_eq!(read_json::<Vec<u8>>(&p), vec![1, 2]);
+        std::fs::write(&p, b"[1, 2").unwrap();
+        assert_eq!(read_json::<Vec<u8>>(&p), Vec::<u8>::new());
+        assert_eq!(std::fs::read(d.join("kaset.bozuk.json")).unwrap(), b"[1, 2");
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

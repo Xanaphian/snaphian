@@ -8,20 +8,23 @@ import { RackPalettePicker } from "../components/RackPalette";
 import { invoke, isTauri } from "../lib/tauri";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
 import { askConfirm, go, toast, toastError } from "../lib/ui";
-import { library, loadLibrary } from "../lib/library";
+import { library, loadLibrary, signedOut } from "../lib/library";
 import { clearApiCache } from "../lib/spotify";
 import { Cover } from "../components/common";
 import { Icon } from "../components/Icon";
 import { checkForUpdate, installUpdate, updates } from "../lib/updater";
 import { useStore as useUpd } from "../lib/store";
 import { bestImage } from "../lib/spotify";
-import { FX_OPTS, PERF_OPTS, SCALE_OPTS, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
+import { FX_OPTS, PERF_OPTS, SCALE_OPTS, KeysList, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { OwnApiStep, SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { setFx, setFx16d } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
 import { MAX_BG_BYTES, clearStdBg, loadStdBg, pickStdBg, stdBgFile } from "../lib/stdBg";
 import { getAutostart, setAutostart, type AutostartInfo } from "../lib/autostart";
 import { openPatchNotes } from "../lib/patchNotes";
+import { toggleSmartMix } from "../lib/smartMix";
+import { Equalizer } from "../components/Equalizer";
+import { HiddenList } from "../components/HiddenList";
 import { loadYtStatus, ytAccount, ytCancel, ytErrorText, ytLogin, ytLogout, ytSetClient } from "../lib/youtube";
 
 type Tab = "gorunum" | "ses" | "motor" | "hesap" | "baglantilar" | "hakkinda";
@@ -179,7 +182,7 @@ function StdReadability() {
 }
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, pick: s.pickLoop, std: s.standardMode }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, auto: s.autoplayOn, pick: s.pickLoop, clean: s.noExplicit, mix: s.smartMix, std: s.standardMode }));
   return (
     <>
       <SetCard title="Standart görünüm" hint="Retro süsler olmadan sade, tanıdık bir müzik uygulaması düzeni. Arka planını ve renklerini değiştirebilirsin.">
@@ -258,9 +261,21 @@ function Appearance() {
         <SetRow title="Önerilen sıra" hint="Aramadan ya da bir listeden tek şarkı açınca Spotify'daki gibi 60 şarkılık karışık bir sıra kurulur. Aynı albümden şarkılar art arda gelmez. Albüm ve çalma listeleri kendi sırasıyla çalar.">
           <Switch label="Önerilen sıra" value={st.radio} onChange={(v) => setSetting("radioOnPlay", v)} />
         </SetRow>
+        <SetRow title="Liste bitince devam et" hint="Albüm ya da liste bitince benzer şarkılar çalmaya devam eder. Kapalıyken müzik listenin sonunda durur.">
+          <Switch label="Liste bitince devam et" value={st.auto} onChange={(v) => setSetting("autoplayOn", v)} />
+        </SetRow>
+        <SetRow title="Akıllı Mix" hint="Kendi listeni dinlerken araya aynı havada, listede olmayan şarkılar karışır (Spotify'daki akıllı karıştırma gibi). Tek şarkı açınca sıra o tarzda sürer.">
+          <Switch label="Akıllı Mix" value={st.mix} onChange={() => toggleSmartMix()} />
+        </SetRow>
         <SetRow title="Seçili şarkılar döngüsü" hint="Açıkken şarkı listelerinde her satırın solunda bir seçim kutusu çıkar. İstediğin şarkıları (ör. 1., 3. ve 5.) işaretle, 'Seçilenleri döngüde çal' de: yalnız onlar sırayla ve başa sararak çalar. Başka bir şey açınca döngü biter.">
           <Switch label="Seçili şarkılar döngüsü" value={st.pick} onChange={(v) => setSetting("pickLoop", v)} />
         </SetRow>
+        <SetRow title="Müstehcen şarkıları çalma" hint="Spotify'ın E işareti koyduğu şarkılar listelerde soluk görünür, sırada gelince ya da açınca atlanır, karışımlara girmez.">
+          <Switch label="Müstehcen şarkıları çalma" value={st.clean} onChange={(v) => setSetting("noExplicit", v)} />
+        </SetRow>
+      </SetCard>
+      <SetCard title="Gizlenenler" hint="Gizlediğin şarkı ve sanatçılar sırada gelince atlanır, önerilen sıraya ve karışımlara girmez. Kendin açarsan yine çalar.">
+        <HiddenList />
       </SetCard>
       <SetCard title="Performans" hint="Ses kalitesi bu ayardan etkilenmez.">
         <SetRow title="Görsel yük" hint={perfHint(st.perf)}>
@@ -293,7 +308,7 @@ function AutostartRow() {
 }
 
 function Sound() {
-  const st = useStore(settings, (s) => ({ fx: s.fxMode, amount: s.fxAmount, engine: s.engine, d16: s.fx16d }));
+  const st = useStore(settings, (s) => ({ fx: s.fxMode, amount: s.fxAmount, engine: s.engine, d16: s.fx16d, mono: s.mono }));
   const ls = st.engine === "librespot";
   return (
     <>
@@ -307,6 +322,12 @@ function Sound() {
       >
         <SetRow title="Spotify akışı" hint={ls ? "Efekt kapalıyken ses olduğu gibi çalar; yalnız çıkış aygıtının örnekleme hızına çevrilir." : "Naphian'da ayrı bir kalite ayarı yok. Kaliteyi Spotify belirler."}>
           <span class="pill-note">{ls ? "320 kbps" : "İşlemsiz"}</span>
+        </SetRow>
+      </SetCard>
+      <SetCard title="Ekolayzer" hint="Bas, orta ve tiz sesleri ayarla ya da hazır bir ayar seç. Kasetlerde ve Spotify şarkılarında çalışır; kapalıyken ses hiçbir işlemden geçmez.">
+        <Equalizer />
+        <SetRow title="Mono ses" hint="İki kulakta aynı ses çalar. Tek kulaklıkla dinlerken yalnız bir tarafa konmuş sesleri kaçırmazsın.">
+          <Switch value={st.mono} onChange={(v) => setSetting("mono", v)} label="Mono ses" />
         </SetRow>
       </SetCard>
       <SetCard
@@ -348,12 +369,14 @@ function StatsLogin() {
     check();
   }, []);
   const login = async () => {
+    // Beklerken yeniden basılabilir (tarayıcı sekmesi kapatılmış olabilir): eski giriş bırakılır
     setBusy(true);
     toast("TARAYICIDA SPOTIFY GİRİŞİ AÇILDI", "info");
     try {
       await invoke("stats_login");
       toast("BAĞLANDI: DİNLENME SAYILARI GÖRÜNECEK", "ok");
     } catch (e) {
+      if (String(e).includes("login_replaced")) return;
       toastError(e);
     }
     setBusy(false);
@@ -366,8 +389,8 @@ function StatsLogin() {
     >
       <SetRow title={has ? "Bağlı" : "Bağlı değil"} hint={has ? "Sanatçı ve albüm sayfalarında dinlenme sayıları görünür." : "Bir kez Spotify hesabınla giriş yapman yeterli."}>
         {has ? null : (
-          <button class="btn primary" disabled={busy || has === null} onClick={login}>
-            {busy ? "Bekleniyor…" : "Spotify ile bağlan"}
+          <button class="btn primary" disabled={has === null} onClick={login}>
+            {busy ? "Bekleniyor… (yeniden aç)" : "Spotify ile bağlan"}
           </button>
         )}
       </SetRow>
@@ -508,7 +531,7 @@ function Engine() {
       ) : null}
       <SetCard title="Sorun giderme">
         <div class="row gap wrap">
-          <button class="btn" onClick={() => invoke<string>(ls ? "librespot_log_tail" : "soloist_log_tail").then(setLog)}>
+          <button class="btn" onClick={() => invoke<string>(ls ? "librespot_log_tail" : "soloist_log_tail").then(setLog).catch(toastError)}>
             Son günlük satırlarını göster
           </button>
           {isTauri ? (
@@ -548,7 +571,7 @@ function Account() {
           status={auth}
           onChange={(s) => {
             setAuth(s);
-            if (!s.logged_in) library.set({ me: null, playlists: [] });
+            if (!s.logged_in) signedOut();
           }}
         />
       </SetCard>
@@ -557,10 +580,7 @@ function Account() {
           status={auth}
           onChange={(s) => {
             setAuth(s);
-            if (s.logged_in) {
-              clearApiCache();
-              loadLibrary(true);
-            } else library.set({ me: null, playlists: [] });
+            if (!s.logged_in) signedOut();
           }}
         />
       </SetCard>
@@ -587,8 +607,12 @@ function Account() {
             class="btn danger"
             onClick={async () => {
               if (!(await askConfirm("Spotify hesabından çıkış yapılsın mı?", "ÇIKIŞ YAP", true))) return;
-              setAuth(await invoke<AuthStatus>("auth_logout"));
-              library.set({ me: null, playlists: [] });
+              try {
+                setAuth(await invoke<AuthStatus>("auth_logout"));
+                signedOut();
+              } catch (e) {
+                toastError(e);
+              }
             }}
           >
             Çıkış yap
@@ -710,20 +734,6 @@ function Connections() {
   );
 }
 
-const KEYS: [string, string][] = [
-  ["Boşluk", "Çal / duraklat"],
-  ["Ctrl + → / ←", "Sonraki / önceki"],
-  ["Ctrl + ↑ / ↓", "Ses aç / kıs"],
-  ["Ctrl + S", "Çalan şarkıyı beğen"],
-  ["Ctrl + K", "Komut paleti"],
-  ["Ctrl + L", "Aramaya git"],
-  ["Ctrl + ,", "Hızlı ayarlar"],
-  ["Alt + ← / →", "Geri / ileri"],
-  ["Ctrl + D", "Hi-Fi görünümü (Esc ile çık)"],
-  ["Ctrl + Shift + M", "Mini oynatıcı"],
-  ["Ctrl + J", "Çark görünümü (deneysel)"],
-];
-
 /** Hata kodundan sonraki ham ayrıntı (Soloist günlüğünün son satırları). */
 function errDetail(e: string) {
   const i = e.indexOf(":");
@@ -782,21 +792,7 @@ function About() {
         </SetRow>
       </SetCard>
       <SetCard title="Klavye kısayolları">
-        <div class="keys-list">
-          {KEYS.map(([k, v]) => (
-            <div key={k} class="key-row">
-              <span>{v}</span>
-              <span class="kbd-group">
-                {k.split(" + ").map((p, i) => (
-                  <>
-                    {i ? <span class="plus">+</span> : null}
-                    <kbd>{p}</kbd>
-                  </>
-                ))}
-              </span>
-            </div>
-          ))}
-        </div>
+        <KeysList />
       </SetCard>
       {info ? <p class="note">Veriler: {info.data}</p> : null}
       <p class="note">Naphian'ın Spotify AB ile resmi bir bağlantısı yoktur. Spotify, Spotify'ın tescilli markasıdır.</p>

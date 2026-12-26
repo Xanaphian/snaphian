@@ -7,7 +7,8 @@ import { fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { player, setLiked } from "../lib/player";
 import { idFromUri, openLink } from "../lib/spotify";
-import { go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
+import { closeMenu, go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
+import { hideItems } from "../lib/trackMenu";
 
 export interface QItem {
   key: string;
@@ -37,10 +38,28 @@ export const pageNav: QueueNav = {
 
 const HOLD_MS = 260;
 
+/**
+ * Sağ tık menüsü açıkken şarkı değişirse satırlar kayar: menüdeki "Sıradan çıkar" yanlış şarkıyı
+ * çıkarmasın diye menü kapanır. Menü açılınca dönen işlev satır numarasıyla çağrılır.
+ */
+export function useQueueMenuGuard(keys: string[]) {
+  const open = useRef<{ menu: unknown; i: number; key: string } | null>(null);
+  useEffect(() => {
+    const o = open.current;
+    if (o && ui.get().menu === o.menu && keys[o.i] !== o.key) closeMenu();
+  }, [keys.join("|")]);
+  return (i: number) => {
+    open.current = { menu: ui.get().menu, i, key: keys[i] };
+  };
+}
+
 export function QueueList({
   items,
   onMove,
   onPlay,
+  onRemove,
+  onRemoveMany,
+  onTop,
   past = false,
   nav = pageNav,
   numbered = false,
@@ -49,6 +68,12 @@ export function QueueList({
   items: QItem[];
   onMove?: (from: number, to: number) => void;
   onPlay?: (index: number) => void;
+  /** Sıradan çıkar (satırdaki çarpı ve sağ tık) */
+  onRemove?: (index: number) => void;
+  /** Verilirse satırlar Ctrl / Shift ile çoklu seçilir (Spotify'daki gibi) */
+  onRemoveMany?: (indexes: number[]) => void;
+  /** Seçilenleri sıranın başına al */
+  onTop?: (indexes: number[]) => void;
   past?: boolean;
   nav?: QueueNav;
   numbered?: boolean;
@@ -60,6 +85,8 @@ export function QueueList({
   const hold = useRef<{ timer: number; x: number; y: number; i: number; id: number } | null>(null);
   const dragRef = useRef(drag);
   dragRef.current = drag;
+  // sıra basılı tutulurken kapanırsa (Esc) sürükleme sonradan başlamasın
+  useEffect(() => () => clearTimeout(hold.current?.timer), []);
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
 
@@ -71,6 +98,46 @@ export function QueueList({
     setDrag(null);
     document.body.classList.remove("q-dragging");
   }, [sig]);
+
+  // ---- Çoklu seçim ----
+  const multi = !!onRemoveMany;
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const anchor = useRef(0);
+  const droppedAt = useRef(0);
+  // Sıra değişince satır numaraları kayar: yanlış şarkı seçili kalmasın
+  useEffect(() => setSel(new Set()), [sig]);
+  const picked = [...sel].sort((a, b) => a - b);
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+  const pick = (e: MouseEvent, i: number) => {
+    if (!multi || Date.now() - droppedAt.current < 250) return;
+    if ((e.target as HTMLElement).closest("button, a, .q-grip")) return;
+    if (e.shiftKey) {
+      const [a, b] = [Math.min(anchor.current, i), Math.max(anchor.current, i)];
+      return setSel(new Set(Array.from({ length: b - a + 1 }, (_, k) => a + k)));
+    }
+    anchor.current = i;
+    if (e.ctrlKey || e.metaKey) {
+      const n = new Set(sel);
+      if (!n.delete(i)) n.add(i);
+      return setSel(n);
+    }
+    setSel(sel.size === 1 && sel.has(i) ? new Set() : new Set([i]));
+  };
+  useEffect(() => {
+    if (!sel.size) return;
+    const key = (e: KeyboardEvent) => {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName) || ui.get().dialog || ui.get().menu) return;
+      if (e.key === "Escape") setSel(new Set());
+      else if (e.key === "Delete") onRemoveMany?.(pickedRef.current);
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") setSel(new Set(items.map((_, i) => i)));
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [!!sel.size, sig]);
 
   const targetAt = (y: number) => {
     const rows = [...(box.current?.querySelectorAll<HTMLElement>(":scope > .q-row") ?? [])];
@@ -109,6 +176,7 @@ export function QueueList({
     const end = (commit: boolean) => {
       const d = dragRef.current;
       setDrag(null);
+      droppedAt.current = Date.now();
       document.body.classList.remove("q-dragging");
       if (commit && d && d.from !== d.to) onMoveRef.current?.(d.from, d.to);
     };
@@ -133,7 +201,7 @@ export function QueueList({
       begin(i);
       return;
     }
-    if (t.closest("a, .q-link, .q-play")) return;
+    if (t.closest("a, .q-link, .q-play, .q-del")) return;
     const timer = window.setTimeout(() => begin(i), HOLD_MS);
     hold.current = { timer, x: e.clientX, y: e.clientY, i, id: e.pointerId };
   };
@@ -150,10 +218,22 @@ export function QueueList({
     hold.current = null;
   };
 
+  const guard = useQueueMenuGuard(items.map((x) => x.key));
   const menu = (e: MouseEvent, i: number) => {
     e.preventDefault();
     const q = items[i];
     const its: MenuItem[] = [];
+    if (sel.size > 1 && sel.has(i)) {
+      const uris = picked.map((k) => items[k].uri).filter((u): u is string => !!u?.startsWith("spotify:"));
+      if (onTop) its.push({ label: `${sel.size} ŞARKIYI EN ÜSTE TAŞI`, run: () => onTop(picked) });
+      its.push({ label: `${sel.size} ŞARKIYI SIRADAN ÇIKAR`, key: "delete", run: () => onRemoveMany!(picked) });
+      if (uris.length) {
+        its.push({ label: "", sep: true });
+        its.push({ label: "BEĞEN", run: () => setLiked(uris, true) });
+        its.push({ label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris } }) });
+      }
+      return openMenu(e, its);
+    }
     if (onPlay) its.push({ label: "BURADAN ÇAL", run: () => onPlay(i) });
     if (onMove) {
       if (i > 0) its.push({ label: "EN ÜSTE TAŞI", run: () => onMove(i, 0) });
@@ -161,6 +241,7 @@ export function QueueList({
       if (i < items.length - 1) its.push({ label: "BİR AŞAĞI", run: () => onMove(i, i + 1) });
       if (i < items.length - 1) its.push({ label: "EN ALTA TAŞI", run: () => onMove(i, items.length - 1) });
     }
+    if (onRemove) its.push({ label: "SIRADAN ÇIKAR", run: () => onRemove(i) });
     if (its.length) its.push({ label: "", sep: true });
     const ar = q.artists.find((a) => a.uri?.startsWith("spotify:artist:"));
     if (ar) its.push({ label: "SANATÇIYA GİT", run: () => nav.artist(ar.uri!, ar.name) });
@@ -172,7 +253,8 @@ export function QueueList({
       its.push({ label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: [q.uri!] } }) });
       its.push({ label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(q.uri!)).then(() => toast("BAĞLANTI KOPYALANDI", "ok")) });
     }
-    if (its.length) openMenu(e, its);
+    if (q.uri) its.push(...hideItems({ uri: q.uri, name: q.name, artists: q.artists }).map((x) => ({ ...x, icon: undefined })));
+    if (its.length) (openMenu(e, its), guard(i));
   };
 
   // Sürüklerken listeyi yeni düzende göster
@@ -184,13 +266,32 @@ export function QueueList({
 
   return (
     <div class={`queue-list q-dnd ${compact ? "compact" : ""} ${drag ? "dragging" : ""}`} ref={box}>
+      {sel.size > 1 ? (
+        <div class="q-bar" role="toolbar" aria-label="Seçilen şarkılar">
+          <b>{sel.size} şarkı seçili</b>
+          <span class="grow" />
+          {onTop ? (
+            <button class="btn sm" onClick={() => onTop(picked)}>
+              En üste taşı
+            </button>
+          ) : null}
+          <button class="btn sm" onClick={() => onRemoveMany!(picked)}>
+            <Icon name="trash" size={14} /> Sıradan çıkar
+          </button>
+          <button class="icon-btn" title="Seçimi bırak (Esc)" onClick={() => setSel(new Set())}>
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      ) : null}
       {order.map((i, pos) => {
         const q = items[i];
         const albumLink = q.album?.uri && /^spotify:(album|show):/.test(q.album.uri);
         return (
           <div
             key={q.key}
-            class={`q-row ${past ? "past" : ""} ${drag && drag.from === i ? "lift" : ""} ${onPlay ? "playable" : ""}`}
+            class={`q-row ${past ? "past" : ""} ${drag && drag.from === i ? "lift" : ""} ${onPlay ? "playable" : ""} ${sel.has(i) ? "sel" : ""}`}
+            aria-selected={multi ? sel.has(i) : undefined}
+            onClick={(e) => pick(e, i)}
             onPointerDown={(e) => down(e, i)}
             onPointerMove={moveEarly}
             onPointerUp={cancelHold}
@@ -255,6 +356,18 @@ export function QueueList({
             </div>
             {q.badge ? <span class="badge src">{q.badge}</span> : null}
             {!compact ? <span class="lcd">{fmtTime(q.durationMs)}</span> : null}
+            {onRemove ? (
+              <button
+                class="q-del"
+                title="Sıradan çıkar"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRemove(i);
+                }}
+              >
+                <Icon name="close" size={12} />
+              </button>
+            ) : null}
           </div>
         );
       })}

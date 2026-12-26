@@ -8,9 +8,10 @@
 import { createStore } from "./store";
 import { invoke, isTauri, listen, logLine } from "./tauri";
 import { settings } from "./settings";
-import { library } from "./library";
+import { library, onAccountSwitch } from "./library";
 import { soloist, send as soloistSend } from "./soloist";
 import { toast } from "./ui";
+import { heartbeat } from "./wsBeat";
 
 const SERVER = "https://sohbet.xanaphian.com";
 const WS_URL = SERVER.replace(/^http/, "ws") + "/esle/ws";
@@ -72,7 +73,7 @@ async function auth(): Promise<boolean> {
     const spotifyToken = await invoke<string>("auth_token", { force }).catch(() => "");
     if (!spotifyToken) return false;
     try {
-      const r = await fetch(`${SERVER}/api/esle-auth`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spotifyToken, name }) });
+      const r = await fetch(`${SERVER}/api/esle-auth`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spotifyToken, name }), signal: AbortSignal.timeout(15_000) });
       if (r.status === 401 && !force) continue;
       if (!r.ok) return false;
       const j = await r.json();
@@ -110,7 +111,7 @@ function schedule() {
 async function connect() {
   if (!isTauri || !needed() || (ws && ws.readyState <= 1)) return;
   if (!(await auth())) return schedule();
-  if (ws && ws.readyState <= 1) return;
+  if (!needed() || (ws && ws.readyState <= 1)) return; // kimlik beklenirken kapatılmış olabilir
   const sock = new WebSocket(WS_URL);
   ws = sock;
   ready = false;
@@ -126,6 +127,7 @@ async function connect() {
     if (m.t === "ready") {
       ready = true;
       retry = 0;
+      heartbeat(sock);
       setCode(m.code);
       if (wantHost && lastHost !== undefined) sendHost();
       const f = esle.get().following;
@@ -140,13 +142,17 @@ async function connect() {
     }
   };
   sock.onclose = (ev) => {
-    if (ws === sock) ws = null;
+    if (ws !== sock) return; // kapatılan ya da yerine yenisi açılan eski bağlantı
+    ws = null;
     ready = false;
     if (ev.code === 4001) token = "";
     schedule();
   };
   sock.onerror = () => {};
 }
+
+// İnternet dönünce uzun yeniden deneme aralığını bekleme
+if (isTauri) window.addEventListener("online", () => needed() && ws?.readyState !== 1 && (clearTimeout(retryTimer), void connect()));
 
 function close() {
   clearTimeout(retryTimer);
@@ -160,6 +166,19 @@ function sendHost() {
   const name = (settings.get().profileName || library.get().me?.display_name || "").trim();
   ws.send(JSON.stringify({ t: "host", name, s: lastHost }));
 }
+
+// Başka hesaba geçildi: kod ve anahtar eski hesabındı
+onAccountSwitch(() => {
+  token = "";
+  close();
+  try {
+    localStorage.removeItem(CODE_KEY);
+  } catch {}
+  esle.set({ code: "", followers: 0 });
+  retry = 0;
+  // yeni hesabın adı bu çağrıdan hemen sonra yazılır: onunla bağlansın
+  retryTimer = window.setTimeout(connect, 0);
+});
 
 /**
  * Dinleyen tarafı: Discord durumu her güncellendiğinde çağrılır. s null: durdu ya da
@@ -185,6 +204,7 @@ export function hostUpdate(on: boolean, s: HostState | null) {
 // ---- Eşlik eden ----
 
 let applying = Promise.resolve();
+let stateSeq = 0;
 
 function onState(m: any) {
   const f = esle.get().following;
@@ -200,11 +220,13 @@ function onState(m: any) {
   });
   if (!m.online) return;
   const at = performance.now();
-  applying = applying.then(() => apply(s, at)).catch((e) => logLine(`esle: apply ${e}`));
+  // Dinleyen şarkıları hızlı geçerse aradakiler tek tek çalınmaz, yalnız sonuncusu uygulanır
+  const seq = ++stateSeq;
+  applying = applying.then(() => (seq === stateSeq && esle.get().following?.code === f.code ? apply(s, at) : undefined)).catch((e) => logLine(`esle: apply ${e}`));
 }
 
 async function apply(s: HostState | null, receivedAt: number) {
-  const { playSpotify, seek, positionNow } = await import("./player");
+  const { player, playSpotify, seek, positionNow } = await import("./player");
   const st = soloist.get();
   const playing = st.status === "playing" || st.status === "buffering";
   if (!s || !s.playing) {
@@ -213,7 +235,8 @@ async function apply(s: HostState | null, receivedAt: number) {
   }
   // Mesaj geldiğinden beri geçen süre de eklensin.
   const target = Math.round(s.pos + (performance.now() - receivedAt));
-  if (st.item?.uri !== s.uri) {
+  // Kaset çalarken de buraya: playSpotify kaseti susturur, yoksa ikisi üst üste çalar
+  if (st.item?.uri !== s.uri || player.get().source === "kaset") {
     await playSpotify({ uris: [s.uri], positionMs: target + 600 }, true);
     return;
   }

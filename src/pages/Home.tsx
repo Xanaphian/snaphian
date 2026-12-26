@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { bestImage, sp } from "../lib/spotify";
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
-import { Card, Cover, Empty, ErrorBox, Shelf, SkeletonGrid } from "../components/common";
+import { Card, Cover, Empty, ErrorBox, Shelf, SkeletonGrid, useRetryOnline } from "../components/common";
 import { Icon } from "../components/Icon";
 import { go } from "../lib/ui";
 import { playSpotify } from "../lib/player";
@@ -12,6 +12,7 @@ import { kaset, playKaset, coverSrc } from "../lib/kaset";
 import { settings } from "../lib/settings";
 import { themeById } from "../lib/themes";
 import { HomeRack } from "./HomeRack";
+import { ForYou, MoreMixes } from "./Mix";
 
 export interface HomeData {
   recent: Track[];
@@ -27,10 +28,11 @@ export interface HomeData {
   showsError?: unknown;
 }
 
-let cached: { at: number; data: HomeData } | null = null;
+let cached: { at: number; rev: number; data: HomeData } | null = null;
 
 export async function loadHome(): Promise<HomeData> {
-  if (cached && Date.now() - cached.at < 5 * 60000) return cached.data;
+  const rev = library.get().savedRev;
+  if (cached && cached.rev === rev && Date.now() - cached.at < 5 * 60000) return cached.data;
   // Biri başarısız olursa diğerleri yine gösterilsin.
   const failed: unknown[] = [];
   let showsError: unknown;
@@ -70,7 +72,7 @@ export async function loadHome(): Promise<HomeData> {
   if (failed.length === 5) throw failed[0];
   const data = { recent: recentTracks, playedAt, today, recentContexts, topTracks: top.items, topArtists: artists.items, albums: albums.items, shows: shows.items, showsError };
   // Eksik gelen sonucu 5 dakika saklama: bir sonraki açılışta yeniden denensin.
-  cached = failed.length ? null : { at: Date.now(), data };
+  cached = failed.length ? null : { at: Date.now(), rev, data };
   return data;
 }
 
@@ -92,6 +94,7 @@ function HomeClassic() {
     loadHome().then(setData, setErr);
   };
   useEffect(load, []);
+  useRetryOnline(!!err, load);
 
   const recentPlaylists: Playlist[] = (data?.recentContexts ?? [])
     .filter((c) => c.type === "playlist")
@@ -113,6 +116,13 @@ function HomeClassic() {
             {l}
           </button>
         ))}
+        <span class="grow" />
+        <button class="icon-btn" title="Yenilikler: sevdiğin sanatçılardan ve podcastlerden yeni çıkanlar" onClick={() => go({ page: "news" })}>
+          <Icon name="bell" size={18} />
+        </button>
+        <button class="icon-btn" title="Son dinlediklerin" onClick={() => go({ page: "recent" })}>
+          <Icon name="clock" size={18} />
+        </button>
       </div>
       <h1 class="page-title greet">
         {sentence(greeting())}
@@ -142,10 +152,13 @@ function HomeClassic() {
         </div>
       ) : null}
 
+      {show("music") && lib.me ? <ForYou /> : null}
+      {show("music") && data?.topTracks.length ? <MoreMixes artists={data.topArtists} tracks={data.topTracks} /> : null}
+
       {!data && !err && chip !== "kaset" ? <SkeletonGrid n={6} /> : null}
 
       {show("music") && data?.recent.length ? (
-        <Shelf title="SON ÇALINANLAR" count={data.recent.length}>
+        <Shelf title="SON ÇALINANLAR" more={() => go({ page: "recent" })}>
           {data.recent.slice(0, 18).map((t) => (
             <Card
               key={t.uri}
@@ -177,7 +190,7 @@ function HomeClassic() {
       {show("music") && data?.topArtists.length ? (
         <Shelf title="SANATÇILARIN" count={data.topArtists.length}>
           {data.topArtists.slice(0, 18).map((a) => (
-            <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+            <Card key={a.id} uri={a.uri} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
           ))}
         </Shelf>
       ) : null}
@@ -186,7 +199,7 @@ function HomeClassic() {
         <Shelf title="ÇALMA LİSTELERİN" count={lib.playlists.length}>
           {lib.playlists.slice(0, 24).map((p) => (
             <Card
-              key={p.id}
+              key={p.id} uri={p.uri}
               img={bestImage(p.images)}
               title={p.name}
               sub={p.owner.display_name ?? ""}
@@ -201,7 +214,7 @@ function HomeClassic() {
         <Shelf title="KAYDETTİĞİN ALBÜMLER" count={data.albums.length}>
           {data.albums.slice(0, 18).map((a) => (
             <Card
-              key={a.id}
+              key={a.id} uri={a.uri}
               img={bestImage(a.images)}
               title={a.name}
               sub={a.artists?.map((x) => x.name).join(", ")}
@@ -215,7 +228,7 @@ function HomeClassic() {
       {show("podcast") && data?.shows.length ? (
         <Shelf title="PODCAST'LERİN" count={data.shows.length}>
           {data.shows.slice(0, 18).map((s) => (
-            <Card key={s.id} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "Podcast"} onOpen={() => go({ page: "show", id: s.id })} />
+            <Card key={s.id} uri={s.uri} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "Podcast"} onOpen={() => go({ page: "show", id: s.id })} />
           ))}
         </Shelf>
       ) : null}

@@ -6,7 +6,7 @@ import { Icon } from "../components/Icon";
 import { Cover, Marquee } from "../components/common";
 import { useTicker } from "../components/Hifi";
 import { useStore } from "../lib/store";
-import { next, positionNow, prev, setVolume, togglePlay, useNow } from "../lib/player";
+import { next, player, positionNow, prev, setLiked, setVolume, togglePlay, useNow } from "../lib/player";
 import { settings } from "../lib/settings";
 import { fmtTime } from "../lib/format";
 import { exitMini, setPinned } from "../lib/window";
@@ -31,6 +31,7 @@ export function WheelMiniPlayer() {
   const dur = now.durationMs || 0;
   const pct = dur ? Math.min(100, (pos / dur) * 100) : 0;
   const it = now.item;
+  const liked = useStore(player, (s) => (it ? s.liked[it.uri] : false));
 
   useEffect(() => applySkinToPage(skin.finish, skin.color, skin.tarz), [skin.finish, skin.color, skin.tarz]);
   useEffect(() => {
@@ -45,7 +46,7 @@ export function WheelMiniPlayer() {
       if (e.key === "Escape") exitMini();
       else if (e.key === " ") {
         e.preventDefault();
-        togglePlay();
+        if (!e.repeat) togglePlay();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -125,6 +126,11 @@ export function WheelMiniPlayer() {
   );
   const tools = (
     <div class="wmp-tools">
+      {now.source === "spotify" && it ? (
+        <button class={`wmp-tool ${liked ? "on" : ""}`} aria-pressed={!!liked} onClick={() => setLiked([it.uri], !liked)} title={liked ? "Beğenilenlerden çıkar" : "Beğen"}>
+          <Icon name={liked ? "heart" : "heartOutline"} size={12} />
+        </button>
+      ) : null}
       <button class={`wmp-tool ${pinned ? "on" : ""}`} onClick={pin} title={pinned ? "Üstte tutmayı kapat" : "Her zaman üstte"}>
         <Icon name="pin" size={12} />
       </button>

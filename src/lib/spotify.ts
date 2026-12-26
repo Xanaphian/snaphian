@@ -5,6 +5,8 @@
 import { invoke, isTauri, logLine } from "./tauri";
 import type { Album, AlbumRef, Artist, ArtistRef, Img, Page, Playlist, Show, Track, User } from "./types";
 import { mockApi } from "./mock";
+import { noteExplicit } from "./explicit";
+import { createStore } from "./store";
 
 const BASE = "https://api.spotify.com/v1";
 
@@ -32,8 +34,50 @@ function trMessage(status: number, raw: string): string {
 }
 
 async function token(force = false): Promise<string> {
-  return invoke<string>("auth_token", { force });
+  try {
+    return await invoke<string>("auth_token", { force });
+  } catch (e) {
+    // Jeton yenilenirken internet yoksa bu da sıradan bir bağlantı hatasıdır
+    if (/^network/.test(String(e))) throw offline();
+    throw e;
+  }
 }
+
+// ---- İnternet gidince ----
+// Windows ile birlikte açılınca Wi-Fi henüz bağlanmamış olabiliyor; ilk yüklemeler hata verip
+// kullanıcı "yeniden dene"ye basana kadar öyle kalıyordu. İnternet gidince ara ara yoklanır,
+// dönünce `back` artar: hata veren kitaplık ve sayfalar kendiliğinden yeniden yüklenir.
+export const net = createStore<{ lost: boolean; back: number }>({ lost: false, back: 0 });
+let probeTimer: ReturnType<typeof setTimeout> | undefined;
+let probeWait = 0;
+function offline(): SpotifyError {
+  if (!net.get().lost) {
+    net.set({ lost: true });
+    probeWait = 5000;
+    probeTimer = setTimeout(probe, probeWait);
+  }
+  return new SpotifyError(0, "network", trMessage(0, ""));
+}
+function reached() {
+  if (!net.get().lost) return;
+  clearTimeout(probeTimer);
+  net.set((s) => ({ lost: false, back: s.back + 1 }));
+}
+async function probe() {
+  clearTimeout(probeTimer);
+  try {
+    await api("/me", { cache: false });
+  } catch (e) {
+    if (e instanceof SpotifyError && e.status === 0) {
+      probeWait = Math.min(120_000, probeWait * 2);
+      clearTimeout(probeTimer);
+      probeTimer = setTimeout(probe, probeWait);
+      return;
+    }
+  }
+  reached(); // giriş ya da istek sınırı hatası da olsa internet geldi
+}
+if (typeof window !== "undefined") window.addEventListener("online", () => net.get().lost && void probe());
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 interface ReqOpts {
@@ -87,6 +131,13 @@ function maybeLogSummary() {
   if (reqLog.length) logLine(`spotify son 5 dk: ${requestSummary(5 * 60_000)}`);
 }
 export function clearApiCache(prefix?: string) {
+  // Şu an yolda olan okumalar değişiklikten önceki hâli getirebilir: sonuçları önbelleğe girmesin,
+  // sonraki okuma da onlara eklenmeyip yeni istek atsın.
+  for (const [url, p] of pending) {
+    if (prefix && !url.includes(prefix)) continue;
+    p.stale = true;
+    pending.delete(url);
+  }
   if (!prefix) cache.clear();
   else for (const k of cache.keys()) if (k.includes(prefix)) cache.delete(k);
 }
@@ -144,6 +195,8 @@ function limitError(): SpotifyError {
 }
 /** Aynı anda en çok bu kadar istek uçar; fazlası sıra bekler (ani patlamalar sınırı tetikliyor). */
 const MAX_IN_FLIGHT = 4;
+/** Yanıt bu sürede gelmezse istek bırakılır: donan dört istek (uykudan dönüş, kopan Wi-Fi) sırayı tıkamasın. */
+const REQ_TIMEOUT = 25_000;
 let inFlight = 0;
 const waiters: (() => void)[] = [];
 async function slot(): Promise<() => void> {
@@ -155,7 +208,12 @@ async function slot(): Promise<() => void> {
   };
 }
 /** Aynı adrese aynı anda giden GET'ler tek istekte birleşir. */
-const pending = new Map<string, Promise<unknown>>();
+interface Pending {
+  run: Promise<unknown>;
+  /** İstek yoldayken önbellek temizlendi: sonucu saklanmaz. */
+  stale: boolean;
+}
+const pending = new Map<string, Pending>();
 
 export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
   if (!isTauri) return mockApi(path, opts) as Promise<T>;
@@ -168,13 +226,19 @@ export async function api<T>(path: string, opts: ReqOpts = {}): Promise<T> {
   }
   if (method !== "GET") return send<T>(path, url, method, opts);
   const p = pending.get(url);
-  if (p) return p as Promise<T>;
-  const run = send<T>(path, url, method, opts).finally(() => pending.delete(url));
-  pending.set(url, run);
+  if (p) return p.run as Promise<T>;
+  const mine: Pending = { run: Promise.resolve(), stale: false };
+  const run = send<T>(path, url, method, opts, mine).finally(() => {
+    if (pending.get(url) === mine) pending.delete(url);
+  });
+  mine.run = run;
+  pending.set(url, mine);
   return run;
 }
 
-async function send<T>(path: string, url: string, method: string, opts: ReqOpts): Promise<T> {
+async function send<T>(path: string, url: string, method: string, opts: ReqOpts, self?: Pending): Promise<T> {
+  // POST iki kez işlenirse şarkı iki kez eklenir ya da liste iki kez oluşur: yanıtı bilinmiyorsa tekrarlanmaz
+  const repeatable = method !== "POST";
   const useCache = method === "GET" && opts.cache !== false;
   if (useCache) {
     const hit = cache.get(url);
@@ -189,6 +253,7 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
       await sleep(rateLimitedFor());
     }
     let res: Response;
+    let body = "";
     const done = await slot();
     countRequest(method, url);
     maybeLogSummary();
@@ -200,16 +265,21 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
           ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}),
         },
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        // çalma komutunda kullanıcı bekliyor: daha kısa
+        signal: AbortSignal.timeout(path.startsWith("/me/player") ? 10_000 : REQ_TIMEOUT),
       });
+      // Gövde de aynı süre içinde gelmeli
+      if (res.ok) body = await res.text();
     } catch {
       done();
-      if (attempt < 2) {
+      if (attempt < 2 && repeatable) {
         await sleep(800);
         continue;
       }
-      throw new SpotifyError(0, "network", trMessage(0, ""));
+      throw offline();
     }
     done();
+    reached();
     if (res.status === 401 && attempt === 0) {
       tok = await token(true);
       continue;
@@ -234,7 +304,7 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
       if (attempt < 1 && wait <= 3000) continue;
       throw limitError();
     }
-    if (res.status >= 500 && attempt < 1) {
+    if (res.status >= 500 && attempt < 1 && repeatable) {
       await sleep(1000);
       continue;
     }
@@ -249,9 +319,14 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts)
     strikes = 0;
     // Çalma komutları (çal, aktar, sıraya ekle) kitaplığı değiştirmez: yalnız oynatıcı kayıtlarını at.
     if (method !== "GET") clearApiCache(path.startsWith("/me/player") ? "/me/player" : undefined);
-    const text = await res.text();
-    const data = text ? JSON.parse(text) : null;
-    if (useCache) {
+    let data: unknown = null;
+    try {
+      data = body ? JSON.parse(body) : null;
+    } catch (e) {
+      // Oynatıcı komutları bazen JSON olmayan bir gövdeyle döner; işlem yine de başarılıdır
+      if (method === "GET") throw e;
+    }
+    if (useCache && !self?.stale) {
       cache.delete(url); // yeniden eklenince sıranın sonuna geçsin
       cache.set(url, { at: Date.now(), data });
       pruneCache();
@@ -283,7 +358,7 @@ function albumRef(a: any): AlbumRef | undefined {
   if (!a) return undefined;
   return {
     id: a.id,
-    name: a.name,
+    name: a.name ?? "",
     uri: a.uri,
     images: a.images ?? [],
     release_date: a.release_date,
@@ -296,10 +371,11 @@ function albumRef(a: any): AlbumRef | undefined {
 export function toTrack(t: any, extra: Partial<Track> = {}): Track | null {
   if (!t || !t.uri) return null;
   if (t.type === "episode") {
+    noteExplicit(t.uri, t.explicit);
     return {
       id: t.id,
       uri: t.uri,
-      name: t.name,
+      name: t.name ?? "",
       artists: t.show ? [{ id: t.show.id, name: t.show.name, uri: t.show.uri }] : [],
       duration_ms: t.duration_ms ?? 0,
       type: "episode",
@@ -313,6 +389,7 @@ export function toTrack(t: any, extra: Partial<Track> = {}): Track | null {
       ...extra,
     };
   }
+  noteExplicit(t.uri, t.explicit);
   return {
     id: t.id ?? t.uri,
     uri: t.uri,
@@ -323,6 +400,8 @@ export function toTrack(t: any, extra: Partial<Track> = {}): Track | null {
     explicit: t.explicit,
     type: "track",
     playable: t.is_playable,
+    track_number: t.track_number,
+    disc_number: t.disc_number,
     ...extra,
   };
 }
@@ -331,7 +410,7 @@ function toPlaylist(p: any): Playlist {
   return {
     id: p.id,
     uri: p.uri,
-    name: p.name,
+    name: p.name ?? "",
     description: p.description,
     images: p.images ?? [],
     owner: { id: p.owner?.id, display_name: p.owner?.display_name },
@@ -344,14 +423,14 @@ function toPlaylist(p: any): Playlist {
 }
 
 function toArtist(a: any): Artist {
-  return { id: a.id, uri: a.uri, name: a.name, images: a.images ?? [], genres: a.genres };
+  return { id: a.id, uri: a.uri, name: a.name ?? "", images: a.images ?? [], genres: a.genres };
 }
 
 function toShow(s: any): Show {
   return {
     id: s.id,
     uri: s.uri,
-    name: s.name,
+    name: s.name ?? "",
     publisher: s.publisher,
     description: s.description,
     images: s.images ?? [],
@@ -359,9 +438,27 @@ function toShow(s: any): Show {
   };
 }
 
-function page<T>(raw: any, map: (x: any) => T | null): Page<T> {
+/** Sayfalı bir listeyi sonuna kadar okur. İlk sayfa hata verirse hata döner; sonrakilerde eldekiyle yetinir. */
+async function everyPage<T>(get: (offset: number) => Promise<Page<T>>, max = 1000): Promise<T[]> {
+  const out: T[] = [];
+  for (let off = 0; off < max; off += 50) {
+    let p: Page<T>;
+    try {
+      p = await get(off);
+    } catch (e) {
+      if (!off) throw e;
+      break;
+    }
+    out.push(...p.items);
+    if (!p.next) break;
+  }
+  return out;
+}
+
+/** Spotify listelerin arasına boş satır koyabiliyor (silinmiş liste, kaldırılmış şarkı): tek boş satır bütün sayfayı bozmasın. */
+function page<T>(raw: any, map: (x: any, i: number) => T | null): Page<T> {
   return {
-    items: (raw?.items ?? []).map(map).filter(Boolean) as T[],
+    items: (raw?.items ?? []).map((x: any, i: number) => (x ? map(x, i) : null)).filter(Boolean) as T[],
     total: raw?.total ?? 0,
     next: raw?.next ?? null,
     offset: raw?.offset ?? 0,
@@ -371,9 +468,11 @@ function page<T>(raw: any, map: (x: any) => T | null): Page<T> {
 // ---- Uç noktalar ----
 
 let recentMemo: { at: number; data: { track: Track; played_at: string; context: any }[] } | null = null;
+/** Başka hesaba geçildi: son çalınanlar eski hesabındı. */
+export const forgetRecent = () => void (recentMemo = null);
 async function fetchRecent(): Promise<{ track: Track; played_at: string; context: any }[]> {
   const raw = await api<any>("/me/player/recently-played", { query: { limit: 50 }, cache: false });
-  return (raw?.items ?? []).map((it: any) => ({ track: toTrack(it.track)!, played_at: it.played_at, context: it.context })).filter((x: any) => x.track);
+  return (raw?.items ?? []).map((it: any) => ({ track: toTrack(it?.track)!, played_at: it?.played_at, context: it?.context })).filter((x: any) => x.track);
 }
 
 export const sp = {
@@ -423,7 +522,7 @@ export const sp = {
     while (offset < max) {
       const p = await sp.myPlaylists(offset);
       out.push(...p.items);
-      if (!p.next || p.items.length === 0) break;
+      if (!p.next) break;
       offset += 50;
     }
     return out;
@@ -433,27 +532,27 @@ export const sp = {
 
   async playlistItems(id: string, offset = 0, limit = 100): Promise<Page<Track>> {
     const raw = await api<any>(`/playlists/${id}/items`, { query: { limit, offset } });
-    let i = offset;
-    return page(raw, (it: any) => {
-      const pos = i++;
-      return toTrack(it?.item ?? it?.track, { added_at: it?.added_at, pos });
-    });
+    // Sıra numarası Spotify'daki yeridir: boş satırlar da sayılır
+    return page(raw, (it, i) => toTrack(it.item ?? it.track, { added_at: it.added_at, added_by: it.added_by?.id || undefined, pos: offset + i }));
   },
 
   async album(id: string): Promise<Album> {
     const a = await api<any>(`/albums/${id}`);
     const ref = albumRef(a)!;
-    const tracks: Track[] = (a.tracks?.items ?? []).map((t: any) => toTrack({ ...t, album: a }));
+    const tracks: Track[] = (a.tracks?.items ?? []).map((t: any) => toTrack(t && { ...t, album: a }));
     let next: string | null = a.tracks?.next ?? null;
     while (next && tracks.length < 500) {
       const more = await api<any>(next);
-      tracks.push(...(more.items ?? []).map((t: any) => toTrack({ ...t, album: a })));
+      tracks.push(...(more.items ?? []).map((t: any) => toTrack(t && { ...t, album: a })));
       next = more.next;
     }
     return { ...ref, tracks: tracks.filter(Boolean), label: a.label, copyrights: a.copyrights };
   },
 
   artist: async (id: string) => toArtist(await api<any>(`/artists/${id}`)),
+
+  /** En çok 50 sanatçı tek istekte (kişisel katmanda Aralık 2026'da yeniden açıldı). */
+  artists: async (ids: string[]): Promise<Artist[]> => ((await api<any>("/artists", { query: { ids: ids.join(",") } }))?.artists ?? []).filter(Boolean).map(toArtist),
 
   track: async (id: string) => toTrack(await api<any>(`/tracks/${id}`)),
 
@@ -490,7 +589,24 @@ export const sp = {
     return (r.tracks?.items ?? []).filter((t): t is Track => !!t && t.artists.some((a) => a.id === id));
   },
 
+  /** Arama kutusuna Spotify bağlantısı yapıştırıldıysa yalnız o şey bulunur (sanki tek sonuçlu arama gibi). */
+  async byLink(link: { type: string; id: string }) {
+    const { type, id } = link;
+    const one = <T>(on: boolean, item: T | null | undefined): Page<T> | null => (on && item ? { items: [item], total: 1, next: null, offset: 0 } as Page<T> : null);
+    const raw = await api<any>(`/${type}s/${encodeURIComponent(id)}`);
+    return {
+      tracks: one(type === "track" || type === "episode", type === "track" || type === "episode" ? toTrack(raw) : null),
+      artists: one(type === "artist", type === "artist" ? toArtist(raw) : null),
+      albums: one(type === "album", type === "album" ? albumRef(raw) : null),
+      playlists: one(type === "playlist", type === "playlist" ? toPlaylist(raw) : null),
+      shows: one(type === "show", type === "show" ? toShow(raw) : null),
+      episodes: null as Page<Track> | null,
+    };
+  },
+
   async search(q: string, types: string[], offset = 0, limit = 10) {
+    const link = parseLink(q);
+    if (link) return sp.byLink(link);
     const raw = await api<any>("/search", { query: { q, type: types.join(","), limit, offset } });
     return {
       tracks: raw.tracks ? page(raw.tracks, (t) => toTrack(t)) : null,
@@ -513,7 +629,7 @@ export const sp = {
     let after: string | undefined;
     for (let i = 0; i < 10; i++) {
       const raw = await api<any>("/me/following", { query: { type: "artist", limit: 50, after } });
-      out.push(...(raw.artists?.items ?? []).map(toArtist));
+      out.push(...(raw.artists?.items ?? []).filter(Boolean).map(toArtist));
       after = raw.artists?.cursors?.after;
       if (!after || !raw.artists?.next) break;
     }
@@ -523,10 +639,23 @@ export const sp = {
   savedShows: async (offset = 0) =>
     page(await api<any>("/me/shows", { query: { limit: 50, offset } }), (it: any) => (it.show ? toShow(it.show) : null)),
 
+  /** Kaydedilen albümlerin / podcastlerin hepsi (en çok 1000). */
+  allSavedAlbums: () => everyPage((off) => sp.savedAlbums(off)),
+  allSavedShows: () => everyPage((off) => sp.savedShows(off)),
+
+  /** Kaydedilen podcast bölümleri (Spotify'daki "Bölümlerin"). */
+  savedEpisodes: async (offset = 0) =>
+    page(await api<any>("/me/episodes", { query: { limit: 50, offset } }), (it: any) => (it?.episode ? toTrack({ ...it.episode, type: "episode" }, { added_at: it.added_at }) : null)),
+  allSavedEpisodes: () => everyPage((off) => sp.savedEpisodes(off)),
+
   show: async (id: string) => toShow(await api<any>(`/shows/${id}`)),
 
   showEpisodes: async (id: string, offset = 0) =>
     page(await api<any>(`/shows/${id}/episodes`, { query: { limit: 50, offset } }), (e: any) => toTrack({ ...e, type: "episode" })),
+
+  /** Podcastin son 5 bölümü: tek küçük istek ("Yeni bölümler" için). */
+  showLatest: async (id: string) =>
+    page(await api<any>(`/shows/${id}/episodes`, { query: { limit: 5, offset: 0 } }), (e: any) => toTrack({ ...e, type: "episode" })).items,
 
   recentlyPlayed: async (maxAgeMs = 0) => {
     if (maxAgeMs > 0 && recentMemo && Date.now() - recentMemo.at < maxAgeMs) return recentMemo.data;
@@ -592,8 +721,13 @@ export const sp = {
     }
   },
 
-  removeFromPlaylist: (id: string, items: { uri: string; positions?: number[] }[], snapshot_id?: string) =>
-    api(`/playlists/${id}/items`, { method: "DELETE", body: { items, ...(snapshot_id ? { snapshot_id } : {}) } }),
+  /** Spotify bir istekte en çok 100 şarkı kaldırır: fazlası parça parça gider. */
+  async removeFromPlaylist(id: string, items: { uri: string }[], snapshot_id?: string) {
+    for (let i = 0; i < items.length; i += 100) {
+      const r = await api<{ snapshot_id?: string } | null>(`/playlists/${id}/items`, { method: "DELETE", body: { items: items.slice(i, i + 100), ...(snapshot_id ? { snapshot_id } : {}) } });
+      snapshot_id = r?.snapshot_id ?? snapshot_id;
+    }
+  },
 
   reorderPlaylist: (id: string, range_start: number, insert_before: number, snapshot_id?: string) =>
     api<any>(`/playlists/${id}/items`, { method: "PUT", body: { range_start, insert_before, range_length: 1, snapshot_id } }),
@@ -614,6 +748,12 @@ export const sp = {
     return { current: toTrack(raw?.currently_playing), queue: (raw?.queue ?? []).map((t: any) => toTrack(t)).filter(Boolean) as Track[] };
   },
 };
+
+/** "https://open.spotify.com/intl-tr/track/…?si=…" ya da "spotify:track:…" adresinden tür ve kimlik. */
+export function parseLink(q: string): { type: string; id: string } | null {
+  const m = q.trim().match(/^(?:spotify:|(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z-]+\/)?)(track|album|artist|playlist|show|episode)[:/]([A-Za-z0-9]+)(?:[/?#].*)?$/i);
+  return m ? { type: m[1].toLowerCase(), id: m[2] } : null;
+}
 
 export function idFromUri(uri: string): string {
   return uri.split(":").pop() ?? uri;

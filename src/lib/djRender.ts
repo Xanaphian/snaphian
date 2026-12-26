@@ -8,6 +8,7 @@ import { fileSrc, isTauri } from "./tauri";
 import { kaset, type KasetTrack } from "./kaset";
 import { settings } from "./settings";
 import { createDjChain } from "./djfx";
+import { createEqChain, eqActive, eqArray } from "./eq";
 import fxUrl from "./fx-worklet.js?url";
 
 export type RenderProgress = (stage: "okunuyor" | "işleniyor" | "mp3" | "kaydediliyor", pct: number) => void;
@@ -105,6 +106,13 @@ export async function renderKaset(t: KasetTrack, onStage: RenderProgress, b?: Re
     await new Promise((r) => setTimeout(r, 30));
     src.connect(fx);
     head = fx;
+  }
+  // canlıdaki sıra: efekt → ekolayzer → DJ mikseri
+  if (eqActive()) {
+    const eq = createEqChain(ctx);
+    eq.set(eqArray(), true);
+    head.connect(eq.input);
+    head = eq.output;
   }
   const dj = createDjChain(ctx, { live: false });
   head.connect(dj.input);

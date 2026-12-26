@@ -26,11 +26,13 @@ export const outputs = createStore<{ list: AudioOutput[] }>({ list: [] });
 
 let labelsAllowed = false;
 let refreshing: Promise<void> | null = null;
+/** Okuma sürerken aygıt yine değişti: bitince bir kez daha oku. */
+let again = false;
 
 /** Windows'taki çıkış aygıtlarını yeniden oku. */
 export function refreshOutputs(): Promise<void> {
   if (!isTauri) return Promise.resolve();
-  if (refreshing) return refreshing;
+  if (refreshing) return (again = true), refreshing;
   refreshing = (async () => {
     try {
       const list = await invoke<AudioOutput[]>("audio_outputs");
@@ -39,6 +41,10 @@ export function refreshOutputs(): Promise<void> {
       logLine(`output: list failed: ${e}`);
     } finally {
       refreshing = null;
+      if (again) {
+        again = false;
+        void refreshOutputs();
+      }
     }
   })();
   return refreshing;

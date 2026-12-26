@@ -35,6 +35,7 @@ export function PatchNotesDialog() {
   iRef.current = i;
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (ui.get().palette) return; // üstte komut paleti açık: tuşlar onun
       if (e.key === "Escape") {
         e.preventDefault();
         if (zoomRef.current) setZoom(null);

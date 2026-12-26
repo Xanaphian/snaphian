@@ -243,6 +243,10 @@ impl Kaset {
         Ok(lib.clone())
     }
 
+    pub fn has_tape(&self, id: &str) -> bool {
+        self.lib.lock().unwrap().tapes.iter().any(|t| t.id == id)
+    }
+
     /// Dosya yolu kitaplıkta varsa şarkının kimliği.
     pub fn id_for_path(&self, path: &str) -> Option<String> {
         let id = id_for(path);

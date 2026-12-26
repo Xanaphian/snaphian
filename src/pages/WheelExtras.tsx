@@ -61,13 +61,6 @@ export function ago(when: string | number | undefined, daysOnly = false): string
   return `${dt.getDate()} ${AYLAR[dt.getMonth()]}`;
 }
 
-/** Spotify çıkış tarihi ("2025-11-14", "2025-11" ya da "2025") → zaman damgası; gün yoksa null. */
-export function releaseAt(d?: string): number | null {
-  if (!d || d.length < 10) return null;
-  const t = Date.parse(d + "T12:00:00");
-  return Number.isFinite(t) ? t : null;
-}
-
 // ---- Bu şarkı ----
 
 const metaCache = new Map<string, { year?: string; explicit?: boolean }>();

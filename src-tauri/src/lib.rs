@@ -321,8 +321,8 @@ fn save_bytes(request: tauri::ipc::Request<'_>) -> Result<(), String> {
     let path = request.headers().get("x-path").and_then(|v| v.to_str().ok()).ok_or("save_bytes: yol yok")?;
     let path = urlencoding_decode(path);
     let path = std::path::PathBuf::from(path);
-    if !matches!(path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref(), Some("mp3") | Some("wav")) {
-        return Err("save_bytes: yalnız .mp3 ve .wav yazılır".into());
+    if !matches!(path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref(), Some("mp3") | Some("wav") | Some("png")) {
+        return Err("save_bytes: yalnız .mp3, .wav ve .png yazılır".into());
     }
     std::fs::write(&path, data).map_err(|e| format!("kaydedilemedi: {e}"))
 }
@@ -348,6 +348,12 @@ fn urlencoding_decode(s: &str) -> String {
 #[tauri::command]
 fn fx_capture_dj(s: S, p: Vec<f32>) {
     s.soloist_fx.set_dj(&p);
+}
+
+/// Ekolayzer: 6 bandın kazancı (dB) ve mono 0/1 (fxdsp::Eq). Hepsi 0 ise ses değişmez.
+#[tauri::command]
+fn fx_capture_eq(s: S, p: Vec<f32>) {
+    s.soloist_fx.set_eq(&p);
 }
 
 /// GERİ ÇAL (DJ): "arm 0/1", "clear", "on <ms>", "off <ms>" (fxdsp::Rev).
@@ -816,6 +822,12 @@ async fn kaset_import_playlist(
                         r.added.first().map(|t| t.id.clone()).or_else(|| kaset.id_for_path(&p))
                     }
                 };
+                // Kaset iniş sürerken silindi: geri getirme, listenin kalanını da indirme
+                if !kaset.has_tape(&tape_id) {
+                    library = kaset.list();
+                    cancelled = true;
+                    break;
+                }
                 match id {
                     Some(id) => library = kaset.upsert_tape(&tape_id, &name, &url, None, &[id])?,
                     None => failed.push(e.title.clone()),
@@ -1101,6 +1113,7 @@ pub fn run() {
             fx_capture_device,
             fx_capture_d16,
             fx_capture_dj,
+            fx_capture_eq,
             fx_capture_rev,
             save_bytes,
             fx_capture_stop,

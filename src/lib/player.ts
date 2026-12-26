@@ -1,4 +1,5 @@
 // Tek oynatıcı yüzü: Spotify (Soloist) ve Kaset aynı düğmelerle yönetilir.
+import { isPrivate, privacy } from "./privacy";
 import { createStore, useStore } from "./store";
 import { currentPosition, ensureSoloist, noteLocalVolume, send, soloist, soloistErrorText, waitLoggedIn, type NowItem, type QueueEntry } from "./soloist";
 import {
@@ -9,6 +10,7 @@ import {
   seekKaset,
   setKasetStartHook,
   setKasetEndHook,
+  setKasetShuffle,
   setKasetVolume,
   toggleKaset,
   coverSrc,
@@ -18,6 +20,8 @@ import { esle, esleUrl, hostUpdate } from "./esle";
 import { fetchMeta, useFilledItem } from "./fillMeta";
 import { sp, SpotifyError } from "./spotify";
 import { buildRadio, RADIO_SIZE } from "./radio";
+import { libraryEdited, onAccountSwitch } from "./library";
+import { allowHidden, hiddenAllowed, isHidden } from "./hidden";
 import type { Track } from "./types";
 import { invoke, isTauri, listen, logLine } from "./tauri";
 import { toast } from "./ui";
@@ -68,10 +72,14 @@ export function positionNow(): number {
   return player.get().source === "kaset" ? kaset.get().positionMs : currentPosition();
 }
 
+/** Son çalma isteği: motor ya da cihaz beklenirken yenisi geldiyse eskisi sonradan başlamaz. */
+let playSeq = 0;
+
 // Kaset başlayınca Spotify'ı duraklat.
 setKasetStartHook(() => {
   const st = soloist.get().status;
   if (st === "playing" || st === "buffering") send("pause");
+  playSeq++; // cihazı bekleyen Spotify çalması kasetin üstüne başlamasın
   player.set({ source: "kaset" });
 });
 
@@ -141,7 +149,7 @@ const isNotFound = (e: unknown) => e instanceof SpotifyError && e.status === 404
  * başladı, Spotify cihazı "bulunamadı" diyor) listedeki öbür aynı adlı cihazları dener; hiçbiri
  * olmazsa motor Spotify'a yeni bağlanıyor olabilir: kısa aralıklarla listeyi yeniden sorar.
  */
-async function withDevice(run: (id: string) => Promise<unknown>): Promise<boolean> {
+async function withDevice(run: (id: string) => Promise<unknown>, live = () => true): Promise<boolean> {
   const tried = new Set<string>();
   let last: unknown = null;
   for (const wait of [0, 1500, 3000]) {
@@ -150,6 +158,7 @@ async function withDevice(run: (id: string) => Promise<unknown>): Promise<boolea
     const ids = [...cached, ...(await deviceIds()).filter((x) => !cached.includes(x))];
     for (const id of ids) {
       if (tried.has(id) && wait === 0) continue;
+      if (!live()) return true;
       tried.add(id);
       try {
         await run(id);
@@ -235,12 +244,16 @@ soloist.sub(() => {
 export interface PlayRequest {
   /** Albüm, liste, sanatçı ya da podcast URI'si. */
   contextUri?: string;
+  /** Şarkılar bir listeden tek tek verildiyse (karışık çal) o listenin adresi */
+  from?: string;
   /** Bağlam yoksa çalınacak URI listesi (en çok 100 gönderilir). */
   uris?: string[];
   /** Bağlam içinde başlanacak şarkı. */
   startUri?: string;
   /** Bağlam içinde başlanacak sıra (startUri yoksa). */
   startIndex?: number;
+  /** Kullanıcının seçtiği şarkı (yalnız startIndex ile açılırken: gizliyse de çalsın diye). */
+  pickedUri?: string;
   positionMs?: number;
   /** Bu şarkıyla önerilen sıra (radyo) kurulsun: önce şarkı çalar, ardından ~60 öneri eklenir. */
   radio?: Track;
@@ -265,6 +278,10 @@ let userPlayAt = -1e9;
 /** Kullanıcının elle yaptığı şarkı değişimleri (çal, ileri, geri): eşlik bunu görünce biter. */
 let manualChanges = 0;
 export const manualChangeCount = () => manualChanges;
+/** Son ileri/geri düğmesi hangi yöne gitti (gizli şarkı aynı yöne atlansın). */
+let skipDir: "next" | "prev" = "next";
+let skipAt = -1e9;
+export const lastSkipDir = () => (performance.now() - skipAt < 5000 ? skipDir : "next");
 
 function markUserPlay() {
   manualChanges++;
@@ -292,6 +309,9 @@ function nowItemTrack(it: NowItem): Track {
   };
 }
 
+/** Tersi: listedeki şarkıyı sıra girdisi olarak. */
+export const trackNowItem = (t: Track): NowItem => ({ uri: t.uri, name: t.name, artists: t.artists, album: t.album ? { name: t.album.name, uri: t.album.uri } : undefined, cover: t.album?.images?.[0]?.url, durationMs: t.duration_ms, type: t.type });
+
 const hasAutoplay = () => soloist.get().upcoming.some((q) => q.source === "autoplay");
 
 /** Spotify'ın otomatik oynatması sıraya öneri koydu mu? Birkaç saniye sırayı sorar. */
@@ -314,6 +334,7 @@ async function waitSpotifyAutoplay(seq: number): Promise<boolean> {
 /** Şarkıyı hemen çalar, ardından önerilen sırayı kurup şarkının kaldığı yerden sırayla sürdürür. */
 export async function startRadio(seed: Track, opts: { quiet?: boolean } = {}) {
   markUserPlay();
+  allowHidden(seed.uri);
   radioBuilding++;
   try {
     await buildAndPlayRadio(seed, opts);
@@ -354,7 +375,7 @@ async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
       upcoming: recs.map((t, i) => ({
         uid: `r${i}`,
         source: "autoplay",
-        item: { uri: t.uri, name: t.name, artists: t.artists, album: t.album ? { name: t.album.name, uri: t.album.uri } : undefined, cover: t.album?.images?.[0]?.url, durationMs: t.duration_ms, type: "track" },
+        item: trackNowItem(t),
       })),
     });
   }
@@ -362,14 +383,25 @@ async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
   window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
 }
 
+/** Karışık çalınan listenin adresi: Spotify tek tek verilen şarkılarda hangi listeden geldiğini söylemez. */
+let origin: { uri: string; tracks: Set<string> } | null = null;
+/** Çalan şarkının listesi, albümü…: karışık çalınanlarda da. */
+export const playingContext = () => {
+  const s = soloist.get();
+  return s.item && origin?.tracks.has(s.item.uri) ? origin.uri : s.contextUri;
+};
+
 /**
  * Spotify'da çal. Önce Web API ile (bağlam + başlangıç şarkısı birlikte),
  * olmazsa Soloist'in kendi "play" komutuyla dener.
  */
 export async function playSpotify(req: PlayRequest, internal = false) {
   if (!internal) {
+    origin = req.from && req.uris ? { uri: req.from, tracks: new Set(req.uris) } : null;
     radioSeq++; // yeni bir çalma, yarım kalan öneri kurulumunu iptal eder
     markUserPlay();
+    // Kullanıcının kendi açtığı şarkı gizli olsa da çalar
+    allowHidden(req.startUri ?? req.pickedUri ?? (req.uris?.length === 1 ? req.uris[0] : undefined));
   }
   if (req.radio && settings.get().radioOnPlay !== false) return startRadio(req.radio);
   if (!isTauri) {
@@ -378,8 +410,11 @@ export async function playSpotify(req: PlayRequest, internal = false) {
     return;
   }
   useSpotify();
-  if (!(await ready())) return;
+  const seq = ++playSeq;
+  const live = () => seq === playSeq;
+  if (!(await ready()) || !live()) return;
   if (await deviceId()) {
+    if (!live()) return;
     try {
       let body: any;
       if (req.contextUri) {
@@ -397,7 +432,7 @@ export async function playSpotify(req: PlayRequest, internal = false) {
         body = { uris, offset: { position: start } };
       }
       if (req.positionMs && body) body.position_ms = req.positionMs;
-      if (await withDevice((d) => sp.play(d, body))) return;
+      if (await withDevice((d) => sp.play(d, body), live)) return;
     } catch (e) {
       deviceIdCache = null;
       logLine(`web api play failed: ${e}`);
@@ -407,6 +442,7 @@ export async function playSpotify(req: PlayRequest, internal = false) {
       }
     }
   }
+  if (!live()) return;
   // Yedek yol: Soloist komutu (bağlamın başından ya da tek şarkı).
   const uri = req.contextUri && !req.startUri ? req.contextUri : req.startUri ?? req.uris?.[req.startIndex ?? 0] ?? req.contextUri;
   if (!uri) return;
@@ -452,12 +488,15 @@ export function togglePlay() {
 
 export function next() {
   manualChanges++;
+  skipDir = "next";
   if (player.get().source === "kaset") return nextKaset();
   send("skip_next");
 }
 
 export function prev() {
   manualChanges++;
+  skipDir = "prev";
+  skipAt = performance.now();
   if (player.get().source === "kaset") return prevKaset();
   send("skip_prev");
 }
@@ -465,8 +504,17 @@ export function prev() {
 export function seek(ms: number) {
   if (player.get().source === "kaset") return seekKaset(ms);
   ms = Math.max(0, Math.round(ms));
+  // Açılışta duraklatılmış gösterilen son şarkı sarıldıysa çalınca oradan başlasın
+  if (resumePending && resume && soloist.get().item?.uri === resume.item.uri) resume = { ...resume, pos: ms };
   send("seek", { position_ms: ms });
   soloist.set({ positionMs: ms, positionAt: performance.now() });
+}
+
+/** Konumu şu ankine göre oynat (podcastte 15 sn, klavyeyle 5 sn). */
+export function seekBy(ms: number) {
+  const dur = (player.get().source === "kaset" ? kaset.get().current?.duration_ms : soloist.get().item?.durationMs) ?? 0;
+  if (!dur) return;
+  seek(Math.max(0, Math.min(dur - 1000, positionNow() + ms)));
 }
 
 let volTimer: number | undefined;
@@ -482,6 +530,14 @@ export function setVolume(v: number) {
   if (now - volSentAt >= 40) flushVolume();
   else if (!volTimer) volTimer = window.setTimeout(flushVolume, 40 - (now - volSentAt));
 }
+/** Sessize al; yeniden basınca eski düzeye döner. */
+let volBefore = 50;
+export function toggleMute() {
+  const v = settings.get().volume;
+  if (v) volBefore = v;
+  setVolume(v ? 0 : volBefore);
+}
+
 let pendingVol: number | null = null;
 let volSentAt = 0;
 function flushVolume() {
@@ -494,7 +550,7 @@ function flushVolume() {
 
 export function toggleShuffle() {
   if (player.get().source === "kaset") {
-    setSetting("kasetShuffle", !settings.get().kasetShuffle);
+    setKasetShuffle(!settings.get().kasetShuffle);
     return;
   }
   send("set_shuffle", { enabled: !soloist.get().shuffle });
@@ -522,14 +578,33 @@ export function cycleRepeat() {
 
 // ---- Beğeni ----
 
+/** Şu an sorulmakta olanlar: liste sayfa sayfa yüklenirken aynı şarkılar yeniden sorulmasın, yanıt beklensin. */
+const askingLiked = new Map<string, Promise<void>>();
+onAccountSwitch(() => {
+  askingLiked.clear();
+  player.set({ liked: {} });
+});
+
 export async function refreshLiked(uris: string[]) {
   const unknown = uris.filter((u) => u.startsWith("spotify:") && !(u in player.get().liked));
-  if (unknown.length === 0) return;
+  const waits = new Set(unknown.map((u) => askingLiked.get(u)));
+  waits.delete(undefined);
+  const fresh = unknown.filter((u) => !askingLiked.has(u));
+  if (fresh.length) {
+    const p = askLiked(fresh).finally(() => fresh.forEach((u) => askingLiked.delete(u)));
+    fresh.forEach((u) => askingLiked.set(u, p));
+    waits.add(p);
+  }
+  await Promise.all(waits);
+}
+
+async function askLiked(uris: string[]) {
   try {
-    const flags = await sp.libraryContains(unknown);
+    const flags = await sp.libraryContains(uris);
     player.set((s) => {
       const liked = { ...s.liked };
-      unknown.forEach((u, i) => (liked[u] = !!flags[i]));
+      // yanıt beklenirken elle beğenilen/kaldırılan şarkı eski bilgiyle ezilmesin
+      uris.forEach((u, i) => u in liked || (liked[u] = !!flags[i]));
       return { liked };
     });
   } catch {}
@@ -551,6 +626,7 @@ export async function setLiked(uris: string[], value: boolean): Promise<boolean>
     if (value) await sp.librarySave(uris);
     else await sp.libraryRemove(uris);
     likesChangedAt = Date.now();
+    libraryEdited(uris);
     toast(value ? "KİTAPLIĞA EKLENDİ" : "KİTAPLIKTAN ÇIKARILDI", "ok", value ? undefined : { label: "GERİ AL", run: () => setLiked(uris, true) });
     return true;
   } catch (e) {
@@ -570,6 +646,10 @@ export async function setLiked(uris: string[], value: boolean): Promise<boolean>
 
 // ---- Uyku zamanlayıcısı ----
 
+/** Hazır süreler (dakika): sağ tık menüsü ve uyku penceresi aynı listeyi gösterir. */
+export const SLEEP_MINUTES = [5, 10, 15, 30, 45, 60, 90];
+export const sleepEndLabel = () => (soloist.get().item?.uri.startsWith("spotify:episode:") && player.get().source !== "kaset" ? "BÖLÜM BİTİNCE" : "ŞARKI BİTİNCE");
+
 let sleepTimer: number | undefined;
 export function setSleep(minutes: number | "end" | null) {
   clearTimeout(sleepTimer);
@@ -579,7 +659,7 @@ export function setSleep(minutes: number | "end" | null) {
   }
   if (minutes === "end") {
     player.set({ sleepAt: null, sleepEndOfTrack: true });
-    toast("ŞARKI BİTİNCE DURACAK", "ok");
+    toast(`${sleepEndLabel()} DURACAK`, "ok");
     return;
   }
   const at = Date.now() + minutes * 60000;
@@ -603,6 +683,10 @@ export function stopAll() {
   if (spotifyBusy()) send("pause");
 }
 
+/** Uyku zamanlayıcısı az önce durdurdu mu: sıradaki şarkı gizliyse atlama komutu müziği yeniden başlatmasın. */
+let sleepStopAt = -1e9;
+export const sleepJustStopped = () => performance.now() - sleepStopAt < 3000;
+
 // Şarkı değişince "şarkı bitince dur" ayarını uygula.
 let lastUri = "";
 /** Önceki durum: şu ana kadar ilerlemiş konumu (sona gelmiş miydi) hesaplamak için. */
@@ -613,6 +697,7 @@ soloist.sub(() => {
   const uri = s.item?.uri ?? "";
   const pos = currentPosition(s);
   const sleepNow = () => {
+    sleepStopAt = performance.now();
     send("pause");
     player.set({ sleepEndOfTrack: false });
     toast("UYKU ZAMANLAYICISI: MÜZİK DURDU", "info");
@@ -646,6 +731,8 @@ kaset.sub(() => {
     }
     lastKaset = id;
   }
+  // Çalan kaset silindi: düğmeler ekranda görünen Spotify şarkısına dönsün
+  if (!id && player.get().source === "kaset") player.set({ source: "spotify" });
 });
 
 // ---- Discord, Windows medya kontrolleri, başlık ----
@@ -654,9 +741,10 @@ let presenceTimer: number | undefined;
 let presenceSeq = 0;
 let lastPresenceKey = "";
 let lastStateKey = "";
+/** Çalan şarkı Discord'da ve eşlikte görünsün mü: ayar açık ve gizli oturum kapalı. */
+const showOutside = () => settings.get().discordOn && !isPrivate();
 /** Yalnız anlamlı bir şey değişince (şarkı, çal/dur, kaynak, ayar) güncelle; konum değişimi sayılmaz. */
 function presenceKey(): string {
-  const st = settings.get();
   const src = player.get().source;
   const k = kaset.get();
   const s = soloist.get();
@@ -666,7 +754,7 @@ function presenceKey(): string {
   // Konum ileri/geri atlarsa (sarma) da güncelle: beklenen konumdan 3 sn'den fazla sapma
   const drift = Math.round((positionNow() - (playing ? performance.now() : 0)) / 3000);
   const liked = src === "kaset" || !s.item ? "" : player.get().liked[s.item.uri];
-  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${s.item?.artists.length}|${st.discordOn}|${DISCORD_APP_ID}|${drift}|${liked}|${esle.get().code}`;
+  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${s.item?.artists.length}|${showOutside()}|${DISCORD_APP_ID}|${drift}|${liked}|${esle.get().code}`;
 }
 
 /** Çalan şarkı beğenilmiş mi (görev çubuğu önizlemesindeki beğen tuşu için); null: beğenilemez. */
@@ -697,7 +785,6 @@ function pushPresence() {
   clearTimeout(presenceTimer);
   const seq = ++presenceSeq;
   presenceTimer = window.setTimeout(async () => {
-    const st = settings.get();
     const src = player.get().source;
     const k = kaset.get();
     const s = soloist.get();
@@ -706,7 +793,7 @@ function pushPresence() {
       : s.item;
     // Spotify bazen çalan şarkıyı yalnız adı ile verir (sanatçı ve kapak yok). Discord kartı ve
     // eşlik edenler için eksik bilgiyi şarkının kendisinden tamamla.
-    if (item && src !== "kaset" && st.discordOn && item.uri.startsWith("spotify:track:") && (!item.artists.length || !item.cover)) {
+    if (item && src !== "kaset" && showOutside() && item.uri.startsWith("spotify:track:") && (!item.artists.length || !item.cover)) {
       const meta = await fetchMeta(item.uri);
       if (seq !== presenceSeq) return;
       if (meta) item = { ...item, name: item.name || meta.name || "", artists: item.artists.length ? item.artists : meta.artists ?? [], album: item.album ?? meta.album, cover: item.cover ?? meta.cover, durationMs: item.durationMs || meta.durationMs || 0 };
@@ -726,12 +813,12 @@ function pushPresence() {
     // Eşlik et: Spotify şarkısı çalarken durum sunucuya gider, eşlik edenler takip eder.
     const shareable = !!item && playing && src !== "kaset" && /^spotify:(track|episode):/.test(item.uri);
     hostUpdate(
-      st.discordOn && !!appId,
+      showOutside() && !!appId,
       shareable && item
         ? { uri: item.uri, name: item.name, artist, image: item.cover?.startsWith("https://") ? item.cover : null, dur: Math.round(item.durationMs || 0), pos: Math.round(pos), playing }
         : null,
     );
-    if (!st.discordOn || !appId) {
+    if (!showOutside() || !appId) {
       if (lastPresenceKey !== "off") invoke("discord_set", { appId: "", presence: null }).catch(() => {});
       lastPresenceKey = "off";
       return;
@@ -765,6 +852,7 @@ let notifiedUri = "";
 async function notifySong() {
   const s = soloist.get();
   if (silentRead || !settings.get().notifySong || !s.item || s.item.uri === notifiedUri || s.status !== "playing") return;
+  if (isHidden(s.item) && !hiddenAllowed(s.item.uri)) return; // birazdan atlanacak
   notifiedUri = s.item.uri;
   if (document.hasFocus()) return;
   try {
@@ -814,10 +902,7 @@ function showResume() {
   const s = soloist.get();
   if (s.status === "playing" || s.status === "buffering") {
     resumePending = false;
-    // motor aynı şarkıyı kendiliğinden baştan çalmaya başladıysa kaldığı yere atla
-    const r = resume;
-    if (s.item?.uri === r.item.uri && r.pos > 3000 && (!r.item.durationMs || r.pos < r.item.durationMs - 3000) && currentPosition(s) < r.pos - 3000) seek(r.pos);
-    return; // başka bir şey çaldıysa kayıt bırakılır
+    return; // çalma başka yerden (telefon, liste) başladı: kayıt bırakılır, başladığı yere dokunulmaz
   }
   if (!s.item) soloist.set({ item: resume.item, status: "paused", contextUri: resume.contextUri, positionMs: resume.pos, positionAt: performance.now() });
   else if (s.item.uri === resume.item.uri && Math.abs(s.positionMs - resume.pos) > 1500) soloist.set({ positionMs: resume.pos, positionAt: performance.now() });
@@ -854,6 +939,7 @@ export function initPlayer() {
   kaset.sub(pushPresence);
   player.sub(pushPresence);
   settings.sub(pushPresence);
+  privacy.sub(pushPresence);
   esle.sub(pushPresence);
   // Ses seviyesini Soloist'e ilk bağlantıda bildir.
   let sentVolume = false;
@@ -890,18 +976,36 @@ export function initPlayer() {
 export async function setSpotifyUpcoming(entries: QueueEntry[]) {
   const s = soloist.get();
   if (!s.item) return;
+  const paused = s.status === "paused";
   soloist.set({ upcoming: entries });
   const uris = [s.item.uri, ...entries.map((q) => q.item.uri)].slice(0, 100);
-  await playSpotify({ uris, startIndex: 0, positionMs: Math.round(currentPosition()) });
+  await playSpotify({ uris, startIndex: 0, pickedUri: s.item.uri, positionMs: Math.round(currentPosition()) });
+  if (paused) send("pause"); // duraklatılmışken sırayı düzenlemek müziği başlatmasın
   if (entries.length > 99) toast("SIRANIN İLK 99 ŞARKISI KORUNDU", "info");
   window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
 }
+
+/** Gösterilecek sıra: "Liste bitince devam et" kapalıysa Spotify'ın önerileri çalmayacağı için görünmez. */
+export const shownUpcoming = (up: QueueEntry[]) => (settings.get().autoplayOn ? up : up.filter((q) => q.source !== "autoplay"));
+
+/** Sırada elle eklenmiş şarkı varsa "Sıraya ekle" onların arkasına koyar; bu, hepsinin önüne geçirir. */
+export const hasOwnQueue = () => player.get().source === "spotify" && soloist.get().upcoming.some((q) => q.source === "queue");
+export async function playNext(items: NowItem[]) {
+  await setSpotifyUpcoming([...items.map((item, i) => ({ uid: `n${Date.now()}${i}`, source: "queue", item })), ...soloist.get().upcoming]);
+  toast(items.length > 1 ? `${items.length} ŞARKI SIRADAKİ` : "BUNDAN SONRA ÇALACAK", "ok");
+}
+
+/** Sıradan bir şarkıyı çıkar. */
+export const removeFromUpcoming = (index: number) => setSpotifyUpcoming(soloist.get().upcoming.filter((_, i) => i !== index));
+
+/** Sırayı boşalt: çalan şarkı sürer, bitince Spotify otomatik oynatmaya geçer. */
+export const clearUpcoming = () => setSpotifyUpcoming([]);
 
 /** Sıradaki bir şarkıya atla (öncekiler sıradan düşer). */
 export async function playFromUpcoming(index: number) {
   const up = soloist.get().upcoming;
   if (!up[index]) return;
   soloist.set({ upcoming: up.slice(index + 1) });
-  await playSpotify({ uris: up.slice(index, index + 100).map((q) => q.item.uri), startIndex: 0 });
+  await playSpotify({ uris: up.slice(index, index + 100).map((q) => q.item.uri), startIndex: 0, pickedUri: up[index].item.uri });
   window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
 }

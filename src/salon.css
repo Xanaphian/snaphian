@@ -3,7 +3,7 @@
 .salon {
   --sl-fg: var(--vfd, #e8e8e8);
   --sl-bg: var(--vfd-bg, #121212);
-  --sl-dim: color-mix(in srgb, var(--sl-fg) 55%, transparent);
+  --sl-dim: color-mix(in srgb, var(--sl-fg) 68%, transparent);
   --sl-line: color-mix(in srgb, var(--sl-fg) 18%, transparent);
   --sl-card: color-mix(in srgb, var(--sl-fg) 8%, transparent);
   position: relative;
@@ -58,6 +58,7 @@
   flex-direction: column;
   gap: 4px;
   scrollbar-width: thin;
+  overflow-anchor: none;
 }
 .sl-note {
   text-align: center;
@@ -141,6 +142,8 @@
   align-items: baseline;
 }
 .sl-name {
+  /* kişinin rengi panelin yazı rengine çekilir: açık panelde koyulaşır, koyuda açılır */
+  color: color-mix(in srgb, var(--sl-hue, var(--sl-fg)) 55%, var(--sl-fg));
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -511,3 +514,6 @@
   font-weight: 700;
   font-family: var(--f-ui);
 }
+/* Buzlu cam: yazı yoğun panel, arkadaki gökyüzünden biraz daha ayrılsın */
+:root[data-theme="cam"] :is(.main.panel, .side-box, .right):has(.salon) { background: rgba(44, 42, 92, 0.62); }
+:root[data-theme="cam"] .salon { --sl-dim: color-mix(in srgb, var(--sl-fg) 85%, transparent); }

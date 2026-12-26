@@ -1,16 +1,27 @@
 // Bağlam menüsü, bildirimler, diyaloglar ve komut paleti.
+import { LyricShare } from "./LyricShare";
+import { togglePrivate } from "../lib/privacy";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
-import { sentence } from "../lib/format";
-import { closeMenu, go, toast, toastError, ui, type MenuItem, type MenuSlider, type Route } from "../lib/ui";
-import { library, loadLibrary, ownPlaylists } from "../lib/library";
+import { sentence, stripHtml } from "../lib/format";
+import { closeMenu, go, toast, toastError, ui, type MenuItem, type MenuSlider, type Route, focusOnMount } from "../lib/ui";
+import { library, loadLibrary, ownPlaylists, signedIn } from "../lib/library";
 import { clearApiCache, sp } from "../lib/spotify";
 import { Icon } from "./Icon";
 import { PatchNotesDialog } from "./PatchNotes";
 import { openPatchNotes } from "../lib/patchNotes";
 import { Cover } from "./common";
 import { bestImage } from "../lib/spotify";
-import { player, setSleep, togglePlay, next, prev } from "../lib/player";
+import { addToList, dropFromList, inList, peekLists } from "../lib/playlistAdd";
+import { MIXES } from "../lib/discover";
+import { Equalizer } from "./Equalizer";
+import { HiddenList } from "./HiddenList";
+import { ShareCard } from "./ShareImage";
+import { CoverMaker } from "./CoverMaker";
+import { ListImport } from "./ListImport";
+import { MixMaker } from "./MixMaker";
+import { KeysList } from "./SettingBits";
+import { player, playSpotify, setSleep, SLEEP_MINUTES, sleepEndLabel, togglePlay, next, prev } from "../lib/player";
 import { setAutostart } from "../lib/autostart";
 import { invoke, openUrl } from "../lib/tauri";
 import { setSetting, settings } from "../lib/settings";
@@ -85,7 +96,7 @@ export function ContextMenu() {
     if (!menu) return;
     const close = () => closeMenu();
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return closeMenu();
+      if (e.key === "Escape") return e.preventDefault(), closeMenu();
       // Kısayollar: önce açık alt menüde, sonra ana menüde ara
       const rows = [...(subItems ?? []), ...menu.items];
       const hit = rows.find((it) => it.key && !it.disabled && keyMatches(it.key, e));
@@ -199,15 +210,36 @@ export function Toasts() {
   );
 }
 
+/** Tab, açık pencerenin içinde döner; arkadaki sayfanın düğmelerine kaçmaz. */
+function keepTab(e: KeyboardEvent, box: HTMLElement) {
+  const els = [...box.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex]")].filter((x) => !(x as HTMLButtonElement).disabled && x.tabIndex >= 0 && x.offsetParent !== null);
+  if (!els.length) return e.preventDefault();
+  const at = els.indexOf(document.activeElement as HTMLElement);
+  const edge = e.shiftKey ? at <= 0 : at === -1 || at === els.length - 1;
+  if (!edge) return;
+  e.preventDefault();
+  els[e.shiftKey ? els.length - 1 : 0].focus();
+}
+
 function Modal({ title, children, onClose }: { title: string; children: any; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Yazı kutusu olmayan pencerede odak arkadaki düğmede kalmasın (Boşluk onu yeniden tıklardı)
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    if (!box.current?.contains(document.activeElement)) box.current?.focus();
+  }, []);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (ui.get().palette) return; // üstte komut paleti açık: Esc yalnız onu kapatsın
+      // preventDefault: aynı Esc alttaki ekranı (DJ, dinleme modu) da kapatmasın
+      if (e.key === "Escape") (e.preventDefault(), onClose());
+      else if (e.key === "Tab" && box.current) keepTab(e, box.current);
+    };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, []);
+  }, [onClose]);
   return (
     <div class="modal-back" onPointerDown={onClose}>
-      <div class="modal panel" onPointerDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+      <div class="modal panel" ref={box} tabIndex={-1} onPointerDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <header class="modal-head">
           <span>{title}</span>
           <button class="icon-btn" onClick={onClose} title="Kapat (Esc)">
@@ -227,33 +259,60 @@ function AddToPlaylist({ uris }: { uris: string[] }) {
   const own = useMemo(() => ownPlaylists(), [lib]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  // Bu pencerede yapılan ekleme ve çıkarmalar; diğer listeler için bilinen içeriğe bakılır
+  const [mine, setMine] = useState<Record<string, boolean>>({});
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    let live = true;
+    peekLists(own.map((p) => p.id), () => live && redraw((n) => n + 1), () => live);
+    return () => {
+      live = false;
+    };
+  }, []);
+  const has = (id: string) => mine[id] ?? inList(id, uris) ?? false;
+  /** Pencere açık kalır: aynı şarkı art arda birkaç listeye eklenebilir ya da listeden çıkarılabilir. */
+  const toggle = async (id: string, name: string) => {
+    setBusy(true);
+    try {
+      if (!has(id)) {
+        if (await addToList(id, name, uris)) setMine((m) => ({ ...m, [id]: true }));
+      } else {
+        await dropFromList(id, uris);
+        setMine((m) => ({ ...m, [id]: false }));
+        toast(`"${name.toLocaleUpperCase("tr-TR")}" LİSTESİNDEN ÇIKARILDI`, "ok");
+      }
+    } catch (e) {
+      toastError(e);
+    }
+    setBusy(false);
+  };
   const list = own.filter((p) => p.name.toLocaleLowerCase("tr-TR").includes(q.toLocaleLowerCase("tr-TR")));
   const add = async (id: string, name: string) => {
     setBusy(true);
     try {
-      await sp.addToPlaylist(id, uris);
-      clearApiCache(`/playlists/${id}`);
-      loadLibrary(true); // kitaplıktaki şarkı sayısı ve kapak tazelensin
-      toast(`${uris.length > 1 ? uris.length + " ŞARKI " : ""}"${name.toLocaleUpperCase("tr-TR")}" LİSTESİNE EKLENDİ`, "ok");
-      close();
-    } catch (e) {
-      toastError(e);
+      if (await addToList(id, name, uris)) close();
+    } finally {
       setBusy(false);
     }
   };
   return (
     <Modal title={uris.length > 1 ? `${uris.length} ŞARKIYI LİSTEYE EKLE` : "LİSTEYE EKLE"} onClose={close}>
-      <input class="input" autoFocus placeholder="Liste ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      <input class="input" ref={focusOnMount} placeholder="Liste ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       <button class="pick-row new" onClick={() => ui.set({ dialog: { kind: "newPlaylist", uris } })}>
         <Icon name="plus" /> YENİ LİSTE OLUŞTUR
       </button>
       <div class="pick-list">
         {list.map((p) => (
-          <button class="pick-row" key={p.id} disabled={busy} onClick={() => add(p.id, p.name)}>
-            <Cover src={bestImage(p.images, 40)} size={32} label={p.name} />
-            <span>{p.name}</span>
-            <span class="dim">{p.total ?? ""}</span>
-          </button>
+          <div class="pick-line" key={p.id}>
+            <button class="pick-row" disabled={busy} title={`${p.name}: ekle ve kapat`} onClick={() => add(p.id, p.name)}>
+              <Cover src={bestImage(p.images, 40)} size={32} label={p.name} />
+              <span>{p.name}</span>
+              <span class="dim">{p.total ?? ""}</span>
+            </button>
+            <button class={`pick-tick ${has(p.id) ? "on" : ""}`} disabled={busy} aria-pressed={has(p.id)} title={has(p.id) ? "Bu listede. Çıkarmak için bas" : "Ekle, pencere açık kalsın"} onClick={() => toggle(p.id, p.name)}>
+              <Icon name={has(p.id) ? "check" : "plus"} size={12} />
+            </button>
+          </div>
         ))}
         {list.length === 0 ? <div class="dim pad">DÜZENLEYEBİLECEĞİN LİSTE YOK</div> : null}
       </div>
@@ -261,12 +320,14 @@ function AddToPlaylist({ uris }: { uris: string[] }) {
   );
 }
 
-function PlaylistForm({ id, uris }: { id?: string; uris?: string[] }) {
+function PlaylistForm({ id, uris, suggest }: { id?: string; uris?: string[]; suggest?: string }) {
   const existing = useStore(library, (s) => (id ? s.playlists.find((p) => p.id === id) : undefined));
-  const [name, setName] = useState(existing?.name ?? "");
-  const [desc, setDesc] = useState(existing?.description ?? "");
+  const [name, setName] = useState(existing?.name ?? suggest ?? "");
+  const [desc, setDesc] = useState(stripHtml(existing?.description));
   const [pub, setPub] = useState(existing?.public ?? false);
   const [busy, setBusy] = useState(false);
+  /** Liste oluştu ama şarkılar eklenemediyse yeniden denemede ikinci bir liste açılmasın. */
+  const made = useRef<{ id: string } | null>(null);
   const save = async (e: Event) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -277,7 +338,8 @@ function PlaylistForm({ id, uris }: { id?: string; uris?: string[] }) {
         toast("LİSTE GÜNCELLENDİ", "ok");
         await loadLibrary(true);
       } else {
-        const p = await sp.createPlaylist(name.trim(), desc.trim(), pub);
+        if (made.current) await sp.updatePlaylist(made.current.id, { name: name.trim(), description: desc.trim(), public: pub });
+        const p = (made.current ??= await sp.createPlaylist(name.trim(), desc.trim(), pub));
         if (uris?.length) await sp.addToPlaylist(p.id, uris);
         toast("LİSTE OLUŞTURULDU", "ok");
         await loadLibrary(true);
@@ -294,7 +356,7 @@ function PlaylistForm({ id, uris }: { id?: string; uris?: string[] }) {
       <form class="form" onSubmit={save}>
         <label>
           AD
-          <input class="input" autoFocus maxLength={100} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+          <input class="input" ref={focusOnMount} maxLength={100} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
         </label>
         <label>
           AÇIKLAMA
@@ -328,9 +390,9 @@ function SleepDialog() {
   return (
     <Modal title="UYKU ZAMANLAYICISI" onClose={close}>
       {s.at ? <div class="lcd big center">{`${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`} KALDI</div> : null}
-      {s.end ? <div class="lcd center">ŞARKI BİTİNCE DURACAK</div> : null}
+      {s.end ? <div class="lcd center">{sleepEndLabel()} DURACAK</div> : null}
       <div class="btn-grid">
-        {[15, 30, 45, 60, 90].map((m) => (
+        {SLEEP_MINUTES.map((m) => (
           <button
             class="btn"
             key={m}
@@ -349,8 +411,13 @@ function SleepDialog() {
             close();
           }}
         >
-          ŞARKI BİTİNCE
+          {sleepEndLabel()}
         </button>
+        {s.at ? (
+          <button class="btn" onClick={() => setSleep(Math.ceil((s.at! - Date.now()) / 60000) + 10)}>
+            10 DK UZAT
+          </button>
+        ) : null}
         {s.at || s.end ? (
           <button
             class="btn danger"
@@ -371,9 +438,57 @@ export function Dialogs() {
   const d = useStore(ui, (s) => s.dialog);
   if (!d) return null;
   if (d.kind === "addToPlaylist") return <AddToPlaylist uris={d.uris} />;
-  if (d.kind === "newPlaylist") return <PlaylistForm uris={d.uris} />;
+  if (d.kind === "newPlaylist") return <PlaylistForm uris={d.uris} suggest={d.name} />;
   if (d.kind === "editPlaylist") return <PlaylistForm id={d.id} />;
   if (d.kind === "sleep") return <SleepDialog />;
+  if (d.kind === "eq")
+    return (
+      <Modal title="EKOLAYZER" onClose={close}>
+        <Equalizer />
+      </Modal>
+    );
+  if (d.kind === "hidden")
+    return (
+      <Modal title="GİZLENENLER" onClose={close}>
+        <HiddenList />
+      </Modal>
+    );
+  if (d.kind === "lyricShare")
+    return (
+      <Modal title="SÖZLERİ PAYLAŞ" onClose={close}>
+        <LyricShare />
+      </Modal>
+    );
+  if (d.kind === "mixMaker")
+    return (
+      <Modal title="KARIŞIM KUR" onClose={close}>
+        <MixMaker from={d.from} onDone={close} />
+      </Modal>
+    );
+  if (d.kind === "listImport")
+    return (
+      <Modal title="LİSTE TAŞI" onClose={close}>
+        <ListImport />
+      </Modal>
+    );
+  if (d.kind === "coverMaker")
+    return (
+      <Modal title="KAPAK YAP" onClose={close}>
+        <CoverMaker id={d.id} onDone={close} />
+      </Modal>
+    );
+  if (d.kind === "shareCard")
+    return (
+      <Modal title="GÖRSEL OLARAK PAYLAŞ" onClose={close}>
+        <ShareCard uri={d.uri} />
+      </Modal>
+    );
+  if (d.kind === "keys")
+    return (
+      <Modal title="KLAVYE KISAYOLLARI" onClose={close}>
+        <KeysList />
+      </Modal>
+    );
   if (d.kind === "autostart") return <AutostartDialog />;
   if (d.kind === "ownApi") return <OwnApiDialog />;
   if (d.kind === "patchNotes") return <PatchNotesDialog />;
@@ -400,7 +515,7 @@ function AutostartDialog() {
       </label>
       <div class="dim">Sonradan Ayarlar &gt; Görünüm'den ya da Windows'un Başlangıç uygulamaları listesinden değiştirebilirsin.</div>
       <div class="form-actions">
-        <button class="btn primary" autoFocus disabled={busy} onClick={() => finish(true)}>TAMAM</button>
+        <button class="btn primary" ref={focusOnMount} disabled={busy} onClick={() => finish(true)}>TAMAM</button>
       </div>
     </Modal>
   );
@@ -448,8 +563,7 @@ function OwnApiDialog() {
       const st = await invoke<AuthStatus>("auth_login");
       setAuth(st);
       setSetting("ownApiAsked", true);
-      clearApiCache();
-      loadLibrary(true);
+      signedIn();
       toast("KENDİ API'NLE BAĞLANDIN", "ok");
     } catch (e) {
       setErr(authErrorText(e));
@@ -563,7 +677,7 @@ function OwnApiDialog() {
         {err ? <div class="err-line">{err}</div> : null}
         <div class="form-actions">
           {done ? (
-            <button class="btn primary" autoFocus onClick={() => close(true)}>
+            <button class="btn primary" ref={focusOnMount} onClick={() => close(true)}>
               BİTTİ
             </button>
           ) : (
@@ -590,7 +704,7 @@ function ConfirmDialog({ text, ok, danger, done }: { text: string; ok: string; d
       <p class="lead" style="margin:0">{text}</p>
       <div class="form-actions">
         <button class="btn" onClick={() => finish(false)}>VAZGEÇ</button>
-        <button class={`btn ${danger ? "danger" : "primary"}`} autoFocus onClick={() => finish(true)}>{ok}</button>
+        <button class={`btn ${danger ? "danger" : "primary"}`} ref={focusOnMount} onClick={() => finish(true)}>{ok}</button>
       </div>
     </Modal>
   );
@@ -611,7 +725,7 @@ function PromptDialog({ title, value, done }: { title: string; value: string; do
           if (v.trim()) finish(v.trim());
         }}
       >
-        <input class="input" autoFocus value={v} maxLength={80} onInput={(e) => setV((e.target as HTMLInputElement).value)} />
+        <input class="input" ref={focusOnMount} value={v} maxLength={80} onInput={(e) => setV((e.target as HTMLInputElement).value)} />
         <div class="form-actions">
           <button type="button" class="btn" onClick={() => finish(null)}>VAZGEÇ</button>
           <button type="submit" class="btn primary" disabled={!v.trim()}>KAYDET</button>
@@ -641,10 +755,12 @@ export function CommandPalette() {
     setSel(0);
     // autoFocus her zaman tutmuyor (odak başka bir düğmedeyken); elle odakla.
     requestAnimationFrame(() => inp.current?.focus());
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && ui.set({ palette: false });
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), ui.set({ palette: false }));
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
+  // Çark ve DJ görünümünde sayfalar yok: orada listeler doğrudan çalınır, sayfa komutları gösterilmez
+  const alone = useStore(settings, (s) => (s.djMode ? "dj" : s.wheelMode ? "wheel" : ""));
   const cmds: Cmd[] = useMemo(() => {
     const pages: [string, Route][] = [
       ["Ana sayfa", { page: "home" }],
@@ -654,24 +770,36 @@ export function CommandPalette() {
       ["Kasetler", { page: "kaset" }],
       ["Sıradakiler", { page: "queue" }],
       ["Sözler", { page: "lyrics" }],
+      ["Son dinlediklerin", { page: "recent" }],
+      ["Yenilikler", { page: "news" }],
+      ["Podcast bölümlerin", { page: "episodes" }],
       ["İstatistikler", { page: "stats" }],
+      ...MIXES.map((m): [string, Route] => [m.title(), { page: "mix", id: m.id }]),
+      ["Yıl özeti", { page: "recap" }],
       ["Ayarlar", { page: "settings" }],
     ];
     return [
-      ...pages.map(([l, r]) => ({ label: l, hint: "Sayfa", run: () => go(r) })),
-      ...pls.map((p) => ({ label: p.name, hint: "Çalma listesi", run: () => go({ page: "playlist", id: p.id }) })),
-      { label: "Hi-Fi görünümü", hint: "Ctrl+D", run: () => ui.set({ view: "deck" }) },
+      ...(alone ? [] : pages.map(([l, r]) => ({ label: l, hint: "Sayfa", run: () => go(r) }))),
+      ...pls.map((p) => (alone ? { label: p.name, hint: "Listeyi çal", run: () => playSpotify({ contextUri: p.uri }) } : { label: p.name, hint: "Çalma listesi", run: () => go({ page: "playlist", id: p.id }) })),
+      ...(alone ? [] : [{ label: "Hi-Fi görünümü", hint: "Ctrl+D", run: () => ui.set({ view: "deck" }) }]),
       { label: "Mini oynatıcı", hint: "Ctrl+Shift+M", run: () => import("../lib/window").then((m) => m.enterMini()) },
-      { label: "Hızlı ayarlar", hint: "Ctrl+,", run: () => ui.set({ quick: true }) },
+      ...(alone === "dj" ? [] : [{ label: "Hızlı ayarlar", hint: "Ctrl+,", run: () => ui.set({ quick: true }) }]),
       { label: "Çal / duraklat", hint: "Boşluk", run: togglePlay },
       { label: "Sonraki şarkı", hint: "Ctrl+→", run: next },
       { label: "Önceki şarkı", hint: "Ctrl+←", run: prev },
       { label: "Yeni çalma listesi", hint: "Komut", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
       { label: "Uyku zamanlayıcısı", hint: "Komut", run: () => ui.set({ dialog: { kind: "sleep" } }) },
+      { label: "Ekolayzer", hint: "Ses", run: () => ui.set({ dialog: { kind: "eq" } }) },
+      { label: "Liste taşı (başka uygulamadan)", hint: "Komut", run: () => ui.set({ dialog: { kind: "listImport" } }) },
+      { label: "Karışım kur", hint: "Komut", run: () => ui.set({ dialog: { kind: "mixMaker" } }) },
+      { label: "Sözleri paylaş", hint: "Komut", run: () => ui.set({ dialog: { kind: "lyricShare" } }) },
+      { label: "Gizli oturum aç / kapat", hint: "Komut", run: togglePrivate },
+      { label: "Gizlenen şarkılar", hint: "Komut", run: () => ui.set({ dialog: { kind: "hidden" } }) },
+      { label: "Klavye kısayolları", hint: "Ctrl+/", run: () => ui.set({ dialog: { kind: "keys" } }) },
       { label: "Yama notları", hint: "Yenilikler", run: openPatchNotes },
       { label: "Kitaplığı yenile", hint: "Komut", run: () => loadLibrary(true) },
     ];
-  }, [pls]);
+  }, [pls, alone]);
   const norm = (s: string) => s.toLocaleLowerCase("tr-TR");
   const list = useMemo(() => {
     const n = norm(q.trim());
@@ -701,7 +829,6 @@ export function CommandPalette() {
         <input
           class="input big"
           ref={inp}
-          autoFocus
           placeholder="Sayfa, liste ya da komut…"
           value={q}
           onInput={(e) => {
@@ -715,7 +842,7 @@ export function CommandPalette() {
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
               keyNav(Math.max(0, sel - 1));
-            } else if (e.key === "Enter") run(list[sel]);
+            } else if (e.key === "Enter") (e.preventDefault(), run(list[sel]));
           }}
         />
         <div class="pal-list" ref={listEl}>

@@ -86,7 +86,7 @@ export function QuickSettings() {
       ui.set({ quick: false });
     };
     const esc = (e: KeyboardEvent) =>
-      e.key === "Escape" && ui.set({ quick: false });
+      e.key === "Escape" && !ui.get().palette && !ui.get().dialog && (e.preventDefault(), ui.set({ quick: false }));
     window.addEventListener("pointerdown", away, true);
     window.addEventListener("keydown", esc);
     ref.current?.querySelector<HTMLElement>(".qs-theme.on")?.focus();

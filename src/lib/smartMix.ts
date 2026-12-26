@@ -8,6 +8,7 @@ import { settings, setSetting } from "./settings";
 import { soloist, send, type NowItem } from "./soloist";
 import { player, isSilentRead } from "./player";
 import { buildRadio } from "./radio";
+import { isHidden } from "./hidden";
 import { recentRequests } from "./spotify";
 import { fetchMeta } from "./fillMeta";
 import type { Track } from "./types";
@@ -102,7 +103,7 @@ async function inject(quiet: boolean, count = 1) {
     }
     if (!settings.get().smartMix || soloist.get().item?.uri !== it.uri) return; // bu arada kapandı / şarkı değişti
     const skip = new Set([...played, ...mixUris, ...soloist.get().upcoming.map((q) => q.item.uri), it.uri]);
-    const fresh = pool.filter((t) => !skip.has(t.uri) && t.playable !== false);
+    const fresh = pool.filter((t) => !skip.has(t.uri) && t.playable !== false && !isHidden(t));
     // Liste çalarken "başka şarkılar": önce başka sanatçılar. Tek şarkıda o sanatçı da karışabilir.
     const others = fresh.filter((t) => t.artists[0]?.id !== main);
     const list = (count === 1 && others.length ? others : fresh).slice(0, 20);
