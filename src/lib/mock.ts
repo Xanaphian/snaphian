@@ -103,12 +103,12 @@ export async function mockApi(path: string, opts: any): Promise<unknown> {
     const id = p.split("/")[2];
     const pl = playlists.find((x) => x.id === id);
     if (pl && pl.owner.id !== me.id) throw Object.assign(new Error("BU LİSTENİN ŞARKILARI GÖRÜNTÜLENEMİYOR"), { status: 403 });
-    return pageOf(tracks.map((t, i) => ({ item: t, added_at: `2026-11-${String((i % 27) + 1).padStart(2, "0")}T10:00:00Z` })));
+    return pageOf(tracks.map((t, i) => ({ item: t, added_by: { id: id === "pl2" && i % 3 === 1 ? "deniz.k" : me.id }, added_at: `2026-11-${String((i % 27) + 1).padStart(2, "0")}T10:00:00Z` })));
   }
   if (p.startsWith("/playlists/")) return playlists.find((x) => x.id === p.split("/")[2]) ?? playlists[0];
   if (p.startsWith("/albums/")) {
     const a = albums.find((x) => x.id === p.split("/")[2]) ?? albums[0];
-    return { ...a, label: "Bağımsız", tracks: pageOf(tracks.slice(0, 10).map((t) => ({ ...t, album: undefined }))) };
+    return { ...a, label: "Bağımsız", tracks: pageOf(tracks.slice(0, 10).map((t, i) => ({ ...t, album: undefined, disc_number: a.id === "al1" && i > 5 ? 2 : 1, track_number: a.id === "al1" && i > 5 ? i - 5 : i + 1 }))) };
   }
   if (p.startsWith("/tracks/")) {
     const t = tracks.find((x) => x.id === p.split("/")[2]) ?? tracks[0];

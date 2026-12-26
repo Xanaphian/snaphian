@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BROWSE } from "../lib/browse";
-import { bestImage, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
+import { bestImage, idFromUri, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
 import { Card, Empty, ErrorBox, Skeleton } from "../components/common";
 import { TrackList } from "../components/TrackList";
-import { go, openMenu } from "../lib/ui";
+import { go, openMenu, type Route } from "../lib/ui";
 import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 import { Icon } from "../components/Icon";
 import { playSpotify } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library } from "../lib/library";
-import { settings, setSetting } from "../lib/settings";
+import { settings, setSetting, type Settings } from "../lib/settings";
 import { sentence, year } from "../lib/format";
 import { searchProfiles, type ProfileHit } from "../lib/profiles";
 
@@ -43,6 +43,42 @@ function saveRecent(q: string) {
   setSetting("recentSearches", [q, ...cur.filter((x) => x.toLocaleLowerCase("tr-TR") !== q.toLocaleLowerCase("tr-TR"))].slice(0, 10));
 }
 
+type Opened = Settings["recentOpened"][number];
+const KINDS: Record<string, string> = { track: "Şarkı", artist: "Sanatçı", album: "Albüm", playlist: "Liste", show: "Podcast" };
+/** Açılan sonucu "Son baktıkların"ın başına koyar. */
+function remember(o: Opened) {
+  const kind = KINDS[kindOf(o.uri)] ?? "";
+  // Kart karışık listede duracağı için türü de yazılır
+  const sub = !o.sub ? kind : /^(Şarkı|Sanatçı|Albüm|Liste|Podcast|Çalma listesi)( ·|$)/.test(o.sub) ? o.sub : `${kind} · ${o.sub}`;
+  setSetting("recentOpened", [{ ...o, sub }, ...settings.get().recentOpened.filter((x) => x.uri !== o.uri)].slice(0, 14));
+}
+const kindOf = (uri: string) => uri.split(":")[1];
+/** Sonuca git: şarkıysa çal, değilse sayfasını aç. */
+async function openHit(o: Opened) {
+  remember(o);
+  const id = idFromUri(o.uri);
+  if (kindOf(o.uri) !== "track") return go({ page: kindOf(o.uri), id } as Route);
+  const t = await sp.track(id).catch(() => null);
+  playSpotify({ uris: [o.uri], radio: t ?? undefined });
+}
+
+function Hit({ uri, title, sub, img, onForget }: { uri: string; title: string; sub: string; img?: string; onForget?: () => void }) {
+  const o = { uri, name: title, sub, img };
+  const track = kindOf(uri) === "track";
+  const card = (
+    <Card uri={track ? undefined : uri} round={kindOf(uri) === "artist"} img={img} title={title} sub={sub} onOpen={() => openHit(o)} onPlay={kindOf(uri) === "show" ? undefined : track ? () => openHit(o) : () => (remember(o), playSpotify({ contextUri: uri }))} />
+  );
+  if (!onForget) return card;
+  return (
+    <div class="hit-wrap">
+      {card}
+      <button class="hit-x" title="Buradan kaldır" onClick={onForget}>
+        <Icon name="close" size={12} />
+      </button>
+    </div>
+  );
+}
+
 const empty = (): Results => ({ tracks: [], artists: [], albums: [], playlists: [], shows: [], users: [], more: {} });
 
 export function SearchPage({ q, start }: { q?: string; start?: string }) {
@@ -54,6 +90,7 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const recent = useStore(settings, (s) => s.recentSearches);
+  const opened = useStore(settings, (s) => s.recentOpened);
   const lib = useStore(library, (s) => s.playlists);
   const [retry, setRetry] = useState(0);
 
@@ -162,10 +199,30 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
     return lib.filter((p) => p.name.toLocaleLowerCase("tr-TR").includes(n)).slice(0, 6);
   }, [query, lib]);
 
+  const playTrack = (t: Track) => {
+    remember({ uri: t.uri, name: t.name, sub: `${t.artists.map((a) => a.name).join(", ")}`, img: bestImage(t.album?.images) });
+    playSpotify({ uris: res.tracks.map((x) => x.uri), startUri: t.uri, radio: t });
+  };
+
   if (!query) {
     return (
       <div class="page">
         <h1 class="page-title">ARA</h1>
+        {opened.length ? (
+          <section class="shelf">
+            <header class="shelf-head">
+              <h2 class="keep">Son baktıkların</h2>
+              <button class="link" onClick={() => setSetting("recentOpened", [])}>
+                Temizle
+              </button>
+            </header>
+            <div class="grid hits">
+              {opened.map((o) => (
+                <Hit key={o.uri} uri={o.uri} title={o.name} sub={o.sub} img={o.img} onForget={() => setSetting("recentOpened", opened.filter((x) => x.uri !== o.uri))} />
+              ))}
+            </div>
+          </section>
+        ) : null}
         {recent.length ? (
           <>
             <h2 class="sub-title">SON ARAMALAR</h2>
@@ -233,14 +290,14 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
           </header>
           <div class="grid">
             {libMatches.map((p) => (
-              <Card key={p.id} uri={p.uri} img={bestImage(p.images)} title={p.name} sub="Çalma listesi" onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
+              <Hit key={p.id} uri={p.uri} img={bestImage(p.images)} title={p.name} sub="Çalma listesi" />
             ))}
           </div>
         </section>
       ) : null}
 
       {tab === "all" && top ? (
-        <div class="top-result panel-inset" onClick={() => go({ page: "artist", id: top.id })}>
+        <div class="top-result panel-inset" onClick={() => openHit({ uri: top.uri, name: top.name, sub: "Sanatçı", img: bestImage(top.images) })}>
           <img src={bestImage(top.images)} alt="" />
           <div>
             <div class="dim">EN İYİ SONUÇ · SANATÇI</div>
@@ -270,7 +327,7 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
             class="btn primary"
             onClick={(e) => {
               e.stopPropagation();
-              playSpotify({ uris: res.tracks.map((x) => x.uri), startUri: topTrack.uri, radio: topTrack });
+              playTrack(topTrack);
             }}
           >
             ▶ Çal
@@ -281,7 +338,7 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
       {(tab === "all" || tab === "track") && res.tracks.length ? (
         <section>
           <h2 class="sub-title">ŞARKILAR</h2>
-          <TrackList tracks={tab === "all" ? res.tracks.slice(0, 6) : res.tracks} onPlay={(t) => playSpotify({ uris: res.tracks.map((x) => x.uri), startUri: t.uri, radio: t })} />
+          <TrackList tracks={tab === "all" ? res.tracks.slice(0, 6) : res.tracks} onPlay={playTrack} />
           <More type="track" />
         </section>
       ) : null}
@@ -293,7 +350,7 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
           </header>
           <div class="grid">
             {res.artists.map((a) => (
-              <Card key={a.id} uri={a.uri} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+              <Hit key={a.id} uri={a.uri} img={bestImage(a.images)} title={a.name} sub="Sanatçı" />
             ))}
           </div>
           <More type="artist" />
@@ -307,14 +364,7 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
           </header>
           <div class="grid">
             {res.albums.map((a) => (
-              <Card
-                key={a.id} uri={a.uri}
-                img={bestImage(a.images)}
-                title={a.name}
-                sub={`${year(a.release_date)} · ${a.artists?.map((x) => x.name).join(", ") ?? ""}`}
-                onOpen={() => go({ page: "album", id: a.id })}
-                onPlay={() => playSpotify({ contextUri: a.uri })}
-              />
+              <Hit key={a.id} uri={a.uri} img={bestImage(a.images)} title={a.name} sub={`${year(a.release_date)} · ${a.artists?.map((x) => x.name).join(", ") ?? ""}`} />
             ))}
           </div>
           <More type="album" />
@@ -328,7 +378,7 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
           </header>
           <div class="grid">
             {res.playlists.map((p) => (
-              <Card key={p.id} uri={p.uri} img={bestImage(p.images)} title={p.name} sub={p.owner.display_name ?? ""} onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
+              <Hit key={p.id} uri={p.uri} img={bestImage(p.images)} title={p.name} sub={p.owner.display_name ?? ""} />
             ))}
           </div>
           <More type="playlist" />
@@ -342,7 +392,7 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
           </header>
           <div class="grid">
             {res.shows.map((s) => (
-              <Card key={s.id} uri={s.uri} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? ""} onOpen={() => go({ page: "show", id: s.id })} />
+              <Hit key={s.id} uri={s.uri} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? ""} />
             ))}
           </div>
           <More type="show" />

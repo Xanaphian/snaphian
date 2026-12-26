@@ -347,6 +347,8 @@ export function toTrack(t: any, extra: Partial<Track> = {}): Track | null {
     explicit: t.explicit,
     type: "track",
     playable: t.is_playable,
+    track_number: t.track_number,
+    disc_number: t.disc_number,
     ...extra,
   };
 }
@@ -477,7 +479,7 @@ export const sp = {
     let i = offset;
     return page(raw, (it: any) => {
       const pos = i++;
-      return toTrack(it?.item ?? it?.track, { added_at: it?.added_at, pos });
+      return toTrack(it?.item ?? it?.track, { added_at: it?.added_at, added_by: it?.added_by?.id || undefined, pos });
     });
   },
 

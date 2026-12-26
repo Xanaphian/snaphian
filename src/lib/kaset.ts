@@ -2,7 +2,7 @@
 // Ses yolu: <audio> → AudioWorklet (efektler) → Analyser (görselleştirici) → hoparlör
 import { createStore } from "./store";
 import { createDjChain } from "./djfx";
-import { createEqChain, eqActive, eqArray, type EqChain } from "./eq";
+import { createEqChain, eqNeeded, eqParams, type EqChain } from "./eq";
 import { fileSrc, invoke, isTauri, logLine } from "./tauri";
 import { settings, setSetting, type FxMode } from "./settings";
 import fxUrl from "./fx-worklet.js?url";
@@ -318,7 +318,7 @@ async function ensureGraph() {
 /** Ekolayzeri ayarlara göre yola sok, ayarla ya da çıkar. */
 function applyEq() {
   if (!ctx || !bus || !afterEq) return;
-  const on = eqActive();
+  const on = eqNeeded();
   if (!on && !eqWired) return;
   eqChain ??= createEqChain(ctx);
   clearTimeout(eqOffTimer);
@@ -328,7 +328,7 @@ function applyEq() {
     eqChain.output.connect(afterEq);
     eqWired = true;
   }
-  eqChain.set(eqArray());
+  eqChain.set(eqParams());
   // Kapanınca önce düzleşsin, sonra yoldan çıksın (tık sesi olmasın)
   if (!on)
     eqOffTimer = window.setTimeout(() => {
@@ -340,7 +340,7 @@ function applyEq() {
 }
 let lastEq = "";
 settings.sub(() => {
-  const k = eqArray().join();
+  const k = eqParams().join();
   if (k === lastEq) return;
   lastEq = k;
   applyEq();

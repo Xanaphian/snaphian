@@ -16,6 +16,7 @@ import { dragStart } from "../lib/drag";
 import { openCollectionMenu } from "../lib/collectionMenu";
 import { toggleSmartMix } from "../lib/smartMix";
 import { eqActive } from "../lib/eq";
+import { AboutArtist } from "./AboutArtist";
 import type { Playlist } from "../lib/types";
 import { soloist } from "../lib/soloist";
 import { kaset, setFx, setFx16d } from "../lib/kaset";
@@ -1173,6 +1174,8 @@ export function RightPanel() {
             <Spectrum bars={24} height={30} />
           </section>
         )}
+
+        {isK ? null : <AboutArtist uri={now.item?.artists?.[0]?.uri} />}
 
         <section class="rp-card">
           <header class="rp-card-head">

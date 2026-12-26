@@ -302,7 +302,7 @@ function AutostartRow() {
 }
 
 function Sound() {
-  const st = useStore(settings, (s) => ({ fx: s.fxMode, amount: s.fxAmount, engine: s.engine, d16: s.fx16d }));
+  const st = useStore(settings, (s) => ({ fx: s.fxMode, amount: s.fxAmount, engine: s.engine, d16: s.fx16d, mono: s.mono }));
   const ls = st.engine === "librespot";
   return (
     <>
@@ -320,6 +320,9 @@ function Sound() {
       </SetCard>
       <SetCard title="Ekolayzer" hint="Bas, orta ve tiz sesleri ayarla ya da hazır bir ayar seç. Kasetlerde ve Spotify şarkılarında çalışır; kapalıyken ses hiçbir işlemden geçmez.">
         <Equalizer />
+        <SetRow title="Mono ses" hint="İki kulakta aynı ses çalar. Tek kulaklıkla dinlerken yalnız bir tarafa konmuş sesleri kaçırmazsın.">
+          <Switch value={st.mono} onChange={(v) => setSetting("mono", v)} label="Mono ses" />
+        </SetRow>
       </SetCard>
       <SetCard
         title="Ses efekti"

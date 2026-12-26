@@ -350,7 +350,7 @@ fn fx_capture_dj(s: S, p: Vec<f32>) {
     s.soloist_fx.set_dj(&p);
 }
 
-/// Ekolayzer: 6 bandın kazancı (dB; fxdsp::Eq). Hepsi 0 ise ses değişmez.
+/// Ekolayzer: 6 bandın kazancı (dB) ve mono 0/1 (fxdsp::Eq). Hepsi 0 ise ses değişmez.
 #[tauri::command]
 fn fx_capture_eq(s: S, p: Vec<f32>) {
     s.soloist_fx.set_eq(&p);

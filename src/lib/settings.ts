@@ -87,6 +87,8 @@ export interface Settings {
   /** Ekolayzer: açık mı ve 6 bandın kazancı (dB, eq.ts) */
   eqOn: boolean;
   eqBands: number[];
+  /** Mono ses: iki kulakta aynı ses (eq.ts) */
+  mono: boolean;
   /** "DJ" görünümü: iki çenesi, mikseri ve pedleri olan kontrolcü; ortadaki ekranda uygulama. Çarkla birlikte açık olmaz. */
   djMode: boolean;
   /** Naphian'da gösterilen profil fotoğrafı (data: JPEG); boşsa Spotify'daki */
@@ -139,6 +141,8 @@ export interface Settings {
   crtLines: boolean;
   uiScale: number;
   recentSearches: string[];
+  /** Aramadan açılan son sonuçlar (sanatçı, albüm, liste, podcast, şarkı) */
+  recentOpened: { uri: string; name: string; sub: string; img?: string }[];
   /** Soldaki kitaplık: liste, sıkışık (kapaksız) ya da ızgara */
   libView: "list" | "compact" | "grid";
   /** Kitaplık sıralaması: özel sıra, son çalınanlar, oluşturan, A→Z, Z→A */
@@ -199,6 +203,7 @@ export const defaults: Settings = {
   crtLines: true,
   uiScale: 1,
   recentSearches: [],
+  recentOpened: [],
   libView: "list",
   libSort: "custom",
   trackView: "list",
@@ -222,6 +227,7 @@ export const defaults: Settings = {
   hiddenArtists: [],
   eqOn: false,
   eqBands: [0, 0, 0, 0, 0, 0],
+  mono: false,
   djMode: false,
   profilePhoto: "",
   profileName: "",

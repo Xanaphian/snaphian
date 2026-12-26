@@ -33,6 +33,10 @@ export interface Track {
   explicit?: boolean;
   type: "track" | "episode";
   added_at?: string;
+  /** Listeye ekleyenin kullanıcı kimliği (ortak listelerde). */
+  added_by?: string;
+  track_number?: number;
+  disc_number?: number;
   /** Liste içindeki sırası (çıkarma ve sıralama için). */
   pos?: number;
   /** Podcast bölümleri için. */

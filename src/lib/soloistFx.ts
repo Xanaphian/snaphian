@@ -11,7 +11,7 @@ import { engineName, soloist } from "./soloist";
 import { pushVizPcm, stopVizPcm } from "./kaset";
 import { toast } from "./ui";
 import { djActive, djArray, djfx, revBus } from "./djfx";
-import { eqActive, eqArray } from "./eq";
+import { eqNeeded, eqParams } from "./eq";
 
 let ws: WebSocket | null = null;
 let active = false;
@@ -53,7 +53,7 @@ function fail(key: string, why: string) {
   logLine(`fx: Soloist sesi yakalanamadı: ${why}`);
   if (!warned) {
     warned = true;
-    const msg = settings.get().fxMode !== "off" || settings.get().fx16d || eqActive() ? "Efekt Soloist sesine uygulanamadı" : "Spotify sesi seçilen çıkışa yönlendirilemedi";
+    const msg = settings.get().fxMode !== "off" || settings.get().fx16d || eqNeeded() ? "Efekt Soloist sesine uygulanamadı" : "Spotify sesi seçilen çıkışa yönlendirilemedi";
     toast(`${msg}; şarkı varsayılan çıkışta normal çalmaya devam ediyor. Ayrıntı günlükte.`, "error", undefined, 7000);
   }
 }
@@ -66,7 +66,7 @@ const wantKey = () => {
 function wanted(): boolean {
   const s = soloist.get();
   const { fxMode, outputDevice, fx16d } = settings.get();
-  return isTauri && engineName() === "soloist" && (fxMode !== "off" || fx16d || eqActive() || !!outputDevice || djActive() || revBus.get().hold) && s.connected && s.loggedIn && s.port != null;
+  return isTauri && engineName() === "soloist" && (fxMode !== "off" || fx16d || eqNeeded() || !!outputDevice || djActive() || revBus.get().hold) && s.connected && s.loggedIn && s.port != null;
 }
 
 async function start() {
@@ -78,8 +78,8 @@ async function start() {
     sentFx = `${fxMode}:${fxAmount}:${fx16d}`;
     sentDj = djArray().join(" ");
     invoke("fx_capture_dj", { p: djArray() }).catch(() => {});
-    sentEq = eqArray().join(" ");
-    invoke("fx_capture_eq", { p: eqArray() }).catch(() => {});
+    sentEq = eqParams().join(" ");
+    invoke("fx_capture_eq", { p: eqParams() }).catch(() => {});
     invoke("fx_capture_rev", { cmd: `arm ${revBus.get().arm ? 1 : 0}` }).catch(() => {});
     if (!wanted()) {
       await invoke("fx_capture_stop").catch(() => {});
@@ -171,7 +171,7 @@ function sync() {
   }
   const want = wanted();
   if (!want) {
-    if ((settings.get().fxMode === "off" && !settings.get().fx16d && !eqActive() && !settings.get().outputDevice && !djActive() && !revBus.get().hold) || engineName() !== "soloist") failedFor = null;
+    if ((settings.get().fxMode === "off" && !settings.get().fx16d && !eqNeeded() && !settings.get().outputDevice && !djActive() && !revBus.get().hold) || engineName() !== "soloist") failedFor = null;
     if (active || ws) stop();
     return;
   }
@@ -189,7 +189,7 @@ function sync() {
       sentDj = dj.join(" ");
       invoke("fx_capture_dj", { p: dj }).catch(() => {});
     }
-    const eq = eqArray();
+    const eq = eqParams();
     if (eq.join(" ") !== sentEq) {
       sentEq = eq.join(" ");
       invoke("fx_capture_eq", { p: eq }).catch(() => {});

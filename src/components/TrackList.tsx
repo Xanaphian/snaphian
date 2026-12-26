@@ -17,6 +17,31 @@ import { jump } from "../lib/jump";
 import { showRow, useRowWindow } from "../lib/rowWindow";
 import { pickLoop, playPickLoop, stopPickLoop } from "../lib/pickLoop";
 
+export type SortKey = "custom" | "title" | "artist" | "album" | "added" | "duration";
+export interface ListSort {
+  key: SortKey;
+  desc: boolean;
+  set: (key: SortKey, desc: boolean) => void;
+}
+
+/** Sütun başlığı: basınca artan, azalan, sonra yine listenin kendi sırası. "Başlık" ardından sanatçıya da geçer. */
+function SortHead({ s, k, label }: { s?: ListSort; k: SortKey; label: string }) {
+  if (!s) return <>{label}</>;
+  const cur = s.key === k || (k === "title" && s.key === "artist");
+  const next = () => {
+    if (!cur) s.set(k, false);
+    else if (!s.desc) s.set(s.key, true);
+    else if (k === "title" && s.key === "title") s.set("artist", false);
+    else s.set("custom", false);
+  };
+  return (
+    <button class={`tl-sort ${cur ? "on" : ""}`} title="Sırala" onClick={next} onDblClick={(e) => e.stopPropagation()}>
+      {cur && s.key === "artist" ? "Sanatçı" : label}
+      {cur ? <span aria-label={s.desc ? "azalan" : "artan"}>{s.desc ? "▼" : "▲"}</span> : null}
+    </button>
+  );
+}
+
 export interface TrackListProps {
   tracks: Track[];
   onPlay: (track: Track, index: number) => void;
@@ -29,6 +54,10 @@ export interface TrackListProps {
   emptyText?: string;
   /** Liste yeniden sıralanabilir mi (sürükle bırak). */
   onMove?: (from: number, to: number) => void;
+  /** Sütun başlığına basınca sıralama. */
+  sort?: ListSort;
+  /** Şarkıyı listeye kim ekledi (ortak listelerde tarihin altında). */
+  addedBy?: (t: Track) => string | undefined;
   /** Şarkı URI'sine göre dinlenme sayıları; albüm sütunu yokken onun yerinde gösterilir. */
   plays?: Record<string, number> | null;
 }
@@ -36,7 +65,7 @@ export interface TrackListProps {
 /** Beğeni bilgisi bu boyda parçalar hâlinde istenir. */
 const PAGE = 150;
 
-export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false, showCover = true, numbered = false, onRemove, emptyText, onMove, plays }: TrackListProps) {
+export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false, showCover = true, numbered = false, onRemove, emptyText, onMove, plays, sort, addedBy }: TrackListProps) {
   const nowUri = useStore(soloist, (s) => (player.get().source === "spotify" ? s.item?.uri : null));
   const playing = useStore(soloist, (s) => s.status === "playing");
   const liked = useStore(player, (s) => s.liked);
@@ -171,6 +200,8 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
     }
   };
 
+  // Çok diskli albüm: her diskin başına başlık (parça parça çizilen uzun listede satır hesabını bozmasın diye yalnız kısa listede)
+  const discs = numbered && win.from === 0 && win.to === tracks.length && new Set(tracks.map((t) => t.disc_number)).size > 1;
   // Dinlenme sayısı albüm sütununun yerini alır: her temadaki sütun düzeni aynı kalır.
   const playsCol = !showAlbum && !!plays && Object.keys(plays).length > 0;
   const cols = ["num", "title", showAlbum || playsCol ? "album" : "", showAdded ? "added" : "", "like", "dur"].filter(Boolean).join(" ");
@@ -215,18 +246,20 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
           </button>
         ) : null}
         <span class="c-num">#</span>
-        <span class="c-title">Başlık</span>
-        {showAlbum ? <span class="c-album">Albüm</span> : playsCol ? <span class="c-album c-plays">Dinlenme</span> : null}
-        {showAdded ? <span class="c-added">Eklenme tarihi</span> : null}
+        <span class="c-title"><SortHead s={sort} k="title" label="Başlık" /></span>
+        {showAlbum ? <span class="c-album"><SortHead s={sort} k="album" label="Albüm" /></span> : playsCol ? <span class="c-album c-plays">Dinlenme</span> : null}
+        {showAdded ? <span class="c-added"><SortHead s={sort} k="added" label="Eklenme tarihi" /></span> : null}
         <span class="c-like" />
-        <span class="c-dur">Süre</span>
+        <span class="c-dur"><SortHead s={sort} k="duration" label="Süre" /></span>
       </div>
       {win.top ? <div key="gap" class="tl-gap" style={{ height: `${win.top}px` }} /> : null}
-      {visible.map((t, k) => {
+      {visible.flatMap((t, k) => {
         const i = win.from + k;
         const isNow = nowUri === t.uri;
         const img = showCover && !tight ? bestImage(t.album?.images ?? t.images, 60) : undefined;
-        return (
+        const disc = discs && t.disc_number !== tracks[i - 1]?.disc_number ? t.disc_number : 0;
+        const who = tight ? undefined : addedBy?.(t);
+        const row = (
           <div
             key={t.uri + ":" + (t.pos ?? i)}
             data-row={i}
@@ -264,7 +297,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
               </button>
             ) : null}
             <span class="c-num">
-              <span class="n">{isNow && playing ? <span class="eq-mini"><i /><i /><i /></span> : numbered ? (t as any).track_number ?? i + 1 : i + 1}</span>
+              <span class="n">{isNow && playing ? <span class="eq-mini"><i /><i /><i /></span> : numbered ? t.track_number ?? i + 1 : i + 1}</span>
               <button
                 class="row-play"
                 title="Çal"
@@ -324,7 +357,12 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
                 {plays![t.uri] !== undefined ? fmtPlays(plays![t.uri]) : ""}
               </span>
             ) : null}
-            {showAdded ? <span class="c-added">{fmtDate(t.added_at)}</span> : null}
+            {showAdded ? (
+              <span class="c-added">
+                {fmtDate(t.added_at)}
+                {who ? <small title={`Ekleyen: ${who}`}>{who}</small> : null}
+              </span>
+            ) : null}
             <span class="c-like">
               {t.uri.startsWith("spotify:") ? (
                 <button
@@ -342,6 +380,13 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
             <span class="c-dur">{fmtTime(t.duration_ms)}</span>
           </div>
         );
+        if (!disc) return row;
+        return [
+          <div key={`disk-${disc}`} class="tl-disc">
+            <Icon name="disc" size={14} /> Disk {disc}
+          </div>,
+          row,
+        ];
       })}
       {win.bottom ? <div key="gap-end" class="tl-gap" style={{ height: `${win.bottom}px` }} /> : null}
     </div>

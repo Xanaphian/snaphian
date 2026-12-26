@@ -1232,11 +1232,33 @@ pub struct Eq {
     cur: [f32; EQ_N],
     pre: f32,
     f: [[Biquad; 2]; EQ_N],
+    /// Tek kanal (mono): 0 kapalı, 1 iki kulakta aynı ses
+    mono_goal: f32,
+    mono: f32,
 }
 
 impl Eq {
     pub fn new(sr: f32) -> Self {
-        Self { sr, goal: [0.0; EQ_N], cur: [0.0; EQ_N], pre: 1.0, f: [[Biquad::new(); 2]; EQ_N] }
+        Self { sr, goal: [0.0; EQ_N], cur: [0.0; EQ_N], pre: 1.0, f: [[Biquad::new(); 2]; EQ_N], mono_goal: 0.0, mono: 0.0 }
+    }
+
+    pub fn set_mono(&mut self, on: bool) {
+        self.mono_goal = if on { 1.0 } else { 0.0 };
+    }
+
+    fn run_mono(&mut self, buf: &mut [f32]) {
+        if self.mono == 0.0 && self.mono_goal == 0.0 {
+            return;
+        }
+        // Yaklaşık 20 ms'de geçer: açıp kapatırken tık sesi olmasın
+        let step = 1.0 / (self.sr * 0.02);
+        for fr in buf.chunks_exact_mut(2) {
+            let d = self.mono_goal - self.mono;
+            self.mono += d.clamp(-step, step);
+            let m = (fr[0] + fr[1]) * 0.5;
+            fr[0] += (m - fr[0]) * self.mono;
+            fr[1] += (m - fr[1]) * self.mono;
+        }
     }
 
     pub fn set(&mut self, p: [f32; EQ_N]) {
@@ -1246,6 +1268,7 @@ impl Eq {
     }
 
     pub fn process(&mut self, buf: &mut [f32]) {
+        self.run_mono(buf);
         let flat = |a: &[f32; EQ_N]| a.iter().all(|v| *v == 0.0);
         if flat(&self.cur) && flat(&self.goal) {
             return;
@@ -1558,6 +1581,21 @@ mod tests {
         eq.set([0.0; EQ_N]);
         eq.process(&mut b);
         let src = sine(4410, 440.0);
+        let mut c = src.clone();
+        eq.process(&mut c);
+        assert_eq!(src, c);
+    }
+
+    #[test]
+    fn mono_mixes_both_ears_and_turns_off_cleanly() {
+        let src: Vec<f32> = (0..8820).map(|i| if i % 2 == 0 { 0.6 } else { -0.2 }).collect();
+        let mut eq = Eq::new(44100.0);
+        eq.set_mono(true);
+        let mut b = src.clone();
+        eq.process(&mut b);
+        assert!(b[4000..].iter().all(|v| (v - 0.2).abs() < 1e-3));
+        eq.set_mono(false);
+        eq.process(&mut b);
         let mut c = src.clone();
         eq.process(&mut c);
         assert_eq!(src, c);

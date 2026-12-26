@@ -2,9 +2,9 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bestImage, clearApiCache, openLink, sp } from "../lib/spotify";
-import type { AlbumRef, Track } from "../lib/types";
+import type { AlbumRef, Playlist, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, Shelf, Skeleton, useAsync } from "../components/common";
-import { TrackList } from "../components/TrackList";
+import { TrackList, type ListSort, type SortKey } from "../components/TrackList";
 import { PlaylistRecs } from "../components/PlaylistRecs";
 import { albumPlays, artistStats, fmtPlays } from "../lib/stats";
 import { Icon } from "../components/Icon";
@@ -19,6 +19,7 @@ import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } 
 import { soloist } from "../lib/soloist";
 import { allLiked, keepLiked, knownLiked } from "../lib/liked";
 import { playlistOps } from "../lib/playlistOps";
+import { profileInfo } from "../lib/profiles";
 import { EpisodeRow } from "./Episodes";
 import { genreCounts, inGenre, learnGenres } from "../lib/genres";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
@@ -65,7 +66,6 @@ export function Header({
   );
 }
 
-type SortKey = "custom" | "title" | "artist" | "album" | "added" | "duration";
 const SORTS: [SortKey, string][] = [
   ["custom", "ÖZEL SIRA"],
   ["title", "BAŞLIK"],
@@ -138,7 +138,8 @@ function useFilterSort(tracks: Track[], key: string) {
       </button>
     </div>
   );
-  return { list, controls, sorted: sort !== "custom" || desc || !!filter.trim() };
+  const heads: ListSort = { key: sort, desc, set: save };
+  return { list, controls, heads, sorted: sort !== "custom" || desc || !!filter.trim() };
 }
 
 function PlayButtons({ onPlay, onShuffle }: { onPlay: () => void; onShuffle?: () => void }) {
@@ -175,6 +176,31 @@ function shuffled<T>(a: T[]): T[] {
     [b[i], b[j]] = [b[j], b[i]];
   }
   return b;
+}
+
+/** Listeye birden çok kişi şarkı eklediyse ekleyenin adını veren işlev. Adı bilinmeyenler bir kez sorulur. */
+function useAdders(tracks: Track[] | null, pl: Playlist | null | undefined) {
+  const me = useStore(library, (s) => s.me);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const ids = useMemo(() => [...new Set((tracks ?? []).map((t) => t.added_by).filter((x): x is string => !!x))], [tracks]);
+  const key = ids.length > 1 ? ids.join() : "";
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    for (const u of key.split(",").slice(0, 12)) {
+      if (u === me?.id || u === pl?.owner.id) continue;
+      profileInfo(u).then((p) => live && setNames((n) => ({ ...n, [u]: p.name })), () => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [key, me?.id, pl?.owner.id]);
+  if (!key) return undefined;
+  return (t: Track) => {
+    const u = t.added_by;
+    if (!u) return undefined;
+    return (u === me?.id ? me?.display_name : u === pl?.owner.id ? pl?.owner.display_name : names[u]) || u;
+  };
 }
 
 // ---------------- Çalma listesi ----------------
@@ -266,7 +292,8 @@ export function PlaylistPage({ id }: { id: string }) {
   };
 
   const viewTracks = restricted ? learned?.tracks ?? null : tracks;
-  const { list, controls, sorted } = useFilterSort(viewTracks ?? [], id);
+  const { list, controls, heads, sorted } = useFilterSort(viewTracks ?? [], id);
+  const addedBy = useAdders(viewTracks, pl);
 
   if (meta.error) return <div class="page"><ErrorBox error={meta.error} retry={meta.reload} /></div>;
   if (!pl) return <div class="page"><Skeleton /></div>;
@@ -388,6 +415,8 @@ export function PlaylistPage({ id }: { id: string }) {
         <TrackList
           tracks={list}
           showAdded
+          sort={heads}
+          addedBy={addedBy}
           onPlay={(t) => play(t)}
           onRemove={own ? remove : undefined}
           onMove={own && !sorted && !loadingMore ? move : undefined}
@@ -519,7 +548,7 @@ export function ArtistPage({ id }: { id: string }) {
           <div class="shelf-head">
             <h2>Popüler</h2>
           </div>
-          <TrackList tracks={data.top.slice(0, 10)} numbered showAlbum={!data.plays} plays={data.plays} onPlay={(t) => playSpotify({ uris: data.top.map((x) => x.uri), startUri: t.uri })} />
+          <TrackList tracks={data.top.slice(0, 10)} showAlbum={!data.plays} plays={data.plays} onPlay={(t) => playSpotify({ uris: data.top.map((x) => x.uri), startUri: t.uri })} />
         </section>
       ) : null}
       <LikedOf id={artist.id} name={artist.name} />
@@ -624,7 +653,7 @@ export function LikedPage() {
   // Türün son şarkısı da kaldırıldıysa süzgeç boş listede takılı kalmasın
   const on = genre && genres.some(([g]) => g === genre) ? genre : null;
   const ofGenre = useMemo(() => (on ? (tracks ?? []).filter((t) => inGenre(t, on)) : tracks ?? []), [tracks, on, learned]);
-  const { list, controls } = useFilterSort(ofGenre, "liked");
+  const { list, controls, heads } = useFilterSort(ofGenre, "liked");
   const play = (t?: Track) => {
     const uris = (on ? list : tracks ?? []).map((x) => x.uri);
     if (me && !on) playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t?.uri });
@@ -671,7 +700,7 @@ export function LikedPage() {
       ) : null}
       {tracks?.length ? controls : null}
       {err ? <ErrorBox error={err} retry={() => load(true)} /> : null}
-      {tracks === null ? <Skeleton /> : <TrackList tracks={list} showAdded onPlay={(t) => play(t)} onRemove={remove} emptyText="HENÜZ BEĞENDİĞİN ŞARKI YOK" />}
+      {tracks === null ? <Skeleton /> : <TrackList tracks={list} showAdded sort={heads} onPlay={(t) => play(t)} onRemove={remove} emptyText="HENÜZ BEĞENDİĞİN ŞARKI YOK" />}
     </div>
   );
 }

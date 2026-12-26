@@ -12,7 +12,7 @@ import { PatchNotesDialog } from "./PatchNotes";
 import { openPatchNotes } from "../lib/patchNotes";
 import { Cover } from "./common";
 import { bestImage } from "../lib/spotify";
-import { addToList } from "../lib/playlistAdd";
+import { addToList, dropFromList, inList, peekLists } from "../lib/playlistAdd";
 import { MIXES } from "../lib/discover";
 import { Equalizer } from "./Equalizer";
 import { HiddenList } from "./HiddenList";
@@ -235,6 +235,33 @@ function AddToPlaylist({ uris }: { uris: string[] }) {
   const own = useMemo(() => ownPlaylists(), [lib]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  // Bu pencerede yapılan ekleme ve çıkarmalar; diğer listeler için bilinen içeriğe bakılır
+  const [mine, setMine] = useState<Record<string, boolean>>({});
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    let live = true;
+    peekLists(own.map((p) => p.id), () => live && redraw((n) => n + 1), () => live);
+    return () => {
+      live = false;
+    };
+  }, []);
+  const has = (id: string) => mine[id] ?? inList(id, uris) ?? false;
+  /** Pencere açık kalır: aynı şarkı art arda birkaç listeye eklenebilir ya da listeden çıkarılabilir. */
+  const toggle = async (id: string, name: string) => {
+    setBusy(true);
+    try {
+      if (!has(id)) {
+        if (await addToList(id, name, uris)) setMine((m) => ({ ...m, [id]: true }));
+      } else {
+        await dropFromList(id, uris);
+        setMine((m) => ({ ...m, [id]: false }));
+        toast(`"${name.toLocaleUpperCase("tr-TR")}" LİSTESİNDEN ÇIKARILDI`, "ok");
+      }
+    } catch (e) {
+      toastError(e);
+    }
+    setBusy(false);
+  };
   const list = own.filter((p) => p.name.toLocaleLowerCase("tr-TR").includes(q.toLocaleLowerCase("tr-TR")));
   const add = async (id: string, name: string) => {
     setBusy(true);
@@ -252,11 +279,16 @@ function AddToPlaylist({ uris }: { uris: string[] }) {
       </button>
       <div class="pick-list">
         {list.map((p) => (
-          <button class="pick-row" key={p.id} disabled={busy} onClick={() => add(p.id, p.name)}>
-            <Cover src={bestImage(p.images, 40)} size={32} label={p.name} />
-            <span>{p.name}</span>
-            <span class="dim">{p.total ?? ""}</span>
-          </button>
+          <div class="pick-line" key={p.id}>
+            <button class="pick-row" disabled={busy} title={`${p.name}: ekle ve kapat`} onClick={() => add(p.id, p.name)}>
+              <Cover src={bestImage(p.images, 40)} size={32} label={p.name} />
+              <span>{p.name}</span>
+              <span class="dim">{p.total ?? ""}</span>
+            </button>
+            <button class={`pick-tick ${has(p.id) ? "on" : ""}`} disabled={busy} aria-pressed={has(p.id)} title={has(p.id) ? "Bu listede. Çıkarmak için bas" : "Ekle, pencere açık kalsın"} onClick={() => toggle(p.id, p.name)}>
+              <Icon name={has(p.id) ? "check" : "plus"} size={12} />
+            </button>
+          </div>
         ))}
         {list.length === 0 ? <div class="dim pad">DÜZENLEYEBİLECEĞİN LİSTE YOK</div> : null}
       </div>

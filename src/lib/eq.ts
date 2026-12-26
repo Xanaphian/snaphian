@@ -33,6 +33,11 @@ export const eqActive = () => settings.get().eqOn && settings.get().eqBands.some
 /** Uygulanacak kazançlar: kapalıyken hepsi 0. */
 export const eqArray = () => (settings.get().eqOn ? clampBands(settings.get().eqBands) : EQ_BANDS.map(() => 0));
 
+/** Ses yolunda ekolayzer aşaması gerekli mi (bantlar ya da mono). */
+export const eqNeeded = () => eqActive() || settings.get().mono;
+/** Ses yoluna giden değerler: 6 bant, sonra mono 0/1. */
+export const eqParams = () => [...eqArray(), settings.get().mono ? 1 : 0];
+
 export const presetOf = (b: number[]) => EQ_PRESETS.find(([, , v]) => v.every((x, i) => x === b[i]))?.[0] ?? "";
 
 export function setEqBands(bands: number[]) {
@@ -49,11 +54,15 @@ const filterSpec = (i: number): { type: BiquadFilterType; freq: number; q: numbe
 export interface EqChain {
   input: AudioNode;
   output: AudioNode;
-  set: (bands: number[]) => void;
+  /** 6 bant, sonra mono 0/1 (eqParams). */
+  set: (p: number[]) => void;
 }
 
 export function createEqChain(ctx: BaseAudioContext): EqChain {
   const pre = ctx.createGain();
+  // "explicit" + tek kanal: tarayıcı sol ve sağı ortalar, sonraki düğümler iki kulağa da aynısını verir
+  pre.channelCountMode = "explicit";
+  pre.channelCount = 2;
   const fs = EQ_BANDS.map((_, i) => {
     const s = filterSpec(i);
     const f = ctx.createBiquadFilter();
@@ -66,8 +75,11 @@ export function createEqChain(ctx: BaseAudioContext): EqChain {
   return {
     input: pre,
     output: fs[fs.length - 1],
-    set(bands) {
+    set(p) {
       const t = ctx.currentTime;
+      const bands = p.slice(0, EQ_BANDS.length);
+      const ch = p[EQ_BANDS.length] ? 1 : 2;
+      if (pre.channelCount !== ch) pre.channelCount = ch;
       pre.gain.setTargetAtTime(preamp(bands), t, 0.03);
       fs.forEach((f, i) => f.gain.setTargetAtTime(bands[i] ?? 0, t, 0.03));
     },

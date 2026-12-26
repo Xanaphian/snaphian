@@ -279,12 +279,12 @@ impl SoloistFx {
         }
     }
 
-    /// Ekolayzer değişti: yardımcı sürece bildir.
+    /// Ekolayzer ya da mono değişti: yardımcı sürece bildir (6 bant, sonra mono 0/1).
     pub fn set_eq(&self, p: &[f32]) {
         use std::io::Write;
         if let Some(run) = self.running.lock().unwrap().as_mut() {
             if let Some(stdin) = run.stdin.as_mut() {
-                let line: Vec<String> = p.iter().take(crate::fxdsp::EQ_N).map(|v| format!("{v}")).collect();
+                let line: Vec<String> = p.iter().take(crate::fxdsp::EQ_N + 1).map(|v| format!("{v}")).collect();
                 let _ = writeln!(stdin, "eq {}", line.join(" "));
                 let _ = stdin.flush();
             }
@@ -398,7 +398,7 @@ fn spawn_restore(path: &Path, tries: u32) -> Option<std::process::Child> {
 /// ("-" ya da yoksa sistemin varsayılanı; varsayılan değişince onu izler)
 /// (arayüzden, WebView'den geçmez; ses önceliği MMCSS "Pro Audio"). Çalınan sesin bir
 /// kopyası görselleştirici için stdout'a yazılır (f32 LE, 44,1 kHz stereo).
-/// stdin satırları: "fx <mod> <miktar>", "dev [aygıt]", "d16 <0/1>", "dj <19 sayı>" (fxdsp::DjFx), "eq <6 sayı>" (fxdsp::Eq), "rev <komut> [sayı]" (fxdsp::Rev). stdin kapanınca durur, Soloist'in eski ses
+/// stdin satırları: "fx <mod> <miktar>", "dev [aygıt]", "d16 <0/1>", "dj <19 sayı>" (fxdsp::DjFx), "eq <6 sayı> <mono 0/1>" (fxdsp::Eq), "rev <komut> [sayı]" (fxdsp::Rev). stdin kapanınca durur, Soloist'in eski ses
 /// düzeyini geri koyar ve çıkar. Hazır olunca stderr'e "ready" yazar.
 pub fn capture_cli(args: &[String]) -> i32 {
     #[cfg(windows)]
@@ -417,7 +417,7 @@ pub fn capture_cli(args: &[String]) -> i32 {
         let d16 = Arc::new(AtomicBool::new(args.get(5).map(|a| a == "1").unwrap_or(false)));
         let fx_cmd: Arc<Mutex<Option<(String, f32)>>> = Arc::new(Mutex::new(None));
         let dj_cmd: Arc<Mutex<Option<[f32; crate::fxdsp::DJ_N]>>> = Arc::new(Mutex::new(None));
-        let eq_cmd: Arc<Mutex<Option<[f32; crate::fxdsp::EQ_N]>>> = Arc::new(Mutex::new(None));
+        let eq_cmd: Arc<Mutex<Option<([f32; crate::fxdsp::EQ_N], bool)>>> = Arc::new(Mutex::new(None));
         let rev_cmd: Arc<Mutex<Vec<(String, f32)>>> = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
         {
@@ -450,11 +450,13 @@ pub fn capture_cli(args: &[String]) -> i32 {
                             *dj_cmd.lock().unwrap() = Some(p);
                         }
                         Some("eq") => {
+                            let v: Vec<f32> = it.map(|v| v.parse().unwrap_or(0.0)).collect();
                             let mut p = [0.0; crate::fxdsp::EQ_N];
-                            for (d, v) in p.iter_mut().zip(it) {
-                                *d = v.parse().unwrap_or(0.0);
+                            for (d, v) in p.iter_mut().zip(&v) {
+                                *d = *v;
                             }
-                            *eq_cmd.lock().unwrap() = Some(p);
+                            let mono = v.get(crate::fxdsp::EQ_N).is_some_and(|m| *m > 0.5);
+                            *eq_cmd.lock().unwrap() = Some((p, mono));
                         }
                         Some("rev") => {
                             let c = it.next().unwrap_or("").to_string();
@@ -519,8 +521,9 @@ pub fn capture_cli(args: &[String]) -> i32 {
                         if let Some(p) = dj_cmd.lock().unwrap().take() {
                             dj.set(p);
                         }
-                        if let Some(p) = eq_cmd.lock().unwrap().take() {
+                        if let Some((p, mono)) = eq_cmd.lock().unwrap().take() {
                             eq.set(p);
+                            eq.set_mono(mono);
                         }
                         for (c, a) in rev_cmd.lock().unwrap().drain(..) {
                             rev.command(&c, a);
