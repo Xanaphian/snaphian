@@ -382,7 +382,11 @@ async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
 
 /** Karışık çalınan listenin adresi: Spotify tek tek verilen şarkılarda hangi listeden geldiğini söylemez. */
 let origin: { uri: string; tracks: Set<string> } | null = null;
-export const playedFrom = (track: string) => (origin?.tracks.has(track) ? origin.uri : null);
+/** Çalan şarkının listesi, albümü…: karışık çalınanlarda da. */
+export const playingContext = () => {
+  const s = soloist.get();
+  return s.item && origin?.tracks.has(s.item.uri) ? origin.uri : s.contextUri;
+};
 
 /**
  * Spotify'da çal. Önce Web API ile (bağlam + başlangıç şarkısı birlikte),

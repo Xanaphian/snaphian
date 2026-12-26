@@ -13,7 +13,8 @@ import { cycleRepeat, next, player, playSpotify, positionNow, prev, seek, seekBy
 import { folderMenu, groupLists, moveToFolderMenu, newFolder, toggleFolder, togglePin } from "../lib/folders";
 import { openDevices } from "../lib/devices";
 import { dragStart } from "../lib/drag";
-import { openCollectionMenu } from "../lib/collectionMenu";
+import { openCollectionMenu, shareItem } from "../lib/collectionMenu";
+import { tasteItem } from "../lib/taste";
 import { toggleSmartMix } from "../lib/smartMix";
 import { eqActive } from "../lib/eq";
 import { AboutArtist } from "./AboutArtist";
@@ -124,6 +125,8 @@ export function Sidebar() {
           { label: "ÇAL", run: () => playSpotify({ contextUri: p.uri }) },
           { label: pins.includes(p.id) ? "SABİTLEMEYİ KALDIR" : "SABİTLE", run: () => togglePin(p.id) },
           moveToFolderMenu(p.id),
+          shareItem(p.uri),
+          tasteItem(p.uri),
           { label: "", sep: true },
           ...(p.owner.id === lib.me?.id ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) }, ...playlistOps(p)] : []),
           { label: "YENİLE", run: () => loadLibrary(true) },

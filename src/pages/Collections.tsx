@@ -782,7 +782,7 @@ export function LikedPage() {
   return (
     <div class="page">
       <Header kind="Çalma listesi" title="Beğenilen Şarkılar" liked meta={`${on ? `${on} · ` : ""}${plural(on ? ofGenre.length : loading ? total || tracks?.length || 0 : tracks?.length ?? total, "şarkı")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
-        <PlayButtons onPlay={() => play()} onShuffle={ofGenre.length ? () => playSpotify({ uris: shuffled(ofGenre.map((t) => t.uri)).slice(0, 100) }) : undefined} />
+        <PlayButtons onPlay={() => play()} onShuffle={ofGenre.length ? () => playSpotify({ uris: shuffled(ofGenre.map((t) => t.uri)).slice(0, 100), from: me ? `spotify:user:${me.id}:collection` : undefined }) : undefined} />
         <button class="icon-btn" title="Yenile" onClick={() => loadLiked(true)}>
           <Icon name="refresh" />
         </button>

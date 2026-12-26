@@ -1,6 +1,6 @@
 // "Çalan şarkıya git": şarkının çaldığı liste, albüm ya da sanatçı açılır, satırı ekrana getirilir.
 import { library } from "./library";
-import { player } from "./player";
+import { player, playingContext } from "./player";
 import { idFromUri } from "./spotify";
 import { soloist } from "./soloist";
 import { createStore } from "./store";
@@ -10,9 +10,9 @@ import { go, routeKey, toast, ui, type Route } from "./ui";
 export const jump = createStore<{ uri: string }>({ uri: "" });
 
 function placeOf(): Route | null {
-  const { contextUri, item } = soloist.get();
+  const { item } = soloist.get();
   if (player.get().source === "kaset") return { page: "kaset" };
-  const c = contextUri ?? "";
+  const c = playingContext() ?? "";
   if (c === `spotify:user:${library.get().me?.id}:collection` || c === "spotify:collection:tracks") return { page: "liked" };
   const m = /^spotify:(playlist|album|artist|show):/.exec(c);
   if (m) return { page: m[1], id: idFromUri(c) } as Route;
@@ -23,6 +23,7 @@ function placeOf(): Route | null {
   return item ? { page: "queue" } : null;
 }
 
+let clearT: number | undefined;
 export function jumpToPlaying() {
   const to = placeOf();
   if (!to) return toast("ŞU AN BİR ŞEY ÇALMIYOR", "info");
@@ -30,5 +31,6 @@ export function jumpToPlaying() {
   if (ui.get().view !== "app") ui.set({ view: "app" });
   if (routeKey(ui.get().route) !== routeKey(to)) go(to);
   // Sayfada bu şarkı yoksa istek sonradan açılan başka bir listeyi kaydırmasın
-  window.setTimeout(() => jump.set({ uri: "" }), 15_000);
+  clearTimeout(clearT);
+  clearT = window.setTimeout(() => jump.set({ uri: "" }), 15_000);
 }

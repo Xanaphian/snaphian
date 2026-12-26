@@ -1,5 +1,6 @@
 // Listelerin ve albümlerin en son ne zaman çalındığı: kitaplıktaki "Son çalınanlar" sıralaması.
 import { settings, type LibSort } from "./settings";
+import { playingContext } from "./player";
 import { soloist } from "./soloist";
 import { sp } from "./spotify";
 import { createStore } from "./store";
@@ -34,8 +35,9 @@ let last = "";
 export function initRecentLists() {
   soloist.sub(() => {
     const s = soloist.get();
-    if (s.status !== "playing" || !s.contextUri || s.contextUri === last) return;
-    last = s.contextUri;
+    const ctx = playingContext();
+    if (s.status !== "playing" || !ctx || ctx === last) return;
+    last = ctx;
     note([[last, Date.now()]]);
   });
   // Başka cihazda çalınanlar: yalnız bu sıralama kullanılıyorsa ve bir kez sorulur
