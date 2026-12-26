@@ -5,7 +5,7 @@ import { kaset, coverSrc } from "./kaset";
 import { isSilentRead, player } from "./player";
 import { isPrivate, privacy } from "./privacy";
 import { addToRecap } from "./recap";
-import { settings } from "./settings";
+import { isOffTaste } from "./taste";
 
 export interface Play {
   uri: string;
@@ -18,7 +18,7 @@ export interface Play {
   dur?: number;
   lead?: string;
   source: "spotify" | "kaset";
-  /** Karışımlara katılmayan bir listeden çalındı (settings.noTaste) */
+  /** Karışımlara katılmayan bir listeden çalındı ya da şarkının kendisi katılmıyor (taste.ts) */
   off?: 1;
 }
 
@@ -111,7 +111,7 @@ function update() {
     if (s.item) {
       key = s.item.uri;
       playing = s.status === "playing";
-      info = { uri: s.item.uri, name: s.item.name, artist: s.item.artists.map((a) => a.name).join(", "), cover: s.item.cover, dur: s.item.durationMs, lead: s.item.artists[0]?.name, source: "spotify", ...(s.contextUri && settings.get().noTaste.includes(s.contextUri) ? { off: 1 as const } : {}) };
+      info = { uri: s.item.uri, name: s.item.name, artist: s.item.artists.map((a) => a.name).join(", "), cover: s.item.cover, dur: s.item.durationMs, lead: s.item.artists[0]?.name, source: "spotify", ...(isOffTaste(s.contextUri) || isOffTaste(s.item.uri) ? { off: 1 as const } : {}) };
     }
   }
   if (!cur || cur.key !== key) {

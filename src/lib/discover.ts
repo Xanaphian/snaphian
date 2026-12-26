@@ -6,6 +6,8 @@ import { buildRadio } from "./radio";
 import { history, type Play } from "./history";
 import { isHidden } from "./hidden";
 import { onAccountSwitch } from "./library";
+import { settings } from "./settings";
+import { buildCustom, pickId, readPick, type MixPick } from "./customMix";
 import { logLine } from "./tauri";
 import { familyNo, inGenre, learnGenres, topFamilies } from "./genres";
 import type { AlbumRef, Artist, Track } from "./types";
@@ -55,7 +57,7 @@ function save(prefix: string, key: string, tracks: Track[]) {
 
 /** Karışımlar dinlenenlerden kurulur: başka hesaba geçilince eskininkiler çıkmasın. */
 onAccountSwitch(() => {
-  for (const p of ["naphian.discover.", "naphian.dailymix.", "naphian.moment.", "naphian.releases.", "naphian.repeat.", "naphian.rewind.", "naphian.taste."])
+  for (const p of ["naphian.discover", "naphian.dailymix.", "naphian.moment.", "naphian.releases.", "naphian.repeat.", "naphian.rewind.", "naphian.taste.", "naphian.custom."])
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith(p)) localStorage.removeItem(k);
     } catch {}
@@ -95,6 +97,7 @@ function offTaste(): Set<string> {
   const on = new Set<string>();
   for (const p of history()) (p.off ? off : on).add(p.uri);
   for (const u of on) off.delete(u);
+  for (const u of settings.get().noTaste) off.add(u);
   return off;
 }
 /** Spotify'ın çok dinlediklerin listesi, katılmayanlar çıkarılmış. */
@@ -135,6 +138,19 @@ export async function weeklyDiscover(fresh = false): Promise<Track[]> {
   const out = interleave(lists, known, 30);
   if (!out.length) throw new Error("Öneri bulunamadı");
   save("naphian.discover.", key, out);
+  return out;
+}
+
+/** Haftalık keşfin tek türe ayrılmış hâli (Spotify'daki tür düğmeleri gibi). */
+async function weeklyGenre(g: string, fresh: boolean): Promise<Track[]> {
+  const prefix = `naphian.discover-${g}.`;
+  const key = `${prefix}w${week()}`;
+  if (!fresh) {
+    const c = load(key);
+    if (c) return c;
+  }
+  const out = await buildCustom({ genre: g, decade: 0, known: "new", size: 30 }, offTaste());
+  save(prefix, key, out);
   return out;
 }
 
@@ -338,7 +354,7 @@ export async function releaseMix(fresh = false): Promise<Track[]> {
 
 // ---- Ana sayfadaki "Sana özel" kartları ----
 
-/** "weekly", "moment"… ya da "genre:Rock", "decade:1990" */
+/** "weekly", "moment"… ya da "weekly:Rock", "genre:Rock", "decade:1990", "custom:Rock|1990|mix|30" */
 export type MixId = string;
 export interface MixInfo {
   id: MixId;
@@ -363,7 +379,7 @@ const SHADES: [string, string][] = [["#b3261e", "#f28b30"], ["#0b5c8a", "#4fd0c4
 
 /** "1990" → "90'lar", "2000" → "2000'ler" */
 const TENS: Record<number, string> = { 10: "10'lar", 20: "20'ler", 30: "30'lar", 40: "40'lar", 50: "50'ler", 60: "60'lar", 70: "70'ler", 80: "80'ler", 90: "90'lar" };
-const decadeName = (y: number) => (y === 2000 ? "2000'ler" : y > 2000 ? `20${TENS[y - 2000]}` : TENS[y - 1900] ?? String(y));
+export const decadeName = (y: number) => (y === 2000 ? "2000'ler" : y > 2000 ? `20${TENS[y - 2000]}` : TENS[y - 1900] ?? String(y));
 
 const genreMix = (g: string): MixInfo => ({
   id: `genre:${g}`,
@@ -393,8 +409,27 @@ export function moreMixes(artists: Artist[], tracks: Track[]): MixInfo[] {
   return [...MORE, ...topFamilies(artists, 4).map(genreMix), ...decades.map(decadeMix)];
 }
 
+const KNOWN_TEXT = { fav: "Sevdiklerinden", mix: "Sevdiklerin ve yeni şarkılar", new: "Bilmediğin şarkılar" };
+const customMix = (p: MixPick): MixInfo => ({
+  id: pickId(p),
+  title: () => [p.genre, p.decade ? decadeName(p.decade) : ""].filter(Boolean).join(" · ") || "Kendi karışımın",
+  sub: KNOWN_TEXT[p.known],
+  note: "Senin kurduğun karışım",
+  colors: SHADES[(p.genre ? familyNo(p.genre) + SHADES.length : p.decade / 10) % SHADES.length],
+  build: async (fresh = false) => {
+    const key = `naphian.custom.${pickId(p)}`;
+    const c = fresh ? null : load(key);
+    if (c) return c;
+    const out = await buildCustom(p, offTaste());
+    save("naphian.custom.", key, out);
+    return out;
+  },
+});
+
 export function mixById(id: string): MixInfo {
   const [kind, v] = [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)];
+  if (kind === "custom") return customMix(readPick(v));
+  if (kind === "weekly") return { ...MIXES[0], id, sub: `Bilmediğin ama seveceğin ${v} şarkıları`, build: (fresh = false) => weeklyGenre(v, fresh) };
   if (kind === "genre") return genreMix(v);
   if (kind === "decade" && Number(v)) return decadeMix(Number(v));
   return [...MIXES, ...MORE].find((m) => m.id === id) ?? MIXES[0];

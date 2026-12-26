@@ -5,7 +5,7 @@ import { Cover, Empty, useAsync } from "../components/common";
 import { Icon } from "../components/Icon";
 import { history } from "../lib/history";
 import { library } from "../lib/library";
-import { listenerType, recapImage, recapOf, recapYears, tally, type Recap } from "../lib/recap";
+import { listenerType, listeningAge, recapImage, recapOf, recapYears, tally, type Recap } from "../lib/recap";
 import { settings } from "../lib/settings";
 import { useStore } from "../lib/store";
 import { playSpotify } from "../lib/player";
@@ -71,6 +71,8 @@ export function RecapPage() {
     }
     setBusy(false);
   };
+
+  const age = useAsync(() => (typeof tab === "number" ? sp.topTracks("long_term").then((p) => listeningAge(p.items.filter(Boolean))) : Promise.resolve(null)), [typeof tab === "number"]);
 
   const maxH = r ? Math.max(1, ...r.hours) : 1;
   const type = r ? listenerType(r.peakHour) : null;
@@ -163,6 +165,14 @@ export function RecapPage() {
                 <p>
                   <b>{nf(r.best.minutes)} dakika</b>
                   <span class="dim">En çok dinlediğin gün: {dayName(r.best.date)}</span>
+                </p>
+              ) : null}
+              {age.data ? (
+                <p>
+                  <b>{age.data.age} yaş</b>
+                  <span class="dim">
+                    Dinleme yaşın: en çok {age.data.from} ile {age.data.from + 4} arasında çıkan şarkıları açıyorsun
+                  </span>
                 </p>
               ) : null}
               <p>

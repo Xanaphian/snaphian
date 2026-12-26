@@ -80,6 +80,7 @@ import {
 import { removeFromKasetQueue, setFx, setFx16d } from "../lib/kaset";
 import { hideItems } from "../lib/trackMenu";
 import { kindOf, remember } from "../lib/recentOpened";
+import { MIX_EVENT } from "../components/MixMaker";
 import { outputChoices, outputLabel, outputs, refreshOutputs, setOutput } from "../lib/output";
 import { FX_AMOUNTS, FX_LIST, FxHero, InfoHero, ProfileBand, ProfileHead, TopHero, ago, profStats, type TopRange } from "./WheelExtras";
 import { pickSquarePhoto } from "../lib/playlistCover";
@@ -93,7 +94,7 @@ import { allLiked } from "../lib/liked";
 import { BROWSE } from "../lib/browse";
 import { epPercent, newEpisodes, savedEpisodes } from "../lib/episodes";
 import { genreCounts, inGenre, learnGenres } from "../lib/genres";
-import { dailyMix, latestReleases, loadMix, mixCover, momentMix, momentTitle, moreMixes, weeklyDiscover, type MixInfo } from "../lib/discover";
+import { dailyMix, latestReleases, loadMix, mixCover, momentMix, momentTitle, mixById, moreMixes, weeklyDiscover, type MixInfo } from "../lib/discover";
 import { bestImage, idFromUri, openLink, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, type Lyrics } from "../lib/lyrics";
@@ -1023,8 +1024,19 @@ export function WheelView() {
   const openMixes = () =>
     openList("mixes", "Karışımların", async () => {
       const [ar, tr] = await Promise.all([sp.topArtists("medium_term"), sp.topTracks("short_term")]);
-      return moreMixes(ar.items, tr.items).map((m): Row => ({ key: m.id, label: m.title(), sub: m.sub, cover: mixCover(m), more: true, run: () => openMix(m) }));
+      return [
+        { key: "make", icon: "spark", label: "Karışım kur", sub: "Tür, yıl ve tanıdıklık seç", more: true, run: () => ui.set({ dialog: { kind: "mixMaker" } }) },
+        ...moreMixes(ar.items, tr.items).map((m): Row => ({ key: m.id, label: m.title(), sub: m.sub, cover: mixCover(m), more: true, run: () => openMix(m) })),
+      ];
     });
+  // Karışım kur penceresinden gelen karışım
+  const openMixRef = useRef(openMix);
+  openMixRef.current = openMix;
+  useEffect(() => {
+    const on = (e: Event) => openMixRef.current(mixById((e as CustomEvent<string>).detail), true);
+    window.addEventListener(MIX_EVENT, on);
+    return () => window.removeEventListener(MIX_EVENT, on);
+  }, []);
 
   /** Yıl özeti (Wrapped gibi): sayılar ve en çok dinlenenler; paylaşılacak görsel panoya kopyalanır. */
   const recapY = useMemo(() => Math.max(...Object.keys(recapYears(history())).map(Number), 0) || new Date().getFullYear(), []);

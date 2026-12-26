@@ -9,6 +9,8 @@ import { Header } from "./Collections";
 import { MIXES, loadMix, mixById, mixCover, moreMixes, type MixId } from "../lib/discover";
 import { addToSpotifyQueue, playSpotify } from "../lib/player";
 import { fmtTotal, plural } from "../lib/format";
+import { topFamilies } from "../lib/genres";
+import { sp } from "../lib/spotify";
 import { isHidden } from "../lib/hidden";
 import { settings } from "../lib/settings";
 import { useStore } from "../lib/store";
@@ -51,6 +53,9 @@ export function MoreMixes({ artists, tracks }: { artists: Artist[]; tracks: Trac
     <section class="shelf foryou open">
       <header class="shelf-head">
         <h2 class="keep">Karışımların</h2>
+        <button class="link" onClick={() => ui.set({ dialog: { kind: "mixMaker" } })}>
+          Karışım kur
+        </button>
       </header>
       <div class="grid">
         {list.map((m) => (
@@ -58,6 +63,25 @@ export function MoreMixes({ artists, tracks }: { artists: Artist[]; tracks: Trac
         ))}
       </div>
     </section>
+  );
+}
+
+/** Haftalık keşfin üstündeki tür düğmeleri: çok dinlediğin en fazla 5 tür. */
+function WeeklyGenres({ id }: { id: string }) {
+  const [list, setList] = useState<string[]>([]);
+  useEffect(() => {
+    sp.topArtists("medium_term").then((p) => setList(topFamilies(p.items, 5)), () => {});
+  }, []);
+  if (!list.length) return null;
+  const cur = id.slice(7);
+  return (
+    <div class="tabs ep-tabs">
+      {["", ...list].map((g) => (
+        <button key={g} class={`tab ${cur === g ? "on" : ""}`} onClick={() => go({ page: "mix", id: g ? `weekly:${g}` : "weekly" })}>
+          {g || "Hepsi"}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -108,10 +132,16 @@ export function MixPage({ id }: { id: string }) {
         <button class="icon-btn" disabled={!list.length} title="Hepsini sıraya ekle" onClick={() => addToSpotifyQueue(list.map((t) => t.uri))}>
           <Icon name="queue" />
         </button>
+        {id.startsWith("custom:") ? (
+          <button class="icon-btn" title="Seçimleri değiştir" onClick={() => ui.set({ dialog: { kind: "mixMaker", from: id } })}>
+            <Icon name="settings" />
+          </button>
+        ) : null}
         <button class="icon-btn" disabled={busy} title="Başka şarkılarla yeniden kur" onClick={() => load(true)}>
           <Icon name="refresh" />
         </button>
       </Header>
+      {id.startsWith("weekly") ? <WeeklyGenres id={id} /> : null}
       {err ? <ErrorBox error={err} retry={() => load()} /> : null}
       {!tracks && !err ? <Skeleton /> : null}
       {tracks ? <TrackList tracks={list} onPlay={(t) => playAll(list, t)} /> : null}

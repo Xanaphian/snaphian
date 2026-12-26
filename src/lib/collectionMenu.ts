@@ -5,7 +5,8 @@ import { addToSpotifyQueue, player, playSpotify, refreshLiked, setLiked } from "
 import { moveToFolderMenu, togglePin } from "./folders";
 import { hideArtist, isArtistHidden, showArtist } from "./hidden";
 import { playlistOps } from "./playlistOps";
-import { setSetting, settings } from "./settings";
+import { settings } from "./settings";
+import { tasteItem } from "./taste";
 import { go, openMenu, toast, toastError, ui, type MenuItem, type Route } from "./ui";
 
 /** Uzun listelerde istek sınırı için en çok bu kadar şarkı alınır. */
@@ -24,20 +25,6 @@ async function uris(type: string, id: string): Promise<string[]> {
 const withUris = (type: string, id: string, run: (u: string[]) => void) => uris(type, id).then((u) => (u.length ? run(u) : toast("BURADA ŞARKI YOK", "info")), toastError);
 
 export const shareItem = (uri: string): MenuItem => ({ label: "GÖRSEL OLARAK PAYLAŞ", icon: "image", run: () => ui.set({ dialog: { kind: "shareCard", uri } }) });
-
-/** Çocuk şarkıları, uyku sesleri gibi listeler dinlenince karışımları bozmasın. */
-export function tasteItem(uri: string): MenuItem {
-  const off = settings.get().noTaste.includes(uri);
-  return {
-    label: off ? "KARIŞIMLARIMA YENİDEN KAT" : "KARIŞIMLARIMA KATMA",
-    icon: "spark",
-    run: () => {
-      const rest = settings.get().noTaste.filter((u) => u !== uri);
-      setSetting("noTaste", off ? rest : [...rest, uri]);
-      toast(off ? "BURADAN ÇALDIKLARIN KARIŞIMLARINA YENİDEN KATILACAK" : "BURADAN ÇALDIKLARIN KARIŞIMLARINA KATILMAYACAK", "ok");
-    },
-  };
-}
 
 function items(uri: string, name: string): MenuItem[] {
   const type = uri.split(":")[1];

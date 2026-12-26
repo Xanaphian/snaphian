@@ -17,7 +17,7 @@ import { jump } from "../lib/jump";
 import { showRow, useRowWindow } from "../lib/rowWindow";
 import { pickLoop, playPickLoop, stopPickLoop } from "../lib/pickLoop";
 
-export type SortKey = "custom" | "title" | "artist" | "album" | "added" | "duration";
+export type SortKey = "custom" | "title" | "artist" | "album" | "added" | "duration" | "mine";
 export interface ListSort {
   key: SortKey;
   desc: boolean;
@@ -58,6 +58,8 @@ export interface TrackListProps {
   sort?: ListSort;
   /** Şarkıyı listeye kim ekledi (ortak listelerde tarihin altında). */
   addedBy?: (t: Track) => string | undefined;
+  /** Kaç kez dinlediğin; verilirse sanatçının yanında yazar. */
+  mine?: Map<string, number> | null;
   /** Şarkı URI'sine göre dinlenme sayıları; albüm sütunu yokken onun yerinde gösterilir. */
   plays?: Record<string, number> | null;
 }
@@ -65,7 +67,7 @@ export interface TrackListProps {
 /** Beğeni bilgisi bu boyda parçalar hâlinde istenir. */
 const PAGE = 150;
 
-export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false, showCover = true, numbered = false, onRemove, emptyText, onMove, plays, sort, addedBy }: TrackListProps) {
+export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false, showCover = true, numbered = false, onRemove, emptyText, onMove, plays, sort, addedBy, mine }: TrackListProps) {
   const nowUri = useStore(soloist, (s) => (player.get().source === "spotify" ? s.item?.uri : null));
   const playing = useStore(soloist, (s) => s.status === "playing");
   const liked = useStore(player, (s) => s.liked);
@@ -336,6 +338,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
                     </span>
                   ))}
                   {t.type === "episode" && t.resume_ms && !t.fully_played ? <span class="resume"> · {fmtTime(t.duration_ms - t.resume_ms)} KALDI</span> : null}
+                  {mine?.get(t.uri) ? <span class="t-mine"> · {mine.get(t.uri)} kez</span> : null}
                 </span>
               </span>
             </span>

@@ -18,7 +18,10 @@ import { setSetting, settings } from "../lib/settings";
 import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
 import { allLiked, keepLiked, knownLiked } from "../lib/liked";
-import { shareItem, tasteItem } from "../lib/collectionMenu";
+import { shareItem } from "../lib/collectionMenu";
+import { tasteItem } from "../lib/taste";
+import { history } from "../lib/history";
+import { playCounts } from "../lib/recap";
 import { playlistOps } from "../lib/playlistOps";
 import { profileInfo } from "../lib/profiles";
 import { releaseAt } from "../lib/discover";
@@ -76,6 +79,7 @@ const SORTS: [SortKey, string][] = [
   ["album", "ALBÜM"],
   ["added", "EKLENME TARİHİ"],
   ["duration", "SÜRE"],
+  ["mine", "EN ÇOK DİNLEDİĞİM"],
 ];
 
 const SORT_KEY = "dalga.listSort.v1";
@@ -105,6 +109,7 @@ function useFilterSort(tracks: Track[], key: string) {
       localStorage.setItem(SORT_KEY, JSON.stringify(next));
     } catch {}
   };
+  const mine = useMemo(() => (sort === "mine" ? playCounts(history()) : null), [sort, tracks]);
   const list = useMemo(() => {
     const n = filter.trim().toLocaleLowerCase("tr-TR");
     let out = n
@@ -112,7 +117,7 @@ function useFilterSort(tracks: Track[], key: string) {
       : tracks;
     if (sort !== "custom") {
       const key = (t: Track): string | number =>
-        sort === "title" ? t.name : sort === "artist" ? t.artists[0]?.name ?? "" : sort === "album" ? t.album?.name ?? "" : sort === "added" ? t.added_at ?? "" : t.duration_ms;
+        sort === "mine" ? -(mine!.get(t.uri) ?? 0) : sort === "title" ? t.name : sort === "artist" ? t.artists[0]?.name ?? "" : sort === "album" ? t.album?.name ?? "" : sort === "added" ? t.added_at ?? "" : t.duration_ms;
       out = [...out].sort((a, b) => {
         const ka = key(a),
           kb = key(b);
@@ -121,7 +126,7 @@ function useFilterSort(tracks: Track[], key: string) {
       });
     } else if (desc) out = [...out].reverse();
     return out;
-  }, [tracks, filter, sort, desc]);
+  }, [tracks, filter, sort, desc, mine]);
   const tight = useStore(settings, (s) => s.trackView === "compact");
   const controls = (
     <div class="list-tools">
@@ -142,7 +147,7 @@ function useFilterSort(tracks: Track[], key: string) {
     </div>
   );
   const heads: ListSort = { key: sort, desc, set: save };
-  return { list, controls, heads, sorted: sort !== "custom" || desc || !!filter.trim() };
+  return { list, controls, heads, mine, sorted: sort !== "custom" || desc || !!filter.trim() };
 }
 
 function PlayButtons({ onPlay, onShuffle }: { onPlay: () => void; onShuffle?: () => void }) {
@@ -312,7 +317,7 @@ export function PlaylistPage({ id }: { id: string }) {
   };
 
   const viewTracks = restricted ? learned?.tracks ?? null : tracks;
-  const { list, controls, heads, sorted } = useFilterSort(viewTracks ?? [], id);
+  const { list, controls, heads, mine, sorted } = useFilterSort(viewTracks ?? [], id);
   const addedBy = useAdders(viewTracks, pl);
 
   if (meta.error) return <div class="page"><ErrorBox error={meta.error} retry={meta.reload} /></div>;
@@ -437,6 +442,7 @@ export function PlaylistPage({ id }: { id: string }) {
           showAdded
           sort={heads}
           addedBy={addedBy}
+          mine={mine}
           onPlay={(t) => play(t)}
           onRemove={own ? remove : undefined}
           onMove={own && !sorted && !loadingMore ? move : undefined}
@@ -747,7 +753,7 @@ export function LikedPage() {
   // Türün son şarkısı da kaldırıldıysa süzgeç boş listede takılı kalmasın
   const on = genre && genres.some(([g]) => g === genre) ? genre : null;
   const ofGenre = useMemo(() => (on ? (tracks ?? []).filter((t) => inGenre(t, on)) : tracks ?? []), [tracks, on, learned]);
-  const { list, controls, heads } = useFilterSort(ofGenre, "liked");
+  const { list, controls, heads, mine } = useFilterSort(ofGenre, "liked");
   const play = (t?: Track) => {
     const uris = (on ? list : tracks ?? []).map((x) => x.uri);
     if (me && !on) playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t?.uri });
@@ -794,7 +800,7 @@ export function LikedPage() {
       ) : null}
       {tracks?.length ? controls : null}
       {err ? <ErrorBox error={err} retry={() => loadLiked(true)} /> : null}
-      {tracks === null ? <Skeleton /> : <TrackList tracks={list} showAdded sort={heads} onPlay={(t) => play(t)} onRemove={remove} emptyText="HENÜZ BEĞENDİĞİN ŞARKI YOK" />}
+      {tracks === null ? <Skeleton /> : <TrackList tracks={list} showAdded sort={heads} mine={mine} onPlay={(t) => play(t)} onRemove={remove} emptyText="HENÜZ BEĞENDİĞİN ŞARKI YOK" />}
     </div>
   );
 }

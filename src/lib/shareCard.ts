@@ -1,5 +1,7 @@
 // Paylaşım kartı: şarkı, albüm, liste, sanatçı ya da podcast için büyük kapaklı görsel (hikâye boyu).
 import { loadImg } from "./image";
+import { history } from "./history";
+import { recapYears } from "./recap";
 import { idFromUri, bestImage, sp } from "./spotify";
 
 export interface ShareInfo {
@@ -7,33 +9,48 @@ export interface ShareInfo {
   sub: string;
   kind: string;
   cover?: string;
+  /** "Naphian'da 34 kez dinledim" */
+  stat?: string;
   /** Sanatçı fotoğrafı yuvarlak çizilir */
   round?: boolean;
+}
+
+/** Karta isteğe bağlı yazılan kendi dinleme sayın: şarkıda kaç kez, sanatçıda kaç dakika. */
+function statOf(uri: string, name: string): string | undefined {
+  let n = 0;
+  let ms = 0;
+  for (const y of Object.values(recapYears(history()))) {
+    n += y.t[uri]?.[0] ?? 0;
+    ms += y.a[name]?.[1] ?? 0;
+  }
+  if (uri.startsWith("spotify:track:")) return n > 1 ? `${n.toLocaleString("tr-TR")} kez dinledim` : undefined;
+  const min = Math.round(ms / 60000);
+  return min > 4 ? `${min.toLocaleString("tr-TR")} dakika dinledim` : undefined;
 }
 
 export async function shareInfo(uri: string): Promise<ShareInfo | null> {
   const type = uri.split(":")[1];
   const r = await sp.byLink({ type, id: idFromUri(uri) });
   const t = r.tracks?.items[0];
-  if (t) return { title: t.name, sub: t.artists.map((a) => a.name).join(", "), kind: t.type === "episode" ? "PODCAST BÖLÜMÜ" : "ŞARKI", cover: bestImage(t.images?.length ? t.images : t.album?.images, 600) };
+  if (t) return { stat: statOf(uri, ""), title: t.name, sub: t.artists.map((a) => a.name).join(", "), kind: t.type === "episode" ? "PODCAST BÖLÜMÜ" : "ŞARKI", cover: bestImage(t.images?.length ? t.images : t.album?.images, 600) };
   const al = r.albums?.items[0];
   if (al) return { title: al.name, sub: (al.artists ?? []).map((a) => a.name).join(", "), kind: al.album_type === "single" ? "TEKLİ" : "ALBÜM", cover: bestImage(al.images, 600) };
   const p = r.playlists?.items[0];
   if (p) return { title: p.name, sub: p.owner.display_name ?? "", kind: "ÇALMA LİSTESİ", cover: bestImage(p.images, 600) };
   const a = r.artists?.items[0];
-  if (a) return { title: a.name, sub: "", kind: "SANATÇI", cover: bestImage(a.images, 600), round: true };
+  if (a) return { stat: statOf(uri, a.name), title: a.name, sub: "", kind: "SANATÇI", cover: bestImage(a.images, 600), round: true };
   const s = r.shows?.items[0];
   if (s) return { title: s.name, sub: s.publisher ?? "", kind: "PODCAST", cover: bestImage(s.images, 600) };
   return null;
 }
 
 const W = 1080;
-const H = 1350;
 const PAD = 100;
 const SIDE = W - PAD * 2;
 
 export async function drawShareCard(k: ShareInfo, color: string): Promise<HTMLCanvasElement> {
   const c = document.createElement("canvas");
+  const H = k.stat ? 1410 : 1350;
   c.width = W;
   c.height = H;
   const g = c.getContext("2d")!;
@@ -84,6 +101,11 @@ export async function drawShareCard(k: ShareInfo, color: string): Promise<HTMLCa
     g.globalAlpha = 0.85;
     font(500, 44);
     g.fillText(fit(k.sub), PAD, (y += 66));
+  }
+  if (k.stat) {
+    g.globalAlpha = 1;
+    font(700, 40);
+    g.fillText(fit(k.stat), PAD, y + 66);
   }
   g.globalAlpha = 0.75;
   font(800, 30);

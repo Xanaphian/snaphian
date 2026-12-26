@@ -34,6 +34,14 @@ function count(y: Tally, p: Play) {
   y.since = Math.min(y.since, p.at);
   y.ms += p.ms;
   y.n++;
+  // Karışımlara katılmayanlar süreye sayılır ama sıralamalara girmez
+  if (!p.off) rank(y, p);
+  y.h[d.getHours()] += p.ms;
+  const k = `${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  y.d[k] = (y.d[k] ?? 0) + p.ms;
+}
+
+function rank(y: Tally, p: Play) {
   const t = y.t[p.uri] ?? [0, 0, p.name, p.artist, "", 0];
   y.t[p.uri] = [t[0] + 1, t[1] + p.ms, p.name || t[2], p.artist || t[3], p.cover?.startsWith("http") ? p.cover : t[4], p.at];
   const who = lead(p);
@@ -41,9 +49,6 @@ function count(y: Tally, p: Play) {
     const a = y.a[who] ?? [0, 0];
     y.a[who] = [a[0] + 1, a[1] + p.ms];
   }
-  y.h[d.getHours()] += p.ms;
-  const k = `${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-  y.d[k] = (y.d[k] ?? 0) + p.ms;
 }
 
 function prune(y: Tally) {
@@ -91,6 +96,36 @@ export function addToRecap(p: Play, hist: Play[]) {
 }
 
 export const recapYears = (hist: Play[]) => years(hist);
+
+/** Naphian'da kaç kez dinlendi: şarkı adresine göre (bu yıl ve geçen yıl). */
+export function playCounts(hist: Play[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const y of Object.values(years(hist))) for (const [uri, t] of Object.entries(y.t)) out.set(uri, (out.get(uri) ?? 0) + t[0]);
+  return out;
+}
+
+/**
+ * Dinleme yaşı: çok dinlenenlerin en yoğun olduğu 5 yılda 16-21 yaşında olan birinin yaşı.
+ * Herkes yeni şarkı da dinlediği için eski yıllar biraz daha ağır sayılır.
+ */
+export function listeningAge(tracks: { album?: { release_date?: string } }[], now = new Date().getFullYear()): { age: number; from: number } | null {
+  const w = new Map<number, number>();
+  let n = 0;
+  tracks.forEach((t, i) => {
+    const y = Number(t.album?.release_date?.slice(0, 4)) || 0;
+    if (y < 1930 || y > now) return;
+    n++;
+    w.set(y, (w.get(y) ?? 0) + (1 - i / (tracks.length * 1.5)) * (1 + (now - y) / 25));
+  });
+  if (n < 10) return null;
+  let best = { from: 0, sum: 0 };
+  for (let from = 1930; from <= now - 4; from++) {
+    let sum = 0;
+    for (let y = from; y < from + 5; y++) sum += w.get(y) ?? 0;
+    if (sum > best.sum) best = { from, sum };
+  }
+  return { age: now - (best.from + 2) + 18, from: best.from };
+}
 
 export interface Recap {
   minutes: number;

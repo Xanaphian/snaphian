@@ -51,8 +51,13 @@ export const PATCH_NOTES: PatchNote[] = [
         img: "next-karisimlar.webp",
       },
       {
+        title: "Karışım kur",
+        text: "Tür, yıl ve ne kadar tanıdık olsun seç, Naphian sana 20, 30 ya da 50 şarkılık bir karışım kursun. Haftalık keşifte de artık tür seçebilirsin.",
+        img: "next-karisim-kur.webp",
+      },
+      {
         title: "Yıl özetin",
-        text: "Kaç dakika dinlediğin, en çok dinlediğin şarkılar ve sanatçılar, en sevdiğin saatler ve paylaşabileceğin bir görsel. Profil menüsünde, İstatistik sayfasında ve Çark menüsünde.",
+        text: "Kaç dakika dinlediğin, en çok dinlediğin şarkılar ve sanatçılar, en sevdiğin saatler ve paylaşabileceğin bir görsel. Hangi yılların müziğini sevdiğine göre dinleme yaşın da yazar. Profil menüsünde, İstatistik sayfasında ve Çark menüsünde.",
         img: "next-yil-ozeti.webp",
       },
       {
@@ -66,7 +71,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Karışımlarıma katma",
-        text: "Uyku sesleri ya da çocuk şarkıları gibi bir listeye sağ tıklayıp bunu seçersen, oradan dinlediklerin karışımlarını etkilemez.",
+        text: "Uyku sesleri ya da çocuk şarkıları gibi bir listeye, albüme ya da tek bir şarkıya sağ tıklayıp bunu seçersen, dinlediklerin karışımlarını ve özetindeki sıralamaları etkilemez.",
       },
       {
         title: "Klasörler, sabitleme ve öneriler",
@@ -117,7 +122,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Şarkıyı, albümü, listeyi görsel olarak paylaş",
-        text: "Sağ tık menüsündeki Görsel olarak paylaş, kapağın renginde bir kart hazırlar. Kopyalayıp sohbete yapıştırabilir ya da hikâyene koymak için kaydedebilirsin.",
+        text: "Sağ tık menüsündeki Görsel olarak paylaş, kapağın renginde bir kart hazırlar. İstersen kaç kez dinlediğin de yazar. Kopyalayıp sohbete yapıştırabilir ya da hikâyene koymak için kaydedebilirsin.",
         img: "next-kart.webp",
       },
       {
@@ -127,7 +132,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Listelerde yeni düzen",
-        text: "Sütun başlığına basınca liste ona göre sıralanır. Sık görünümde daha çok şarkı sığar. Ortak listede şarkıyı kimin eklediği yazar, çok diskli albümler disk disk ayrılır. Listeyi silebilir (geri alınır) ya da kopyasını oluşturabilirsin.",
+        text: "Sütun başlığına basınca liste ona göre sıralanır. Sıralama menüsündeki En çok dinlediğim, şarkıları kaç kez dinlediğine göre dizer. Sık görünümde daha çok şarkı sığar. Ortak listede şarkıyı kimin eklediği yazar, çok diskli albümler disk disk ayrılır. Listeyi silebilir (geri alınır) ya da kopyasını oluşturabilirsin.",
       },
       {
         title: "Kitaplığı daralt",

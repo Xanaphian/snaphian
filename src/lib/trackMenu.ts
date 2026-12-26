@@ -7,6 +7,7 @@ import { idFromUri, openLink, sp } from "./spotify";
 import { library, loadLibrary, ownPlaylists } from "./library";
 import { addToList } from "./playlistAdd";
 import { hideArtist, hideTrack, isArtistHidden, isTrackHidden, showArtist, showTrack } from "./hidden";
+import { tasteItem } from "./taste";
 import { openUrl } from "./tauri";
 import { go, toast, ui, type MenuItem } from "./ui";
 
@@ -106,7 +107,7 @@ export function trackMenuItems(list: TrackMenuTarget[], { play, onRemove }: Trac
     if (ep && one.showId) nav.push({ label: "PODCAST'E GİT", key: "a", run: () => go({ page: "show", id: one.showId! }) });
     if (nav.length) items.push({ label: "", sep: true }, ...nav);
     const hide = hideItems({ uri: one.uri, name: one.name, artists: one.artists.map((a) => ({ name: a.name, uri: a.id ? `spotify:artist:${a.id}` : undefined })) });
-    if (hide.length) items.push({ label: "", sep: true }, ...hide);
+    if (hide.length) items.push({ label: "", sep: true }, ...hide, tasteItem(one.uri));
     items.push(
       { label: "", sep: true },
       {

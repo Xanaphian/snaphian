@@ -6,7 +6,7 @@ import { bestImage } from "../lib/spotify";
 import type { Playlist, Track } from "../lib/types";
 import { Cover, ErrorBox, Marquee } from "../components/common";
 import { Icon } from "../components/Icon";
-import { go } from "../lib/ui";
+import { go, ui } from "../lib/ui";
 import { playSpotify } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library, loadLibrary } from "../lib/library";
@@ -209,7 +209,7 @@ export function HomeRack() {
       ) : null}
 
       {show("music") && data?.topTracks.length ? (
-        <Module title="KARIŞIMLARIN">
+        <Module title="KARIŞIMLARIN" more={{ label: "KARIŞIM KUR", run: () => ui.set({ dialog: { kind: "mixMaker" } }) }}>
           <div class="rk-tiles rk-foryou">
             {moreMixes(data.topArtists, data.topTracks).map((m) => (
               <Tile key={m.id} img={mixCover(m)} title={m.title()} sub={m.sub} onOpen={() => go({ page: "mix", id: m.id })} onPlay={() => playMix(m.id)} />

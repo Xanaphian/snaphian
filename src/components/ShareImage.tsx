@@ -7,6 +7,7 @@ import { openLink } from "../lib/spotify";
 import { coverColor } from "../lib/stdBg";
 import { toast, toastError } from "../lib/ui";
 import { Icon } from "./Icon";
+import { Switch } from "./SettingBits";
 
 /** `draw` boşsa önizleme boş kalır. `deps` değişince yeniden çizilir. */
 export function ShareSide({ draw, deps, name, colors, color, onColor, note, link }: { draw: (() => Promise<HTMLCanvasElement>) | null; deps: unknown[]; name: string; colors: string[]; color: string; onColor: (c: string) => void; note?: string; link?: string }) {
@@ -64,6 +65,7 @@ export function ShareCard({ uri }: { uri: string }) {
   const [info, setInfo] = useState<ShareInfo | null | undefined>(undefined);
   const [colors, setColors] = useState(CARD_COLORS);
   const [color, setColor] = useState(CARD_COLORS[6]);
+  const [stat, setStat] = useState(true);
   useEffect(() => {
     shareInfo(uri).then(
       async (i) => {
@@ -82,7 +84,12 @@ export function ShareCard({ uri }: { uri: string }) {
   if (!info) return <div class="dim pad">Bilgi alınamadı.</div>;
   return (
     <div class="share-card">
-      <ShareSide draw={() => drawShareCard(info, color)} deps={[info, color]} name={info.title} colors={colors} color={color} onColor={setColor} link={openLink(uri)} />
+      <ShareSide draw={() => drawShareCard(stat ? info : { ...info, stat: undefined }, color)} deps={[info, color, stat]} name={info.title} colors={colors} color={color} onColor={setColor} link={openLink(uri)} />
+      {info.stat ? (
+        <label class="row gap sc-stat">
+          <Switch label="Dinleme sayımı yaz" value={stat} onChange={setStat} /> Dinleme sayımı yaz
+        </label>
+      ) : null}
     </div>
   );
 }

@@ -12403,3 +12403,13 @@ button.rp-ctxname:hover { text-decoration: underline; }
 .share-card .ls-card { min-height: min(460px, calc(100vh - 350px)); }
 .share-card .ls-colors { justify-content: center; }
 .share-card .ls-btns { justify-content: center; flex-wrap: wrap; }
+.share-card .sc-stat { justify-content: center; margin-top: 12px; font-size: 13px; color: var(--text-dim); }
+.t-mine { opacity: 0.75; }
+
+/* ---- Karışım kur ---- */
+.modal:has(.mix-maker) { width: min(600px, calc(100vw - 40px)); max-width: none; }
+.mix-maker h3 { margin: 0 0 10px; font: 700 14px/1.2 var(--f-ui); }
+.mix-maker .chips { margin-bottom: 20px; }
+.mix-maker .chip.on { background: var(--text); color: var(--base); }
+.mm-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.share-card:has(.sc-stat) .ls-card, .share-card:has(.sc-stat) .ls-card canvas { min-height: 0; max-height: min(430px, calc(100vh - 385px)); }
