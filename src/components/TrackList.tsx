@@ -93,6 +93,8 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
     const n = b.length;
     if (n && tracks.length > n && b[0].uri === tracks[0].uri && b[n - 1].uri === tracks[n - 1].uri) return;
     setSelected(new Set());
+    // Liste kısaldıysa (arama, kaldırma) eski başlangıç satırı artık yok: Shift ile seçim olmayan satırları almasın
+    setAnchor((x) => (x !== null && x >= tracks.length ? null : x));
   }, [tracks]);
 
   // "Çalan şarkıya git": şarkı bu listedeyse satırına kay ve seç (sayfa sayfa yüklenen listede gelene kadar bekler)

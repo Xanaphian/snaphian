@@ -89,10 +89,11 @@ export function RecapPage() {
     if (!local) return null;
     if (!spot.data) return local;
     const [t, a] = spot.data;
+    // Spotify'da da sıralama yoksa (yeni hesap) Naphian'ın kendi kaydı kalsın
     return {
       ...local,
-      tracks: t.items.slice(0, 5).map((x) => ({ uri: x.uri, name: x.name, artist: x.artists.map((y) => y.name).join(", "), cover: bestImage(x.album?.images, 300) ?? "", n: 0 })),
-      artists: a.items.slice(0, 5).map((x) => ({ name: x.name, n: 0, minutes: 0, cover: bestImage(x.images, 300) ?? "" })),
+      ...(t.items.length ? { tracks: t.items.slice(0, 5).map((x) => ({ uri: x.uri, name: x.name, artist: x.artists.map((y) => y.name).join(", "), cover: bestImage(x.album?.images, 300) ?? "", n: 0 })) } : {}),
+      ...(a.items.length ? { artists: a.items.slice(0, 5).map((x) => ({ name: x.name, n: 0, minutes: 0, cover: bestImage(x.images, 300) ?? "" })) } : {}),
     };
   }, [local, spot.data]);
 

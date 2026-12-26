@@ -1,7 +1,7 @@
 // Podcast bölümleri: kaydettiklerin ve takip ettiğin podcastlerin yeni bölümleri.
 import { useEffect, useState } from "preact/hooks";
 import type { Track } from "../lib/types";
-import { Cover, Empty, ErrorBox, Skeleton } from "../components/common";
+import { Cover, Empty, ErrorBox, Skeleton, useRetryOnline } from "../components/common";
 import { Icon } from "../components/Icon";
 import { epPercent, epText, newEpisodes, savedEpisodes } from "../lib/episodes";
 import { fmtDate, fmtTotal } from "../lib/format";
@@ -64,6 +64,7 @@ export function EpisodesPage({ tab: start }: { tab?: string }) {
   const [left, setLeft] = useState(false);
   const likedMap = useStore(player, (s) => s.liked);
 
+  useRetryOnline(!!err, () => load(tab, true));
   const load = (t: Tab, force = false) => {
     setErr(null);
     (t === "saved" ? savedEpisodes(force) : newEpisodes(force)).then(

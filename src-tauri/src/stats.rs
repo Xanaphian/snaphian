@@ -42,6 +42,17 @@ fn cache() -> Option<Cache> {
     Cache::new(Some(root.clone()), Some(root), None, None).ok()
 }
 
+/// Bağlanır; Spotify yanıt vermezse sonsuza kadar beklemez (öbür sorgular da bu oturumu bekliyor).
+async fn connect(s: &Session, creds: Credentials) -> Result<(), String> {
+    match tokio::time::timeout(Duration::from_secs(30), s.connect(creds, true)).await {
+        Ok(r) => r.map_err(|e| format!("stats_login: {e}")),
+        Err(_) => {
+            s.shutdown();
+            Err("stats_login: timeout".into())
+        }
+    }
+}
+
 /// Kayıtlı librespot girişiyle (yoksa hata) ayrı bir oturum açar ya da açık olanı verir.
 async fn own_session() -> Result<Session, String> {
     let mut g = OWN.lock().await;
@@ -51,7 +62,7 @@ async fn own_session() -> Result<Session, String> {
     let cache = cache().ok_or("stats_no_session")?;
     let creds = cache.credentials().ok_or("stats_no_session")?;
     let s = Session::new(SessionConfig::default(), Some(cache));
-    s.connect(creds, true).await.map_err(|e| format!("stats_login: {e}"))?;
+    connect(&s, creds).await?;
     *g = Some(s.clone());
     Ok(s)
 }
@@ -67,7 +78,7 @@ pub async fn login() -> Result<(), String> {
         .map_err(|e| format!("stats_oauth: {e}"))?;
     let cache = cache().ok_or("stats_cache")?;
     let s = Session::new(SessionConfig::default(), Some(cache));
-    s.connect(Credentials::with_access_token(token), true).await.map_err(|e| format!("stats_login: {e}"))?;
+    connect(&s, Credentials::with_access_token(token)).await?;
     let old = OWN.lock().await.replace(s);
     if let Some(o) = old.filter(|o| !o.is_invalid()) {
         o.shutdown();

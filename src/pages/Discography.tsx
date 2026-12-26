@@ -1,6 +1,6 @@
 // Sanatçının bütün albümleri ve teklileri (Spotify'daki "Diskografi"): süz, sırala, içinde ara.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { Card, Empty, ErrorBox, SkeletonGrid } from "../components/common";
+import { Card, Empty, ErrorBox, SkeletonGrid, useRetryOnline } from "../components/common";
 import { plural, year } from "../lib/format";
 import { playSpotify } from "../lib/player";
 import { bestImage, recentRequests, sp } from "../lib/spotify";
@@ -54,6 +54,7 @@ export function DiscographyPage({ id, name, tab: first }: { id: string; name?: s
     void load();
     return () => void seq.current++;
   }, [id, tab]);
+  useRetryOnline(!!error, () => load(!!list));
   useEffect(() => {
     if (!name) sp.artist(id).then((a) => setArtist(a.name), () => {});
   }, [id]);

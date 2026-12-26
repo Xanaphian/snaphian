@@ -255,7 +255,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Daha sağlam",
-        text: "Spotify'da silinmiş tek bir şarkı ya da liste, Beğenilenler'in ve kitaplığın açılmasını artık engellemez. 100'den çok şarkı listeden bir kerede kaldırılabilir. Kaset kitaplığı bilgisayar aniden kapansa da korunur. Art arda şarkı açınca hep son seçtiğin çalar. Tekrar açıkken dinlediğin her tur istatistiklere ayrı yazılır. İnternet kısa süre donunca sayfalar ve güncelleme takılı kalmaz; bağlantı dönünce kitaplık ve ana sayfa kendiliğinden yüklenir. Aynı adlı iki şarkıyı bağlantıdan indirince ikisi de gelir.",
+        text: "Spotify'da silinmiş tek bir şarkı ya da liste, Beğenilenler'in ve kitaplığın açılmasını artık engellemez. 100'den çok şarkı listeden bir kerede kaldırılabilir. Kaset kitaplığı bilgisayar aniden kapansa da korunur. Art arda şarkı açınca hep son seçtiğin çalar. Tekrar açıkken dinlediğin her tur istatistiklere ayrı yazılır. İnternet kısa süre donunca sayfalar ve güncelleme takılı kalmaz; bağlantı dönünce kitaplık, arama ve açık sayfa kendiliğinden yüklenir. İnternetin kötü olduğu anda kurulan yarım karışım bütün gün kalmaz. Aynı adlı iki şarkıyı bağlantıdan indirince ikisi de gelir.",
       },
     ],
   },

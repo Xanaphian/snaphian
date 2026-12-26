@@ -71,7 +71,10 @@ function spread(list: Track[], max: number): Track[] {
   });
 }
 
-async function search(p: MixPick, want: number): Promise<Track[]> {
+type Fail = (e: unknown) => void;
+const none = (fail: Fail) => (e: unknown) => (fail(e), [] as Track[]);
+
+async function search(p: MixPick, want: number, fail: Fail): Promise<Track[]> {
   const years = p.decade ? ` year:${p.decade}-${p.decade + 9}` : "";
   const qs = p.genre ? shuffle(NAMES[p.genre] ?? [p.genre.toLowerCase()]).map((g) => `genre:"${g}"${years}`) : [years.trim()];
   // Her istek 10 şarkı: gereken kadar, farklı sayfalardan
@@ -79,39 +82,42 @@ async function search(p: MixPick, want: number): Promise<Track[]> {
   const pages = await Promise.all(
     Array.from({ length: calls }, (_, i) => {
       const lap = Math.floor(i / qs.length);
-      return sp.search(qs[i % qs.length], ["track"], lap * 10 + Math.floor(Math.random() * 3) * 40, 10).then((r) => (r.tracks?.items ?? []) as Track[], () => [] as Track[]);
+      return sp.search(qs[i % qs.length], ["track"], lap * 10 + Math.floor(Math.random() * 3) * 40, 10).then((r) => (r.tracks?.items ?? []) as Track[], none(fail));
     }),
   );
   return shuffle(pages.flat()).filter((t) => !p.decade || !yearOf(t) || (yearOf(t) >= p.decade && yearOf(t) < p.decade + 10));
 }
 
-export async function buildCustom(p: MixPick, notMine: Set<string>): Promise<Track[]> {
+/** `miss`: bir istek başarısız oldu, liste eksik olabilir (çağıran saklamasın). */
+export async function buildCustom(p: MixPick, notMine: Set<string>, miss: Fail = () => {}): Promise<Track[]> {
   if (recentRequests(10 * 60_000) > 150) throw new Error("Spotify şu an yoğun, birkaç dakika sonra yeniden dene.");
-  const tops = await Promise.all(["short_term", "medium_term", "long_term"].map((r) => sp.topTracks(r).then((x) => x.items.filter(Boolean) as Track[], () => [] as Track[])));
+  let err: unknown;
+  const fail: Fail = (e) => ((err ??= e), miss(e));
+  const tops = await Promise.all(["short_term", "medium_term", "long_term"].map((r) => sp.topTracks(r).then((x) => x.items.filter(Boolean) as Track[], none(fail))));
   const mine = [...new Map([...tops.flat(), ...(knownLiked() ?? [])].filter((t) => t.type === "track" && !notMine.has(t.uri)).map((t) => [t.uri, t])).values()];
   if (p.genre) await learnGenres(mine, () => {});
   const fits = (t: Track) => (!p.genre || inGenre(t, p.genre)) && (!p.decade || (yearOf(t) >= p.decade && yearOf(t) < p.decade + 10));
   const fav = spread(shuffle(mine.filter(fits)), 4);
   if (p.known === "fav") {
-    if (!fav.length) throw new Error("Çok dinlediklerin arasında buna uyan şarkı yok. \"Karışık\" ya da \"Yeni\" seçmeyi dene.");
+    if (!fav.length) throw err ?? new Error("Çok dinlediklerin arasında buna uyan şarkı yok. \"Karışık\" ya da \"Yeni\" seçmeyi dene.");
     return fav.slice(0, p.size);
   }
   const own = new Set(mine.map((t) => t.uri));
   const need = p.known === "new" ? p.size : Math.max(Math.ceil(p.size / 2), p.size - fav.length);
   let found: Track[];
-  if (p.genre || p.decade) found = await search(p, need);
+  if (p.genre || p.decade) found = await search(p, need, fail);
   else {
     const seeds = shuffle(mine.filter((t) => t.artists[0]?.id)).slice(0, 2);
-    found = (await Promise.all(seeds.map((s) => buildRadio(s, need).catch(() => [] as Track[])))).flat();
+    found = (await Promise.all(seeds.map((s) => buildRadio(s, need).catch(none(fail))))).flat();
   }
   const fresh = spread([...new Map(shuffle(found).filter((t) => t.type === "track" && !own.has(t.uri)).map((t) => [t.uri, t])).values()], 3);
   if (p.known === "new") {
-    if (!fresh.length) throw new Error("Buna uyan yeni şarkı bulunamadı. Başka bir tür ya da yıl dene.");
+    if (!fresh.length) throw err ?? new Error("Buna uyan yeni şarkı bulunamadı. Başka bir tür ya da yıl dene.");
     return fresh.slice(0, p.size);
   }
   // Sırayla bir sevdiğin, bir yeni; biri biterse ötekiyle sürer
   const out: Track[] = [];
   for (let i = 0; out.length < p.size && (i < fav.length || i < fresh.length); i++) out.push(...[fav[i], fresh[i]].filter(Boolean));
-  if (!out.length) throw new Error("Buna uyan şarkı bulunamadı. Başka bir tür ya da yıl dene.");
+  if (!out.length) throw err ?? new Error("Buna uyan şarkı bulunamadı. Başka bir tür ya da yıl dene.");
   return out.slice(0, p.size);
 }

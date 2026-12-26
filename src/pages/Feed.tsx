@@ -2,7 +2,7 @@
 // bölümleri) ve Son dinlediklerin (gün gün dinleme geçmişi).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { AlbumRef, Track } from "../lib/types";
-import { Card, Cover, Empty, ErrorBox, Skeleton, SkeletonGrid } from "../components/common";
+import { Card, Cover, Empty, ErrorBox, Skeleton, SkeletonGrid, useRetryOnline } from "../components/common";
 import { Icon } from "../components/Icon";
 import { EpisodeRow } from "./Episodes";
 import { QueueTabs } from "./Misc";
@@ -33,6 +33,7 @@ export function NewsPage() {
   const [rel, setRel] = useState(relCache?.list ?? null);
   const [eps, setEps] = useState<Track[] | null>(null);
   const [err, setErr] = useState<unknown>(null);
+  useRetryOnline(!!err, () => load(tab, true));
   const load = (t: NewsTab, force = false) => {
     setErr(null);
     if (t === "podcast")
