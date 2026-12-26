@@ -2,7 +2,8 @@
 // Spotify'ın açık Web API'si bunları vermiyor; Spotify'ın kendi uygulamalarının kullandığı uç,
 // gömülü librespot motorundaki oturumla sorulur. Oturum yoksa (Soloist seçili, motor kapalı
 // ya da giriş yapılmamış) null döner ve ekranlar dinlenme sütununu göstermez.
-import type { Track } from "./types";
+import { stripHtml } from "./format";
+import type { Artist, Track } from "./types";
 import { invoke, logLine } from "./tauri";
 import { idFromUri } from "./spotify";
 
@@ -12,6 +13,10 @@ export interface ArtistStats {
   /** Spotify'daki "Popüler" sırası, dinlenme sayısıyla */
   top: Track[];
   plays: Record<string, number>;
+  /** Spotify'daki "Hayranları bunları da seviyor" */
+  related: Artist[];
+  /** Kısa yaşam öyküsü (düz yazı) */
+  bio?: string;
 }
 
 const TTL = 10 * 60 * 1000;
@@ -72,7 +77,10 @@ export function artistStats(id: string): Promise<ArtistStats | null> {
       const n = num(it.track?.playcount);
       if (n !== undefined) plays[t.uri] = n;
     }
-    return { monthlyListeners: num(a.stats?.monthlyListeners), followers: num(a.stats?.followers), top, plays };
+    const related = ((a.relatedContent?.relatedArtists?.items ?? []) as any[])
+      .filter((x) => x?.uri && x.profile?.name)
+      .map((x): Artist => ({ id: idFromUri(x.uri), uri: x.uri, name: x.profile.name, images: (x.visuals?.avatarImage?.sources ?? []).map((s: any) => ({ url: s.url, width: s.width ?? null, height: s.height ?? null })) }));
+    return { monthlyListeners: num(a.stats?.monthlyListeners), followers: num(a.stats?.followers), top, plays, related, bio: stripHtml(a.profile?.biography?.text ?? "").trim() || undefined };
   });
   artistCache.set(id, { at: Date.now(), p });
   p.then((r) => r || artistCache.delete(id));

@@ -1,8 +1,8 @@
 // Liste, albüm, sanatçı, beğenilenler ve podcast sayfaları.
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { bestImage, clearApiCache, openLink, sp } from "../lib/spotify";
-import type { AlbumRef, Playlist, Track } from "../lib/types";
+import { bestImage, clearApiCache, openLink, recentRequests, sp } from "../lib/spotify";
+import type { AlbumRef, Artist, Playlist, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, Shelf, Skeleton, useAsync } from "../components/common";
 import { TrackList, type ListSort, type SortKey } from "../components/TrackList";
 import { PlaylistRecs } from "../components/PlaylistRecs";
@@ -20,6 +20,8 @@ import { soloist } from "../lib/soloist";
 import { allLiked, keepLiked, knownLiked } from "../lib/liked";
 import { playlistOps } from "../lib/playlistOps";
 import { profileInfo } from "../lib/profiles";
+import { releaseAt } from "../lib/discover";
+import { genreArtists } from "../lib/radio";
 import { EpisodeRow } from "./Episodes";
 import { genreCounts, inGenre, learnGenres } from "../lib/genres";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
@@ -522,11 +524,12 @@ export function ArtistPage({ id }: { id: string }) {
     ]);
     // Spotify'ın kendi "Popüler" sırası (dinlenme sayılarıyla) varsa onu göster
     const ranked = stats?.top.length && Object.keys(stats.plays).length ? stats : null;
-    return { artist, top: ranked ? ranked.top : top, plays: ranked?.plays ?? null, listeners: stats?.monthlyListeners, albums: albums.items, singles: singles.items, comps: comps.items };
+    return { artist, top: ranked ? ranked.top : top, plays: ranked?.plays ?? null, listeners: stats?.monthlyListeners, bio: stats?.bio, related: stats?.related ?? [], albums: albums.items, singles: singles.items, comps: comps.items };
   }, [id]);
   if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
   if (!data) return <div class="page"><Skeleton /></div>;
   const { artist } = data;
+  const latest = newest([...data.albums, ...data.singles]);
   const grid = (list: (AlbumRef | undefined)[]) =>
     list.filter((a): a is AlbumRef => !!a).map((a) => (
       <Card key={a.id} uri={a.uri} img={bestImage(a.images)} title={a.name} sub={`${year(a.release_date)} · ${a.album_type === "single" ? "Tekli" : "Albüm"}`} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
@@ -560,6 +563,16 @@ export function ArtistPage({ id }: { id: string }) {
           <Icon name="more" />
         </button>
       </Header>
+      {latest ? (
+        <button class="latest" onClick={() => go({ page: "album", id: latest.id })}>
+          <Cover src={bestImage(latest.images, 100)} size={72} label={latest.name} />
+          <span>
+            <small>Son çıkan · {fmtDate(latest.release_date)}</small>
+            <b>{latest.name}</b>
+            <small>{latest.album_type === "single" ? "Tekli" : "Albüm"}</small>
+          </span>
+        </button>
+      ) : null}
       {data.top.length ? (
         <section class="shelf">
           <div class="shelf-head">
@@ -572,8 +585,59 @@ export function ArtistPage({ id }: { id: string }) {
       {data.albums.length ? <Shelf title="Albümler" count={data.albums.length}>{grid(data.albums)}</Shelf> : null}
       {data.singles.length ? <Shelf title="Tekliler ve EP'ler" count={data.singles.length}>{grid(data.singles)}</Shelf> : null}
       {data.comps.length ? <Shelf title="Yer aldığı albümler" count={data.comps.length}>{grid(data.comps)}</Shelf> : null}
+      <Similar artist={artist} known={data.related} />
+      {data.bio ? <Bio text={data.bio} /> : null}
       {!data.top.length && !data.albums.length && !data.singles.length ? <Empty title="Bu sanatçı için içerik alınamadı">Spotify bu sanatçının albümlerini şu an vermedi. Sanatçıyı çalmak için yukarıdaki Çal düğmesini kullanabilirsin.</Empty> : null}
     </div>
+  );
+}
+
+/** Son bir yıldaki en yeni çıkış. */
+function newest(list: (AlbumRef | undefined)[]): AlbumRef | undefined {
+  const since = Date.now() - 365 * 86400_000;
+  return list
+    .filter((a): a is AlbumRef => !!a && (releaseAt(a.release_date) ?? 0) > since)
+    .sort((a, b) => releaseAt(b.release_date)! - releaseAt(a.release_date)!)[0];
+}
+
+/** Benzer sanatçılar: Spotify'ın kendi listesi, o yoksa aynı türden sanatçılar. */
+function Similar({ artist, known }: { artist: Artist; known: Artist[] }) {
+  const [found, setFound] = useState<Artist[]>([]);
+  useEffect(() => {
+    setFound([]);
+    if (known.length || !artist.genres?.length || recentRequests(10 * 60_000) > 120) return;
+    let live = true;
+    genreArtists(artist.genres.slice(0, 3), new Set([artist.id])).then((l) => live && setFound(l));
+    return () => {
+      live = false;
+    };
+  }, [artist.id, known]);
+  const list = (known.length ? known : found).filter((a) => !isArtistHidden(a)).slice(0, 18);
+  if (!list.length) return null;
+  return (
+    <Shelf title="Benzer sanatçılar" count={list.length}>
+      {list.map((a) => (
+        <Card key={a.id} uri={a.uri} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+      ))}
+    </Shelf>
+  );
+}
+
+function Bio({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 320;
+  return (
+    <section class="shelf bio">
+      <div class="shelf-head">
+        <h2>Hakkında</h2>
+        {long ? (
+          <button class="link" onClick={() => setOpen(!open)}>
+            {open ? "Daralt" : "Devamını oku"}
+          </button>
+        ) : null}
+      </div>
+      <p class={long && !open ? "cut" : ""}>{text}</p>
+    </section>
   );
 }
 
@@ -732,23 +796,55 @@ const EP_TABS = [
 export function ShowPage({ id }: { id: string }) {
   const { data, error, reload } = useAsync(async () => {
     const [show, eps] = await Promise.all([sp.show(id), sp.showEpisodes(id)]);
-    return { show, eps: eps.items, next: eps.next };
+    return { show, eps: eps.items, next: eps.next, total: eps.total };
   }, [id]);
+  const [old, setOld] = useState(false);
+  const [q, setQ] = useState("");
   const [more, setMore] = useState<Track[]>([]);
+  /** En eskiden: podcastin sonundan başa doğru okunan bölümler ve sıradaki sayfanın yeri */
+  const [tail, setTail] = useState<{ eps: Track[]; at: number } | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [epTab, setEpTab] = useState<(typeof EP_TABS)[number][0]>("all");
   const moreBusy = useRef(false);
   useEffect(() => {
     setMore([]);
     setHasMore(true);
+    setTail(null);
+    setOld(false);
+    setQ("");
   }, [id]);
   if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
   if (!data) return <div class="page"><Skeleton /></div>;
-  const eps = [...data.eps, ...more];
+  const eps = old && tail ? tail.eps : [...data.eps, ...more];
   useEffect(() => {
     refreshLiked(eps.map((e) => e.uri));
   }, [eps.length, id]);
-  const shown = eps.filter((e) => epTab === "all" || (!e.fully_played && (epTab === "new" || !!e.resume_ms)));
+  const n = q.trim().toLocaleLowerCase("tr-TR");
+  const shown = eps.filter((e) => (epTab === "all" || (!e.fully_played && (epTab === "new" || !!e.resume_ms))) && (!n || `${e.name} ${e.description ?? ""}`.toLocaleLowerCase("tr-TR").includes(n)));
+  /** Sondan bir sayfa okur; bölümler eskiden yeniye dizilir. */
+  const readTail = async (from: number, have: Track[]) => {
+    if (moreBusy.current) return;
+    moreBusy.current = true;
+    try {
+      const at = Math.max(0, from - 50);
+      // Son sayfa kısa kalıyorsa önceki sayfayla çakışan bölümler bir kez alınır
+      const p = await sp.showEpisodes(id, at);
+      setTail({ eps: [...have, ...[...p.items].reverse().filter((x) => !have.some((y) => y.uri === x.uri))], at });
+      setOld(true);
+    } catch (e) {
+      toastError(e);
+    }
+    moreBusy.current = false;
+  };
+  const flip = () => {
+    if (old) return setOld(false);
+    if (tail) return setOld(true);
+    // Hepsi zaten elimizdeyse yeniden okunmaz
+    const all = [...data.eps, ...more];
+    if (all.length >= data.total) return setTail({ eps: [...all].reverse(), at: 0 }), setOld(true);
+    readTail(data.total, []);
+  };
+  const canMore = old && tail ? tail.at > 0 : !!data.next && hasMore;
   const loadMore = async () => {
     if (moreBusy.current) return; // çift tık aynı bölümleri iki kez eklemesin
     moreBusy.current = true;
@@ -776,16 +872,21 @@ export function ShowPage({ id }: { id: string }) {
             {l}
           </button>
         ))}
+        <span class="grow" />
+        <input class="input sm" placeholder="Bölümlerde ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+        <button class="btn sm" onClick={flip} title="Sıralamayı değiştir">
+          {old ? "En eskiden ↑" : "En yeniden ↓"}
+        </button>
       </div>
       <div class="episodes">
-        {!shown.length ? <div class="dim pad">{epTab === "half" ? "Yarım bıraktığın bölüm yok." : "Buradaki bölümlerin hepsini dinledin."}</div> : null}
+        {!shown.length ? <div class="dim pad">{n ? (canMore ? "Yüklenen bölümlerde yok. Aşağıdan daha fazlasını yükleyebilirsin." : "Eşleşen bölüm yok.") : epTab === "half" ? "Yarım bıraktığın bölüm yok." : "Buradaki bölümlerin hepsini dinledin."}</div> : null}
         {shown.map((e) => (
           <EpisodeRow key={e.uri} e={e} onPlay={() => playSpotify({ contextUri: data.show.uri, startUri: e.uri, positionMs: e.fully_played ? 0 : e.resume_ms })} />
         ))}
       </div>
-      {(data.next && hasMore) ? (
-        <button class="btn more" onClick={loadMore}>
-          DAHA ESKİ BÖLÜMLER
+      {canMore ? (
+        <button class="btn more" onClick={() => (old && tail ? readTail(tail.at, tail.eps) : loadMore())}>
+          {old ? "DAHA YENİ BÖLÜMLER" : "DAHA ESKİ BÖLÜMLER"}
         </button>
       ) : null}
     </div>

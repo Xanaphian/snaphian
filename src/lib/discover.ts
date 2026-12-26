@@ -3,10 +3,11 @@
 // (radio.ts) burada kurulur ve dönem boyunca saklanır (hafta / gün).
 import { recentRequests, sp } from "./spotify";
 import { buildRadio } from "./radio";
-import { history } from "./history";
+import { history, type Play } from "./history";
 import { isHidden } from "./hidden";
 import { logLine } from "./tauri";
-import type { AlbumRef, Track } from "./types";
+import { familyNo, inGenre, learnGenres, topFamilies } from "./genres";
+import type { AlbumRef, Artist, Track } from "./types";
 
 const day = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400_000);
 /** Pazartesi başlayan hafta numarası (1970-01-05 bir pazartesi). */
@@ -135,6 +136,82 @@ export async function dailyMix(fresh = false): Promise<Track[]> {
   return out;
 }
 
+/** Naphian'daki dinleme geçmişinden seçilen şarkılar, çok dinlenenden aza. Geçmiş kısa bilgi tutar (sanatçı kimliği yok). */
+function countPlays(want: (p: Play) => boolean): { n: number; t: Track }[] {
+  const count = new Map<string, { n: number; t: Track }>();
+  for (const p of history()) {
+    if (p.source !== "spotify" || !p.uri.startsWith("spotify:track:") || !want(p)) continue;
+    const e = count.get(p.uri);
+    if (e) e.n++;
+    else
+      count.set(p.uri, {
+        n: 1,
+        t: { id: p.uri.split(":")[2], uri: p.uri, name: p.name, artists: [{ id: "", name: p.artist, uri: "" }], album: p.cover ? { id: "", name: "", uri: "", images: [{ url: p.cover }] } : undefined, duration_ms: p.dur ?? p.ms, type: "track" },
+      });
+  }
+  return [...count.values()].sort((a, b) => b.n - a.n);
+}
+
+/** Tekrar tekrar (On Repeat): son 30 günde en çok döndürdüklerin. Yeni şarkı katılmaz. */
+export async function onRepeat(fresh = false): Promise<Track[]> {
+  const key = `naphian.repeat.d${day()}`;
+  if (!fresh) {
+    const c = load(key);
+    if (c) return c;
+  }
+  const since = Date.now() - 30 * 86400_000;
+  const top = await tracksOf(sp.topTracks("short_term"));
+  const full = new Map(top.map((t) => [t.uri, t]));
+  const mine = countPlays((p) => p.at > since)
+    .filter((e) => e.n > 1)
+    .map((e) => full.get(e.t.uri) ?? e.t);
+  const out = interleave([mine, top], new Set(), 30);
+  if (!out.length) throw new Error("Önce biraz dinlemen lazım: liste son 30 günde dinlediklerinden kurulur.");
+  save("naphian.repeat.", key, out);
+  return out;
+}
+
+/** Eski sevdiklerin (Repeat Rewind): bir zamanlar çok dinleyip bu aralar açmadıkların. */
+export async function rewind(fresh = false): Promise<Track[]> {
+  const key = `naphian.rewind.w${week()}`;
+  if (!fresh) {
+    const c = load(key);
+    if (c) return c;
+  }
+  const r = rng(week() * 6151 + (fresh ? Date.now() : 0));
+  const [short, mid, long] = await Promise.all([tracksOf(sp.topTracks("short_term")), tracksOf(sp.topTracks("medium_term")), tracksOf(sp.topTracks("long_term"))]);
+  const since = Date.now() - 30 * 86400_000;
+  const now = new Set([...short.map((t) => t.uri), ...countPlays((p) => p.at > since).map((e) => e.t.uri)]);
+  const out = interleave([shuffle(long, r), shuffle(mid, r)], now, 30);
+  if (!out.length) throw new Error("Eski sevdiklerinin hepsini bu aralar da dinliyorsun. Birkaç hafta sonra yeniden bak.");
+  save("naphian.rewind.", key, out);
+  return out;
+}
+
+const yearOf = (t: Track) => Number(t.album?.release_date?.slice(0, 4)) || 0;
+
+/** Bir türden ya da on yıldan sevdiklerin, aralarına yakın şarkılar serpilmiş. Her hafta yenilenir. */
+async function tasteMix(id: string, want: (t: Track) => boolean, what: string, fresh: boolean): Promise<Track[]> {
+  const prefix = `naphian.taste.${id}.`;
+  const key = `${prefix}w${week()}`;
+  if (!fresh) {
+    const c = load(key);
+    if (c) return c;
+  }
+  const r = rng(week() * 7349 + [...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) + (fresh ? Date.now() : 0));
+  const pool = (await Promise.all(["short_term", "medium_term", "long_term"].map((x) => tracksOf(sp.topTracks(x))))).flat();
+  if (id.startsWith("genre:")) await learnGenres(pool, () => {});
+  const fav = shuffle(pool.filter(want), r);
+  const seeds = pickSeeds(fav, 2, r);
+  if (!seeds.length) throw new Error(`Çok dinlediklerin arasında ${what} şarkı kalmamış.`);
+  const near: Track[] = [];
+  for (const s of seeds) near.push(...(await buildRadio(s, 30).catch(() => [] as Track[])));
+  if (id.startsWith("genre:")) await learnGenres(near, () => {});
+  const out = interleave([fav, shuffle(near.filter(want), r)], new Set(), 40);
+  save(prefix, key, out);
+  return out;
+}
+
 // ---- Günün saatine göre karışım (Spotify'daki "daylist" gibi) ----
 
 export type Moment = "sabah" | "gunduz" | "aksam" | "gece";
@@ -162,21 +239,11 @@ export async function momentMix(fresh = false): Promise<Track[]> {
     if (c) return c;
   }
   const r = rng(d * 15485863 + m.length + m.charCodeAt(0) + (fresh ? Date.now() : 0));
-  const count = new Map<string, { n: number; t: Track }>();
-  for (const p of history()) {
-    if (p.source !== "spotify" || !p.uri.startsWith("spotify:track:") || !inMoment(m, new Date(p.at).getHours())) continue;
-    const e = count.get(p.uri);
-    if (e) e.n++;
-    else
-      count.set(p.uri, {
-        n: 1,
-        t: { id: p.uri.split(":")[2], uri: p.uri, name: p.name, artists: [{ id: "", name: p.artist, uri: "" }], album: p.cover ? { id: "", name: "", uri: "", images: [{ url: p.cover }] } : undefined, duration_ms: p.dur ?? p.ms, type: "track" },
-      });
-  }
+  const counted = countPlays((p) => inMoment(m, new Date(p.at).getHours()));
   const top = await tracksOf(sp.topTracks("short_term"));
   // Geçmiş kaydı kısa bilgi tutar; şarkı çok dinlenenlerde de varsa tam bilgisini kullan
   const full = new Map(top.map((t) => [t.uri, t]));
-  const mine = [...count.values()].sort((a, b) => b.n - a.n).slice(0, 25).map((e) => full.get(e.t.uri) ?? e.t);
+  const mine = counted.slice(0, 25).map((e) => full.get(e.t.uri) ?? e.t);
   // Bu saatte henüz az dinleme varsa bu aralar çok dinlediklerinle tamamla
   const fav = shuffle(mine.length >= 8 ? mine : [...mine, ...shuffle(top, r).slice(0, 15 - mine.length)], r);
   if (!fav.length) throw new Error("Önce biraz dinlemen lazım: karışım dinlediklerinden kurulur.");
@@ -247,7 +314,8 @@ export async function releaseMix(fresh = false): Promise<Track[]> {
 
 // ---- Ana sayfadaki "Sana özel" kartları ----
 
-export type MixId = "weekly" | "moment" | "daily" | "releases";
+/** "weekly", "moment"… ya da "genre:Rock", "decade:1990" */
+export type MixId = string;
 export interface MixInfo {
   id: MixId;
   title: () => string;
@@ -263,7 +331,50 @@ export const MIXES: MixInfo[] = [
   { id: "daily", title: () => "Günün karışımı", sub: "Sevdiklerin ve onlara yakın şarkılar", note: "Her gün yenilenir", colors: ["#0f8a5f", "#c9d63a"], build: dailyMix },
   { id: "releases", title: () => "Yeni çıkanlar", sub: "Sevdiğin sanatçıların yeni şarkıları", note: "Her cuma yenilenir", colors: ["#d81f5b", "#ffb03a"], build: releaseMix },
 ];
-export const mixById = (id: string) => MIXES.find((m) => m.id === id) ?? MIXES[0];
+const MORE: MixInfo[] = [
+  { id: "repeat", title: () => "Tekrar tekrar", sub: "Bu ay en çok döndürdüklerin", note: "Her gün yenilenir", colors: ["#3b2bd8", "#e0529c"], build: onRepeat },
+  { id: "rewind", title: () => "Eski sevdiklerin", sub: "Çok dinleyip bıraktığın şarkılar", note: "Her pazartesi yenilenir", colors: ["#7a3b12", "#e8b34a"], build: rewind },
+];
+const SHADES: [string, string][] = [["#b3261e", "#f28b30"], ["#0b5c8a", "#4fd0c4"], ["#6a1b9a", "#ef6fa8"], ["#1f6b3a", "#b8d24a"], ["#37474f", "#90a4ae"], ["#a03a6b", "#f6a04d"], ["#0e6e63", "#8be0a4"], ["#c2185b", "#7c4dff"], ["#1a3f9c", "#5ec8f2"], ["#4a148c", "#00bcd4"]];
+
+/** "1990" → "90'lar", "2000" → "2000'ler" */
+const TENS: Record<number, string> = { 10: "10'lar", 20: "20'ler", 30: "30'lar", 40: "40'lar", 50: "50'ler", 60: "60'lar", 70: "70'ler", 80: "80'ler", 90: "90'lar" };
+const decadeName = (y: number) => (y === 2000 ? "2000'ler" : y > 2000 ? `20${TENS[y - 2000]}` : TENS[y - 1900] ?? String(y));
+
+const genreMix = (g: string): MixInfo => ({
+  id: `genre:${g}`,
+  title: () => `${g} karışımı`,
+  sub: `Sevdiğin ${g} şarkıları ve benzerleri`,
+  note: "Her pazartesi yenilenir",
+  colors: SHADES[(familyNo(g) + SHADES.length) % SHADES.length],
+  build: (fresh = false) => tasteMix(`genre:${g}`, (t) => inGenre(t, g), "bu türden", fresh),
+});
+const decadeMix = (y: number): MixInfo => ({
+  id: `decade:${y}`,
+  title: () => `${decadeName(y)} karışımı`,
+  sub: `${y} ile ${y + 9} arasından sevdiklerin`,
+  note: "Her pazartesi yenilenir",
+  colors: SHADES[(y / 10) % SHADES.length],
+  build: (fresh = false) => tasteMix(`decade:${y}`, (t) => yearOf(t) >= y && yearOf(t) < y + 10, "bu yıllardan", fresh),
+});
+
+/** İkinci sıra: tekrar listeleri, en çok dinlediğin türler ve yıllar. İstek atmaz, verilen bilgiden seçer. */
+export function moreMixes(artists: Artist[], tracks: Track[]): MixInfo[] {
+  const n = new Map<number, number>();
+  for (const t of tracks) {
+    const d = Math.floor(yearOf(t) / 10) * 10;
+    if (d >= 1950) n.set(d, (n.get(d) ?? 0) + 1);
+  }
+  const decades = [...n].filter(([, c]) => c >= 4).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([d]) => d);
+  return [...MORE, ...topFamilies(artists, 4).map(genreMix), ...decades.map(decadeMix)];
+}
+
+export function mixById(id: string): MixInfo {
+  const [kind, v] = [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)];
+  if (kind === "genre") return genreMix(v);
+  if (kind === "decade" && Number(v)) return decadeMix(Number(v));
+  return [...MIXES, ...MORE].find((m) => m.id === id) ?? MIXES[0];
+}
 
 /** Karışımı kurar (kurulmuşu varsa saklananı verir). Spotify istek sınırına yaklaşıldıysa beklenir. */
 export function loadMix(id: MixId, fresh = false): Promise<Track[]> {
@@ -279,11 +390,13 @@ export function mixCover(m: MixInfo): string {
   const words = m.title().split(" ");
   const mid = Math.ceil(words.length / 2);
   const lines = [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
+  // Uzun ad ("blues karışımı") kapağın dışına taşmasın
+  const size = Math.min(40, Math.floor(450 / Math.max(...lines.map((l) => l.length))));
   const waves = [0, 1, 2, 3, 4].map((i) => `<path d='M-20 ${70 + i * 22}C60 ${20 + i * 26} 110 ${140 + i * 12} 190 ${70 + i * 20}S300 ${40 + i * 24} 330 ${80 + i * 18}' stroke-opacity='${0.55 - i * 0.09}'/>`).join("");
   return (
     "data:image/svg+xml," +
     encodeURIComponent(
-      `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='300' height='300' fill='url(#g)'/><g fill='none' stroke='#fff' stroke-width='5'>${waves}</g><g fill='#fff' font-family='Segoe UI,system-ui,sans-serif' font-weight='800' font-size='40'><text x='22' y='232'>${esc(lines[0])}</text><text x='22' y='274'>${esc(lines[1])}</text></g></svg>`,
+      `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient></defs><rect width='300' height='300' fill='url(#g)'/><g fill='none' stroke='#fff' stroke-width='5'>${waves}</g><g fill='#fff' font-family='Segoe UI,system-ui,sans-serif' font-weight='800' font-size='${size}'><text x='22' y='232'>${esc(lines[0])}</text><text x='22' y='274'>${esc(lines[1])}</text></g></svg>`,
     )
   );
 }

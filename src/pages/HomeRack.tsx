@@ -14,7 +14,7 @@ import { greeting } from "../lib/format";
 import { kaset, playKaset, coverSrc } from "../lib/kaset";
 import { loadHome, type HomeData } from "./Home";
 import { HomeExtras } from "./HomeExtras";
-import { MIXES, mixCover } from "../lib/discover";
+import { MIXES, mixCover, moreMixes } from "../lib/discover";
 import { playMix } from "./Mix";
 import { openCollectionMenu } from "../lib/collectionMenu";
 
@@ -202,6 +202,16 @@ export function HomeRack() {
         <Module title="SANA ÖZEL" more={{ label: "YIL ÖZETİ", run: () => go({ page: "recap" }) }}>
           <div class="rk-tiles rk-foryou">
             {MIXES.map((m) => (
+              <Tile key={m.id} img={mixCover(m)} title={m.title()} sub={m.sub} onOpen={() => go({ page: "mix", id: m.id })} onPlay={() => playMix(m.id)} />
+            ))}
+          </div>
+        </Module>
+      ) : null}
+
+      {show("music") && data?.topTracks.length ? (
+        <Module title="KARIŞIMLARIN">
+          <div class="rk-tiles rk-foryou">
+            {moreMixes(data.topArtists, data.topTracks).map((m) => (
               <Tile key={m.id} img={mixCover(m)} title={m.title()} sub={m.sub} onOpen={() => go({ page: "mix", id: m.id })} onPlay={() => playMix(m.id)} />
             ))}
           </div>

@@ -36,9 +36,8 @@ export function plural(n: number, word: string) {
 /** Spotify açıklamalarındaki HTML'i düz metne çevir. */
 export function stripHtml(s?: string): string {
   if (!s) return "";
-  const el = document.createElement("div");
-  el.innerHTML = s;
-  return el.textContent ?? "";
+  // DOMParser: metindeki resim ve betikler yüklenmez, çalışmaz
+  return new DOMParser().parseFromString(s, "text/html").body.textContent ?? "";
 }
 
 export function greeting(): string {

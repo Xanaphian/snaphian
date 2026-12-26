@@ -149,6 +149,11 @@ export async function mockApi(path: string, opts: any): Promise<unknown> {
     );
   if (p === "/artists") return { artists: String(opts?.query?.ids ?? "").split(",").map((id) => artists.find((a) => a.id === id) ?? null) };
   if (p === "/me/shows") return pageOf(shows.map((s) => ({ show: s })));
+  if (p.match(/^\/shows\/[^/]+\/episodes/) && /[?&]many\b/.test(location.search)) {
+    const off = Number(opts?.query?.offset ?? 0);
+    const items = Array.from({ length: Math.max(0, Math.min(opts?.query?.limit ?? 50, 130 - off)) }, (_, i) => mockEpisode(off + i, p.split("/")[2]));
+    return { items, total: 130, offset: off, next: off + items.length < 130 ? "more" : null };
+  }
   if (p.match(/^\/shows\/[^/]+\/episodes/))
     return pageOf(Array.from({ length: Math.min(8, opts?.query?.limit ?? 8) }, (_, i) => mockEpisode(i, p.split("/")[2])));
   if (p.startsWith("/shows/")) return shows.find((x) => x.id === p.split("/")[2]) ?? shows[0];
@@ -208,7 +213,7 @@ export function mockStats(op: string, variables: any): unknown {
   if (op === "queryArtistOverview") {
     const id = String(variables?.uri ?? "").split(":")[2] ?? "";
     const own = tracks.filter((t) => t.artists[0].id === id);
-    return { artistUnion: { __typename: "Artist", stats: { monthlyListeners: 827_517, followers: 412_300 }, discography: { topTracks: { items: (own.length ? own : tracks).slice(0, 10).map(node) } } } };
+    return { artistUnion: { __typename: "Artist", stats: { monthlyListeners: 827_517, followers: 412_300 }, profile: { biography: { text: "İstanbul&#39;da bir bodrum katında kurulan grup, ilk kasetini 1998&#39;de kendi imkânlarıyla kaydetti. <a href=\"spotify:artist:ar1\">Kuzey Rüzgârı</a> ile çıktıkları turneden sonra gece radyolarının vazgeçilmezi oldu. Şarkılarında uzun yollar, sessiz limanlar ve eski fotoğraflar var." } }, relatedContent: { relatedArtists: { items: artists.filter((x) => x.id !== id).map((x) => ({ id: x.id, uri: x.uri, profile: { name: x.name }, visuals: { avatarImage: { sources: x.images } } })) } }, discography: { topTracks: { items: (own.length ? own : tracks).slice(0, 10).map(node) } } } };
   }
   if (op === "getAlbum") return { albumUnion: { tracksV2: { totalCount: 10, items: tracks.slice(0, 10).map(node) } } };
   throw new Error("stats_unknown_query");

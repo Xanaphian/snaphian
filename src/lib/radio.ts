@@ -61,7 +61,7 @@ async function artistTracks(id: string, name: string, deep: boolean): Promise<Tr
  * Türü örtüşen sanatçılar: tür aramasından gelen sanatçılardan tohumla en çok türü paylaşanlar.
  * (Rastgele tür şarkıları alakasız çıkıyordu; sanatçı üzerinden gitmek daha isabetli.)
  */
-async function genreArtists(genres: string[], skip: Set<string>): Promise<Artist[]> {
+export async function genreArtists(genres: string[], skip: Set<string>): Promise<Artist[]> {
   if (!genres.length) return [];
   const set = new Set(genres);
   const pages = await Promise.all(

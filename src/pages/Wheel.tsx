@@ -92,7 +92,7 @@ import { allLiked } from "../lib/liked";
 import { BROWSE } from "../lib/browse";
 import { epPercent, newEpisodes, savedEpisodes } from "../lib/episodes";
 import { genreCounts, inGenre, learnGenres } from "../lib/genres";
-import { dailyMix, latestReleases, momentMix, momentTitle, weeklyDiscover } from "../lib/discover";
+import { dailyMix, latestReleases, loadMix, mixCover, momentMix, momentTitle, moreMixes, weeklyDiscover, type MixInfo } from "../lib/discover";
 import { bestImage, idFromUri, openLink, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { getLyrics, type Lyrics } from "../lib/lyrics";
@@ -993,6 +993,15 @@ export function WheelView() {
   const openMoment = (fresh = false) =>
     openList("moment", momentTitle(), async () => mixRows(await momentMix(fresh), "Karışımı", "günde dört kez değişir", () => openMoment(true)), { fresh: true });
 
+  /** Tekrar listeleri, tür ve yıl karışımları. */
+  const openMix = (m: MixInfo, fresh = false) =>
+    openList(`mix:${m.id}`, m.title(), async () => mixRows(await loadMix(m.id, fresh), "Karışımı", m.note.toLocaleLowerCase("tr-TR"), () => openMix(m, true)), { fresh: true });
+  const openMixes = () =>
+    openList("mixes", "Karışımların", async () => {
+      const [ar, tr] = await Promise.all([sp.topArtists("medium_term"), sp.topTracks("short_term")]);
+      return moreMixes(ar.items, tr.items).map((m): Row => ({ key: m.id, label: m.title(), sub: m.sub, cover: mixCover(m), more: true, run: () => openMix(m) }));
+    });
+
   /** Yıl özeti (Wrapped gibi): sayılar ve en çok dinlenenler; paylaşılacak görsel panoya kopyalanır. */
   const recapY = useMemo(() => Math.max(...Object.keys(recapYears(history())).map(Number), 0) || new Date().getFullYear(), []);
   const openRecap = () =>
@@ -1386,6 +1395,7 @@ export function WheelView() {
     { key: "weekly", label: "Haftalık keşif", more: true, run: openWeekly },
     { key: "daily", label: "Günün karışımı", more: true, run: openDaily },
     { key: "moment", label: momentTitle(), more: true, run: () => openMoment() },
+    { key: "mixes", label: "Karışımların", more: true, run: openMixes },
     { key: "recent", label: "Son çalınanlar", more: true, run: openRecent },
     { key: "toptr", label: "Çok dinlediklerin", more: true, run: () => push({ kind: "top", what: "tracks" }) },
     { key: "topar", label: "Favori sanatçıların", more: true, run: () => push({ kind: "top", what: "artists" }) },

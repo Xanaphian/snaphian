@@ -1,12 +1,12 @@
 // "Sana özel" karışımlarının sayfası (Haftalık keşif, Günün karışımı, günün saatine göre karışım,
 // Yeni çıkanlar) ve ana sayfadaki kartları. Listeler lib/discover.ts'te kurulur.
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { Track } from "../lib/types";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { Artist, Track } from "../lib/types";
 import { Card, ErrorBox, Skeleton } from "../components/common";
 import { TrackList } from "../components/TrackList";
 import { Icon } from "../components/Icon";
 import { Header } from "./Collections";
-import { MIXES, loadMix, mixById, mixCover, type MixId } from "../lib/discover";
+import { MIXES, loadMix, mixById, mixCover, moreMixes, type MixId } from "../lib/discover";
 import { addToSpotifyQueue, playSpotify } from "../lib/player";
 import { fmtTotal, plural } from "../lib/format";
 import { isHidden } from "../lib/hidden";
@@ -44,8 +44,25 @@ export function ForYou() {
   );
 }
 
+/** İkinci sıra: tekrar listeleri, tür ve yıl karışımları (ana sayfanın zaten aldığı bilgiden seçilir). */
+export function MoreMixes({ artists, tracks }: { artists: Artist[]; tracks: Track[] }) {
+  const list = useMemo(() => moreMixes(artists, tracks), [artists, tracks]);
+  return (
+    <section class="shelf foryou open">
+      <header class="shelf-head">
+        <h2 class="keep">Karışımların</h2>
+      </header>
+      <div class="grid">
+        {list.map((m) => (
+          <Card key={m.id} img={mixCover(m)} title={m.title()} sub={m.sub} onOpen={() => go({ page: "mix", id: m.id })} onPlay={() => playMix(m.id)} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function MixPage({ id }: { id: string }) {
-  const m = mixById(id);
+  const m = useMemo(() => mixById(id), [id]);
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);

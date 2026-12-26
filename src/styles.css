@@ -12384,3 +12384,15 @@ button.rp-ctxname:hover { text-decoration: underline; }
 .side-mini .lrow { position: relative; }
 .side-mini .lrow.playing::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 10px; height: 10px; border: 2px solid var(--panel); border-radius: 50%; background: var(--accent); }
 :root.rack .side-mini .lrow::before { display: none; }
+
+/* ---- Sanatçı sayfası: son çıkan, hakkında ---- */
+.latest { display: flex; align-items: center; gap: 14px; max-width: 460px; margin: 14px 0 22px; padding: 10px 16px 10px 10px; border: 0; border-radius: 8px; background: var(--surface-hi); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.latest:hover { background: var(--surface-hi2); }
+.latest > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.latest b { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.latest small { color: var(--text-dim); font-size: 12.5px; }
+.bio p { max-width: 760px; margin: 0 0 20px; color: var(--text-dim); font-size: 15px; line-height: 1.6; white-space: pre-line; }
+.bio p.cut { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.rp-about-bio { display: -webkit-box; overflow: hidden; margin: 8px 0 0; padding: 0; border: 0; background: none; color: var(--text-dim); font: 13px/1.5 var(--f-ui); text-align: left; cursor: pointer; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.ep-tabs { flex-wrap: wrap; align-items: center; }
+.ep-tabs .input { width: 180px; }

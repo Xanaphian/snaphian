@@ -46,6 +46,11 @@ export const PATCH_NOTES: PatchNote[] = [
         img: "next-sana-ozel.webp",
       },
       {
+        title: "Karışımların",
+        text: "Bu ay en çok döndürdüklerin (Tekrar tekrar), çok dinleyip bıraktığın şarkılar (Eski sevdiklerin), en sevdiğin türler ve yıllar için ayrı karışımlar. Ana sayfada, Hi-Fi rafta ve Çark menüsünde.",
+        img: "next-karisimlar.webp",
+      },
+      {
         title: "Yıl özetin",
         text: "Kaç dakika dinlediğin, en çok dinlediğin şarkılar ve sanatçılar, en sevdiğin saatler ve paylaşabileceğin bir görsel. Profil menüsünde, İstatistik sayfasında ve Çark menüsünde.",
         img: "next-yil-ozeti.webp",
@@ -127,6 +132,11 @@ export const PATCH_NOTES: PatchNote[] = [
       {
         title: "Sırada çoklu seçim",
         text: "Ctrl ve Shift ile birden çok şarkı seç, birlikte çıkar ya da en üste al. Yeniden karıştır düğmesi sıradaki şarkıları baştan karıştırır.",
+      },
+      {
+        title: "Sanatçı ve podcast sayfaları",
+        text: "Sanatçı sayfasında son çıkanı, benzer sanatçılar ve (Spotify bağlantısı varsa) hayat öyküsü var. Podcastte bölümlerde arayabilir, en eskiden başlayarak dinleyebilirsin.",
+        img: "next-sanatci.webp",
       },
       {
         title: "Çalan şarkıya git, sanatçı kartı",

@@ -8,7 +8,7 @@ import type { Artist } from "../lib/types";
 import { go } from "../lib/ui";
 
 export function AboutArtist({ uri }: { uri?: string }) {
-  const [a, setA] = useState<{ artist: Artist; listeners?: number } | null>(null);
+  const [a, setA] = useState<{ artist: Artist; listeners?: number; bio?: string } | null>(null);
   const followed = useStore(player, (s) => (uri ? !!s.liked[uri] : false));
   useEffect(() => {
     setA(null);
@@ -24,7 +24,7 @@ export function AboutArtist({ uri }: { uri?: string }) {
         setA({ artist });
         refreshLiked([uri]);
         const st = await artistStats(id).catch(() => null);
-        if (live && st?.monthlyListeners) setA({ artist, listeners: st.monthlyListeners });
+        if (live && st) setA({ artist, listeners: st.monthlyListeners, bio: st.bio });
       } catch {} // Kart görünmez; şarkı çalmaya devam eder
     }, 1200);
     return () => {
@@ -53,6 +53,11 @@ export function AboutArtist({ uri }: { uri?: string }) {
           {followed ? "Takiptesin" : "Takip et"}
         </button>
       </div>
+      {a.bio ? (
+        <button class="rp-about-bio" title="Sanatçı sayfasını aç" onClick={open}>
+          {a.bio}
+        </button>
+      ) : null}
     </section>
   );
 }

@@ -95,6 +95,16 @@ export function learnGenres(tracks: Track[], onStep: () => void): Promise<void> 
 
 export const inGenre = (t: Track, g: string) => !!known()[t.artists[0]?.id ?? ""]?.includes(g);
 
+/** Türün listedeki yeri (kapak rengi hep aynı kalsın diye). */
+export const familyNo = (g: string) => FAMILIES.findIndex(([n]) => n === g);
+
+/** Çok dinlenen sanatçılardan ana türler, en çok geçenden başlayarak (istek atmaz). */
+export function topFamilies(artists: { genres?: string[] }[], max: number): string[] {
+  const n = new Map<string, number>();
+  for (const a of artists) for (const g of familiesOf(a.genres)) n.set(g, (n.get(g) ?? 0) + 1);
+  return [...n].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, max).map(([g]) => g);
+}
+
 /** Listedeki türler, en kalabalıktan başlayarak. Tek şarkılık türler ve listenin hepsini kapsayan tek tür gösterilmez. */
 export function genreCounts(tracks: Track[]): [name: string, n: number][] {
   const n = new Map<string, number>();
