@@ -151,6 +151,8 @@ function limitError(): SpotifyError {
 }
 /** Aynı anda en çok bu kadar istek uçar; fazlası sıra bekler (ani patlamalar sınırı tetikliyor). */
 const MAX_IN_FLIGHT = 4;
+/** Yanıt bu sürede gelmezse istek bırakılır: donan dört istek (uykudan dönüş, kopan Wi-Fi) sırayı tıkamasın. */
+const REQ_TIMEOUT = 25_000;
 let inFlight = 0;
 const waiters: (() => void)[] = [];
 async function slot(): Promise<() => void> {
@@ -207,6 +209,7 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts,
       await sleep(rateLimitedFor());
     }
     let res: Response;
+    let body = "";
     const done = await slot();
     countRequest(method, url);
     maybeLogSummary();
@@ -218,7 +221,10 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts,
           ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}),
         },
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        signal: AbortSignal.timeout(REQ_TIMEOUT),
       });
+      // Gövde de aynı süre içinde gelmeli
+      if (res.ok) body = await res.text();
     } catch {
       done();
       if (attempt < 2 && repeatable) {
@@ -267,10 +273,9 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts,
     strikes = 0;
     // Çalma komutları (çal, aktar, sıraya ekle) kitaplığı değiştirmez: yalnız oynatıcı kayıtlarını at.
     if (method !== "GET") clearApiCache(path.startsWith("/me/player") ? "/me/player" : undefined);
-    const text = await res.text();
     let data: unknown = null;
     try {
-      data = text ? JSON.parse(text) : null;
+      data = body ? JSON.parse(body) : null;
     } catch (e) {
       // Oynatıcı komutları bazen JSON olmayan bir gövdeyle döner; işlem yine de başarılıdır
       if (method === "GET") throw e;

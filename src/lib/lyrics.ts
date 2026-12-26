@@ -118,20 +118,23 @@ async function fetchLyrics(title: string, artist: string, album: string, duratio
   const q = new URLSearchParams({ track_name: title, artist_name: artist });
   if (album) q.set("album_name", album);
   if (durationMs) q.set("duration", String(Math.round(durationMs / 1000)));
+  /** Tam eşleşen kayıtta yalnız düz metin varsa: aynı şarkının zamanlı bir kaydı aranır, yoksa bu gösterilir. */
+  let plainOnly: Lyrics | null = null;
   try {
     const r = await fetch(`https://lrclib.net/api/get?${q}`, { headers, signal: AbortSignal.timeout(WAIT_MS) });
     if (r.ok) {
       const got = to(await r.json());
-      if (got && (got.synced?.length || got.plain || got.instrumental)) return got;
+      if (got && (got.synced?.length || got.instrumental)) return got;
+      if (got?.plain) plainOnly = got;
     }
   } catch {}
   // Tam eşleşme yoksa arama yap ve süresi en yakın olanı seç.
   try {
     const sq = new URLSearchParams({ track_name: cleanTitle(title), artist_name: artist });
     const r = await fetch(`https://lrclib.net/api/search?${sq}`, { headers, signal: AbortSignal.timeout(WAIT_MS) });
-    if (!r.ok) return null;
+    if (!r.ok) return plainOnly;
     const list: any[] = await r.json();
-    if (!Array.isArray(list) || list.length === 0) return null;
+    if (!Array.isArray(list) || list.length === 0) return plainOnly;
     const target = durationMs / 1000;
     list.sort((a, b) => {
       const sa = (a.syncedLyrics ? 0 : 30) + Math.abs((a.duration ?? 0) - target);
@@ -139,10 +142,13 @@ async function fetchLyrics(title: string, artist: string, album: string, duratio
       return sa - sb;
     });
     const best = list[0];
-    if (target && Math.abs((best.duration ?? target) - target) > 12) return null;
+    const off = target ? Math.abs((best.duration ?? target) - target) : 0;
+    // Zamanlar yalnız süresi neredeyse aynı olan kayıtta tutar
+    if (plainOnly) return best.syncedLyrics && target && off <= 3 ? to(best) : plainOnly;
+    if (off > 12) return null;
     return to(best);
   } catch {
-    return null;
+    return plainOnly;
   }
 }
 
