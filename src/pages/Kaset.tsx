@@ -1,5 +1,5 @@
 // Kasetler: bilgisayardaki ses dosyaları ve kendi "mixtape"lerin.
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import {
   coverSrc,
@@ -22,6 +22,7 @@ import { fmtTime, fmtTotal, plural } from "../lib/format";
 import { isTauri } from "../lib/tauri";
 import { askConfirm, askText, openMenu, toast, toastError } from "../lib/ui";
 import { player } from "../lib/player";
+import { useRowWindow } from "../lib/rowWindow";
 import { hasSingleVideo, isPlaylistUrl, linkJob, playlistJob, runLinkImport, runPlaylistImport, stopPlaylistImport } from "../lib/linkImport";
 import { settings } from "../lib/settings";
 import { loadYtStatus, ytAccount, ytErrorText, ytPlaylists, type YtPlaylist } from "../lib/youtube";
@@ -309,6 +310,8 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
     return n ? base.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLocaleLowerCase("tr-TR").includes(n)) : base;
   }, [base, filter]);
   const total = list.reduce((a, t) => a + t.duration_ms, 0);
+  const rowsBox = useRef<HTMLDivElement>(null);
+  const win = useRowWindow(rowsBox, list.length);
 
   const play = (t?: KasetTrack) => playKaset(list.map((x) => x.id), t?.id, tape?.id ?? null);
 
@@ -495,14 +498,16 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
             : "mp3, m4a, flac, wav, ogg dosyalarını bu pencereye sürükle, Dosya ekle'ye bas ya da yukarıya bir YouTube / SoundCloud linki yapıştır. YouTube playlist linki yapıştırırsan bütün liste iner ve kendi kasetine konur. Ad, sanatçı ve kapak dosyanın içinden okunur; dosyalar kopyalanmaz."}
         </Empty>
       ) : (
-        <div class="tracklist kaset-list" tabIndex={0}>
+        <div class="tracklist kaset-list" tabIndex={0} ref={rowsBox}>
           <div class="tl-head">
             <span class="c-num">#</span>
             <span class="c-title">Başlık</span>
             <span class="c-album">Albüm</span>
             <span class="c-dur">Süre</span>
           </div>
-          {list.map((t, i) => {
+          {win.top ? <div key="gap" class="tl-gap" style={{ height: `${win.top}px` }} /> : null}
+          {list.slice(win.from, win.to).map((t, k) => {
+            const i = win.from + k;
             const isNow = s.current?.id === t.id && source === "kaset";
             return (
               <div
@@ -546,6 +551,7 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
               </div>
             );
           })}
+          {win.bottom ? <div key="gap-end" class="tl-gap" style={{ height: `${win.bottom}px` }} /> : null}
         </div>
       )}
       {dragging ? <div class="drop-hint">BIRAK: KASETLERE EKLENECEK</div> : null}

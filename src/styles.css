@@ -1326,8 +1326,7 @@ select.input {
 .deck .like {
   opacity: 1;
 }
-.tracklist-empty,
-.tl-more {
+.tracklist-empty {
   padding: 24px;
   text-align: center;
   color: var(--text-dim);
@@ -1340,9 +1339,13 @@ select.input {
   align-items: flex-end;
   height: 12px;
 }
+/* boy yerine ölçek: sayfa her karede yeniden yerleştirilip boyanmaz */
 .eq-mini i {
   width: 3px;
+  height: 12px;
   background: var(--vfd);
+  transform: scaleY(0);
+  transform-origin: bottom;
   animation: eq 0.9s ease-in-out infinite;
 }
 .eq-mini i:nth-child(2) {
@@ -1354,10 +1357,10 @@ select.input {
 @keyframes eq {
   0%,
   100% {
-    height: 3px;
+    transform: scaleY(0.25);
   }
   50% {
-    height: 12px;
+    transform: scaleY(1);
   }
 }
 
@@ -9788,8 +9791,13 @@ html.wheel-mode .ctx-menu {
 .ws-d-top { display: grid; place-items: center; height: 18px; }
 .ws-d-top small { min-width: 22px; padding: 2px 5px; border-radius: 9px; background: var(--well); color: var(--wink); font: 700 9.5px var(--f-label, inherit); text-align: center; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 1px 0 color-mix(in srgb, white 50%, transparent); }
 .ws-d-lamp { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #8a4a44, #3a1512); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7), 0 1px 0 color-mix(in srgb, white 50%, transparent); }
-.ws-d-lamp.on { background: radial-gradient(circle at 40% 35%, #ffd0c4, #ff3b2f 55%, #b3150c); box-shadow: 0 0 8px #ff3b2f, 0 0 16px rgba(255, 59, 47, 0.45); animation: ws-air 2.4s ease-in-out infinite; }
-@keyframes ws-air { 50% { box-shadow: 0 0 4px #ff3b2f, 0 0 8px rgba(255, 59, 47, 0.3); } }
+.ws-d-lamp.on { position: relative; background: radial-gradient(circle at 40% 35%, #ffd0c4, #ff3b2f 55%, #b3150c); box-shadow: none; }
+/* Işıltı iki sabit gölge arasında saydamlıkla gidip gelir: gölgenin kendisi oynarsa her karede yeniden boyanır */
+.ws-d-lamp.on::before, .ws-d-lamp.on::after { content: ""; position: absolute; inset: 0; border-radius: inherit; animation: ws-air 2.4s ease-in-out infinite; }
+.ws-d-lamp.on::before { box-shadow: 0 0 8px #ff3b2f, 0 0 16px rgba(255, 59, 47, 0.45); }
+.ws-d-lamp.on::after { box-shadow: 0 0 4px #ff3b2f, 0 0 8px rgba(255, 59, 47, 0.3); opacity: 0; animation-name: ws-air-low; }
+@keyframes ws-air { 50% { opacity: 0; } }
+@keyframes ws-air-low { 50% { opacity: 1; } }
 .ws-d-grip { display: flex; flex-direction: column; gap: 3px; }
 .ws-d-grip i { display: block; width: 14px; height: 2px; border-radius: 1px; background: rgba(0, 0, 0, 0.22); box-shadow: 0 1px 0 color-mix(in srgb, white 55%, transparent); }
 /* 30 polaroid */

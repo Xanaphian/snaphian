@@ -95,6 +95,10 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Kaydettiğin albümler ve podcastler 50 taneyle sınırlı değil, hepsi listelenir.",
       },
       {
+        title: "Uzun listeler ve dinleme modu hafifledi",
+        text: "Binlerce şarkılık listelerde tıklamak ve kaydırmak takılmaz, daha az bellek kullanılır. Dinleme modu, Çark ve büyük kasetler çalarken bilgisayarı daha az yorar.",
+      },
+      {
         title: "DJ ekranı",
         text: "Karışık ve Tekrar düğmeleri kaset çalarken de çalışır. Şarkının sonuna yakın kurulan döngü şarkıyı bitirmez, fren düğmesine art arda basınca ses kısık kalmaz. Remiks açıkken uygulama kapanırsa ses düzeyin bir sonraki açılışta geri gelir.",
       },

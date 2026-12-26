@@ -548,17 +548,18 @@ export function LikedPage() {
       for (let guard = 0; guard < 200; guard++) {
         const p = await sp.savedTracks(offset, 50);
         all = [...all, ...p.items];
+        // Buradaki her şarkı beğenilmiştir: listeye girmeden işaretle ki ayrıca sorulmasın
+        player.set((s) => {
+          const liked = { ...s.liked };
+          p.items.forEach((t) => (liked[t.uri] = true));
+          return { liked };
+        });
         setTotal(p.total);
         setTracks(all);
         if (!p.next || p.items.length === 0) break;
         offset += 50;
       }
       likedCache = { at: Date.now(), tracks: all, total: all.length };
-      player.set((s) => {
-        const liked = { ...s.liked };
-        all.forEach((t) => (liked[t.uri] = true));
-        return { liked };
-      });
     } catch (e) {
       setErr(e);
     }

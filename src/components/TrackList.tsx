@@ -13,6 +13,7 @@ import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 import { settings } from "../lib/settings";
 import { isHidden } from "../lib/hidden";
 import { dragStart } from "../lib/drag";
+import { showRow, useRowWindow } from "../lib/rowWindow";
 import { pickLoop, playPickLoop, stopPickLoop } from "../lib/pickLoop";
 
 export interface TrackListProps {
@@ -31,6 +32,7 @@ export interface TrackListProps {
   plays?: Record<string, number> | null;
 }
 
+/** Beğeni bilgisi bu boyda parçalar hâlinde istenir. */
 const PAGE = 150;
 
 export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false, showCover = true, numbered = false, onRemove, emptyText, onMove, plays }: TrackListProps) {
@@ -40,33 +42,26 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   useStore(settings, (s) => [s.hiddenTracks, s.hiddenArtists]); // gizlenince satır hemen solsun
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
-  const [limit, setLimit] = useState(PAGE);
-  const sentinel = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const win = useRowWindow(box, tracks.length);
   // Seçili şarkılar döngüsü (ayarlardan açılır): satır solundaki kutularla işaretlenen şarkılar
   const pickOn = useStore(settings, (s) => s.pickLoop);
   const loopUris = useStore(pickLoop, (s) => s.uris);
   const [picks, setPicks] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
-    setSelected(new Set());
-    // Açılmış satır sayısını koru: taşıma/kaldırma sonrası uzun liste 150 satıra çöküp kaydırma başa atlamasın.
-    setLimit((l) => Math.max(PAGE, Math.min(l, Math.ceil(tracks.length / PAGE) * PAGE)));
-  }, [tracks]);
+  useEffect(() => setSelected(new Set()), [tracks]);
 
-  const visible = useMemo(() => tracks.slice(0, limit), [tracks, limit]);
+  const visible = useMemo(() => tracks.slice(win.from, win.to), [tracks, win.from, win.to]);
 
+  // Beğeniler yalnız bakılan bölüm için sorulur; hızlı kaydırırken geçilen bölümler atlanır
+  const p0 = Math.floor(win.from / PAGE) * PAGE;
+  const p1 = Math.ceil(win.to / PAGE) * PAGE;
   useEffect(() => {
-    refreshLiked(visible.map((t) => t.uri));
-  }, [visible]);
-
-  useEffect(() => {
-    if (!sentinel.current || limit >= tracks.length) return;
-    const io = new IntersectionObserver((es) => {
-      if (es.some((e) => e.isIntersecting)) setLimit((l) => l + PAGE);
-    });
-    io.observe(sentinel.current);
-    return () => io.disconnect();
-  }, [limit, tracks.length]);
+    const ask = () => void refreshLiked(tracks.slice(p0, p1).map((t) => t.uri));
+    if (!p0) return ask();
+    const t = window.setTimeout(ask, 150);
+    return () => clearTimeout(t);
+  }, [tracks, p0, p1]);
 
   // işaretliler listedeki sırasıyla (listeden kalkan şarkı düşer)
   const picked = pickOn ? tracks.filter((t) => picks.has(t.uri)).map((t) => t.uri) : [];
@@ -141,9 +136,8 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
       const n = Math.max(0, Math.min(tracks.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1)));
       setSelected(new Set([n]));
       setAnchor(n);
-      if (n >= limit) setLimit(n + PAGE);
       // sayfada birden çok liste olabilir: yalnız bu listenin satırına kaydır
-      (e.currentTarget as HTMLElement).querySelector(`[data-row="${n}"]`)?.scrollIntoView({ block: "nearest" });
+      showRow(e.currentTarget as HTMLElement, win, n);
     } else if (e.key === "a" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       setSelected(new Set(tracks.map((_, i) => i)));
@@ -155,7 +149,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   const cols = ["num", "title", showAlbum || playsCol ? "album" : "", showAdded ? "added" : "", "like", "dur"].filter(Boolean).join(" ");
 
   return (
-    <div class={`tracklist cols-${cols.replace(/ /g, "-")} ${pickOn ? "picking" : ""}`} tabIndex={0} onKeyDown={keydown}>
+    <div class={`tracklist cols-${cols.replace(/ /g, "-")} ${pickOn ? "picking" : ""}`} tabIndex={0} onKeyDown={keydown} ref={box}>
       {pickOn ? (
         <div class={`tl-pickbar ${loopHere ? "looping" : ""}`}>
           <span class="tl-pickinfo">
@@ -200,7 +194,9 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
         <span class="c-like" />
         <span class="c-dur">Süre</span>
       </div>
-      {visible.map((t, i) => {
+      {win.top ? <div key="gap" class="tl-gap" style={{ height: `${win.top}px` }} /> : null}
+      {visible.map((t, k) => {
+        const i = win.from + k;
         const isNow = nowUri === t.uri;
         const img = showCover ? bestImage(t.album?.images ?? t.images, 60) : undefined;
         return (
@@ -320,7 +316,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
           </div>
         );
       })}
-      {limit < tracks.length ? <div ref={sentinel} class="tl-more">YÜKLENİYOR…</div> : null}
+      {win.bottom ? <div key="gap-end" class="tl-gap" style={{ height: `${win.bottom}px` }} /> : null}
     </div>
   );
 }

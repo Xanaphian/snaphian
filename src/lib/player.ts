@@ -550,15 +550,29 @@ export function cycleRepeat() {
 
 // ---- Beğeni ----
 
+/** Şu an sorulmakta olanlar: liste sayfa sayfa yüklenirken aynı şarkılar yeniden sorulmasın, yanıt beklensin. */
+const askingLiked = new Map<string, Promise<void>>();
+
 export async function refreshLiked(uris: string[]) {
   const unknown = uris.filter((u) => u.startsWith("spotify:") && !(u in player.get().liked));
-  if (unknown.length === 0) return;
+  const waits = new Set(unknown.map((u) => askingLiked.get(u)));
+  waits.delete(undefined);
+  const fresh = unknown.filter((u) => !askingLiked.has(u));
+  if (fresh.length) {
+    const p = askLiked(fresh).finally(() => fresh.forEach((u) => askingLiked.delete(u)));
+    fresh.forEach((u) => askingLiked.set(u, p));
+    waits.add(p);
+  }
+  await Promise.all(waits);
+}
+
+async function askLiked(uris: string[]) {
   try {
-    const flags = await sp.libraryContains(unknown);
+    const flags = await sp.libraryContains(uris);
     player.set((s) => {
       const liked = { ...s.liked };
       // yanıt beklenirken elle beğenilen/kaldırılan şarkı eski bilgiyle ezilmesin
-      unknown.forEach((u, i) => u in liked || (liked[u] = !!flags[i]));
+      uris.forEach((u, i) => u in liked || (liked[u] = !!flags[i]));
       return { liked };
     });
   } catch {}
