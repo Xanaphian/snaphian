@@ -56,9 +56,16 @@ fn worker(rx: Receiver<Msg>) {
     let mut client: Option<(String, DiscordIpcClient)> = None;
     let mut wanted: Option<(String, Option<Presence>)> = None;
     let mut dirty = false;
+    // Discord kapalıyken aynı uyarı 15 saniyede bir günlüğü doldurmasın
+    let mut warned = false;
     loop {
         match rx.recv_timeout(Duration::from_secs(15)) {
-            Ok(Msg::Set { app_id, presence }) => {
+            Ok(mut msg) => {
+                // Şarkılar hızlı geçilince birikenlerin yalnız sonuncusu gönderilir (Discord sık isteği reddeder)
+                while let Ok(newer) = rx.try_recv() {
+                    msg = newer;
+                }
+                let Msg::Set { app_id, presence } = msg;
                 log::info!(
                     target: "naphian",
                     "discord: istek geldi, kimlik={}, durum={}",
@@ -105,6 +112,7 @@ fn worker(rx: Receiver<Msg>) {
             match hs {
                 Ok((_, v)) if v.get("evt").and_then(|e| e.as_str()) == Some("READY") => {
                     log::info!(target: "naphian", "discord: bağlandı");
+                    warned = false;
                 }
                 Ok((_, v)) => {
                     log::warn!(target: "naphian", "discord: el sıkışma reddedildi: {}", v.to_string().chars().take(300).collect::<String>());
@@ -112,7 +120,10 @@ fn worker(rx: Receiver<Msg>) {
                     continue;
                 }
                 Err(e) => {
-                    log::warn!(target: "naphian", "discord: bağlanılamadı (masaüstü Discord açık mı?): {e}");
+                    if !warned {
+                        log::warn!(target: "naphian", "discord: bağlanılamadı (masaüstü Discord açık mı?): {e}");
+                    }
+                    warned = true;
                     continue;
                 }
             }

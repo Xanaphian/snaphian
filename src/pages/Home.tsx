@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { bestImage, sp } from "../lib/spotify";
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
-import { Card, Cover, Empty, ErrorBox, Shelf, SkeletonGrid } from "../components/common";
+import { Card, Cover, Empty, ErrorBox, Shelf, SkeletonGrid, useRetryOnline } from "../components/common";
 import { Icon } from "../components/Icon";
 import { go } from "../lib/ui";
 import { playSpotify } from "../lib/player";
@@ -94,6 +94,7 @@ function HomeClassic() {
     loadHome().then(setData, setErr);
   };
   useEffect(load, []);
+  useRetryOnline(!!err, load);
 
   const recentPlaylists: Playlist[] = (data?.recentContexts ?? [])
     .filter((c) => c.type === "playlist")

@@ -274,7 +274,8 @@ async fn self_update(tools: &Path) {
 
 /// Bağlantıdaki şarkıyı MP3 olarak `dir` klasörüne indirir, dosyanın yolunu döndürür.
 pub async fn download(app: &AppHandle, tools: &Path, dir: &Path, url: &str) -> Result<PathBuf, String> {
-    download_named(app, tools, dir, url, "%(title).120B.%(ext)s", true).await
+    // Ad yalnız başlık olsaydı aynı adlı başka bir şarkı ("Intro") inmez, yt-dlp eski dosyayı döndürürdü.
+    download_named(app, tools, dir, url, "%(title).100B [%(id).40B].%(ext)s", true).await
 }
 
 /// `download` ile aynı; dosya adı şablonu ve başarısızlıkta yt-dlp'nin güncellenip yeniden denenmesi seçilebilir.

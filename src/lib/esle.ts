@@ -151,6 +151,9 @@ async function connect() {
   sock.onerror = () => {};
 }
 
+// İnternet dönünce uzun yeniden deneme aralığını bekleme
+if (isTauri) window.addEventListener("online", () => needed() && ws?.readyState !== 1 && (clearTimeout(retryTimer), void connect()));
+
 function close() {
   clearTimeout(retryTimer);
   ws?.close(1000);
@@ -201,6 +204,7 @@ export function hostUpdate(on: boolean, s: HostState | null) {
 // ---- Eşlik eden ----
 
 let applying = Promise.resolve();
+let stateSeq = 0;
 
 function onState(m: any) {
   const f = esle.get().following;
@@ -216,7 +220,9 @@ function onState(m: any) {
   });
   if (!m.online) return;
   const at = performance.now();
-  applying = applying.then(() => apply(s, at)).catch((e) => logLine(`esle: apply ${e}`));
+  // Dinleyen şarkıları hızlı geçerse aradakiler tek tek çalınmaz, yalnız sonuncusu uygulanır
+  const seq = ++stateSeq;
+  applying = applying.then(() => (seq === stateSeq && esle.get().following?.code === f.code ? apply(s, at) : undefined)).catch((e) => logLine(`esle: apply ${e}`));
 }
 
 async function apply(s: HostState | null, receivedAt: number) {

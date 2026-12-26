@@ -4,6 +4,7 @@ import { openCollectionMenu } from "../lib/collectionMenu";
 import { Icon } from "./Icon";
 import { upper } from "../lib/format";
 import { logLine } from "../lib/tauri";
+import { net } from "../lib/spotify";
 
 export function Cover({ src, size = 48, round = false, label = "", class: cls = "" }: { src?: string | null; size?: number | string; round?: boolean; label?: string; class?: string }) {
   const [failed, setFailed] = useState(false);
@@ -169,6 +170,17 @@ export function Marquee({ text, class: cls = "" }: { text: string; class?: strin
   );
 }
 
+/** Hata, internet dönünce kendiliğinden yeniden denensin (`failed` doğruyken). */
+export function useRetryOnline(failed: boolean, retry: () => void) {
+  const run = useRef(retry);
+  run.current = retry;
+  useEffect(() => {
+    if (!failed) return;
+    const from = net.get().back;
+    return net.sub(() => net.get().back !== from && run.current());
+  }, [failed]);
+}
+
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | undefined; error: unknown; loading: boolean; reload: () => void; setData: (d: T) => void } {
   const [state, setState] = useState<{ data: T | undefined; error: unknown; loading: boolean }>({ data: undefined, error: null, loading: true });
   const [n, setN] = useState(0);
@@ -183,6 +195,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | 
       alive = false;
     };
   }, [...deps, n]);
+  useRetryOnline(!!state.error, () => setN((x) => x + 1));
   return { ...state, reload: () => setN((x) => x + 1), setData: (d: T) => setState({ data: d, error: null, loading: false }) };
 }
 

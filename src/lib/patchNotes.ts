@@ -226,7 +226,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Kasetler ve sözler",
-        text: "Kaset çalarken Karışık düğmesi sıraya hemen uygulanır, kapatınca liste eski sırasına döner. Bilgisi geç gelen şarkılarda sözler doğru sanatçıyla aranır.",
+        text: "Kaset çalarken Karışık düğmesi sıraya hemen uygulanır, kapatınca liste eski sırasına döner. Bilgisi geç gelen şarkılarda sözler doğru sanatçıyla aranır. Yalnız düz metni bulunan şarkılarda zamanlı sözler de aranır.",
       },
       {
         title: "Hesap değiştirme ve giriş",
@@ -251,7 +251,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Daha sağlam",
-        text: "Spotify'da silinmiş tek bir şarkı ya da liste, Beğenilenler'in ve kitaplığın açılmasını artık engellemez. 100'den çok şarkı listeden bir kerede kaldırılabilir. Kaset kitaplığı bilgisayar aniden kapansa da korunur. Art arda şarkı açınca hep son seçtiğin çalar. Tekrar açıkken dinlediğin her tur istatistiklere ayrı yazılır.",
+        text: "Spotify'da silinmiş tek bir şarkı ya da liste, Beğenilenler'in ve kitaplığın açılmasını artık engellemez. 100'den çok şarkı listeden bir kerede kaldırılabilir. Kaset kitaplığı bilgisayar aniden kapansa da korunur. Art arda şarkı açınca hep son seçtiğin çalar. Tekrar açıkken dinlediğin her tur istatistiklere ayrı yazılır. İnternet kısa süre donunca sayfalar ve güncelleme takılı kalmaz; bağlantı dönünce kitaplık ve ana sayfa kendiliğinden yüklenir. Aynı adlı iki şarkıyı bağlantıdan indirince ikisi de gelir.",
       },
     ],
   },

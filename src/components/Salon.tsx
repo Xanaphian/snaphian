@@ -368,6 +368,11 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
                       src={imageUrl(m.image)}
                       alt="Fotoğraf"
                       loading="lazy"
+                      onLoad={() => {
+                        // Fotoğraf sonradan açılınca liste uzar: en alttaysa altta kalsın
+                        const el = listRef.current;
+                        if (el && atBottom.current && salon.get().sel < 0) el.scrollTop = el.scrollHeight;
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         setBig(imageUrl(m.image));

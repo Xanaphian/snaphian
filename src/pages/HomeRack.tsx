@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { bestImage } from "../lib/spotify";
 import type { Playlist, Track } from "../lib/types";
-import { Cover, ErrorBox, Marquee } from "../components/common";
+import { Cover, ErrorBox, Marquee, useRetryOnline } from "../components/common";
 import { Icon } from "../components/Icon";
 import { go, ui } from "../lib/ui";
 import { playSpotify } from "../lib/player";
@@ -141,6 +141,7 @@ export function HomeRack() {
     loadHome().then(setData, setErr);
   };
   useEffect(load, []);
+  useRetryOnline(!!err, load);
 
   const show = (k: Src) => src === "all" || src === k;
   const name = lib.me?.display_name;

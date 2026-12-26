@@ -269,7 +269,7 @@ const LIGHT_WELL = (paper: string, ink: string, vfd: string): Record<string, str
   "vfd-bg": paper,
   "vfd-dim": mix(paper, ink, 0.16),
   "vfd-glow": "transparent",
-  "vfd-sub": mix(vfd, paper, 0.3),
+  "vfd-sub": readable(mix(vfd, paper, 0.3), ink, [paper], 4),
   wink: ink,
   "wink-hi": ink,
   "wink-2": mix(ink, paper, 0.2),
@@ -278,7 +278,7 @@ const LIGHT_WELL = (paper: string, ink: string, vfd: string): Record<string, str
 export const TARZ_PALETTES: Record<string, { seeds: RackSeeds; over?: Record<string, string> }> = {
   cam: {
     seeds: { face: "#5d6f9c", vfd: "#ffffff", acc: "#ff8fc6", key: "#e9eefa" },
-    over: { well: "rgba(18, 22, 48, 0.32)", "well-2": "rgba(18, 22, 48, 0.26)", "vfd-bg": "rgba(16, 20, 46, 0.34)", "vfd-dim": "rgba(255, 255, 255, 0.22)", "vfd-sub": "#dfe6ff", ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#eef1ff", "ink-dim": "#cdd5f0", "face-vfd": "#ffffff", "face-hot": "#ffd0e6" },
+    over: { well: "rgba(18, 22, 48, 0.32)", "well-2": "rgba(18, 22, 48, 0.26)", "vfd-bg": "rgba(16, 20, 46, 0.34)", "vfd-dim": "rgba(255, 255, 255, 0.22)", "vfd-sub": "#dfe6ff", ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#eef1ff", "ink-dim": "#e6ebff", "face-vfd": "#ffffff", "face-hot": "#ffd0e6" },
   },
   pas: {
     seeds: { face: "#4a3527", vfd: "#f0913f", acc: "#c8642a", key: "#d9cbb4" },

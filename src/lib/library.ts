@@ -1,6 +1,6 @@
 // Kullanıcı profili ve çalma listeleri (sol panel ve "listeye ekle" için).
 import { createStore } from "./store";
-import { clearApiCache, forgetRecent, sp } from "./spotify";
+import { clearApiCache, forgetRecent, net, sp } from "./spotify";
 import type { Playlist, User } from "./types";
 import { logLine } from "./tauri";
 
@@ -77,6 +77,15 @@ export function loadLibrary(force = false): Promise<void> {
   loading = run;
   return run;
 }
+
+// İnternet yokken yüklenemediyse bağlantı dönünce kendiliğinden yüklensin
+let seenBack = 0;
+net.sub(() => {
+  const { back } = net.get();
+  if (back === seenBack) return;
+  seenBack = back;
+  if (library.get().error) loadLibrary(true);
+});
 
 export function ownPlaylists(): Playlist[] {
   const me = library.get().me;

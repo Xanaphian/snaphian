@@ -6,6 +6,7 @@ import { invoke, isTauri, logLine } from "./tauri";
 import type { Album, AlbumRef, Artist, ArtistRef, Img, Page, Playlist, Show, Track, User } from "./types";
 import { mockApi } from "./mock";
 import { noteExplicit } from "./explicit";
+import { createStore } from "./store";
 
 const BASE = "https://api.spotify.com/v1";
 
@@ -33,8 +34,50 @@ function trMessage(status: number, raw: string): string {
 }
 
 async function token(force = false): Promise<string> {
-  return invoke<string>("auth_token", { force });
+  try {
+    return await invoke<string>("auth_token", { force });
+  } catch (e) {
+    // Jeton yenilenirken internet yoksa bu da sıradan bir bağlantı hatasıdır
+    if (/^network/.test(String(e))) throw offline();
+    throw e;
+  }
 }
+
+// ---- İnternet gidince ----
+// Windows ile birlikte açılınca Wi-Fi henüz bağlanmamış olabiliyor; ilk yüklemeler hata verip
+// kullanıcı "yeniden dene"ye basana kadar öyle kalıyordu. İnternet gidince ara ara yoklanır,
+// dönünce `back` artar: hata veren kitaplık ve sayfalar kendiliğinden yeniden yüklenir.
+export const net = createStore<{ lost: boolean; back: number }>({ lost: false, back: 0 });
+let probeTimer: ReturnType<typeof setTimeout> | undefined;
+let probeWait = 0;
+function offline(): SpotifyError {
+  if (!net.get().lost) {
+    net.set({ lost: true });
+    probeWait = 5000;
+    probeTimer = setTimeout(probe, probeWait);
+  }
+  return new SpotifyError(0, "network", trMessage(0, ""));
+}
+function reached() {
+  if (!net.get().lost) return;
+  clearTimeout(probeTimer);
+  net.set((s) => ({ lost: false, back: s.back + 1 }));
+}
+async function probe() {
+  clearTimeout(probeTimer);
+  try {
+    await api("/me", { cache: false });
+  } catch (e) {
+    if (e instanceof SpotifyError && e.status === 0) {
+      probeWait = Math.min(120_000, probeWait * 2);
+      clearTimeout(probeTimer);
+      probeTimer = setTimeout(probe, probeWait);
+      return;
+    }
+  }
+  reached(); // giriş ya da istek sınırı hatası da olsa internet geldi
+}
+if (typeof window !== "undefined") window.addEventListener("online", () => net.get().lost && void probe());
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 interface ReqOpts {
@@ -152,6 +195,8 @@ function limitError(): SpotifyError {
 }
 /** Aynı anda en çok bu kadar istek uçar; fazlası sıra bekler (ani patlamalar sınırı tetikliyor). */
 const MAX_IN_FLIGHT = 4;
+/** Yanıt bu sürede gelmezse istek bırakılır: donan dört istek (uykudan dönüş, kopan Wi-Fi) sırayı tıkamasın. */
+const REQ_TIMEOUT = 25_000;
 let inFlight = 0;
 const waiters: (() => void)[] = [];
 async function slot(): Promise<() => void> {
@@ -208,6 +253,7 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts,
       await sleep(rateLimitedFor());
     }
     let res: Response;
+    let body = "";
     const done = await slot();
     countRequest(method, url);
     maybeLogSummary();
@@ -219,16 +265,21 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts,
           ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}),
         },
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        // çalma komutunda kullanıcı bekliyor: daha kısa
+        signal: AbortSignal.timeout(path.startsWith("/me/player") ? 10_000 : REQ_TIMEOUT),
       });
+      // Gövde de aynı süre içinde gelmeli
+      if (res.ok) body = await res.text();
     } catch {
       done();
       if (attempt < 2 && repeatable) {
         await sleep(800);
         continue;
       }
-      throw new SpotifyError(0, "network", trMessage(0, ""));
+      throw offline();
     }
     done();
+    reached();
     if (res.status === 401 && attempt === 0) {
       tok = await token(true);
       continue;
@@ -268,10 +319,9 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts,
     strikes = 0;
     // Çalma komutları (çal, aktar, sıraya ekle) kitaplığı değiştirmez: yalnız oynatıcı kayıtlarını at.
     if (method !== "GET") clearApiCache(path.startsWith("/me/player") ? "/me/player" : undefined);
-    const text = await res.text();
     let data: unknown = null;
     try {
-      data = text ? JSON.parse(text) : null;
+      data = body ? JSON.parse(body) : null;
     } catch (e) {
       // Oynatıcı komutları bazen JSON olmayan bir gövdeyle döner; işlem yine de başarılıdır
       if (method === "GET") throw e;
