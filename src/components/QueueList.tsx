@@ -7,7 +7,7 @@ import { fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { player, setLiked } from "../lib/player";
 import { idFromUri, openLink } from "../lib/spotify";
-import { go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
+import { closeMenu, go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
 import { hideItems } from "../lib/trackMenu";
 
 export interface QItem {
@@ -37,6 +37,21 @@ export const pageNav: QueueNav = {
 };
 
 const HOLD_MS = 260;
+
+/**
+ * Sağ tık menüsü açıkken şarkı değişirse satırlar kayar: menüdeki "Sıradan çıkar" yanlış şarkıyı
+ * çıkarmasın diye menü kapanır. Menü açılınca dönen işlev satır numarasıyla çağrılır.
+ */
+export function useQueueMenuGuard(keys: string[]) {
+  const open = useRef<{ menu: unknown; i: number; key: string } | null>(null);
+  useEffect(() => {
+    const o = open.current;
+    if (o && ui.get().menu === o.menu && keys[o.i] !== o.key) closeMenu();
+  }, [keys.join("|")]);
+  return (i: number) => {
+    open.current = { menu: ui.get().menu, i, key: keys[i] };
+  };
+}
 
 export function QueueList({
   items,
@@ -203,6 +218,7 @@ export function QueueList({
     hold.current = null;
   };
 
+  const guard = useQueueMenuGuard(items.map((x) => x.key));
   const menu = (e: MouseEvent, i: number) => {
     e.preventDefault();
     const q = items[i];
@@ -238,7 +254,7 @@ export function QueueList({
       its.push({ label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(q.uri!)).then(() => toast("BAĞLANTI KOPYALANDI", "ok")) });
     }
     if (q.uri) its.push(...hideItems({ uri: q.uri, name: q.name, artists: q.artists }).map((x) => ({ ...x, icon: undefined })));
-    if (its.length) openMenu(e, its);
+    if (its.length) (openMenu(e, its), guard(i));
   };
 
   // Sürüklerken listeyi yeni düzende göster

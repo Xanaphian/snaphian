@@ -97,17 +97,19 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
   const [q, setQ] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
   const shownPlace = useRef<LibPlace | null>(null);
+  const shown = useRef<Row[]>([]);
 
   // Kitaplık ve arama satırları
   useEffect(() => {
     let dead = false;
     const set = (r: Row[]) => {
       if (dead) return;
+      shown.current = r;
       setRows(r);
       rowsOut(r);
     };
     const trackRows = (ts: Track[], play: (t: Track) => void): Row[] =>
-      ts.filter(Boolean).map((t) => ({ key: t.uri, label: t.name, sub: t.artists.map((a) => a.name).join(", "), img: bestImage(t.album?.images, 64) ?? "", on: now.item?.uri === t.uri, run: () => (play(t), setTab("now")) }));
+      ts.filter(Boolean).map((t, i) => ({ key: `${t.uri}:${i}`, label: t.name, sub: t.artists.map((a) => a.name).join(", "), img: bestImage(t.album?.images, 64) ?? "", on: now.item?.uri === t.uri, run: () => (play(t), setTab("now")) }));
     if (tab !== "lib") shownPlace.current = null;
     if (tab === "search") {
       const qq = q.trim();
@@ -133,6 +135,8 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
     }
     // Şarkı değişince yalnız işaret yenilenir: açık liste "Yükleniyor"a dönüp başa sarmasın
     const fresh = shownPlace.current !== place;
+    // o yenileme başarısız olursa ekrandaki liste yerine hata yazısı gelmesin
+    const failed = (label: string) => (fresh || shown.current[0]?.key === "load") && set([{ key: "err", label, run: () => setPlace({ k: "home" }) }]);
     shownPlace.current = place;
     switch (place.k) {
       case "home":
@@ -150,7 +154,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
         if (fresh) set([{ key: "load", label: "Yükleniyor…", run: () => {} }]);
         sp.playlistItems(s.id, 0, 100)
           .then((pg) => set([{ key: "all", label: "▶ Listeyi baştan çal", sub: s.name, run: () => (playSpotify({ contextUri: s.uri }), setTab("now")) }, ...trackRows(pg.items, (t) => playSpotify({ contextUri: s.uri, startUri: t.uri }))]))
-          .catch(() => set([{ key: "err", label: "Liste açılamadı", run: () => setPlace({ k: "home" }) }]));
+          .catch(() => failed("Liste açılamadı"));
         break;
       }
       case "liked":
@@ -161,7 +165,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
             const me = library.get().me;
             set(trackRows(ts, (t) => (me ? playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t.uri }) : playSpotify({ uris: ts.map((x) => x.uri), startUri: t.uri }))));
           })
-          .catch(() => set([{ key: "err", label: "Beğenilenler açılamadı", run: () => setPlace({ k: "home" }) }]));
+          .catch(() => failed("Beğenilenler açılamadı"));
         break;
       case "tapes":
         set([
@@ -214,7 +218,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
           <NowScreen pos={pos} dur={dur} fxLabel={fxLabel} vol={vol} onLib={() => setTab("lib")} />
         ) : tab === "lib" || tab === "search" ? (
           <div class="dj-list" ref={listRef}>
-            {tab === "search" ? <input class="dj-q" placeholder="Şarkı ya da sanatçı ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} ref={focusOnMount} /> : null}
+            {tab === "search" ? <input class="dj-q" placeholder="Şarkı ya da sanatçı ara…" value={q} onInput={(e) => (setQ((e.target as HTMLInputElement).value), setSel(0))} ref={focusOnMount} /> : null}
             {tab === "lib" && crumb ? (
               <button class="dj-crumb" onClick={() => setPlace(place.k === "tape" ? { k: "tapes" } : { k: "home" })}>
                 <Icon name="back" size={10} /> {crumb}

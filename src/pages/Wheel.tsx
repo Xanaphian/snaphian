@@ -47,7 +47,7 @@ const PROF = Number(new URLSearchParams(location.search).get("prof") || 0);
 const PROF_HEAD = 4,
   PROF_BAND = 10;
 import { QuickSettings } from "../components/QuickSettings";
-import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
+import { QueueList, useQueueMenuGuard, type QItem, type QueueNav } from "../components/QueueList";
 import { PatchNotesButton, useUnseenNotes } from "../components/PatchNotes";
 import { openPatchNotes } from "../lib/patchNotes";
 import { useStore } from "../lib/store";
@@ -1407,6 +1407,8 @@ export function WheelView() {
         run: () => (playFromUpcoming(i), goNow()),
       }));
 
+  const queueMenuGuard = useQueueMenuGuard(queueRows.map((r) => r.key));
+
   const moveQueue = (from: number, to: number) => {
     if (isK) {
       moveKaset(kq.index + 1 + from, kq.index + 1 + to);
@@ -1820,6 +1822,7 @@ export function WheelView() {
       });
     }
     openMenu(e, items);
+    if (r.qi !== undefined) queueMenuGuard(r.qi);
   };
 
   // Spotify listesinden çıkar: ekrandan hemen kalkar, hata olursa geri gelir.

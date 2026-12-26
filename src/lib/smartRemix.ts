@@ -41,6 +41,8 @@ function store(): Record<string, Analysis> {
   }
   return cache!;
 }
+/** Eski sürümler okunamayan dosyayı da boş ölçümle kalıcı yazıyordu: onlar yeniden ölçülür. */
+const measured = (a: Analysis | undefined) => !!a && (a.bpm !== null || a.key !== null || a.rms > 0);
 function remember(id: string, a: Analysis) {
   const c = store();
   c[id] = a;
@@ -191,7 +193,7 @@ export function beatFromEnvelope(env: Float32Array, fps: number): { bpm: number 
 /** Kaset dosyasını çözüp temposunu, vuruş yerini ve tonunu çıkarır (sonuç saklanır). */
 export async function analyzeTrack(t: KasetTrack): Promise<Analysis> {
   const hit = store()[t.id];
-  if (hit) return hit;
+  if (hit && measured(hit)) return hit;
   const raw = await (await fetch(fileSrc(t.path))).arrayBuffer();
   const sr = 22050;
   const dec = await new OfflineAudioContext(1, 1, sr).decodeAudioData(raw);
@@ -396,15 +398,15 @@ export async function smartRemix(): Promise<string> {
     const currentB = deckB.get().track?.id;
     const others = tracks.filter((t) => t.id !== aTrack?.id && t.id !== currentB);
     const pool = others.length ? others : tracks.filter((t) => t.id !== aTrack?.id);
-    const cached = pool.filter((t) => store()[t.id]);
-    const fresh = pool.filter((t) => !store()[t.id]).sort(() => Math.random() - 0.5).slice(0, 16);
+    const cached = pool.filter((t) => measured(store()[t.id]));
+    const fresh = pool.filter((t) => !measured(store()[t.id])).sort(() => Math.random() - 0.5).slice(0, 16);
     let done = 0;
     for (const t of fresh) {
       if (left()) return LEFT;
       busy(`KASETLER ÖLÇÜLÜYOR ${++done}/${fresh.length}`);
-      await analyzeTrack(t).catch(() => remember(t.id, { bpm: null, phase: 0, key: null, minor: false, rms: 0 }));
+      await analyzeTrack(t).catch(() => {}); // okunamayan dosya (takılı olmayan disk) bu seferlik atlanır
     }
-    const scored = [...cached, ...fresh]
+    const scored = [...cached, ...fresh.filter((t) => measured(store()[t.id]))]
       .map((t) => {
         const b = store()[t.id];
         const tm = a ? tempoMatch(a.bpm, b.bpm) : null;
