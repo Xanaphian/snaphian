@@ -18,6 +18,7 @@ export const KEYS: [string, string][] = [
   ["Alt + Shift + H", "Ana sayfa"],
   ["Alt + Shift + S", "Beğenilen Şarkılar"],
   ["Alt + Shift + Q", "Sıra"],
+  ["Alt + Shift + J", "Çalan şarkının listesine git"],
   ["Alt + Shift + M", "Sana özel (Haftalık keşif)"],
   ["Alt + Shift + N", "Yeni çıkanlar"],
   ["Alt + Shift + 0 … 4", "Kitaplık: hepsi, listeler, podcastler, sanatçılar, albümler"],

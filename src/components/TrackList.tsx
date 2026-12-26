@@ -13,6 +13,7 @@ import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 import { settings } from "../lib/settings";
 import { isHidden } from "../lib/hidden";
 import { dragStart } from "../lib/drag";
+import { jump } from "../lib/jump";
 import { showRow, useRowWindow } from "../lib/rowWindow";
 import { pickLoop, playPickLoop, stopPickLoop } from "../lib/pickLoop";
 
@@ -45,12 +46,37 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   const tight = useStore(settings, (s) => s.trackView === "compact");
   const box = useRef<HTMLDivElement>(null);
   const win = useRowWindow(box, tracks.length);
+  const winRef = useRef(win);
+  winRef.current = win;
   // Seçili şarkılar döngüsü (ayarlardan açılır): satır solundaki kutularla işaretlenen şarkılar
   const pickOn = useStore(settings, (s) => s.pickLoop);
   const loopUris = useStore(pickLoop, (s) => s.uris);
   const [picks, setPicks] = useState<Set<string>>(new Set());
 
-  useEffect(() => setSelected(new Set()), [tracks]);
+  // Liste sayfa sayfa uzarken seçim kalır; içeriği değişince (süzme, sıralama, silme) sıfırlanır
+  const before = useRef(tracks);
+  useEffect(() => {
+    const b = before.current;
+    before.current = tracks;
+    const n = b.length;
+    if (n && tracks.length > n && b[0].uri === tracks[0].uri && b[n - 1].uri === tracks[n - 1].uri) return;
+    setSelected(new Set());
+  }, [tracks]);
+
+  // "Çalan şarkıya git": şarkı bu listedeyse satırına kay ve seç (sayfa sayfa yüklenen listede gelene kadar bekler)
+  const jumpUri = useStore(jump, (s) => s.uri);
+  useEffect(() => {
+    const i = jumpUri ? tracks.findIndex((t) => t.uri === jumpUri) : -1;
+    if (i < 0 || !box.current) return;
+    jump.set({ uri: "" });
+    // Sayfanın kendi kaydırması (yeni sayfa başa döner) bittikten sonra
+    window.setTimeout(() => {
+      if (!box.current) return;
+      showRow(box.current, winRef.current, i);
+      setSelected(new Set([i]));
+      setAnchor(i);
+    }, 60);
+  }, [jumpUri, tracks]);
 
   const visible = useMemo(() => tracks.slice(win.from, win.to), [tracks, win.from, win.to]);
 

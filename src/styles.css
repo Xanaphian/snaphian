@@ -12339,3 +12339,5 @@ body.dnd, body.dnd * { cursor: grabbing !important; user-select: none !important
 .tight .tl-row .t-artist { flex: 1 1 0; min-width: 0; font-size: 12.5px; }
 .list-tools .icon-btn.lit { color: var(--accent); }
 .liked-of { margin: 4px 0 20px; }
+button.rp-ctxname { padding: 0; border: 0; background: none; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+button.rp-ctxname:hover { text-decoration: underline; }

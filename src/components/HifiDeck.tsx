@@ -8,6 +8,7 @@ import { fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
 import { openMenu, ui } from "../lib/ui";
+import { jumpToPlaying } from "../lib/jump";
 import { nowItemMenuItems } from "../lib/trackMenu";
 import { posTickMs } from "./Visualizer";
 
@@ -124,7 +125,7 @@ export function HifiDeck({ shuffle, repeat, liked, isK, episode, mix, onShuffleM
             class="hd-art"
             onContextMenu={(e) => {
               const items = !isK && item ? nowItemMenuItems(item) : null;
-              if (items) openMenu(e, items);
+              if (items) openMenu(e, [{ label: "ÇALAN ŞARKIYA GİT", icon: "queue", run: jumpToPlaying }, ...items.slice(1)]);
             }}
           >
             <button class="hd-cover" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">

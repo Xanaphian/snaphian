@@ -4,6 +4,7 @@ import { isOwn, library, loadLibrary } from "./library";
 import { addToSpotifyQueue, player, playSpotify, refreshLiked, setLiked } from "./player";
 import { moveToFolderMenu, togglePin } from "./folders";
 import { hideArtist, isArtistHidden, showArtist } from "./hidden";
+import { playlistOps } from "./playlistOps";
 import { settings } from "./settings";
 import { go, openMenu, toast, toastError, ui, type MenuItem, type Route } from "./ui";
 
@@ -32,7 +33,7 @@ function items(uri: string, name: string): MenuItem[] {
     { label: "", sep: true },
     ...(mine ? [] : [{ label: saved ? "KİTAPLIKTAN ÇIKAR" : type === "artist" ? "TAKİP ET" : "KİTAPLIĞA EKLE", icon: saved ? "heart" : "heartOutline", run: () => save(!saved) }]),
     ...(pl ? [{ label: (settings.get().wheelPins ?? []).includes(id) ? "SABİTLEMEYİ KALDIR" : "SABİTLE", icon: "pin", run: () => togglePin(id) }, moveToFolderMenu(id)] : []),
-    ...(mine ? [{ label: "DÜZENLE", icon: "settings", run: () => ui.set({ dialog: { kind: "editPlaylist", id } }) }] : []),
+    ...(mine ? [{ label: "DÜZENLE", icon: "settings", run: () => ui.set({ dialog: { kind: "editPlaylist", id } }) }, ...(pl!.owner.id === library.get().me?.id ? playlistOps(pl!) : [])] : []),
     ...(type === "artist" ? [isArtistHidden(artist) ? { label: "GİZLEMEYİ KALDIR", icon: "hide", run: () => showArtist(artist) } : { label: "SANATÇIYI GİZLE", icon: "hide", run: () => hideArtist(artist) }] : []),
     { label: "BAĞLANTIYI KOPYALA", icon: "share", run: () => navigator.clipboard.writeText(openLink(uri)).then(() => toast("KOPYALANDI", "ok"), toastError) },
   ];

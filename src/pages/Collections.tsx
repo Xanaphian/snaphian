@@ -18,6 +18,7 @@ import { setSetting, settings } from "../lib/settings";
 import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
 import { allLiked, keepLiked, knownLiked } from "../lib/liked";
+import { playlistOps } from "../lib/playlistOps";
 import { EpisodeRow } from "./Episodes";
 import { genreCounts, inGenre, learnGenres } from "../lib/genres";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
@@ -353,6 +354,7 @@ export function PlaylistPage({ id }: { id: string }) {
               ...(viewTracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", run: () => addToSpotifyQueue(viewTracks.map((t) => t.uri)) }] : []),
               ...(viewTracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: viewTracks.map((t) => t.uri) } }) }] : []),
               { label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(pl.uri)).then(() => toast("KOPYALANDI", "ok")) },
+              ...(pl.owner.id === me?.id ? playlistOps(pl) : []),
               { label: "YENİLE", run: () => { clearApiCache(id); meta.reload(); loadItems(); loadLibrary(true); } },
             ])
           }

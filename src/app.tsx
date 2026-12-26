@@ -15,6 +15,7 @@ import { SCALE_OPTS } from "./components/SettingBits";
 import { initHiddenSkip } from "./lib/hiddenSkip";
 import { initSmartMix } from "./lib/smartMix";
 import { initPickLoop } from "./lib/pickLoop";
+import { jumpToPlaying } from "./lib/jump";
 import { initHistory } from "./lib/history";
 import { initRecentLists } from "./lib/recentLists";
 import { applyVars, paletteVars, tarzVars } from "./lib/rackPalette";
@@ -187,6 +188,11 @@ function useShortcuts() {
           e.preventDefault();
           ui.set({ view: "app" });
           go(to);
+          return;
+        }
+        if (e.code === "KeyJ" && appView) {
+          e.preventDefault();
+          jumpToPlaying();
           return;
         }
         if (e.code === "KeyB") {

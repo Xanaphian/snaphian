@@ -21,21 +21,29 @@ export function RecapPage() {
   const now = new Date();
   const plays = useMemo(() => history(), []);
   const all = useMemo(() => recapYears(plays), []);
-  const tabs = useMemo(() => [...Object.keys(all).map(Number).sort((a, b) => b - a), "ay" as const], []);
-  const [tab, setTab] = useState<number | "ay">(tabs[0]);
+  const tabs = useMemo(() => [...Object.keys(all).map(Number).sort((a, b) => b - a), "ay" as const, "hafta" as const], []);
+  const [tab, setTab] = useState<number | "ay" | "hafta">(tabs[0]);
   const me = useStore(library, (s) => s.me);
   const name = useStore(settings, (s) => s.profileName) || me?.display_name || "";
   const [busy, setBusy] = useState(false);
 
+  // Hafta pazartesi başlar; geçen haftanın aynı gününe ve saatine kadarki dakikasıyla karşılaştırılır
+  const week0 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).getTime();
+  const lastWeek = useMemo(() => {
+    const d = new Date(week0);
+    const from = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7).getTime();
+    return Math.round(plays.filter((p) => p.at >= from && p.at < from + (Date.now() - week0)).reduce((s, p) => s + p.ms, 0) / 60000);
+  }, []);
   const local: Recap | null = useMemo(() => {
-    if (tab !== "ay") return all[tab] ? recapOf(all[tab], tab) : null;
-    const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    if (typeof tab === "number") return all[tab] ? recapOf(all[tab], tab) : null;
+    const from = tab === "ay" ? new Date(now.getFullYear(), now.getMonth(), 1).getTime() : week0;
     const month = plays.filter((p) => p.at >= from);
     return month.length ? recapOf(tally(month), now.getFullYear()) : null;
   }, [tab]);
-  const few = !local || local.plays < FEW;
+  // Haftada az dinlemek olağan: yalnız gerçekten boşsa Spotify'a bakılır
+  const few = !local || (tab !== "hafta" && local.plays < FEW);
   // Naphian yeni kurulduysa: Spotify'ın kendi "en çok dinlenenler" listesi (yıl ya da son 4 hafta)
-  const range = tab === "ay" ? "short_term" : "long_term";
+  const range = typeof tab === "number" ? "long_term" : "short_term";
   const spot = useAsync(() => (few ? Promise.all([sp.topTracks(range), sp.topArtists(range)]) : Promise.resolve(null)), [few, range]);
   const r: Recap | null = useMemo(() => {
     if (!local) return null;
@@ -48,7 +56,7 @@ export function RecapPage() {
     };
   }, [local, spot.data]);
 
-  const title = tab === "ay" ? `${now.toLocaleDateString("tr-TR", { month: "long" })} özetin` : `${tab} özetin`;
+  const title = tab === "hafta" ? "bu haftaki özetin" : tab === "ay" ? `${now.toLocaleDateString("tr-TR", { month: "long" })} özetin` : `${tab} özetin`;
   const share = async (how: "save" | "copy") => {
     if (!r || busy) return;
     setBusy(true);
@@ -71,7 +79,7 @@ export function RecapPage() {
       <div class="tabs">
         {tabs.map((t) => (
           <button key={t} class={`tab ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>
-            {t === "ay" ? "Bu ay" : t}
+            {t === "ay" ? "Bu ay" : t === "hafta" ? "Bu hafta" : t}
           </button>
         ))}
       </div>
@@ -88,6 +96,12 @@ export function RecapPage() {
             <span class="rc-since">
               {nf(r.plays)} dinleme · {nf(r.trackCount)} farklı şarkı · {nf(r.artistCount)} sanatçı
             </span>
+            {tab === "hafta" && lastWeek ? (
+              <span class="rc-since">
+                Geçen hafta bu zamana kadar {nf(lastWeek)} dakikaydı
+                {r.minutes !== lastWeek ? `, ${nf(Math.abs(r.minutes - lastWeek))} dakika ${r.minutes > lastWeek ? "daha çok" : "daha az"}` : ""}
+              </span>
+            ) : null}
             <div class="rc-acts">
               <button class="btn primary" disabled={busy} onClick={() => share("save")}>
                 <Icon name="image" /> Görseli kaydet
@@ -159,7 +173,7 @@ export function RecapPage() {
           </div>
           <p class="note">
             Dakikalar Naphian'da {new Date(r.since).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })} tarihinden beri 30 saniyeden uzun dinlediklerinden sayılır ve bu bilgisayardan çıkmaz.
-            {few && spot.data ? ` Kayıt henüz az olduğu için şarkı ve sanatçı listeleri Spotify'ın ${tab === "ay" ? "son 4 haftalık" : "son bir yıllık"} sıralamasıdır.` : ""}
+            {few && spot.data ? ` Kayıt henüz az olduğu için şarkı ve sanatçı listeleri Spotify'ın ${typeof tab === "number" ? "son bir yıllık" : "son 4 haftalık"} sıralamasıdır.` : ""}
           </p>
         </>
       )}

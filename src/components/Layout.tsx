@@ -24,6 +24,8 @@ import { salon } from "../lib/salon";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { privacy, togglePrivate } from "../lib/privacy";
+import { jumpToPlaying } from "../lib/jump";
+import { playlistOps } from "../lib/playlistOps";
 import { SORT_NAMES, playedLists, sortLib } from "../lib/recentLists";
 import { enterMini } from "../lib/window";
 import { invoke, isTauri } from "../lib/tauri";
@@ -119,7 +121,7 @@ export function Sidebar() {
           { label: pins.includes(p.id) ? "SABİTLEMEYİ KALDIR" : "SABİTLE", run: () => togglePin(p.id) },
           moveToFolderMenu(p.id),
           { label: "", sep: true },
-          ...(p.owner.id === lib.me?.id ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) }] : []),
+          ...(p.owner.id === lib.me?.id ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) }, ...playlistOps(p)] : []),
           { label: "YENİLE", run: () => loadLibrary(true) },
         ])
       }
@@ -941,6 +943,7 @@ export function PlayerBar() {
                 ...(!isK && now.item?.uri.startsWith("spotify:track:") ? [{ label: "ÇALAN ŞARKIYI LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: [now.item!.uri] } }) }] : []),
                 { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
                 { label: "HI-FI GÖRÜNÜMÜ  (CTRL+D)", run: () => ui.set({ view: "deck" }) },
+                { label: "ÇALAN ŞARKIYA GİT  (ALT+SHIFT+J)", run: jumpToPlaying },
                 { label: "SÖZLER SAYFASI", run: () => go({ page: "lyrics" }) },
                 { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
               ])
@@ -962,7 +965,7 @@ export function PlayerBar() {
 
   const nowMenu = (e: MouseEvent) => {
     const items = !isK && now.item ? nowItemMenuItems(now.item) : null;
-    if (items) openMenu(e, items);
+    if (items) openMenu(e, [{ label: "ÇALAN ŞARKIYA GİT", icon: "queue", run: jumpToPlaying }, ...items.slice(1)]);
   };
 
   if (rack) return <HifiDeck episode={episode} onShuffleMenu={shuffleMenu} mix={mix} shuffle={shuffle} repeat={repeat} liked={!!liked} isK={isK} tools={tools} />;
@@ -1115,7 +1118,9 @@ export function RightPanel() {
     <aside class="right">
       <RightResizer />
       <header class="rp-top">
-        <span class="rp-ctxname">{isK ? "Kasetler" : ctxName ?? "Şimdi çalıyor"}</span>
+        <button class="rp-ctxname" title="Çalan şarkının listesine git (Alt+Shift+J)" onClick={jumpToPlaying}>
+          {isK ? "Kasetler" : ctxName ?? "Şimdi çalıyor"}
+        </button>
         {salonOn ? (
           <button class="icon-btn rp-chat" title="Sohbete geç" onClick={() => salon.set({ panel: true })}>
             <Icon name="chat" size={15} />
