@@ -6002,7 +6002,8 @@ input[type="range"]::-webkit-slider-thumb {
   --acc-shine: color-mix(in srgb, var(--acc-hi), #fff 50%);
   --vfd-glow2: color-mix(in srgb, var(--vfd-sub) 50%, transparent);
   --key: color-mix(in srgb, var(--key-hi), var(--key-lo));
-  --ok: var(--vfd);
+  /* panelin üstünde okunan ton; ekran camının içinde (aşağıda) ekran rengi kalır */
+  --ok: var(--face-vfd);
   --warn: #ff7a5c;
   --sel: color-mix(in srgb, var(--vfd) 12%, transparent);
   --hover: rgba(255, 255, 255, 0.05);
@@ -6508,6 +6509,7 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 0 20px;
   border-radius: 3px;
   background: linear-gradient(var(--key-hi), var(--key-lo));
+  color: var(--key-text);
   box-shadow: inset 0 -3px 0 var(--key-sh), 0 2px 0 #0a0a0a;
   border-left: 4px solid var(--acc-lo);
 }
@@ -7244,6 +7246,9 @@ input[type="range"]::-webkit-slider-thumb {
 .q-now .q-row .t-name {
   color: var(--vfd);
 }
+:root.rack .q-now .q-row .t-name { color: var(--face-vfd); }
+:root.rack :is(.status-grid, .toast, .oa-done) { --ok: var(--vfd); }
+:root.rack .status-grid > span:nth-child(odd) { color: var(--vfd-sub); }
 .q-dnd .q-row {
   user-select: none;
   -webkit-user-select: none;
