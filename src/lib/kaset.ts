@@ -602,8 +602,10 @@ export function toggleKaset() {
   }
   if (a.paused) {
     onStartHook?.();
-    ensureGraph().then(() => ctx?.resume()).then(() => a.play()).catch(() => {});
-  } else a.pause();
+    // Ses motoru hazırlanırken duraklatılır, durdurulur ya da başka şarkı açılırsa bu istek düşer
+    const seq = ++loadSeq;
+    ensureGraph().then(() => ctx?.resume()).then(() => (seq === loadSeq ? a.play() : undefined)).catch(() => {});
+  } else pauseKaset();
 }
 
 export function pauseKaset() {
@@ -612,6 +614,7 @@ export function pauseKaset() {
 }
 
 export function stopKaset() {
+  loadSeq++; // hazırlanmakta olan şarkı durdurulduktan sonra başlamasın
   if (audio) {
     audio.pause();
     audio.removeAttribute("src");

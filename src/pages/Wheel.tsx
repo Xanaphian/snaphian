@@ -171,7 +171,7 @@ function allLiked(): Promise<Track[]> {
       const pg = await sp.savedTracks(off, 50);
       out.push(...pg.items.filter(Boolean));
       const n: number = pg.next ? Number(new URL(pg.next).searchParams.get("offset")) : NaN;
-      off = Number.isFinite(n) && n > off && pg.items.length ? n : null;
+      off = Number.isFinite(n) && n > off ? n : null;
     }
     return out;
   })();

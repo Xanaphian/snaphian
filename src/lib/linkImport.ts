@@ -183,12 +183,20 @@ export async function runLinkImport(raw: string, tapeId: string | null = null, s
       }),
     );
     const r = await importUrl(url);
-    if (!r.added.length) {
-      linkJob.set({ busy: false, err: "Dosya indi ama okunamadı ya da zaten ekli." });
+    // Şarkı kitaplıkta zaten varsa da istenen kasete girsin
+    const got = r.added.length ? r.added : r.library.tracks.filter((t) => r.skipped.includes(t.path));
+    if (!got.length) {
+      linkJob.set({ busy: false, err: "Dosya indi ama okunamadı." });
       return false;
     }
-    if (tapeId) await saveTapes(kaset.get().library.tapes.map((t) => (t.id === tapeId ? { ...t, track_ids: [...t.track_ids, ...r.added.map((a) => a.id)] } : t)));
-    toast(`"${r.added[0].title}" KASETLERE EKLENDİ`.toLocaleUpperCase("tr-TR"), "ok");
+    const tape = tapeId ? kaset.get().library.tapes.find((t) => t.id === tapeId) : undefined;
+    const ids = got.map((a) => a.id).filter((id) => !tape?.track_ids.includes(id));
+    if (!r.added.length && (!tape || !ids.length)) {
+      linkJob.set({ busy: false, err: tape ? "Bu şarkı zaten bu kasette." : "Bu şarkı zaten kitaplığında." });
+      return false;
+    }
+    if (tape && ids.length) await saveTapes(kaset.get().library.tapes.map((t) => (t.id === tape.id ? { ...t, track_ids: [...t.track_ids, ...ids] } : t)));
+    toast(`"${got[0].title}" ${r.added.length ? "KASETLERE" : "KASETE"} EKLENDİ`.toLocaleUpperCase("tr-TR"), "ok");
     linkJob.set({ busy: false, label: "", err: null });
     return true;
   } catch (e) {

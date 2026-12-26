@@ -201,7 +201,7 @@ export function PlaylistPage({ id }: { id: string }) {
         const p = await sp.playlistItems(id, offset);
         if (seq !== loadSeq.current) return;
         all = [...all, ...p.items];
-        const last = !p.next || p.items.length === 0;
+        const last = !p.next;
         if (!quiet || last) setTracks(all);
         if (last) break;
         offset += 100;
@@ -573,7 +573,7 @@ async function loadLiked(force = false) {
           return { liked };
         });
       likedList.set(first ? { total: p.total, tracks: all } : { total: p.total });
-      if (!p.next || p.items.length === 0) break;
+      if (!p.next) break;
       offset += 50;
     }
     likedList.set({ at, tracks: all, total: all.length });
