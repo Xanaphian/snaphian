@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bestImage, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
-import { Card, Empty, ErrorBox, Skeleton } from "../components/common";
+import { Card, Empty, ErrorBox, Skeleton, useRetryOnline } from "../components/common";
 import { TrackList } from "../components/TrackList";
 import { go, openMenu } from "../lib/ui";
 import { trackMenuItems, trackTarget } from "../lib/trackMenu";
@@ -83,6 +83,7 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
   const recent = useStore(settings, (s) => s.recentSearches);
   const lib = useStore(library, (s) => s.playlists);
   const [retry, setRetry] = useState(0);
+  useRetryOnline(!!err, () => setRetry((n) => n + 1));
 
   useEffect(() => {
     setErr(null);

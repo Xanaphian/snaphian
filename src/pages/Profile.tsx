@@ -22,14 +22,13 @@ export function ProfilePage() {
   const me = lib.me;
   // /me cevabında takipçi sayısı gelirse göster (Spotify geliştirici modunda gelmeyebilir).
   const extra = useAsync(() => sp.me().then((m: any) => ({ followers: m?.followers?.total as number | undefined, product: m?.product as string | undefined })).catch(() => ({ followers: undefined, product: undefined })), []);
-  const top = useAsync(
-    () =>
-      Promise.all([
-        sp.topArtists(range).catch(() => ({ items: [] as any[] })),
-        sp.topTracks(range).catch(() => ({ items: [] as any[] })),
-      ]),
-    [range],
-  );
+  const top = useAsync(async () => {
+    const [a, t] = await Promise.allSettled([sp.topArtists(range), sp.topTracks(range)]);
+    // İkisi de alınamadıysa "yeterli dinleme yok" değil, hata göster
+    if (a.status === "rejected" && t.status === "rejected") throw a.reason;
+    const items = (r: PromiseSettledResult<{ items: any[] }>) => ({ items: r.status === "fulfilled" ? r.value.items : [] });
+    return [items(a), items(t)];
+  }, [range]);
   const recent = useAsync(() => sp.recentlyPlayed().catch(() => []), []);
   if (!me) return <Skeleton />;
   const mine = lib.playlists.filter((p) => p.owner.id === me.id);
@@ -80,7 +79,7 @@ export function ProfilePage() {
           <TrackList tracks={tracks.items.slice(0, 10)} numbered showAlbum onPlay={(t) => playSpotify({ uris: tracks.items.map((x: any) => x.uri), startUri: t.uri, radio: t })} />
         </section>
       ) : null}
-      {!top.loading && !artists.items.length && !tracks.items.length ? <Empty title="Henüz yeterli dinleme yok">Spotify'da biraz daha dinledikçe burada en sevdiklerin çıkacak.</Empty> : null}
+      {!top.loading && !top.error && !artists.items.length && !tracks.items.length ? <Empty title="Henüz yeterli dinleme yok">Spotify'da biraz daha dinledikçe burada en sevdiklerin çıkacak.</Empty> : null}
 
       {publicLists.length ? (
         <Shelf title="Çalma listelerin" count={publicLists.length}>

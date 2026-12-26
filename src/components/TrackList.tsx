@@ -49,7 +49,11 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   const loopUris = useStore(pickLoop, (s) => s.uris);
   const [picks, setPicks] = useState<Set<string>>(new Set());
 
-  useEffect(() => setSelected(new Set()), [tracks]);
+  useEffect(() => {
+    setSelected(new Set());
+    // Liste kısaldıysa (arama, kaldırma) eski başlangıç satırı artık yok: Shift ile seçim olmayan satırları almasın
+    setAnchor((a) => (a !== null && a >= tracks.length ? null : a));
+  }, [tracks]);
 
   const visible = useMemo(() => tracks.slice(win.from, win.to), [tracks, win.from, win.to]);
 

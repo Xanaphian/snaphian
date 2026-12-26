@@ -2,7 +2,7 @@
 // Yeni çıkanlar) ve ana sayfadaki kartları. Listeler lib/discover.ts'te kurulur.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Track } from "../lib/types";
-import { Card, ErrorBox, Skeleton } from "../components/common";
+import { Card, ErrorBox, Skeleton, useRetryOnline } from "../components/common";
 import { TrackList } from "../components/TrackList";
 import { Icon } from "../components/Icon";
 import { Header } from "./Collections";
@@ -70,6 +70,7 @@ export function MixPage({ id }: { id: string }) {
     load();
     return () => void seq.current++;
   }, [m.id]);
+  useRetryOnline(!!err, load);
   // Buradan gizlenen şarkı listeden de düşsün
   useStore(settings, (s) => [s.hiddenTracks, s.hiddenArtists]);
   const list = (tracks ?? []).filter((t) => !isHidden(t));

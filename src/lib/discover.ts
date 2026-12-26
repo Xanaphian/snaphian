@@ -42,7 +42,27 @@ function load(key: string): Track[] | null {
     return null;
   }
 }
-function save(prefix: string, key: string, tracks: Track[]) {
+/** Hesap değişince artar: eski hesap için kurulmaya başlanan karışım yenisinde saklanmasın. */
+let account = 0;
+/** Bir karışımın kurulumu: istek başarısız olduysa (internet, istek sınırı) eksik liste saklanmaz. */
+interface Build {
+  missed: boolean;
+  /** İlk hata: hiç şarkı çıkmadıysa "önce biraz dinlemen lazım" yerine bu gösterilir. */
+  err?: unknown;
+  account: number;
+}
+const start = (): Build => ({ missed: false, account });
+/** Hata verirse yerine `or` kullanılır ve kurulum eksik sayılır. */
+const part = <T, U>(b: Build, p: Promise<T>, or: U): Promise<T | U> =>
+  p.catch((e) => {
+    b.missed = true;
+    b.err ??= e;
+    logLine(`mix: ${e}`);
+    return or;
+  });
+
+function save(prefix: string, key: string, tracks: Track[], b: Build) {
+  if (b.missed || b.account !== account || !tracks.length) return;
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
@@ -54,6 +74,7 @@ function save(prefix: string, key: string, tracks: Track[]) {
 
 /** Karışımlar dinlenenlerden kurulur: başka hesaba geçilince eskininkiler çıkmasın. */
 onAccountSwitch(() => {
+  account++;
   for (const p of ["naphian.discover.", "naphian.dailymix.", "naphian.moment.", "naphian.releases."])
     try {
       for (const k of Object.keys(localStorage)) if (k.startsWith(p)) localStorage.removeItem(k);
@@ -88,7 +109,7 @@ function interleave(lists: Track[][], skip: Set<string>, max: number): Track[] {
   return out;
 }
 
-const tracksOf = (p: Promise<{ items: (Track | null)[] }>) => p.then((x) => x.items.filter(Boolean) as Track[]).catch(() => [] as Track[]);
+const tracksOf = (b: Build, p: Promise<{ items: (Track | null)[] }>) => part(b, p.then((x) => x.items.filter(Boolean) as Track[]), [] as Track[]);
 
 /**
  * Haftalık keşif: bu hafta çok dinlediğin şarkılardan 3 tohumla kurulan, bilmediğin şarkılar
@@ -100,25 +121,26 @@ export async function weeklyDiscover(fresh = false): Promise<Track[]> {
     const c = load(key);
     if (c) return c;
   }
+  const b = start();
   const r = rng(week() * 7919 + (fresh ? Date.now() : 0));
   const [short, mid, recent] = await Promise.all([
-    tracksOf(sp.topTracks("short_term")),
-    tracksOf(sp.topTracks("medium_term")),
-    sp.recentlyPlayed().then((x: { track: Track }[]) => x.map((i) => i.track)).catch(() => [] as Track[]),
+    tracksOf(b, sp.topTracks("short_term")),
+    tracksOf(b, sp.topTracks("medium_term")),
+    part(b, sp.recentlyPlayed().then((x: { track: Track }[]) => x.map((i) => i.track)), [] as Track[]),
   ]);
   const known = new Set([...short, ...mid, ...recent].map((t) => t.uri));
   const seeds = pickSeeds(short.length >= 3 ? short : [...short, ...mid], 3, r);
-  if (!seeds.length) throw new Error("Önce biraz dinlemen lazım: keşif çok dinlediklerinden kurulur.");
+  if (!seeds.length) throw b.err ?? new Error("Önce biraz dinlemen lazım: keşif çok dinlediklerinden kurulur.");
   const lists: Track[][] = [];
   for (const s of seeds) {
     const main = s.artists[0]?.id;
     // keşif: tohumun kendi sanatçısı yerine yakın sanatçılar öne
-    const recs = await buildRadio(s, 30).catch(() => [] as Track[]);
+    const recs = await part(b, buildRadio(s, 30), [] as Track[]);
     lists.push(shuffle(recs.filter((t) => t.artists[0]?.id !== main), r));
   }
   const out = interleave(lists, known, 30);
-  if (!out.length) throw new Error("Öneri bulunamadı");
-  save("naphian.discover.", key, out);
+  if (!out.length) throw b.err ?? new Error("Öneri bulunamadı");
+  save("naphian.discover.", key, out, b);
   return out;
 }
 
@@ -131,16 +153,18 @@ export async function dailyMix(fresh = false): Promise<Track[]> {
     const c = load(key);
     if (c) return c;
   }
+  const b = start();
   const r = rng(day() * 104729 + (fresh ? Date.now() : 0));
-  const [mid, long] = await Promise.all([tracksOf(sp.topTracks("medium_term")), tracksOf(sp.topTracks("long_term"))]);
+  const [mid, long] = await Promise.all([tracksOf(b, sp.topTracks("medium_term")), tracksOf(b, sp.topTracks("long_term"))]);
   const pool = [...mid, ...long];
   const seeds = pickSeeds(pool, 1, r);
-  if (!seeds.length) throw new Error("Önce biraz dinlemen lazım: karışım çok dinlediklerinden kurulur.");
+  if (!seeds.length) throw b.err ?? new Error("Önce biraz dinlemen lazım: karışım çok dinlediklerinden kurulur.");
   const fav = shuffle(pool, r).slice(0, 20);
   const near: Track[] = [];
-  for (const s of seeds) near.push(...(await buildRadio(s, 25).catch(() => [] as Track[])));
+  for (const s of seeds) near.push(...(await part(b, buildRadio(s, 25), [] as Track[])));
+  if (!near.length) b.missed = true;
   const out = interleave([fav, shuffle(near, r)], new Set(), 40);
-  save("naphian.dailymix.", key, out);
+  save("naphian.dailymix.", key, out, b);
   return out;
 }
 
@@ -170,6 +194,7 @@ export async function momentMix(fresh = false): Promise<Track[]> {
     const c = load(key);
     if (c) return c;
   }
+  const b = start();
   const r = rng(d * 15485863 + m.length + m.charCodeAt(0) + (fresh ? Date.now() : 0));
   const count = new Map<string, { n: number; t: Track }>();
   for (const p of history()) {
@@ -182,18 +207,18 @@ export async function momentMix(fresh = false): Promise<Track[]> {
         t: { id: p.uri.split(":")[2], uri: p.uri, name: p.name, artists: [{ id: "", name: p.artist, uri: "" }], album: p.cover ? { id: "", name: "", uri: "", images: [{ url: p.cover }] } : undefined, duration_ms: p.dur ?? p.ms, type: "track" },
       });
   }
-  const top = await tracksOf(sp.topTracks("short_term"));
+  const top = await tracksOf(b, sp.topTracks("short_term"));
   // Geçmiş kaydı kısa bilgi tutar; şarkı çok dinlenenlerde de varsa tam bilgisini kullan
   const full = new Map(top.map((t) => [t.uri, t]));
   const mine = [...count.values()].sort((a, b) => b.n - a.n).slice(0, 25).map((e) => full.get(e.t.uri) ?? e.t);
   // Bu saatte henüz az dinleme varsa bu aralar çok dinlediklerinle tamamla
   const fav = shuffle(mine.length >= 8 ? mine : [...mine, ...shuffle(top, r).slice(0, 15 - mine.length)], r);
-  if (!fav.length) throw new Error("Önce biraz dinlemen lazım: karışım dinlediklerinden kurulur.");
+  if (!fav.length) throw b.err ?? new Error("Önce biraz dinlemen lazım: karışım dinlediklerinden kurulur.");
   let seed = pickSeeds(fav, 1, r)[0];
   if (!seed) seed = (await sp.track(fav[0].id).catch(() => null)) ?? pickSeeds(top, 1, r)[0];
-  const near = seed ? await buildRadio(seed, 20).catch(() => [] as Track[]) : [];
+  const near = seed ? await part(b, buildRadio(seed, 20), [] as Track[]) : [];
   const out = interleave([fav, shuffle(near, r)], new Set(), 35);
-  save("naphian.moment.", key, out);
+  save("naphian.moment.", key, out, b);
   return out;
 }
 
@@ -206,11 +231,11 @@ export function releaseAt(d?: string): number | null {
 }
 
 /** Çok dinlediğin ve takip ettiğin sanatçıların son `days` gündeki albüm ve teklileri, yeniden eskiye. */
-export async function latestReleases(days = 120): Promise<{ a: AlbumRef; at: number }[]> {
-  const [top, fol] = await Promise.all([sp.topArtists("short_term").then((p) => p.items).catch(() => []), sp.followedArtists().catch(() => [])]);
+export async function latestReleases(days = 120, b: Build = start()): Promise<{ a: AlbumRef; at: number }[]> {
+  const [top, fol] = await Promise.all([part(b, sp.topArtists("short_term").then((p) => p.items), []), part(b, sp.followedArtists(), [])]);
   const ids: string[] = [];
   for (const a of [...top, ...fol]) if (a?.id && !ids.includes(a.id)) ids.push(a.id);
-  if (!ids.length) throw new Error("Sanatçı bilgisi alınamadı");
+  if (!ids.length) throw b.err ?? new Error("Sanatçı bilgisi alınamadı");
   const pick = ids.slice(0, 16);
   const since = Date.now() - days * 86400_000;
   const found = new Map<string, { a: AlbumRef; at: number }>();
@@ -220,7 +245,7 @@ export async function latestReleases(days = 120): Promise<{ a: AlbumRef; at: num
     Array.from({ length: 4 }, async () => {
       while (k < pick.length) {
         const id = pick[k++];
-        const pg = await sp.artistLatest(id).catch(() => null);
+        const pg = await part(b, sp.artistLatest(id), null);
         for (const a of pg?.items ?? []) {
           const at = a ? releaseAt(a.release_date) : null;
           if (a && at && at >= since && !found.has(a.id)) found.set(a.id, { a, at });
@@ -241,16 +266,17 @@ export async function releaseMix(fresh = false): Promise<Track[]> {
     const c = load(key);
     if (c) return c;
   }
-  const albums = (await latestReleases(60)).slice(0, 15);
+  const b = start();
+  const albums = (await latestReleases(60, b)).slice(0, 15);
   const lists: Track[][] = [];
   for (const { a } of albums) {
     // Tekliden 1, albümden 2 şarkı: tek bir albüm listeyi kaplamasın
-    const al = await sp.album(a.id).catch((e) => (logLine(`releases: ${e}`), null));
+    const al = await part(b, sp.album(a.id), null);
     if (al) lists.push(al.tracks.filter((t) => t.playable !== false).slice(0, a.album_type === "single" ? 1 : 2).map((t) => ({ ...t, album: a })));
   }
   const out = interleave(lists, new Set(), 30);
-  if (!out.length) throw new Error("Son iki ayda sevdiğin sanatçılardan yeni çıkan yok.");
-  save("naphian.releases.", key, out);
+  if (!out.length) throw b.err ?? new Error("Son iki ayda sevdiğin sanatçılardan yeni çıkan yok.");
+  save("naphian.releases.", key, out, b);
   return out;
 }
 

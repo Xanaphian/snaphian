@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bestImage, clearApiCache, openLink, sp } from "../lib/spotify";
 import type { AlbumRef, Track } from "../lib/types";
-import { Card, Cover, Empty, ErrorBox, Shelf, Skeleton, useAsync } from "../components/common";
+import { Card, Cover, Empty, ErrorBox, Shelf, Skeleton, useAsync, useRetryOnline } from "../components/common";
 import { TrackList } from "../components/TrackList";
 import { PlaylistRecs } from "../components/PlaylistRecs";
 import { albumPlays, artistStats, fmtPlays } from "../lib/stats";
@@ -236,6 +236,7 @@ export function PlaylistPage({ id }: { id: string }) {
   // Başkasının listesi: Spotify şarkıları vermiyor. Liste çalarken Soloist sırasından okuruz.
   const itemsSt = (itemsErr as { status?: number } | null)?.status;
   const restricted = itemsSt === 403 || itemsSt === 404;
+  useRetryOnline(!!itemsErr && !restricted, loadItems);
   useEffect(() => {
     if (!restricted || !pl) return setLearned(null);
     const c = cachedTracks(pl.uri);
@@ -300,6 +301,8 @@ export function PlaylistPage({ id }: { id: string }) {
     try {
       await sp.removeFromPlaylist(id, uris.map((uri) => ({ uri })), pl.snapshot_id);
       edited();
+      // Devamı yüklenirken kaldırıldı: süren yükleme eski sıraya göre gidiyor, kaldırılanı geri getirir ve bir şarkı atlar
+      if (loadingMore) loadItems(true);
       toast(`${uris.length} ŞARKI LİSTEDEN KALDIRILDI`, "ok", {
         label: "GERİ AL",
         run: async () => {
@@ -593,6 +596,7 @@ export function LikedPage() {
   const tracks = useMemo(() => all && all.filter((t) => !(gone.has(t.uri) && !likedMap[t.uri])), [all, gone, likedMap]);
 
   useEffect(() => void loadLiked(), []);
+  useRetryOnline(!!err, () => loadLiked(true));
   // Sayfa açıkken başka hesaba geçildiyse onun beğenileri yüklensin
   useEffect(() => {
     if (me) void loadLiked();

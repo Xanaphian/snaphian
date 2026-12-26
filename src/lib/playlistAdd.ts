@@ -32,10 +32,14 @@ async function urisIn(id: string): Promise<Set<string> | null> {
 const upper = (s: string) => s.toLocaleUpperCase("tr-TR");
 
 async function put(id: string, name: string, uris: string[], note = "", again?: string[]) {
-  await sp.addToPlaylist(id, uris);
-  clearApiCache(`/playlists/${id}`);
-  noteListEdit(id); // liste ekranda açıksa yeni şarkılar görünsün
-  loadLibrary(true); // kitaplıktaki şarkı sayısı ve kapak tazelensin
+  try {
+    await sp.addToPlaylist(id, uris);
+  } finally {
+    // 100'den uzun seçim parça parça eklenir: yarıda kalsa da eklenenler görünsün, yeniden denenince ikilenmesin
+    clearApiCache(`/playlists/${id}`);
+    noteListEdit(id); // liste ekranda açıksa yeni şarkılar görünsün
+    loadLibrary(true); // kitaplıktaki şarkı sayısı ve kapak tazelensin
+  }
   toast(`${uris.length > 1 ? uris.length + " ŞARKI " : ""}"${upper(name)}" LİSTESİNE EKLENDİ${note}`, "ok", again?.length ? { label: "ONLARI DA EKLE", run: () => force(id, name, again) } : undefined);
 }
 const force = (id: string, name: string, uris: string[]) => put(id, name, uris).catch(toastError);

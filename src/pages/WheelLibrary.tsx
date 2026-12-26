@@ -2,7 +2,7 @@
 // cihazın diliyle: metal sekme tuşları, gömme arama yuvası, numaralı satırlar.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
-import { Cover } from "../components/common";
+import { Cover, useRetryOnline } from "../components/common";
 import { loadLibTab } from "../components/Layout";
 import { useStore } from "../lib/store";
 import { settings } from "../lib/settings";
@@ -98,6 +98,7 @@ export function WheelLibrary(a: LibActions) {
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<Sort>("custom");
   const [extra, setExtra] = useState<{ tab: WTab; items: any[]; loading: boolean; error: boolean }>({ tab: "lists", items: [], loading: false, error: false });
+  const [again, setAgain] = useState(0);
   const setTab = (t: WTab) => {
     setTabRaw(t);
     try {
@@ -203,7 +204,8 @@ export function WheelLibrary(a: LibActions) {
     return () => {
       alive = false;
     };
-  }, [tab, savedRev]);
+  }, [tab, savedRev, again]);
+  useRetryOnline(extra.error, () => setAgain((n) => n + 1));
 
   let rows: Row[] = [];
   if (tab === "lists") {
@@ -270,7 +272,7 @@ export function WheelLibrary(a: LibActions) {
         label: "KİTAPLIĞI YENİLE",
         run: () => {
           loadLibrary(true);
-          if (tab !== "lists" && tab !== "tapes") loadLibTab(tab, true).then((items) => setExtra({ tab, items, loading: false, error: false })).catch(toastError);
+          if (tab !== "lists" && tab !== "tapes") loadLibTab(tab, true).then((items) => setExtra((x) => (x.tab === tab ? { tab, items, loading: false, error: false } : x))).catch(toastError);
         },
       },
     ]);

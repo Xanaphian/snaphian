@@ -455,6 +455,11 @@ impl Engine {
                         tokio::time::sleep(Duration::from_secs(reconnects.len() as u64)).await;
                         connecting = true;
                     } else {
+                        // Bağlantı sık sık kopuyor (zayıf internet): vazgeçme, biraz bekleyip yeniden dene.
+                        if credentials.is_some() {
+                            if !session.is_invalid() { session.shutdown(); }
+                            retry_at = Some(tokio::time::Instant::now() + Duration::from_secs(60));
+                        }
                         let auth = {
                             let mut st = state.lock().unwrap();
                             st.logged_in = false;

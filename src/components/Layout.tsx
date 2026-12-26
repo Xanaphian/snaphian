@@ -2,7 +2,7 @@ import { installUpdate, updates } from "../lib/updater";
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./Icon";
-import { Cover, Marquee } from "./common";
+import { Cover, Marquee, useRetryOnline } from "./common";
 import { Spectrum, VuMeters, posTickMs } from "./Visualizer";
 import { useStore } from "../lib/store";
 import { go, goBack, goForward, openMenu, toastError, ui, type MenuItem, type Route } from "../lib/ui";
@@ -72,6 +72,8 @@ export function Sidebar() {
   const [tab, setTab] = useState<LibTab>("lists");
   const [sort, setSort] = useState<SortMode>("custom");
   const [extra, setExtra] = useState<{ tab: LibTab; items: any[]; loading: boolean; error: boolean }>({ tab: "lists", items: [], loading: false, error: false });
+  const [again, setAgain] = useState(0);
+  useRetryOnline(extra.error, () => setAgain((n) => n + 1));
   useEffect(() => {
     if (tab === "lists") return;
     let alive = true;
@@ -82,7 +84,7 @@ export function Sidebar() {
     return () => {
       alive = false;
     };
-  }, [tab, savedRev]);
+  }, [tab, savedRev, again]);
   const f = filter.toLocaleLowerCase("tr-TR");
   const match = (n: string) => !f || n.toLocaleLowerCase("tr-TR").includes(f);
   const sorted = <T,>(arr: T[], name: (x: T) => string) =>
@@ -107,7 +109,7 @@ export function Sidebar() {
       { label: "YENİ ÇALMA LİSTESİ", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
       { label: "YENİ KLASÖR", run: () => newFolder() },
       { label: "KASETLERE DOSYA EKLE", run: () => go({ page: "kaset" }) },
-      { label: "KİTAPLIĞI YENİLE", run: () => { loadLibrary(true); if (tab !== "lists") loadLibTab(tab, true).then((items) => setExtra({ tab, items, loading: false, error: false })).catch(toastError); } },
+      { label: "KİTAPLIĞI YENİLE", run: () => { loadLibrary(true); if (tab !== "lists") loadLibTab(tab, true).then((items) => setExtra((x) => (x.tab === tab ? { tab, items, loading: false, error: false } : x))).catch(toastError); } },
     ]);
   const listRow = (p: Playlist, inFolder = false) => (
     <button
