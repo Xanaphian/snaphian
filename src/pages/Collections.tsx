@@ -8,7 +8,7 @@ import { TrackList, type ListSort, type SortKey } from "../components/TrackList"
 import { PlaylistRecs } from "../components/PlaylistRecs";
 import { albumPlays, artistStats, fmtPlays } from "../lib/stats";
 import { Icon } from "../components/Icon";
-import { askConfirm, go, openMenu, toast, toastError, ui } from "../lib/ui";
+import { go, openMenu, toast, toastError, ui } from "../lib/ui";
 import { likesChanged, player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue, startRadio } from "../lib/player";
 import { createStore, useStore } from "../lib/store";
 import { isOwn, library, listEdits, loadLibrary, noteListEdit, onAccountSwitch } from "../lib/library";
@@ -20,7 +20,6 @@ import { soloist } from "../lib/soloist";
 import { allLiked, keepLiked, knownLiked } from "../lib/liked";
 import { songsIn } from "../lib/clipboard";
 import { listRadio } from "../lib/listRadio";
-import { findDuplicates } from "../lib/duplicates";
 import { addToList } from "../lib/playlistAdd";
 import { shareItem } from "../lib/collectionMenu";
 import { tasteItem } from "../lib/taste";
@@ -392,40 +391,6 @@ export function PlaylistPage({ id }: { id: string }) {
     }
   };
 
-  const dedupe = async () => {
-    if (!tracks) return;
-    const before = tracks;
-    const drop = new Set(findDuplicates(before));
-    if (!drop.size) return toast("BU LİSTEDE TEKRAR EDEN ŞARKI YOK", "ok");
-    const names = [...new Set([...drop].map((i) => before[i].name))];
-    if (!(await askConfirm(`${drop.size} tekrar bulundu: ${names.slice(0, 4).join(", ")}${names.length > 4 ? "…" : ""}. Çıkarılsın mı? Her şarkının ilk eklendiği yer kalır.`, "TEKRARLARI ÇIKAR"))) return;
-    const keep = before.filter((_, i) => !drop.has(i));
-    const uris = [...new Set([...drop].map((i) => before[i].uri))];
-    // Spotify bir şarkıyı silince listedeki bütün kopyaları gider: kalacak olan eski yerine geri konur
-    const back = keep.flatMap((t, i) => (uris.includes(t.uri) ? [{ uri: t.uri, pos: i }] : []));
-    setTracks(keep.map((t, i) => ({ ...t, pos: i })));
-    const putBack = async () => {
-      try {
-        while (back.length) {
-          await sp.addToPlaylist(id, [back[0].uri], back[0].pos);
-          back.shift();
-        }
-        edited();
-        toast(`${drop.size} TEKRAR ÇIKARILDI`, "ok");
-      } catch {
-        // Yarıda kaldı (bağlantı koptu): kalan şarkılar kaybolmasın
-        toast(`${back.length} ŞARKI YERİNE KONAMADI`, "error", { label: "TEKRAR DENE", run: () => void putBack() }, 120_000);
-      }
-    };
-    try {
-      await sp.removeFromPlaylist(id, uris.map((uri) => ({ uri })), pl.snapshot_id);
-    } catch (e) {
-      setTracks(before);
-      return toastError(e);
-    }
-    await putBack();
-  };
-
   const move = async (from: number, to: number) => {
     if (!tracks) return;
     const before = tracks;
@@ -469,7 +434,6 @@ export function PlaylistPage({ id }: { id: string }) {
               ...(own ? [{ label: "DÜZENLE", icon: "settings", run: () => ui.set({ dialog: { kind: "editPlaylist", id } }) }] : []),
               ...(viewTracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", icon: "queue", run: () => addToSpotifyQueue(viewTracks.map((t) => t.uri)) }] : []),
               ...(viewTracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", icon: "plus", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: viewTracks.map((t) => t.uri) } }) }] : []),
-              ...(own && tracks?.length && !loadingMore ? [{ label: "TEKRARLARI ÇIKAR", icon: "check", run: () => void dedupe() }] : []),
               ...(viewTracks?.length ? [{ label: "LİSTE RADYOSU", icon: "radio", run: () => void listRadio(viewTracks, pl.name) }] : []),
               { label: "BAĞLANTIYI KOPYALA", icon: "share", run: () => navigator.clipboard.writeText(openLink(pl.uri)).then(() => toast("KOPYALANDI", "ok")) }, shareItem(pl.uri), tasteItem(pl.uri),
               ...(pl.owner.id === me?.id ? playlistOps(pl) : []),

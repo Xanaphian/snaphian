@@ -76,9 +76,11 @@ import {
   toggleShuffle,
   togglePlay,
   useNow,
+  shownUpcoming,
 } from "../lib/player";
 import { removeFromKasetQueue, setFx, setFx16d } from "../lib/kaset";
 import { hideItems } from "../lib/trackMenu";
+import { collectionItems } from "../lib/collectionMenu";
 import { kindOf, remember } from "../lib/recentOpened";
 import { MIX_EVENT } from "../components/MixMaker";
 import { outputChoices, outputLabel, outputs, refreshOutputs, setOutput } from "../lib/output";
@@ -241,7 +243,9 @@ export function WheelView() {
   const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me, loaded: s.loaded }));
   const tapes = useStore(kaset, (s) => s.library);
   const kq = useStore(kaset, (s) => ({ queue: s.queue, index: s.index }));
-  const upcoming = useFilled(useStore(soloist, (s) => s.upcoming));
+  const autoOn = useStore(settings, (x) => x.autoplayOn);
+  const rawUp = useStore(soloist, (s) => s.upcoming);
+  const upcoming = useFilled(useMemo(() => shownUpcoming(rawUp), [rawUp, autoOn]));
   const sleepOn = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const vol = useStore(settings, (s) => s.volume);
   const mixOn = useStore(settings, (s) => !!s.smartMix);
@@ -1236,6 +1240,9 @@ export function WheelView() {
     } else playSpotify({ contextUri: o.uri });
   }
 
+  /** Çarkla seçilen satırdan açılan menü: tıklama yeri olmadığı için ortada; tıklama bitince açılır ki hemen kapanmasın. */
+  const centerMenu = (items: MenuItem[]) => void setTimeout(() => ui.set({ menu: { x: innerWidth / 2, y: innerHeight / 3, items: items.map((m) => ({ ...m, icon: undefined })) } }));
+
   function openOptions(o: WOpt) {
     const me = library.get().me;
     let id = "",
@@ -1266,10 +1273,10 @@ export function WheelView() {
             openOptions(o); // seçenekler yerinde yenilenir
           },
         },
-        { key: "folder", icon: "folder", label: "Klasöre taşı", more: true, run: () => void setTimeout(() => ui.set({ menu: { x: innerWidth / 2, y: innerHeight / 3, items: moveToFolderMenu(p.id).sub ?? [] } })) },
+        { key: "folder", icon: "folder", label: "Klasöre taşı", more: true, run: () => centerMenu(moveToFolderMenu(p.id).sub ?? []) },
         ...(mine
           ? [
-              { key: "cover", label: "Kapağı değiştir", more: true, run: () => void setTimeout(() => ui.set({ menu: { x: innerWidth / 2, y: innerHeight / 3, items: coverItems(p.id) } })) },
+              { key: "cover", label: "Kapağı değiştir", more: true, run: () => centerMenu(coverItems(p.id)) },
               { key: "edit", label: "Adını ve açıklamasını düzenle", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) },
               {
                 key: "vis",
@@ -1282,6 +1289,7 @@ export function WheelView() {
               },
             ]
           : []),
+        { key: "more", label: "Diğer seçenekler", sub: "Radyo, sıraya ekle, paylaş", more: true, run: () => centerMenu(collectionItems(p.uri, p.name, () => openPlaylist(p))) },
         { key: "link", label: "Bağlantıyı kopyala", run: () => copyLink(p.uri) },
         { key: "web", label: "Spotify'da aç", run: () => openUrl(openLink(p.uri)) },
         { key: "ref", label: "Kitaplığı yenile", run: () => loadLibrary(true) },
@@ -1305,6 +1313,7 @@ export function WheelView() {
         { key: "open", label: what, more: true, run: () => (o.kind === "artist" ? openArtist(uri, name) : openAlbum(uri, name)) },
         { key: "play", label: "Çal", run: () => (playSpotify({ contextUri: uri }), goNow()) },
         { key: "shuf", label: "Karıştırarak çal", run: () => shufflePlay(uri) },
+        { key: "more", label: "Diğer seçenekler", sub: o.kind === "album" ? "Radyo, sıraya ekle, paylaş" : "Takip, paylaş", more: true, run: () => centerMenu(collectionItems(uri, name, () => (o.kind === "artist" ? openArtist(uri, name) : openAlbum(uri, name)))) },
         { key: "link", label: "Bağlantıyı kopyala", run: () => copyLink(uri) },
         { key: "web", label: "Spotify'da aç", run: () => openUrl(openLink(uri)) },
       ];
@@ -1441,6 +1450,7 @@ export function WheelView() {
     ...(salonOn ? [{ key: "salon", icon: "chat" as const, label: "Sohbet", value: salonUnread ? String(salonUnread) : "", more: true, run: () => push({ kind: "salon" }) }] : []),
     { key: "fx", label: "Ses efektleri", value: fxMode === "off" ? "" : FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "fx" })) },
     { key: "eq", label: "Ekolayzer", value: eqOn ? "AÇIK" : "", more: true, run: () => ui.set({ dialog: { kind: "eq" } }) },
+    { key: "auto", label: "Liste bitince devam et", value: autoOn ? "AÇIK" : "KAPALI", run: () => setSetting("autoplayOn", !autoOn) },
     { key: "search", label: "Ara", more: true, run: openSearch },
     { key: "mini", label: "Mini oynatıcı", run: () => enterMini() },
     { key: "settings", label: "Ayarlar", more: true, run: () => ui.set({ quick: true }) },
@@ -1750,11 +1760,9 @@ export function WheelView() {
       items.push(...hideItems({ ...t, name: r.label }).map((h) => ({ ...h, icon: undefined })));
       items.push({ label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(t.uri)).then(() => toast("BAĞLANTI KOPYALANDI", "ok")) });
     }
-    if (r.pl) {
-      const p = r.pl;
-      items.push({ label: pins.includes(p.id) ? "SABİTLEMEYİ KALDIR" : "SABİTLE", run: () => togglePin(p) });
-      items.push(moveToFolderMenu(p.id));
-    }
+    // Liste, albüm, sanatçı, podcast: öbür görünümlerdeki sağ tık menüsünün aynısı
+    const coll = r.pl?.uri ?? (/^spotify:(album|artist|show):/.test(r.key) ? r.key : "");
+    if (coll) return openMenu(e, collectionItems(coll, r.label, r.run).map((m) => ({ ...m, icon: undefined })));
     const fo = folders.find((f) => f.id === r.key);
     if (fo) items.push(...folderMenu(fo).slice(1).map((m) => ({ ...m, icon: undefined })));
     const listId = !searching && screen.kind === "list" ? screen.id : "";

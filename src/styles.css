@@ -2102,7 +2102,7 @@ input[type="range"]::-webkit-slider-thumb {
 /* ---------- Menü, bildirim, diyalog ---------- */
 .ctx-menu {
   position: fixed;
-  z-index: 100;
+  z-index: 130;
   min-width: 220px;
   max-width: 340px;
   padding: 4px;
@@ -12489,3 +12489,4 @@ button.rp-row:hover { background: var(--surface-hi); }
 .disco-artist { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
 .disco-tools { display: flex; gap: 8px; margin-left: auto; }
 .disco-artist:hover { text-decoration: underline; }
+.form-actions { flex-wrap: wrap; }

@@ -28,7 +28,8 @@ const withUris = (type: string, id: string, run: (u: string[]) => void) => songs
 
 export const shareItem = (uri: string): MenuItem => ({ label: "GÖRSEL OLARAK PAYLAŞ", icon: "image", run: () => ui.set({ dialog: { kind: "shareCard", uri } }) });
 
-function items(uri: string, name: string): MenuItem[] {
+/** `open`: çarkta "Aç" sayfaya gitmez, o görünümün kendi ekranını açar. */
+export function collectionItems(uri: string, name: string, open?: () => void): MenuItem[] {
   const type = uri.split(":")[1];
   const id = idFromUri(uri);
   const pl = type === "playlist" ? library.get().playlists.find((p) => p.id === id) : undefined;
@@ -38,7 +39,7 @@ function items(uri: string, name: string): MenuItem[] {
   const artist = { uri, name };
   return [
     { label: "ÇAL", icon: "play", run: () => playSpotify({ contextUri: uri }) },
-    { label: "AÇ", run: () => go({ page: type, id } as Route) },
+    { label: "AÇ", run: open ?? (() => go({ page: type, id } as Route)) },
     ...(type === "album" || mine
       ? [
           { label: "SIRAYA EKLE", icon: "queue", run: () => withUris(type, id, addToSpotifyQueue) },
@@ -58,11 +59,11 @@ function items(uri: string, name: string): MenuItem[] {
 }
 
 export function openCollectionMenu(e: MouseEvent, uri: string, name: string) {
-  openMenu(e, items(uri, name));
+  openMenu(e, collectionItems(uri, name));
   if (uri in player.get().liked) return;
   // Kitaplıkta mı bilinmiyordu: öğrenince menü açıksa satırı düzelt
   const menu = ui.get().menu;
   refreshLiked([uri]).then(() => {
-    if (menu && ui.get().menu === menu && uri in player.get().liked) ui.set({ menu: { ...menu, items: items(uri, name) } });
+    if (menu && ui.get().menu === menu && uri in player.get().liked) ui.set({ menu: { ...menu, items: collectionItems(uri, name) } });
   });
 }

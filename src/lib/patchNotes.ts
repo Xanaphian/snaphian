@@ -89,7 +89,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Listenin içinden şarkı bul",
-        text: "Kendi listenin altındaki arama kutusuna yaz, çıkan şarkıyı Ekle ile listeye koy; sayfadan çıkmana gerek yok. Üç nokta menüsündeki Tekrarları çıkar, iki kez eklenmiş şarkıları temizler.",
+        text: "Kendi listenin altındaki arama kutusuna yaz, çıkan şarkıyı Ekle ile listeye koy; sayfadan çıkmana gerek yok. Üç nokta menüsündeki Tekrarları çıkar, iki kez eklenmiş şarkıları temizler. Çark görünümünde de listeye sağ tıkla.",
         img: "next-listeye-bul.webp",
       },
       {
