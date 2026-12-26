@@ -5,6 +5,8 @@ import { THEMES } from "./themes";
 
 export type FxMode = "off" | "plak" | "kaset" | "radyo" | "salon" | "bas" | "lofi" | "gramofon" | "konser" | "telefon" | "sualti" | "oyun" | "eko" | "uzay" | "robot" | "megafon" | "ruya";
 
+export type LibSort = "custom" | "recent" | "owner" | "az" | "za";
+
 export interface Settings {
   theme: string;
   deviceName: string;
@@ -29,6 +31,8 @@ export interface Settings {
   notifySong: boolean;
   /** Tek şarkı açılınca ~60 şarkılık önerilen sıra (radyo) kur */
   radioOnPlay: boolean;
+  /** Liste ya da albüm bitince Spotify'ın benzer şarkıları çalsın mı */
+  autoplayOn: boolean;
   /** Akıllı Mix: kendi listeni dinlerken araya dinlediğin türde başka şarkılar karışsın */
   smartMix: boolean;
   /** Seçili şarkılar döngüsü: şarkı listelerinde satır başına seçim kutusu; seçilenler arasında döngü */
@@ -51,6 +55,8 @@ export interface Settings {
   sideCoverSize: number;
   /** sol sütun genişliği (0 = varsayılan) */
   sideWidth: number;
+  /** Sol kitaplık yalnız kapaklara daraltılmış mı (Alt+Shift+L) */
+  sideMini: boolean;
   /** sağ panel genişliği (0 = varsayılan) */
   rightWidth: number;
   /** Hi-Fi Raf alt deck ölçeği (1 = varsayılan) */
@@ -77,6 +83,22 @@ export interface Settings {
   wheelScale: number;
   /** Playlists panelinde en üste sabitlenen çalma listeleri (id), son sabitlenen başta */
   wheelPins: string[];
+  /** Çalma listesi klasörleri (yalnız Naphian'da; folders.ts) */
+  listFolders: { id: string; name: string; open: boolean; ids: string[] }[];
+  /** Gizlenen şarkılar ve sanatçılar: sırada atlanır, önerilere girmez (hidden.ts) */
+  hiddenTracks: { uri: string; name: string; artist: string; /** Süreli gizleme: bu ana kadar (ms) */ until?: number }[];
+  hiddenArtists: { uri?: string; name: string }[];
+  /** Müstehcen işaretli (E) şarkı ve bölümler çalmasın */
+  noExplicit: boolean;
+  /** Dinlenince karışımlara katılmayan liste ve albümler (Spotify'daki "zevk profilinden çıkar") */
+  noTaste: string[];
+  /** Elle "dinlendi" (true) ya da "dinlenmedi" (false) denen podcast bölümleri; Spotify'a yazılamıyor */
+  epMarks: Record<string, boolean>;
+  /** Ekolayzer: açık mı ve 6 bandın kazancı (dB, eq.ts) */
+  eqOn: boolean;
+  eqBands: number[];
+  /** Mono ses: iki kulakta aynı ses (eq.ts) */
+  mono: boolean;
   /** "DJ" görünümü: iki çenesi, mikseri ve pedleri olan kontrolcü; ortadaki ekranda uygulama. Çarkla birlikte açık olmaz. */
   djMode: boolean;
   /** Naphian'da gösterilen profil fotoğrafı (data: JPEG); boşsa Spotify'daki */
@@ -129,6 +151,14 @@ export interface Settings {
   crtLines: boolean;
   uiScale: number;
   recentSearches: string[];
+  /** Aramadan açılan son sonuçlar (sanatçı, albüm, liste, podcast, şarkı) */
+  recentOpened: { uri: string; name: string; sub: string; img?: string }[];
+  /** Soldaki kitaplık: liste, sıkışık (kapaksız) ya da ızgara */
+  libView: "list" | "compact" | "grid";
+  /** Kitaplık sıralaması: özel sıra, son çalınanlar, oluşturan, A→Z, Z→A */
+  libSort: LibSort;
+  /** Şarkı listelerinde satırlar: kapaklı ya da sık (tek satır, kapaksız) */
+  trackView: "list" | "compact";
   kasetRepeat: "off" | "all" | "one";
   kasetShuffle: boolean;
   /** YouTube / YouTube Music hesabı bağlama (isteğe bağlı; açılmadıkça hiçbir şey değişmez) */
@@ -156,6 +186,7 @@ export const defaults: Settings = {
   discordOn: true,
   notifySong: false,
   radioOnPlay: true,
+  autoplayOn: true,
   smartMix: false,
   pickLoop: false,
   // X düğmesi Naphian'ı (ve Soloist'i) kapatır; isteyen arkada çalmayı açar.
@@ -169,6 +200,7 @@ export const defaults: Settings = {
   sideCover: true,
   sideCoverSize: 170,
   sideWidth: 0,
+  sideMini: false,
   rightWidth: 0,
   deckScale: 1,
   sideCoverLayout: "side",
@@ -183,6 +215,10 @@ export const defaults: Settings = {
   crtLines: true,
   uiScale: 1,
   recentSearches: [],
+  recentOpened: [],
+  libView: "list",
+  libSort: "custom",
+  trackView: "list",
   kasetRepeat: "off",
   kasetShuffle: false,
   ytAccount: false,
@@ -198,6 +234,15 @@ export const defaults: Settings = {
   wheelMiniStyle: 1,
   wheelScale: 1,
   wheelPins: [],
+  listFolders: [],
+  hiddenTracks: [],
+  hiddenArtists: [],
+  noExplicit: false,
+  noTaste: [],
+  epMarks: {},
+  eqOn: false,
+  eqBands: [0, 0, 0, 0, 0, 0],
+  mono: false,
   djMode: false,
   profilePhoto: "",
   profileName: "",
@@ -234,6 +279,9 @@ export function pingUsage() {
   invoke("usage_ping", { id }).catch(() => {});
 }
 
+/** Remiks açıkken asıl ses düzeyinin yedeği (deckB.ts yazar). */
+export const REMIX_VOL_KEY = "naphian.remixVol";
+
 export async function loadSettings() {
   let raw: Partial<Settings> | null = null;
   try {
@@ -243,6 +291,12 @@ export async function loadSettings() {
     settings.set({ ...defaults });
   }
   loaded = true;
+  // Uygulama remiks sırasında kapandıysa ses kısık kaydedilmiş olabilir: asıl düzeyi geri koy.
+  try {
+    const v = localStorage.getItem(REMIX_VOL_KEY);
+    localStorage.removeItem(REMIX_VOL_KEY);
+    if (v !== null && Number.isFinite(Number(v))) setSetting("volume", Math.max(0, Math.min(100, Number(v))));
+  } catch {}
   // Erişim kodu yalnız ilk kez kuranlardan istenir: ayar dosyası doluysa (eski kurulum) kod sorulmaz.
   // İlk kurulumda 'false' diske yazılır ki sonraki açılışta eski kurulum sanılmasın.
   if (!raw || typeof raw.accessOk !== "boolean") setSetting("accessOk", !!raw && Object.keys(raw).length > 0);

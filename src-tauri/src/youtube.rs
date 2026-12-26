@@ -342,6 +342,10 @@ impl YouTube {
         match self.read_token(resp).await {
             Ok(tok) => {
                 let mut t = self.tokens.lock().unwrap();
+                // Yenileme sürerken hesap çıkarıldıysa eski oturum geri gelmesin.
+                if t.refresh_token.as_deref() != Some(refresh.as_str()) {
+                    return Err("yt_not_logged_in".into());
+                }
                 t.access_token = Some(tok.access_token.clone());
                 if tok.refresh_token.is_some() {
                     t.refresh_token = tok.refresh_token;
@@ -353,8 +357,10 @@ impl YouTube {
             Err(e) if e.contains("invalid_grant") => {
                 // İzin geri alınmış ya da süresi dolmuş: yeniden bağlanmak gerekir.
                 let mut t = self.tokens.lock().unwrap();
-                *t = Tokens { client_id: t.client_id.take(), client_secret: t.client_secret.take(), ..Default::default() };
-                let _ = self.save(&t);
+                if t.refresh_token.as_deref() == Some(refresh.as_str()) {
+                    *t = Tokens { client_id: t.client_id.take(), client_secret: t.client_secret.take(), ..Default::default() };
+                    let _ = self.save(&t);
+                }
                 Err("yt_session_expired".into())
             }
             Err(e) => Err(e),

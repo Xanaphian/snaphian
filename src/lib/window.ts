@@ -1,9 +1,12 @@
 // Pencere boyutu: mini oynatıcı (küçük, her zaman üstte) ve geri dönüş.
 import { isTauri, logLine } from "./tauri";
+import { settings } from "./settings";
 import { ui } from "./ui";
 
 const MINI = { w: 480, h: 176 };
 const NORMAL_MIN = { w: 940, h: 600 };
+/** Mini'ye geçiş ve dönüş sırayla işler: hızlı basınca biri ötekinin yarısında başlayıp pencereyi küçük bırakmasın. */
+let sizeJob: Promise<void> = Promise.resolve();
 let before: { w: number; h: number; maximized: boolean } | null = null;
 
 async function win() {
@@ -15,15 +18,21 @@ export async function enterMini() {
   if (ui.get().view === "mini") return;
   ui.set({ view: "mini", palette: false, dialog: null, menu: null });
   if (!isTauri) return;
+  await (sizeJob = sizeJob.then(shrink));
+}
+async function shrink() {
   try {
+    await setListenFullscreen(false); // tam ekran dinleme modundan geçildiyse önce o kapansın (boy doğru ölçülsün)
     const { w, LogicalSize } = await win();
     const maximized = await w.isMaximized();
     if (maximized) await w.unmaximize();
     const f = await w.scaleFactor();
     const s = (await w.innerSize()).toLogical(f);
     before = { w: Math.round(s.width), h: Math.round(s.height), maximized };
-    await w.setMinSize(new LogicalSize(MINI.w - 80, MINI.h));
-    await w.setSize(new LogicalSize(MINI.w, MINI.h));
+    // Arayüz %110-120 büyütülmüşse içerik de büyür: pencere aynı oranda büyüsün, büyütme düğmesi dışarıda kalmasın
+    const k = settings.get().uiScale || 1;
+    await w.setMinSize(new LogicalSize(Math.round((MINI.w - 20) * k), Math.round(MINI.h * k)));
+    await w.setSize(new LogicalSize(Math.round(MINI.w * k), Math.round(MINI.h * k)));
     await w.setAlwaysOnTop(true);
   } catch (e) {
     logLine(`mini mode failed: ${e}`);
@@ -34,6 +43,9 @@ export async function exitMini() {
   if (ui.get().view !== "mini") return;
   ui.set({ view: "app" });
   if (!isTauri) return;
+  await (sizeJob = sizeJob.then(grow));
+}
+async function grow() {
   try {
     const { w, LogicalSize } = await win();
     await w.setAlwaysOnTop(false);
@@ -58,8 +70,13 @@ export async function setPinned(on: boolean) {
 
 /** Dinleme modu: pencereyi tam ekran yap; çıkınca yalnız biz açtıysak eski haline döndür. */
 let fsByUs = false;
-export async function setListenFullscreen(on: boolean) {
-  if (!isTauri) return;
+/** Aç/kapat istekleri sırayla işler: biri sürerken gelen öteki onun bitmesini bekler. */
+let fsJob: Promise<void> = Promise.resolve();
+export function setListenFullscreen(on: boolean): Promise<void> {
+  if (!isTauri) return Promise.resolve();
+  return (fsJob = fsJob.then(() => applyFullscreen(on)));
+}
+async function applyFullscreen(on: boolean) {
   try {
     const { w } = await win();
     if (on) {

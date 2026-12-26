@@ -1,5 +1,5 @@
 // Salon ekranı: çarkın küçük ekranında (compact) ve Standart görünümün sağ panelinde kullanılır.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { useStore } from "../lib/store";
 import { ui, toast, openUserProfile, type MenuItem } from "../lib/ui";
@@ -255,13 +255,19 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
     const el = listRef.current;
     if (!el) return;
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-    if (el.scrollTop < 60) {
-      const h = el.scrollHeight;
-      loadOlder();
-      // eski mesajlar üste eklenince görünen yer kaymasın
-      requestAnimationFrame(() => requestAnimationFrame(() => el.scrollHeight > h && (el.scrollTop += el.scrollHeight - h)));
-    }
+    if (el.scrollTop < 60) loadOlder();
   };
+
+  // Eski mesajlar üste eklenince görünen yer kaymasın: en üstteki mesaj ekranda aynı yerde kalır
+  const top = useRef<{ node: HTMLElement; at: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const was = top.current;
+    if (was?.node.isConnected && !atBottom.current && salon.get().sel < 0) el.scrollTop += was.node.offsetTop - was.at;
+    const node = el.querySelector<HTMLElement>(".sl-msg");
+    top.current = node ? { node, at: node.offsetTop } : null;
+  }, [s.msgs[0]?.id, s.loadingMore]);
 
   const submit = (e: Event) => {
     e.preventDefault();
@@ -330,7 +336,7 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
               <div class="sl-body">
               {grouped(s.msgs[i - 1], m) ? null : (
                 <div class="sl-meta">
-                  <span class="sl-name" role="link" style={{ color: `hsl(${hue(m.uid ?? m.name)} 70% 68%)` }} onClick={(e) => openCard(e as MouseEvent, m)}>
+                  <span class="sl-name" role="link" style={{ "--sl-hue": `hsl(${hue(m.uid ?? m.name)} 70% 58%)` } as any} onClick={(e) => openCard(e as MouseEvent, m)}>
                     {m.name}
                   </span>
                   <span class="sl-time">{hhmm(m.ts)}</span>
@@ -362,6 +368,11 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
                       src={imageUrl(m.image)}
                       alt="Fotoğraf"
                       loading="lazy"
+                      onLoad={() => {
+                        // Fotoğraf sonradan açılınca liste uzar: en alttaysa altta kalsın
+                        const el = listRef.current;
+                        if (el && atBottom.current && salon.get().sel < 0) el.scrollTop = el.scrollHeight;
+                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         setBig(imageUrl(m.image));

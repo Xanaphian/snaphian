@@ -2313,3 +2313,12 @@
 :root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]) .wheel-app .wh-wing .wj-mix-t b { color: var(--tz-wink); text-shadow: var(--tz-wlab-sh); }
 /* açık zeminli tarzlar (--tz-wchip beyaz): JAM ve Akıllı Mix yazısı koyu olsun, beyaz zeminde kaybolmasın */
 :root.wheel-mode[data-wtarz]:not([data-wtarz="blok"]):is([data-wtarz="anime"],[data-wtarz="pop"],[data-wtarz="manga"],[data-wtarz="gazete"],[data-wtarz="w95"]) .wheel-app .wh-wing :is(.wj-jam, .wj-mix) :is(b, small) { color: var(--tz-wlab); text-shadow: none; }
+
+/* Ayar paneli üst çubuğun içinde açılır ama kâğıt zeminlidir: çubuğun açık mürekkebini devralmasın */
+:root[data-theme="ukiyo"] .topbar .qset { --ink: #1b2238; --ink-hi: #111a2e; --ink-2: #2c3550; --ink-dim: #6a6250; --text: #1b2238; --text-hi: #111a2e; --text-2: #2c3550; --text-dim: #6a6250; }
+/* Buzlu cam: pembe gökyüzünün üstünde beyaz yazı kaybolmasın. Paneller hafif, açılır kutular (arkaları
+   bulanıklaşmadığı için) belirgin koyu cam. */
+:root[data-theme="cam"] :is(.main.panel, .side-box, .right) { background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)), rgba(44, 42, 92, 0.52); }
+:root[data-theme="cam"] :is(.modal, .palette, .qset, .ctx-menu, .toast) { background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)), rgba(48, 48, 98, 0.94); }
+:root[data-theme="cam"] .rk-rl.on { text-shadow: 0 0 8px rgba(255, 143, 198, 0.9), 0 1px 4px rgba(20, 20, 70, 0.7); }
+:root[data-theme="cam"] .scard { background: rgba(44, 42, 92, 0.38); }

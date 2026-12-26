@@ -5,8 +5,8 @@
 import { createStore } from "./store";
 import { coverSrc, kaset, mixInput, setKasetExtraLive, type KasetTrack } from "./kaset";
 import { fileSrc } from "./tauri";
-import { positionNow, setVolume } from "./player";
-import { settings } from "./settings";
+import { player, positionNow, setVolume } from "./player";
+import { REMIX_VOL_KEY, settings } from "./settings";
 
 export interface DeckB {
   /** Remiks modu açık mı (crossfader A ↔ B karışımını yapar). */
@@ -295,18 +295,26 @@ export function hitCue(i: number, clear = false) {
 export function brakeB(sec = 1) {
   if (!audio || audio.paused) return;
   const a = audio;
+  const src = a.src;
   const r0 = deckB.get().rate;
   const lock = deckB.get().keyLock;
   (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
+  const release = () => {
+    a.playbackRate = r0;
+    (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = lock;
+  };
   const t0 = performance.now();
   const step = () => {
+    // fren sürerken B'ye başka şarkı kondu: yenisini yavaşlatma
+    if (a.src !== src) return;
+    // fren bitmeden durduruldu: hız eski yerine dönsün, yeniden başlatılınca yavaşlayıp durmasın
+    if (a.paused) return release();
     const k = Math.min(1, (performance.now() - t0) / (sec * 1000));
     a.playbackRate = Math.max(0.0625, r0 * (1 - k * k));
     if (k < 1) requestAnimationFrame(step);
     else {
       a.pause();
-      a.playbackRate = r0;
-      (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = lock;
+      release();
     }
   };
   requestAnimationFrame(step);
@@ -397,6 +405,17 @@ export async function playPad(p: Pad) {
   setTimeout(() => out.disconnect(), 3500);
 }
 
+/**
+ * Remiks A'nın düzeyini ses ayarı üzerinden kısar. Uygulama remiks açıkken kapanırsa kısık düzey
+ * kalıcı olmasın diye asıl düzey ayrıca saklanır; loadSettings açılışta geri koyar.
+ */
+function keepBaseVol() {
+  try {
+    if (deckB.get().on) localStorage.setItem(REMIX_VOL_KEY, String(deckB.get().baseVol));
+    else localStorage.removeItem(REMIX_VOL_KEY);
+  } catch {}
+}
+
 function applyLevels() {
   const s = deckB.get();
   const g = mixGains(s.on ? s.mix : 0.5);
@@ -419,6 +438,7 @@ export async function setRemix(on: boolean) {
     setVolume(s.baseVol);
     deckB.set({ on: false });
   }
+  keepBaseVol();
   applyLevels();
 }
 
@@ -482,6 +502,7 @@ export function setMix(m: number) {
 /** Remiks açıkken ses düğmesi A'nın değil ikisinin ortak düzeyini ayarlar. */
 export function setBaseVol(v: number) {
   deckB.set({ baseVol: Math.max(0, Math.min(100, Math.round(v))) });
+  keepBaseVol();
   applyLevels();
 }
 
@@ -491,6 +512,18 @@ export function setBassCut(on: boolean) {
 }
 
 let fadeRaf = 0;
+let echoTimer: number | undefined;
+/** Süren geçişten önceki ayarlar: geçiş bitmeden yenisi başlarsa ya da yarıda kesilirse bunlara dönülür. */
+let fadeKeep: Partial<Pick<DeckB, "filter" | "echo" | "bassCut">> | null = null;
+function endFade() {
+  cancelAnimationFrame(fadeRaf);
+  clearTimeout(echoTimer);
+  if (!fadeKeep) return;
+  const { bassCut, ...fx } = fadeKeep;
+  fadeKeep = null;
+  setFxB(fx);
+  if (bassCut !== undefined) setBassCut(bassCut);
+}
 export const FADE_STYLES: { id: FadeStyle; label: string; tip: string }[] = [
   { id: "yumusak", label: "YUMUŞAK", tip: "İki şarkı yavaşça yer değiştirir" },
   { id: "filtre", label: "FİLTRELİ", tip: "B ince bir filtreyle girer / çıkar" },
@@ -505,7 +538,7 @@ export function setFade(p: { fadeStyle?: FadeStyle; fadeSec?: number }) {
 
 /** Karışımı seçili biçimde öbür tarafa kaydır (otomatik geçiş). */
 export function autoFade(sec = deckB.get().fadeSec) {
-  cancelAnimationFrame(fadeRaf);
+  endFade();
   const s0 = deckB.get();
   const from = s0.mix;
   const to = from < 0.5 ? 1 : 0;
@@ -515,6 +548,8 @@ export function autoFade(sec = deckB.get().fadeSec) {
     return to;
   }
   const keep = { filter: s0.filter, echo: s0.echo, bassCut: s0.bassCut };
+  // yalnız bu biçimin değiştirdiği ayar: geçiş sürerken elle yapılan diğer değişiklikler kalsın
+  fadeKeep = style === "filtre" ? { filter: keep.filter } : style === "yanki" ? { echo: keep.echo } : style === "bas" ? { bassCut: keep.bassCut } : null;
   const toB = to === 1;
   const t0 = performance.now();
   const step = () => {
@@ -527,7 +562,8 @@ export function autoFade(sec = deckB.get().fadeSec) {
     if (k < 1) fadeRaf = requestAnimationFrame(step);
     else {
       if (style === "filtre") setFxB({ filter: toB ? 0 : keep.filter });
-      if (style === "yanki") setTimeout(() => setFxB({ echo: keep.echo }), 2500);
+      if (style === "yanki") echoTimer = window.setTimeout(endFade, 2500);
+      else fadeKeep = null;
       if (style === "bas") setBassCut(toB ? false : keep.bassCut);
     }
   };
@@ -543,14 +579,20 @@ export async function restartBoth(seekA: (ms: number) => void) {
   deckB.set({ link: { aMs: 0, bMs: 0 } });
 }
 
+/** DJ görünümü kaç kez kapandı: uzun süren hazırlıklar arada kapanınca vazgeçsin. */
+let closes = 0;
+export const deckCloses = () => closes;
+
 /** DJ görünümünden çıkınca: B'yi durdur, ses düzeyini geri ver. */
 export function closeB() {
-  cancelAnimationFrame(fadeRaf);
+  closes++;
+  endFade();
   cancelAnimationFrame(loopRaf);
   deckB.set({ loop: null });
   pauseB();
   if (deckB.get().on) setVolume(deckB.get().baseVol);
   deckB.set({ on: false, playing: false });
+  keepBaseVol();
 }
 
 export const coverB = () => {
@@ -621,8 +663,10 @@ export async function syncTempo(): Promise<string> {
   if (!b) return "ÖNCE B'YE ŞARKI YÜKLE";
   deckB.set({ busy: "TEMPO ÖLÇÜLÜYOR" });
   try {
-    const a = kaset.get().current;
+    // Spotify çalarken en son çalınmış kasetin temposuna eşlenmesin
+    const a = player.get().source === "kaset" ? kaset.get().current : null;
     const [ba, bb] = await Promise.all([a ? measureBpm(a) : Promise.resolve(null), measureBpm(b)]);
+    if (deckB.get().track?.id !== b.id) return "B DEĞİŞTİ, YENİDEN DENE";
     deckB.set({ bpmA: ba, bpmB: bb });
     if (!bb) return "B'NİN TEMPOSU BULUNAMADI";
     if (!ba) return `B ${Math.round(bb)} BPM · A SPOTIFY'DAN, TEMPOSU ÖLÇÜLEMEZ`;

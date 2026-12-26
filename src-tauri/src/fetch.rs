@@ -86,10 +86,7 @@ fn disposition_name(v: &str) -> Option<String> {
         let p = part.trim();
         if let Some(rest) = p.strip_prefix("filename*=") {
             let enc = rest.split("''").nth(1).unwrap_or(rest);
-            let dec = url::form_urlencoded::parse(format!("x={enc}").as_bytes()).next().map(|(_, v)| v.into_owned());
-            if dec.is_some() {
-                return dec;
-            }
+            return Some(crate::urlencoding_decode(enc.trim_matches('"')));
         }
     }
     for part in v.split(';') {
@@ -125,6 +122,8 @@ pub async fn download(app: &AppHandle, raw: &str, dir: &Path) -> Result<PathBuf,
     let url = normalize(raw)?;
     let http = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
+        // bağlantı donarsa indirme sonsuza kadar beklemesin
+        .read_timeout(Duration::from_secs(60))
         .user_agent("Naphian")
         .build()
         .map_err(|e| e.to_string())?;
@@ -134,11 +133,12 @@ pub async fn download(app: &AppHandle, raw: &str, dir: &Path) -> Result<PathBuf,
     }
     let final_url = resp.url().clone();
     let ct = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
-    let disp = resp.headers().get(reqwest::header::CONTENT_DISPOSITION).and_then(|v| v.to_str().ok()).and_then(disposition_name);
+    let disp = resp.headers().get(reqwest::header::CONTENT_DISPOSITION).and_then(|v| disposition_name(&String::from_utf8_lossy(v.as_bytes())));
     let url_name = final_url
         .path_segments()
         .and_then(|s| s.filter(|x| !x.is_empty()).last().map(str::to_string))
-        .map(|s| url::form_urlencoded::parse(format!("x={s}").as_bytes()).next().map(|(_, v)| v.into_owned()).unwrap_or(s))
+        // Yol parçası: "&" ve "+" adın kendisidir (sorgu gibi çözülürse "A & B.mp3" yarıda kalır)
+        .map(|s| crate::urlencoding_decode(&s))
         .unwrap_or_default();
     let name = disp.clone().unwrap_or(url_name.clone());
 
@@ -216,5 +216,12 @@ mod tests {
         assert_eq!(disposition_name("attachment; filename*=UTF-8''%C5%9Eark%C4%B1.flac").as_deref(), Some("Şarkı.flac"));
         assert_eq!(sanitize("a/b:c"), "a_b_c");
         assert_eq!(ext_for_type("audio/mpeg; charset=x"), Some("mp3"));
+    }
+
+    #[test]
+    fn file_names_keep_special_characters() {
+        assert_eq!(disposition_name("attachment; filename*=UTF-8''Simon%20%26%20Garfunkel%20+.mp3").as_deref(), Some("Simon & Garfunkel +.mp3"));
+        assert_eq!(disposition_name("attachment; filename*=UTF-8''A%20&%20B.mp3").as_deref(), Some("A & B.mp3"));
+        assert_eq!(disposition_name("attachment; filename=\"şarkı.mp3\"").as_deref(), Some("şarkı.mp3"));
     }
 }

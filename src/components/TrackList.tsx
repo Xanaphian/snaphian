@@ -11,7 +11,38 @@ import { bestImage, idFromUri } from "../lib/spotify";
 import { go, openMenu, type MenuItem } from "../lib/ui";
 import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 import { settings } from "../lib/settings";
+import { isHidden } from "../lib/hidden";
+import { epDone, epPercent } from "../lib/episodes";
+import { dragStart } from "../lib/drag";
+import { copySongs } from "../lib/clipboard";
+import { jump } from "../lib/jump";
+import { showRow, useRowWindow } from "../lib/rowWindow";
 import { pickLoop, playPickLoop, stopPickLoop } from "../lib/pickLoop";
+
+export type SortKey = "custom" | "title" | "artist" | "album" | "added" | "duration" | "mine";
+export interface ListSort {
+  key: SortKey;
+  desc: boolean;
+  set: (key: SortKey, desc: boolean) => void;
+}
+
+/** Sütun başlığı: basınca artan, azalan, sonra yine listenin kendi sırası. "Başlık" ardından sanatçıya da geçer. */
+function SortHead({ s, k, label }: { s?: ListSort; k: SortKey; label: string }) {
+  if (!s) return <>{label}</>;
+  const cur = s.key === k || (k === "title" && s.key === "artist");
+  const next = () => {
+    if (!cur) s.set(k, false);
+    else if (!s.desc) s.set(s.key, true);
+    else if (k === "title" && s.key === "title") s.set("artist", false);
+    else s.set("custom", false);
+  };
+  return (
+    <button class={`tl-sort ${cur ? "on" : ""}`} title="Sırala" onClick={next} onDblClick={(e) => e.stopPropagation()}>
+      {cur && s.key === "artist" ? "Sanatçı" : label}
+      {cur ? <span aria-label={s.desc ? "azalan" : "artan"}>{s.desc ? "▼" : "▲"}</span> : null}
+    </button>
+  );
+}
 
 export interface TrackListProps {
   tracks: Track[];
@@ -25,47 +56,74 @@ export interface TrackListProps {
   emptyText?: string;
   /** Liste yeniden sıralanabilir mi (sürükle bırak). */
   onMove?: (from: number, to: number) => void;
+  /** Sütun başlığına basınca sıralama. */
+  sort?: ListSort;
+  /** Şarkıyı listeye kim ekledi (ortak listelerde tarihin altında). */
+  addedBy?: (t: Track) => string | undefined;
+  /** Kaç kez dinlediğin; verilirse sanatçının yanında yazar. */
+  mine?: Map<string, number> | null;
   /** Şarkı URI'sine göre dinlenme sayıları; albüm sütunu yokken onun yerinde gösterilir. */
   plays?: Record<string, number> | null;
 }
 
+/** Beğeni bilgisi bu boyda parçalar hâlinde istenir. */
 const PAGE = 150;
 
-export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false, showCover = true, numbered = false, onRemove, emptyText, onMove, plays }: TrackListProps) {
+export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false, showCover = true, numbered = false, onRemove, emptyText, onMove, plays, sort, addedBy, mine }: TrackListProps) {
   const nowUri = useStore(soloist, (s) => (player.get().source === "spotify" ? s.item?.uri : null));
   const playing = useStore(soloist, (s) => s.status === "playing");
   const liked = useStore(player, (s) => s.liked);
+  useStore(settings, (s) => [s.hiddenTracks, s.hiddenArtists, s.noExplicit]); // gizlenince satır hemen solsun
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
-  const [limit, setLimit] = useState(PAGE);
-  const [dragFrom, setDragFrom] = useState<number | null>(null);
-  const [dragOver, setDragOver] = useState<number | null>(null);
-  const sentinel = useRef<HTMLDivElement>(null);
+  const tight = useStore(settings, (s) => s.trackView === "compact");
+  const box = useRef<HTMLDivElement>(null);
+  const win = useRowWindow(box, tracks.length);
+  const winRef = useRef(win);
+  winRef.current = win;
   // Seçili şarkılar döngüsü (ayarlardan açılır): satır solundaki kutularla işaretlenen şarkılar
   const pickOn = useStore(settings, (s) => s.pickLoop);
   const loopUris = useStore(pickLoop, (s) => s.uris);
   const [picks, setPicks] = useState<Set<string>>(new Set());
 
+  // Liste sayfa sayfa uzarken seçim kalır; içeriği değişince (süzme, sıralama, silme) sıfırlanır
+  const before = useRef(tracks);
   useEffect(() => {
+    const b = before.current;
+    before.current = tracks;
+    const n = b.length;
+    if (n && tracks.length > n && b[0].uri === tracks[0].uri && b[n - 1].uri === tracks[n - 1].uri) return;
     setSelected(new Set());
-    // Açılmış satır sayısını koru: taşıma/kaldırma sonrası uzun liste 150 satıra çöküp kaydırma başa atlamasın.
-    setLimit((l) => Math.max(PAGE, Math.min(l, Math.ceil(tracks.length / PAGE) * PAGE)));
+    // Liste kısaldıysa (arama, kaldırma) eski başlangıç satırı artık yok: Shift ile seçim olmayan satırları almasın
+    setAnchor((x) => (x !== null && x >= tracks.length ? null : x));
   }, [tracks]);
 
-  const visible = useMemo(() => tracks.slice(0, limit), [tracks, limit]);
-
+  // "Çalan şarkıya git": şarkı bu listedeyse satırına kay ve seç (sayfa sayfa yüklenen listede gelene kadar bekler)
+  const jumpUri = useStore(jump, (s) => s.uri);
   useEffect(() => {
-    refreshLiked(visible.map((t) => t.uri));
-  }, [visible]);
+    const i = jumpUri ? tracks.findIndex((t) => t.uri === jumpUri) : -1;
+    if (i < 0 || !box.current) return;
+    jump.set({ uri: "" });
+    // Sayfanın kendi kaydırması (yeni sayfa başa döner) bittikten sonra
+    window.setTimeout(() => {
+      if (!box.current) return;
+      showRow(box.current, winRef.current, i);
+      setSelected(new Set([i]));
+      setAnchor(i);
+    }, 60);
+  }, [jumpUri, tracks]);
 
+  const visible = useMemo(() => tracks.slice(win.from, win.to), [tracks, win.from, win.to]);
+
+  // Beğeniler yalnız bakılan bölüm için sorulur; hızlı kaydırırken geçilen bölümler atlanır
+  const p0 = Math.floor(win.from / PAGE) * PAGE;
+  const p1 = Math.ceil(win.to / PAGE) * PAGE;
   useEffect(() => {
-    if (!sentinel.current || limit >= tracks.length) return;
-    const io = new IntersectionObserver((es) => {
-      if (es.some((e) => e.isIntersecting)) setLimit((l) => l + PAGE);
-    });
-    io.observe(sentinel.current);
-    return () => io.disconnect();
-  }, [limit, tracks.length]);
+    const ask = () => void refreshLiked(tracks.slice(p0, p1).map((t) => t.uri));
+    if (!p0) return ask();
+    const t = window.setTimeout(ask, 150);
+    return () => clearTimeout(t);
+  }, [tracks, p0, p1]);
 
   // işaretliler listedeki sırasıyla (listeden kalkan şarkı düşer)
   const picked = pickOn ? tracks.filter((t) => picks.has(t.uri)).map((t) => t.uri) : [];
@@ -129,32 +187,38 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   };
 
   const keydown = (e: KeyboardEvent) => {
-    if (e.key === "Enter" && selected.size) {
+    // Odak satırdaki bir düğmedeyse Enter yalnız o düğmeye basar
+    const onButton = !!(e.target as HTMLElement).closest("button, a");
+    if (e.key === "Enter" && selected.size && !onButton) {
       const i = Math.min(...selected);
       playRow(tracks[i], i);
     } else if (e.key === "Delete" && onRemove && selected.size) {
       onRemove([...selected].map((k) => tracks[k]));
-    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && tracks.length) {
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.ctrlKey && !e.metaKey && !e.altKey && tracks.length) {
       e.preventDefault();
       const cur = anchor ?? -1;
       const n = Math.max(0, Math.min(tracks.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1)));
-      setSelected(new Set([n]));
+      setSelected(new Set(e.shiftKey ? [...selected, n] : [n])); // Shift ile seçim uzar
       setAnchor(n);
-      if (n >= limit) setLimit(n + PAGE);
       // sayfada birden çok liste olabilir: yalnız bu listenin satırına kaydır
-      (e.currentTarget as HTMLElement).querySelector(`[data-row="${n}"]`)?.scrollIntoView({ block: "nearest" });
+      showRow(e.currentTarget as HTMLElement, win, n);
     } else if (e.key === "a" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       setSelected(new Set(tracks.map((_, i) => i)));
+    } else if ((e.key === "c" || e.key === "C") && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && selected.size) {
+      e.preventDefault();
+      copySongs([...selected].sort((a, b) => a - b).map((k) => tracks[k].uri));
     }
   };
 
+  // Çok diskli albüm: her diskin başına başlık (parça parça çizilen uzun listede satır hesabını bozmasın diye yalnız kısa listede)
+  const discs = numbered && win.from === 0 && win.to === tracks.length && new Set(tracks.map((t) => t.disc_number)).size > 1;
   // Dinlenme sayısı albüm sütununun yerini alır: her temadaki sütun düzeni aynı kalır.
   const playsCol = !showAlbum && !!plays && Object.keys(plays).length > 0;
   const cols = ["num", "title", showAlbum || playsCol ? "album" : "", showAdded ? "added" : "", "like", "dur"].filter(Boolean).join(" ");
 
   return (
-    <div class={`tracklist cols-${cols.replace(/ /g, "-")} ${pickOn ? "picking" : ""}`} tabIndex={0} onKeyDown={keydown}>
+    <div class={`tracklist cols-${cols.replace(/ /g, "-")} ${pickOn ? "picking" : ""} ${tight ? "tight" : ""}`} tabIndex={0} onKeyDown={keydown} ref={box}>
       {pickOn ? (
         <div class={`tl-pickbar ${loopHere ? "looping" : ""}`}>
           <span class="tl-pickinfo">
@@ -193,39 +257,40 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
           </button>
         ) : null}
         <span class="c-num">#</span>
-        <span class="c-title">Başlık</span>
-        {showAlbum ? <span class="c-album">Albüm</span> : playsCol ? <span class="c-album c-plays">Dinlenme</span> : null}
-        {showAdded ? <span class="c-added">Eklenme tarihi</span> : null}
+        <span class="c-title"><SortHead s={sort} k="title" label="Başlık" /></span>
+        {showAlbum ? <span class="c-album"><SortHead s={sort} k="album" label="Albüm" /></span> : playsCol ? <span class="c-album c-plays">Dinlenme</span> : null}
+        {showAdded ? <span class="c-added"><SortHead s={sort} k="added" label="Eklenme tarihi" /></span> : null}
         <span class="c-like" />
-        <span class="c-dur">Süre</span>
+        <span class="c-dur"><SortHead s={sort} k="duration" label="Süre" /></span>
       </div>
-      {visible.map((t, i) => {
+      {win.top ? <div key="gap" class="tl-gap" style={{ height: `${win.top}px` }} /> : null}
+      {visible.flatMap((t, k) => {
+        const i = win.from + k;
         const isNow = nowUri === t.uri;
-        const img = showCover ? bestImage(t.album?.images ?? t.images, 60) : undefined;
-        return (
+        const img = showCover && !tight ? bestImage(t.album?.images ?? t.images, 60) : undefined;
+        const disc = discs && t.disc_number !== tracks[i - 1]?.disc_number ? t.disc_number : 0;
+        const who = tight ? undefined : addedBy?.(t);
+        const row = (
           <div
             key={t.uri + ":" + (t.pos ?? i)}
             data-row={i}
-            class={`tl-row ${pickOn && pickedSet.has(t.uri) ? "picked" : ""} ${selected.has(i) ? "sel" : ""} ${isNow ? "now" : ""} ${t.playable === false ? "dim" : ""} ${dragOver === i ? "drop" : ""}`}
+            class={`tl-row ${pickOn && pickedSet.has(t.uri) ? "picked" : ""} ${selected.has(i) ? "sel" : ""} ${isNow ? "now" : ""} ${t.playable === false || isHidden(t) ? "dim" : ""} ${isHidden(t) ? "hid" : ""}`}
             onClick={(e) => click(e, i)}
             onDblClick={() => playRow(t, i)}
             onContextMenu={(e) => menu(e, i)}
-            draggable={!!onMove}
-            onDragStart={() => setDragFrom(i)}
-            onDragOver={(e) => {
-              if (dragFrom === null) return;
-              e.preventDefault();
-              setDragOver(i);
-            }}
-            onDragEnd={() => {
-              setDragFrom(null);
-              setDragOver(null);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (dragFrom !== null && dragFrom !== i && onMove) onMove(dragFrom, i);
-              setDragFrom(null);
-              setDragOver(null);
+            data-drop={onMove ? `row:${i}` : undefined}
+            onPointerDown={(e) => {
+              const list = (e.currentTarget as HTMLElement).parentElement!;
+              dragStart(e, () => {
+                // Seçili satırlardan biri tutulduysa hepsi, değilse yalnız o şarkı
+                const many = selected.has(i) && selected.size > 1 ? [...selected].sort((a, b) => a - b).map((k) => tracks[k]) : [t];
+                return {
+                  kind: "songs",
+                  label: many.length > 1 ? `${many.length} şarkı` : `${t.name} · ${t.artists[0]?.name ?? ""}`,
+                  uris: many.map((x) => x.uri).filter((u) => u.startsWith("spotify:")),
+                  move: onMove && many.length === 1 ? { list, from: i, to: onMove } : undefined,
+                };
+              });
             }}
           >
             {pickOn ? (
@@ -243,7 +308,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
               </button>
             ) : null}
             <span class="c-num">
-              <span class="n">{isNow && playing ? <span class="eq-mini"><i /><i /><i /></span> : numbered ? (t as any).track_number ?? i + 1 : i + 1}</span>
+              <span class="n">{isNow && playing ? <span class="eq-mini"><i /><i /><i /></span> : numbered ? t.track_number ?? i + 1 : i + 1}</span>
               <button
                 class="row-play"
                 title="Çal"
@@ -256,9 +321,10 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
               </button>
             </span>
             <span class="c-title">
-              {showCover ? <Cover src={img} size={36} label={t.name} /> : null}
+              {showCover && !tight ? <Cover src={img} size={36} label={t.name} /> : null}
               <span class="tt">
                 <span class="t-name">
+                  {isHidden(t) ? <Icon name="hide" size={12} class="t-hid" /> : null}
                   {t.explicit ? <span class="badge">E</span> : null}
                   {t.name}
                 </span>
@@ -278,7 +344,8 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
                       </a>
                     </span>
                   ))}
-                  {t.type === "episode" && t.resume_ms && !t.fully_played ? <span class="resume"> · {fmtTime(t.duration_ms - t.resume_ms)} KALDI</span> : null}
+                  {t.type === "episode" && epPercent(t) && !epDone(t) ? <span class="resume"> · {fmtTime(t.duration_ms - t.resume_ms!)} KALDI</span> : null}
+                  {mine?.get(t.uri) ? <span class="t-mine"> · {mine.get(t.uri)} kez</span> : null}
                 </span>
               </span>
             </span>
@@ -302,7 +369,12 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
                 {plays![t.uri] !== undefined ? fmtPlays(plays![t.uri]) : ""}
               </span>
             ) : null}
-            {showAdded ? <span class="c-added">{fmtDate(t.added_at)}</span> : null}
+            {showAdded ? (
+              <span class="c-added">
+                {fmtDate(t.added_at)}
+                {who ? <small title={`Ekleyen: ${who}`}>{who}</small> : null}
+              </span>
+            ) : null}
             <span class="c-like">
               {t.uri.startsWith("spotify:") ? (
                 <button
@@ -320,8 +392,15 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
             <span class="c-dur">{fmtTime(t.duration_ms)}</span>
           </div>
         );
+        if (!disc) return row;
+        return [
+          <div key={`disk-${disc}`} class="tl-disc">
+            <Icon name="disc" size={14} /> Disk {disc}
+          </div>,
+          row,
+        ];
       })}
-      {limit < tracks.length ? <div ref={sentinel} class="tl-more">YÜKLENİYOR…</div> : null}
+      {win.bottom ? <div key="gap-end" class="tl-gap" style={{ height: `${win.bottom}px` }} /> : null}
     </div>
   );
 }

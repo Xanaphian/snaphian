@@ -6,14 +6,19 @@ import type { NowItem } from "./soloist";
 
 const cache = new Map<string, Partial<NowItem>>();
 const pending = new Set<string>();
+/** Alınamayan şarkılar: liste her çizildiğinde aynı istek yeniden atılmasın, bir dakika beklenir. */
+const failedAt = new Map<string, number>();
+const RETRY_MS = 60_000;
 const subs = new Set<() => void>();
 
 function want(uri: string) {
   if (cache.has(uri) || pending.has(uri) || !uri.startsWith("spotify:track:")) return;
+  if (Date.now() - (failedAt.get(uri) ?? -Infinity) < RETRY_MS) return;
   pending.add(uri);
   sp.track(uri.split(":")[2])
     .then((t) => {
-      if (!t) return;
+      if (!t) return void failedAt.set(uri, Date.now());
+      failedAt.delete(uri);
       cache.set(uri, {
         name: t.name,
         artists: t.artists.map((a) => ({ name: a.name, uri: a.uri })),
@@ -23,7 +28,7 @@ function want(uri: string) {
       });
       subs.forEach((f) => f());
     })
-    .catch(() => {})
+    .catch(() => failedAt.set(uri, Date.now()))
     .finally(() => pending.delete(uri));
 }
 

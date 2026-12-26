@@ -215,6 +215,14 @@ impl Allpass {
     }
 }
 
+fn clean(x: f32) -> f32 {
+    if x.is_finite() {
+        x.clamp(-8.0, 8.0)
+    } else {
+        0.0
+    }
+}
+
 fn limit(x: f32) -> f32 {
     if x.abs() <= 0.95 {
         x
@@ -780,9 +788,12 @@ impl Fx {
                 self.target = 1.0;
             }
             self.t += 1.0 / sr as f64;
-            let t = self.t as f32;
+            // Salınımların hepsi 200 sn'de tam sayıda tur atar (0,005 Hz'in katları): saatler sonra f32
+            // hassasiyeti düşüp salınım basamaklanmasın.
+            let t = (self.t % 200.0) as f32;
             let s = self.strength();
-            let (l, r) = (frame[0], frame[1]);
+            // Bozuk tek bir örnek (NaN, sonsuz) süzgeçlerde kalıp sesi kalıcı susturmasın
+            let (l, r) = (clean(frame[0]), clean(frame[1]));
             let (mut yl, mut yr) = (l, r);
             // Gürültü kapısı: giriş -60 dBFS'in altındaysa (duraklatıldı, şarkı yok)
             // efektin kendi gürültüsü yumuşakça kapanır.
@@ -1218,6 +1229,103 @@ impl Fx {
 }
 
 
+// ---- Ekolayzer ----
+// Efektlerden sonra, GERİ ÇAL'dan önce çalışır. Tarayıcı karşılığı src/lib/eq.ts'tedir (kaset ve
+// librespot); ikisi birlikte değiştirilmeli. Hepsi 0 dB iken ses aynen geçer.
+
+pub const EQ_N: usize = 6;
+const EQ_MAX_DB: f32 = 12.0;
+const EQ_FREQ: [f32; EQ_N] = [100.0, 150.0, 400.0, 1000.0, 2400.0, 8000.0];
+
+pub struct Eq {
+    sr: f32,
+    goal: [f32; EQ_N],
+    cur: [f32; EQ_N],
+    pre: f32,
+    f: [[Biquad; 2]; EQ_N],
+    /// Tek kanal (mono): 0 kapalı, 1 iki kulakta aynı ses
+    mono_goal: f32,
+    mono: f32,
+}
+
+impl Eq {
+    pub fn new(sr: f32) -> Self {
+        Self { sr, goal: [0.0; EQ_N], cur: [0.0; EQ_N], pre: 1.0, f: [[Biquad::new(); 2]; EQ_N], mono_goal: 0.0, mono: 0.0 }
+    }
+
+    pub fn set_mono(&mut self, on: bool) {
+        self.mono_goal = if on { 1.0 } else { 0.0 };
+    }
+
+    fn run_mono(&mut self, buf: &mut [f32]) {
+        if self.mono == 0.0 && self.mono_goal == 0.0 {
+            return;
+        }
+        // Yaklaşık 20 ms'de geçer: açıp kapatırken tık sesi olmasın
+        let step = 1.0 / (self.sr * 0.02);
+        for fr in buf.chunks_exact_mut(2) {
+            let d = self.mono_goal - self.mono;
+            self.mono += d.clamp(-step, step);
+            let m = (fr[0] + fr[1]) * 0.5;
+            fr[0] += (m - fr[0]) * self.mono;
+            fr[1] += (m - fr[1]) * self.mono;
+        }
+    }
+
+    pub fn set(&mut self, p: [f32; EQ_N]) {
+        for (g, v) in self.goal.iter_mut().zip(p) {
+            *g = if v.is_finite() { v.clamp(-EQ_MAX_DB, EQ_MAX_DB) } else { 0.0 };
+        }
+    }
+
+    pub fn process(&mut self, buf: &mut [f32]) {
+        self.run_mono(buf);
+        let flat = |a: &[f32; EQ_N]| a.iter().all(|v| *v == 0.0);
+        if flat(&self.cur) && flat(&self.goal) {
+            return;
+        }
+        // 64 karelik adımlarla hedefe yaklaş: kaydırırken cızırtı olmasın
+        for chunk in buf.chunks_mut(64 * 2) {
+            for i in 0..EQ_N {
+                let d = self.goal[i] - self.cur[i];
+                if d == 0.0 {
+                    continue;
+                }
+                self.cur[i] = if d.abs() < 0.02 { self.goal[i] } else { self.cur[i] + d * 0.05 };
+                let (kind, q) = match i {
+                    0 => (Kind::Lowshelf, std::f32::consts::FRAC_1_SQRT_2),
+                    5 => (Kind::Highshelf, std::f32::consts::FRAC_1_SQRT_2),
+                    _ => (Kind::Peaking, 0.9),
+                };
+                for b in self.f[i].iter_mut() {
+                    b.set(kind, EQ_FREQ[i], q, self.cur[i], self.sr);
+                }
+            }
+            // Yükseltilen bant sesi patlatmasın: en yüksek artış kadar kıs
+            let top = self.cur.iter().fold(0f32, |a, v| a.max(*v));
+            let pre1 = 10f32.powf(-top / 20.0);
+            let n = (chunk.len() / 2).max(1) as f32;
+            let step = (pre1 - self.pre) / n;
+            for fr in chunk.chunks_exact_mut(2) {
+                self.pre += step;
+                for c in 0..2 {
+                    let mut x = fr[c] * self.pre;
+                    for b in self.f.iter_mut() {
+                        x = b[c].run(x);
+                    }
+                    fr[c] = limit(x);
+                }
+            }
+            self.pre = pre1;
+        }
+        if flat(&self.cur) && flat(&self.goal) {
+            // Tamamen düz: süzgeç belleği bir sonraki açılışa kalmasın
+            self.f = [[Biquad::new(); 2]; EQ_N];
+            self.pre = 1.0;
+        }
+    }
+}
+
 // ---- DJ mikseri ----
 // Efektlerden (Fx) sonra, ayrı bir aşama olarak çalışır. Aynı zincirin tarayıcı karşılığı
 // src/lib/djfx.ts'tedir (kaset ve librespot); ikisi birlikte değiştirilmeli.
@@ -1459,6 +1567,52 @@ mod tests {
     }
 
     #[test]
+    fn eq_flat_is_bit_exact_and_bands_work() {
+        let src = sine(44100, 60.0);
+        let mut b = src.clone();
+        let mut eq = Eq::new(44100.0);
+        eq.process(&mut b);
+        assert_eq!(src, b);
+        // -12 dB bas: 60 Hz belirgin kısılır, 5 kHz neredeyse aynı kalır
+        for (hz, lo, hi) in [(60.0, 0.2, 0.45), (5000.0, 0.95, 1.05)] {
+            let src = sine(44100, hz);
+            let mut b = src.clone();
+            let mut eq = Eq::new(44100.0);
+            eq.set([-12.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+            eq.process(&mut b);
+            let k = rms(&b[44100..]) / rms(&src[44100..]);
+            assert!(k > lo && k < hi, "{hz} Hz: {k}");
+        }
+        // Artış ön kısmayla dengelenir: tam seviyeli ses patlamaz; geri sıfırlanınca yine aynen geçer
+        let mut b = sine(44100, 60.0).iter().map(|v| v * 2.0).collect::<Vec<_>>();
+        let mut eq = Eq::new(44100.0);
+        eq.set([12.0; EQ_N]);
+        eq.process(&mut b);
+        assert!(b.iter().all(|v| v.abs() <= 1.0));
+        eq.set([0.0; EQ_N]);
+        eq.process(&mut b);
+        let src = sine(4410, 440.0);
+        let mut c = src.clone();
+        eq.process(&mut c);
+        assert_eq!(src, c);
+    }
+
+    #[test]
+    fn mono_mixes_both_ears_and_turns_off_cleanly() {
+        let src: Vec<f32> = (0..8820).map(|i| if i % 2 == 0 { 0.6 } else { -0.2 }).collect();
+        let mut eq = Eq::new(44100.0);
+        eq.set_mono(true);
+        let mut b = src.clone();
+        eq.process(&mut b);
+        assert!(b[4000..].iter().all(|v| (v - 0.2).abs() < 1e-3));
+        eq.set_mono(false);
+        eq.process(&mut b);
+        let mut c = src.clone();
+        eq.process(&mut c);
+        assert_eq!(src, c);
+    }
+
+    #[test]
     fn off_is_transparent() {
         let mut fx = Fx::new(44100.0);
         let src = sine(4410, 440.0);
@@ -1483,6 +1637,39 @@ mod tests {
                 // Giriş rms ~0,354; eşitleme sonrası yakın olmalı.
                 assert!(r > 0.2 && r < 0.6, "{m} {amount}: rms {r}");
             }
+        }
+    }
+
+    #[test]
+    fn bad_sample_does_not_mute() {
+        // Ses kartından gelen tek bir bozuk örnek efekti kalıcı susturmamalı.
+        for m in ["plak", "salon", "bas", "eko", "uzay", "ruya"] {
+            let mut fx = Fx::new(44100.0);
+            fx.set_now(Mode::parse(m), 0.5);
+            let mut b = sine(44100, 440.0);
+            b[100] = f32::NAN;
+            b[301] = f32::INFINITY;
+            fx.process(&mut b);
+            assert!(b.iter().all(|s| s.is_finite() && s.abs() <= 1.0), "{m}");
+            assert!(rms(&b[44100..]) > 0.1, "{m}");
+        }
+    }
+
+    #[test]
+    fn wobble_same_after_a_day() {
+        // Bir gün açık kalan uygulamada salınım ilk dakikadaki kadar pürüzsüz olmalı.
+        for m in ["sualti", "ruya", "eko"] {
+            let run = |t0: f64| {
+                let mut fx = Fx::new(44100.0);
+                fx.set_now(Mode::parse(m), 1.0);
+                fx.t = t0;
+                let mut b = sine(44100, 2000.0);
+                fx.process(&mut b);
+                b
+            };
+            let (a, b) = (run(0.0), run(200.0 * 432.0));
+            let d = a.iter().zip(&b).fold(0f32, |m, (x, y)| m.max((x - y).abs()));
+            assert!(d < 0.01, "{m}: fark {d}");
         }
     }
 

@@ -161,17 +161,18 @@ export function currentPosition(s: SoloistState = soloist.get()): number {
   return s.item?.durationMs ? Math.min(pos, s.item.durationMs) : pos;
 }
 
-function applyPosition(p: { position_ms?: number; timestamp_ms?: number; speed?: number } | undefined) {
-  if (!p || typeof p.position_ms !== "number") return;
+type EnginePosition = { position_ms?: number; timestamp_ms?: number; speed?: number } | undefined;
+/** Motorun bildirdiği konumu, çalma durumuna göre gecikmesi eklenmiş alanlara çevirir (konum yoksa boş). */
+function positionPatch(p: EnginePosition, status: string): Partial<SoloistState> {
+  if (!p || typeof p.position_ms !== "number") return {};
   // timestamp_ms Soloist'in duvar saatine göre; aradaki farkı hesaba kat.
   const lag = typeof p.timestamp_ms === "number" ? Math.max(0, Date.now() - p.timestamp_ms) : 0;
   const speed = typeof p.speed === "number" ? p.speed : 1;
-  const st = soloist.get();
-  soloist.set({
-    positionMs: p.position_ms + (st.status === "playing" ? lag * speed : 0),
+  return {
+    positionMs: p.position_ms + (status === "playing" ? lag * speed : 0),
     positionAt: performance.now(),
     speed,
-  });
+  };
 }
 
 let ws: WebSocket | null = null;
@@ -310,8 +311,9 @@ function handle(ev: any) {
         shuffle: !!o.shuffle,
         repeat: o.repeat ?? "off",
         actions: ev.available_actions ?? {},
+        // Durumla birlikte: ayrı yazılınca dinleyenler yeni durumu eski konumla görüyordu
+        ...positionPatch(ev.position, ev.status ?? "idle"),
       });
-      applyPosition(ev.position);
       break;
     }
     case "track_changed":
@@ -336,7 +338,7 @@ function handle(ev: any) {
       soloist.set({ shuffle: !!ev.options?.shuffle, repeat: ev.options?.repeat ?? "off" });
       break;
     case "position_sync":
-      applyPosition(ev.position);
+      soloist.set(positionPatch(ev.position, soloist.get().status));
       break;
     case "queue_changed":
       markLoggedIn();
@@ -383,7 +385,9 @@ function connect(port: number) {
   sock.onclose = () => {
     if (ws !== sock) return;
     ws = null;
-    soloist.set({ connected: false });
+    // Motor gitti: şarkı çalıyor gibi görünüp süre ilerlemesin (dinleme süresine de yazılmasın)
+    const { status } = soloist.get();
+    soloist.set({ connected: false, ...(status === "playing" || status === "buffering" ? { status: "paused", positionMs: currentPosition(), positionAt: performance.now() } : {}) });
     setPcmLive(false);
     if (!wanted) return;
     // Motor art arda çöküyorsa sonsuza kadar yeniden başlatma: 1 dakikada 4 denemeden sonra dur.
@@ -486,6 +490,9 @@ export function soloistErrorText(e: unknown): string {
 }
 
 let starting: Promise<void> | null = null;
+/** Motor kaç kez durduruldu: açılırken durdurulan ya da değiştirilen motor sonradan bağlanmasın. */
+let stops = 0;
+let startedAt = 0;
 
 /** Seçili motoru başlat (gerekirse) ve WebSocket'e bağlan. */
 export async function ensureSoloist(): Promise<void> {
@@ -496,16 +503,27 @@ export async function ensureSoloist(): Promise<void> {
   wanted = true;
   // Bağlantı kuruluyorsa (açılışta çal'a basınca) motoru ikinci kez başlatıp yarım bağlantıyı kesme
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
-  if (starting) return starting;
+  if (starting) {
+    if (startedAt === stops) return starting;
+    // Açılmakta olan motor bu arada durduruldu (motor değiştirildi): bitmesini bekle, sonra yenisini aç
+    await starting.catch(() => {});
+    return ensureSoloist();
+  }
+  const at = (startedAt = stops);
   starting = (async () => {
     soloist.set({ phase: "starting", error: null });
     try {
       const engine: Engine = settings.get().engine ?? "soloist";
       runningEngine = engine;
       const port = await invoke<number>(`${engine}_start`, { deviceName: settings.get().deviceName || "Naphian", volume: Math.round(settings.get().volume) });
+      if (at !== stops) {
+        await invoke(`${engine}_stop`).catch(() => {});
+        return;
+      }
       soloist.set({ port });
       connect(port);
     } catch (e) {
+      if (at !== stops) return;
       soloist.set({ phase: "error", error: String(e) });
       throw e;
     } finally {
@@ -528,6 +546,7 @@ export async function ensureSoloist(): Promise<void> {
 
 export async function stopSoloist() {
   wanted = false;
+  stops++;
   stopAuthPoll();
   clearTimeout(reconnectTimer);
   if (ws) {

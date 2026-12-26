@@ -1,6 +1,6 @@
 // Çark cihaz kaplamaları: fırçalanmış metal ve parlak cila, her biri birçok renkte.
 // Renkten gövde, çark, orta tuş ve yazı tonları türetilir (CSS değişkeni olarak).
-import { deriveRack, luma, mix, tarzVars } from "./rackPalette";
+import { contrast, deriveRack, luma, mix, readable, tarzVars } from "./rackPalette";
 
 export type WheelFinish = "plain" | "alu" | "gloss" | "mat";
 
@@ -57,6 +57,8 @@ export function wheelColorOf(colorId: string): { id: string; name: string; hex: 
   return WHEEL_COLORS.find((c) => c.id === colorId) ?? WHEEL_COLORS[0];
 }
 const isLight = (c: string) => luma(c) > 0.3;
+/** Kasanın üstündeki yazı koyu mu olsun? Turuncu gibi orta tonlarda koyu yazı daha okunaklı. */
+const darkInk = (c: string) => luma(c) > 0.24;
 
 /** Çok koyu renklerde (bordo, lacivert, siyah) metal kaplama rengi açıp pembeleştirmesin diye
  *  parlatma miktarı rengin açıklığıyla ölçeklenir: 0 = çok koyu (renk aynen korunur), 1 = normal. */
@@ -83,7 +85,7 @@ export function skinVars(finish: WheelFinish, colorId: string): Record<string, s
     "--sk-wheel-hi": mix(wheel, W, lerp(0.1, 0.65, t)),
     "--sk-wheel-lo": alu ? mix(wheel, K, 0.07) : light ? mix(wheel, K, 0.14) : mix(wheel, K, 0.35),
     "--sk-wlabel": wl ? mix(wheel, K, 0.55) : mix(wheel, W, 0.78),
-    "--sk-ink": light ? mix(base, K, 0.8) : mix(base, W, 0.9),
+    "--sk-ink": darkInk(base) ? mix(base, K, 0.8) : mix(base, W, 0.9),
     // tutamak yazısı: tutamağın orta tonuna göre en yüksek karşıtlığı veren renk
     ...(() => {
       const hl = luma(alu ? mix(base, W, lerp(0.05, 0.3, t)) : base) > 0.18;
@@ -103,6 +105,25 @@ export function swatchBg(finish: WheelFinish, hex: string): string {
   return `linear-gradient(180deg, ${mix(hex, W, 0.45)}, ${hex} 45%, ${mix(hex, K, 0.16)})`;
 }
 
+/** Orta ton kasalarda (turuncu, mavi, uzay grisi) yazılar kasaya karışmasın: mürekkep zemine göre seçilir. */
+function fixInk(v: Record<string, string>, face: string) {
+  const metal = [v["alu-1"], v["alu-2"]];
+  const dark = darkInk(face);
+  const to = dark ? K : W;
+  // paletin açık/koyu sınırı çarkınkinden biraz farklı: arada kalan renkte ikisi aynı yöne baksın
+  const from = (light: number, darkMix: number) => (dark ? mix(face, K, darkMix) : mix(face, W, light));
+  v.ink = readable(from(0.86, 0.84), to, metal, 4.5);
+  v["ink-hi"] = readable(from(0.94, 0.92), to, metal, 5);
+  v["ink-2"] = readable(from(0.72, 0.72), to, metal, 3.8);
+  v["ink-dim"] = readable(from(0.46, 0.56), to, metal, 3.2);
+  v.emboss = dark ? "rgba(255, 255, 255, 0.55)" : "#000000";
+  // tuş yazısı: tuşun iki tonunda da daha okunaklı olan
+  const keys = [v["key-hi"], v["key-lo"]];
+  const kd = mix(v["key-lo"], K, 0.86), kl = mix(v["key-lo"], W, 0.88);
+  const low = (c: string) => Math.min(...keys.map((b) => contrast(c, b)));
+  v["key-text"] = low(kd) >= low(kl) ? kd : kl;
+}
+
 /** Kaplama açıkken çarkın bütün renkleri (ekran, yan pencereler, vurgu) kaplamadan gelir;
  *  temada seçilen raf paleti çarkı etkilemez. "Sade" seçiliyse boş döner, palet geçerli olur. */
 export function skinRackVars(finish: WheelFinish, colorId: string, tarz = ""): Record<string, string> {
@@ -115,6 +136,7 @@ export function skinRackVars(finish: WheelFinish, colorId: string, tarz = ""): R
   if (finish === "plain") return {};
   const c = wheelColorOf(colorId);
   const v = deriveRack({ face: c.hex, vfd: c.vfd, acc: c.acc, key: mix(c.hex, W, 0.55) });
+  fixInk(v, c.hex);
   // ekranın zemini: gövde renginden bir iz taşıyan koyu cam
   v["vfd-bg"] = mix(mix(c.hex, c.vfd, 0.25), K, 0.9);
   v.bg = mix(c.hex, K, 0.8);

@@ -400,7 +400,7 @@ impl Auth {
 
     /// Geçerli bir erişim jetonu döndürür; süresi dolmak üzereyse yeniler.
     pub async fn token(&self, force_refresh: bool) -> Result<String, String> {
-        {
+        let seen = {
             let t = self.tokens.lock().unwrap();
             if t.refresh_token.is_none() {
                 return Err("not_logged_in".into());
@@ -410,12 +410,14 @@ impl Auth {
                     return Ok(a.clone());
                 }
             }
-        }
+            t.access_token.clone()
+        };
         let _guard = self.refresh_lock.lock().await;
         // Başka bir istek biz beklerken yenilemiş olabilir.
         let (client_id, refresh) = {
             let t = self.tokens.lock().unwrap();
-            if !force_refresh && t.expires_at - 60 > now_secs() {
+            // (Aynı anda 401 alan istekler de tek yenilemeyi paylaşır.)
+            if (!force_refresh || t.access_token != seen) && t.expires_at - 60 > now_secs() {
                 if let Some(a) = &t.access_token {
                     return Ok(a.clone());
                 }
@@ -439,6 +441,10 @@ impl Auth {
         match self.read_token_response(resp).await {
             Ok(tokens) => {
                 let mut t = self.tokens.lock().unwrap();
+                // Yenileme sürerken çıkış yapıldıysa ya da başka kayda geçildiyse eski oturum geri gelmesin.
+                if t.refresh_token.as_deref() != Some(refresh.as_str()) {
+                    return Err("not_logged_in".into());
+                }
                 t.access_token = Some(tokens.access_token.clone());
                 if tokens.refresh_token.is_some() {
                     t.refresh_token = tokens.refresh_token;
@@ -452,8 +458,11 @@ impl Auth {
             }
             Err(e) => {
                 if e.contains("invalid_grant") {
-                    // Yenileme jetonu iptal edilmiş: yeniden giriş gerekir.
-                    let _ = self.logout();
+                    // Yenileme jetonu iptal edilmiş: yeniden giriş gerekir. (Bu arada yeniden girildiyse yeni oturuma dokunma.)
+                    let same = self.tokens.lock().unwrap().refresh_token.as_deref() == Some(refresh.as_str());
+                    if same {
+                        let _ = self.logout();
+                    }
                     return Err("session_expired".into());
                 }
                 Err(e)

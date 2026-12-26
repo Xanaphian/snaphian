@@ -2,7 +2,7 @@ import { startAutoUpdate } from "./lib/updater";
 import { ProfilePage } from "./pages/Profile";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "./lib/store";
-import { go, goBack, goForward, routeKey, ui, type Route, replaceRoute } from "./lib/ui";
+import { go, goBack, goForward, routeKey, ui, type Route, replaceRoute, focusOnMount } from "./lib/ui";
 import { loadSettings, pingUsage, settings, setSetting } from "./lib/settings";
 import { invoke, isTauri, setMock } from "./lib/tauri";
 import { loadLibrary } from "./lib/library";
@@ -10,10 +10,15 @@ import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
 import { initSoloistFx } from "./lib/soloistFx";
 import { initOutput } from "./lib/output";
 import { loadKaset } from "./lib/kaset";
-import { initPlayer, next, prev, setLiked, setVolume, togglePlay, useNow, player } from "./lib/player";
+import { cycleRepeat, initPlayer, next, prev, seekBy, setLiked, setVolume, toggleMute, togglePlay, toggleShuffle, useNow, player } from "./lib/player";
+import { SCALE_OPTS } from "./components/SettingBits";
+import { initAutoplayStop } from "./lib/autoplayStop";
+import { initHiddenSkip } from "./lib/hiddenSkip";
 import { initSmartMix } from "./lib/smartMix";
 import { initPickLoop } from "./lib/pickLoop";
+import { jumpToPlaying } from "./lib/jump";
 import { initHistory } from "./lib/history";
+import { initRecentLists } from "./lib/recentLists";
 import { applyVars, paletteVars, tarzVars } from "./lib/rackPalette";
 import { themeById } from "./lib/themes";
 import { PlayerBar, RightPanel, Sidebar, TopBar, UpdateBanner, WindowControls } from "./components/Layout";
@@ -25,6 +30,9 @@ import { HomePage } from "./pages/Home";
 import { SearchPage } from "./pages/Search";
 import { AlbumPage, ArtistPage, LikedPage, PlaylistPage, ShowPage } from "./pages/Collections";
 import { LibraryPage, LyricsPage, QueuePage, StatsPage } from "./pages/Misc";
+import { DiscographyPage } from "./pages/Discography";
+import { MixPage } from "./pages/Mix";
+import { RecapPage } from "./pages/Recap";
 import { KasetPage } from "./pages/Kaset";
 import { SettingsPage } from "./pages/Settings";
 import { mockInvoke } from "./lib/mockInvoke";
@@ -46,6 +54,8 @@ import { SalonView } from "./components/Salon";
 import "./standart.css";
 import { StdBackground } from "./components/StdBackground";
 import { UserPage } from "./pages/User";
+import { EpisodesPage } from "./pages/Episodes";
+import { NewsPage, RecentPage } from "./pages/Feed";
 import { Icon } from "./components/Icon";
 
 if (!isTauri) setMock(mockInvoke);
@@ -55,7 +65,7 @@ function Page({ route }: { route: Route }) {
     case "home":
       return <HomePage />;
     case "search":
-      return <SearchPage q={route.q} />;
+      return <SearchPage q={route.q} start={route.tab} />;
     case "library":
       return <LibraryPage tab={route.tab} />;
     case "liked":
@@ -66,8 +76,16 @@ function Page({ route }: { route: Route }) {
       return <AlbumPage id={route.id} />;
     case "artist":
       return <ArtistPage id={route.id} />;
+    case "discography":
+      return <DiscographyPage key={route.id} id={route.id} name={route.name} tab={route.tab} />;
     case "show":
       return <ShowPage id={route.id} />;
+    case "episodes":
+      return <EpisodesPage tab={route.tab} />;
+    case "news":
+      return <NewsPage />;
+    case "recent":
+      return <RecentPage />;
     case "queue":
       return <QueuePage />;
     case "lyrics":
@@ -80,6 +98,10 @@ function Page({ route }: { route: Route }) {
       return <UserPage id={route.id} name={route.name} />;
     case "stats":
       return <StatsPage />;
+    case "mix":
+      return <MixPage id={route.id} />;
+    case "recap":
+      return <RecapPage />;
     case "settings":
       return <SettingsPage tab={route.tab} />;
     default:
@@ -87,63 +109,167 @@ function Page({ route }: { route: Route }) {
   }
 }
 
+/** Alt + Shift + tuş: sayfaya git (Spotify'ın kısayolları). */
+const GO_KEYS: Record<string, Route> = {
+  KeyH: { page: "home" },
+  KeyS: { page: "liked" },
+  KeyQ: { page: "queue" },
+  KeyM: { page: "mix", id: "weekly" },
+  KeyN: { page: "mix", id: "releases" },
+  Digit0: { page: "library" },
+  Digit1: { page: "library", tab: "playlists" },
+  Digit2: { page: "library", tab: "shows" },
+  Digit3: { page: "library", tab: "artists" },
+  Digit4: { page: "library", tab: "albums" },
+};
+const nowIsEpisode = () => !!(window as any).__dalgaNowUri?.startsWith("spotify:episode:");
+
 function isTyping(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null;
+  // Kaydırma çubuğunda yazı yazılmaz: ses ya da efekt çubuğuna dokunduktan sonra da Boşluk çalışsın
+  if (t?.tagName === "INPUT" && (t as HTMLInputElement).type === "range") return false;
   return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
 }
+
+/** Pencerelerin (komut paleti, hızlı ayarlar…) göründüğü bir ekranda mıyız? Mini oynatıcıda ve kurulumda değil. */
+const inMain = () => ui.get().view !== "mini" && ui.get().route.page !== "setup";
+
+/** Ses kısayolu. DJ remiksinde ses ayarı yalnız A'nın payıdır: orada ikisinin ortak düzeyi değişir. */
+function nudgeVolume(d: number) {
+  if (!settings.get().djMode) return setVolume(settings.get().volume + d);
+  import("./lib/deckB").then(({ deckB, setBaseVol }) => (deckB.get().on ? setBaseVol(deckB.get().baseVol + d) : setVolume(settings.get().volume + d)));
+}
+
+/** Geri/ileri yalnız sayfaların göründüğü ekranda: Hi-Fi, dinleme modu, çark ve DJ'de arkadaki sayfa gizlice değişmesin. */
+const onPages = () => inMain() && ui.get().view === "app" && !settings.get().wheelMode && !settings.get().djMode;
 
 function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const ctrl = e.ctrlKey || e.metaKey;
+      // Tuş basılı tutulunca aç/kapat türü kısayollar durmadan gidip gelmesin (tarayıcının kendi işi yine engellenir)
+      const first = !e.repeat;
       if (ctrl && (e.key === "k" || e.key === "K" || e.key === "p" || e.key === "P")) {
         e.preventDefault();
-        ui.set({ palette: !ui.get().palette });
+        if (first && inMain()) ui.set({ palette: !ui.get().palette });
         return;
       }
       if (ctrl && e.key === ",") {
         e.preventDefault();
-        ui.set({ quick: !ui.get().quick });
+        if (first && inMain() && ui.get().view === "app" && !settings.get().djMode) ui.set({ quick: !ui.get().quick });
         return;
       }
       if (ctrl && (e.key === "l" || e.key === "L")) {
         e.preventDefault();
-        const el = document.getElementById("global-search") as HTMLInputElement | null;
-        el?.focus();
-        el?.select();
+        if (!first || !inMain() || ui.get().dialog) return;
+        // Hi-Fi görünümü ve dinleme modu arama kutusunu örter: önce sayfaya dön
+        ui.set({ palette: false, view: "app" });
+        requestAnimationFrame(() => {
+          const el = document.querySelector<HTMLInputElement>("#global-search, #wheel-search");
+          el?.focus();
+          el?.select();
+        });
         return;
+      }
+      if (ctrl && !e.altKey && (e.key === "/" || e.key === "?")) {
+        e.preventDefault();
+        if (inMain() && !ui.get().dialog) ui.set({ dialog: { kind: "keys" } });
+        return;
+      }
+      if (ctrl && !e.shiftKey && !e.altKey && (e.key === "f" || e.key === "F")) {
+        // Açık listede ara (yoksa üstteki arama kutusu). Tarayıcının kendi arama çubuğu açılmasın.
+        e.preventDefault();
+        if (ui.get().dialog || ui.get().palette || ui.get().view !== "app") return;
+        const box = document.querySelector<HTMLInputElement>(".list-tools input") ?? document.querySelector<HTMLInputElement>("#global-search, #wheel-search");
+        box?.focus();
+        box?.select();
+        return;
+      }
+      if (ctrl && !e.altKey && ["+", "=", "-", "_", "0"].includes(e.key)) {
+        // Yakınlaştır / uzaklaştır (Ayarlar > Görünüm > Boyut ile aynı ayar)
+        e.preventDefault();
+        if (!inMain()) return;
+        const steps = SCALE_OPTS.map((o) => o[0] as number);
+        const at = steps.indexOf(settings.get().uiScale);
+        const to = e.key === "0" ? 1 : steps[Math.max(0, Math.min(steps.length - 1, (at < 0 ? steps.indexOf(1) : at) + (e.key === "-" || e.key === "_" ? -1 : 1)))];
+        setSetting("uiScale", to);
+        return;
+      }
+      if (ctrl && !e.altKey && (e.key === "r" || e.key === "R")) {
+        // Pencere yeniden yüklenmesin (müzik kesilirdi): Spotify'daki gibi tekrar düğmesi
+        e.preventDefault();
+        if (first && inMain()) cycleRepeat();
+        return;
+      }
+      if (e.altKey && e.shiftKey && !ctrl) {
+        // Spotify'daki sayfa kısayolları. Harf yerine tuşun yeri okunur (Shift rakamı değiştirir).
+        const to = GO_KEYS[e.code];
+        const appView = inMain() && !settings.get().wheelMode && !settings.get().djMode;
+        if (to && appView) {
+          e.preventDefault();
+          ui.set({ view: "app" });
+          go(to);
+          return;
+        }
+        if (e.code === "KeyJ" && appView) {
+          e.preventDefault();
+          jumpToPlaying();
+          return;
+        }
+        if (e.code === "KeyB") {
+          e.preventDefault();
+          const uri = (window as any).__dalgaNowUri as string | undefined;
+          if (first && inMain() && uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+          return;
+        }
+        if (e.code === "KeyP" && inMain()) {
+          e.preventDefault();
+          if (!ui.get().dialog) ui.set({ dialog: { kind: "newPlaylist" } });
+          return;
+        }
+        if (e.code === "KeyL" && appView) {
+          e.preventDefault();
+          setSetting("sideMini", !settings.get().sideMini);
+          return;
+        }
+        if (e.code === "KeyR" && appView) {
+          e.preventDefault();
+          if (first) setSetting("rightPanel", !settings.get().rightPanel);
+          return;
+        }
       }
       if (e.altKey && e.key === "ArrowLeft") {
         e.preventDefault();
-        goBack();
+        if (onPages()) goBack();
         return;
       }
       if (e.altKey && e.key === "ArrowRight") {
         e.preventDefault();
-        goForward();
+        if (onPages()) goForward();
         return;
       }
       if (e.key === "F11" && !ctrl && !e.altKey) {
         // Standart görünümde tam ekran dinleme modu
         e.preventDefault();
         const v = ui.get().view;
-        if (settings.get().standardMode && (v === "app" || v === "listen")) ui.set({ view: v === "listen" ? "app" : "listen" });
+        if (first && inMain() && settings.get().standardMode && (v === "app" || v === "listen")) ui.set({ view: v === "listen" ? "app" : "listen" });
         return;
       }
       if (ctrl && (e.key === "d" || e.key === "D")) {
         e.preventDefault();
-        if (ui.get().view !== "mini") ui.set({ view: ui.get().view === "deck" ? "app" : "deck" });
+        // Çark ve DJ'de bu görünüm yok: gizlice açılıp sonra normal görünüme geçince karşına çıkmasın
+        if (first && inMain() && !settings.get().wheelMode && !settings.get().djMode) ui.set({ view: ui.get().view === "deck" ? "app" : "deck" });
         return;
       }
       if (ctrl && e.shiftKey && (e.key === "j" || e.key === "J")) {
         e.preventDefault();
-        if (ui.get().view !== "mini" && ui.get().route.page !== "setup") setSetting("djMode", !settings.get().djMode);
+        if (first && inMain()) setSetting("djMode", !settings.get().djMode);
         return;
       }
       if (ctrl && !e.shiftKey && (e.key === "j" || e.key === "J")) {
         e.preventDefault();
         // mini oynatıcıda ve kurulumda görünüm değişmez (pencere boyu karışmasın)
-        if (ui.get().view !== "mini" && ui.get().route.page !== "setup") setSetting("wheelMode", !settings.get().wheelMode);
+        if (first && inMain()) setSetting("wheelMode", !settings.get().wheelMode);
         return;
       }
       if (ctrl && e.shiftKey && (e.key === "m" || e.key === "M")) {
@@ -158,7 +284,17 @@ function useShortcuts() {
         // Odaktaki düğme boşlukla bir de kendisi tıklanmasın (çift çal/duraklat olmasın)
         const t = e.target as HTMLElement | null;
         if (t && (t.tagName === "BUTTON" || t.getAttribute("role") === "slider")) t.blur();
-        togglePlay();
+        if (first) togglePlay();
+      } else if (!ctrl && !e.altKey && e.shiftKey && (e.key === "ArrowRight" || e.key === "ArrowLeft") && (e.target as HTMLElement | null)?.getAttribute("role") !== "slider") {
+        e.preventDefault();
+        const step = nowIsEpisode() ? 15000 : 5000;
+        seekBy(e.key === "ArrowRight" ? step : -step);
+      } else if (!ctrl && !e.altKey && !e.shiftKey && !settings.get().djMode && (e.key === "m" || e.key === "M")) {
+        e.preventDefault();
+        if (first) toggleMute();
+      } else if (ctrl && e.shiftKey && (e.key === "s" || e.key === "S")) {
+        e.preventDefault();
+        if (first) toggleShuffle();
       } else if (ctrl && e.key === "ArrowRight") {
         e.preventDefault();
         next();
@@ -167,18 +303,19 @@ function useShortcuts() {
         prev();
       } else if (ctrl && e.key === "ArrowUp") {
         e.preventDefault();
-        setVolume(settings.get().volume + 5);
+        nudgeVolume(5);
       } else if (ctrl && e.key === "ArrowDown") {
         e.preventDefault();
-        setVolume(settings.get().volume - 5);
+        nudgeVolume(-5);
       } else if (ctrl && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
         const uri = (window as any).__dalgaNowUri as string | undefined;
-        if (uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+        if (first && uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
       }
     };
     // Fare yan tuşları ile geri/ileri
     const onMouse = (e: MouseEvent) => {
+      if (!onPages()) return;
       if (e.button === 3) goBack();
       if (e.button === 4) goForward();
     };
@@ -226,7 +363,7 @@ function AccessGate() {
         <input
           class="input mono"
           type="password"
-          autofocus
+          ref={focusOnMount}
           placeholder="xxxx-xxxx-xxxx-xxxx"
           value={code}
           spellcheck={false}
@@ -247,7 +384,8 @@ export function App() {
   const route = useStore(ui, (s) => s.route);
   const view = useStore(ui, (s) => s.view);
   const st = useStore(settings, (s) => ({ theme: s.theme, panel: s.rightPanel, crt: s.crtLines, scale: s.uiScale, motion: s.motion, perf: s.perf, rackPal: s.rackPalette, rackCustom: s.rackCustom }));
-  const sideW = useStore(settings, (s) => s.sideWidth);
+  const sideMini = useStore(settings, (s) => s.sideMini);
+  const sideW = useStore(settings, (s) => (s.sideMini ? 76 : s.sideWidth));
   const rightW = useStore(settings, (s) => s.rightWidth);
   const deckZ = useStore(settings, (s) => s.deckScale || 1);
   const wheel = useStore(settings, (s) => s.wheelMode);
@@ -274,8 +412,11 @@ export function App() {
       initPlayer();
       initSmartMix();
       initPickLoop();
+      initHiddenSkip();
+      initAutoplayStop();
       initEsle();
       initHistory();
+      initRecentLists();
       startEnergyLoop();
       loadKaset();
       startAutoUpdate();
@@ -484,7 +625,7 @@ export function App() {
 
   return (
     <div
-      class={`app ${std ? "std" : ""} ${theme.rack ? "rack" : ""} ${st.panel || sohbetPanel ? "with-right" : ""} ${sohbetPanel ? "with-sohbet" : ""} ${sideW ? "wide-side" : ""} ${rightW ? "wide-right" : ""}`}
+      class={`app ${std ? "std" : ""} ${theme.rack ? "rack" : ""} ${st.panel || sohbetPanel ? "with-right" : ""} ${sohbetPanel ? "with-sohbet" : ""} ${sideW ? "wide-side" : ""} ${sideMini ? "side-mini" : ""} ${rightW ? "wide-right" : ""}`}
       style={{ ...(sideW ? { "--side-w": `${sideW}px` } : {}), ...(rightW ? { "--right-w": `${rightW}px` } : {}), "--deck-z": String(deckZ) }}
     >
       {theme.animated && st.perf !== "eco" && !std ? <WaveBackground /> : null}

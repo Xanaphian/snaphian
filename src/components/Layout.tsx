@@ -1,20 +1,34 @@
 import { installUpdate, updates } from "../lib/updater";
+import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./Icon";
-import { Cover, Marquee } from "./common";
+import { Cover, Marquee, useRetryOnline } from "./common";
 import { Spectrum, VuMeters, posTickMs } from "./Visualizer";
 import { useStore } from "../lib/store";
-import { go, goBack, goForward, openMenu, ui, type MenuItem, type Route } from "../lib/ui";
+import { go, goBack, goForward, openMenu, toastError, ui, type MenuItem, type Route } from "../lib/ui";
 import { outputMenuItems, refreshOpenMenu } from "../lib/output";
 import { library, loadLibrary } from "../lib/library";
 import { bestImage, idFromUri, sp } from "../lib/spotify";
-import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, toggleShuffle, togglePlay, useNow, refreshLiked } from "../lib/player";
+import { cycleRepeat, next, player, playFromUpcoming, playSpotify, positionNow, prev, seek, seekBy, setLiked, setVolume, toggleMute, toggleShuffle, togglePlay, useNow, refreshLiked } from "../lib/player";
+import { folderMenu, groupLists, moveToFolderMenu, newFolder, toggleFolder, togglePin } from "../lib/folders";
+import { openDevices } from "../lib/devices";
+import { dragStart } from "../lib/drag";
+import { openCollectionMenu, shareItem } from "../lib/collectionMenu";
+import { tasteItem } from "../lib/taste";
+import { toggleSmartMix } from "../lib/smartMix";
+import { eqActive } from "../lib/eq";
+import { AboutArtist } from "./AboutArtist";
+import type { Playlist } from "../lib/types";
 import { soloist } from "../lib/soloist";
-import { kaset, setFx, setFx16d } from "../lib/kaset";
+import { jumpKaset, kaset, setFx, setFx16d } from "../lib/kaset";
 import { settings, setSetting, type FxMode } from "../lib/settings";
 import { salon } from "../lib/salon";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
+import { privacy, togglePrivate } from "../lib/privacy";
+import { jumpToPlaying } from "../lib/jump";
+import { playlistOps } from "../lib/playlistOps";
+import { SORT_NAMES, playedLists, sortLib } from "../lib/recentLists";
 import { enterMini } from "../lib/window";
 import { invoke, isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
@@ -29,32 +43,43 @@ import { themeById } from "../lib/themes";
 
 /** Spotify düzeni: üstte gezinme kutusu, altında "Kitaplığın" kutusu. */
 export type LibTab = "lists" | "artists" | "albums" | "shows";
-type SortMode = "custom" | "az" | "za";
-const libCache: Partial<Record<Exclude<LibTab, "lists">, { at: number; items: any[] }>> = {};
+const libCache: Partial<Record<Exclude<LibTab, "lists">, { at: number; rev: number; items: any[] }>> = {};
 export async function loadLibTab(tab: Exclude<LibTab, "lists">, force = false): Promise<any[]> {
   const c = libCache[tab];
-  if (c && !force && Date.now() - c.at < 10 * 60 * 1000) return c.items;
+  const rev = library.get().savedRev;
+  if (c && !force && c.rev === rev && Date.now() - c.at < 10 * 60 * 1000) return c.items;
   const items =
     tab === "artists"
       ? await sp.followedArtists()
       : tab === "albums"
-        ? (await sp.savedAlbums()).items
-        : (await sp.savedShows()).items;
-  libCache[tab] = { at: Date.now(), items: items.filter(Boolean) };
+        ? await sp.allSavedAlbums()
+        : await sp.allSavedShows();
+  libCache[tab] = { at: Date.now(), rev, items: items.filter(Boolean) };
   return libCache[tab]!.items;
 }
+
+/** Kitaplığın görünümü (sıralama menüsünde). */
+const VIEWS = [
+  ["list", "LİSTE GÖRÜNÜMÜ"],
+  ["compact", "SIKIŞIK GÖRÜNÜM"],
+  ["grid", "IZGARA GÖRÜNÜMÜ"],
+] as const;
 
 export function Sidebar() {
   const route = useStore(ui, (s) => s.route);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded, me: s.me }));
+  const savedRev = useStore(library, (s) => s.savedRev);
   const tapes = useStore(kaset, (s) => ({ tapes: s.library.tapes, count: s.library.tracks.length }));
   const ctx = useStore(soloist, (s) => s.contextUri);
   const src = useStore(player, (s) => s.source);
   const kTape = useStore(kaset, (s) => (s.playing ? s.tapeId ?? "all" : null));
   const [filter, setFilter] = useState("");
   const [tab, setTab] = useState<LibTab>("lists");
-  const [sort, setSort] = useState<SortMode>("custom");
+  const sort = useStore(settings, (s) => s.libSort);
+  useStore(playedLists, (s) => (sort === "recent" ? s.at : null)); // yeni çalınan liste üste çıksın
   const [extra, setExtra] = useState<{ tab: LibTab; items: any[]; loading: boolean; error: boolean }>({ tab: "lists", items: [], loading: false, error: false });
+  const [again, setAgain] = useState(0);
+  useRetryOnline(extra.error, () => setAgain((n) => n + 1));
   useEffect(() => {
     if (tab === "lists") return;
     let alive = true;
@@ -65,27 +90,64 @@ export function Sidebar() {
     return () => {
       alive = false;
     };
-  }, [tab]);
+  }, [tab, savedRev, again]);
   const f = filter.toLocaleLowerCase("tr-TR");
   const match = (n: string) => !f || n.toLocaleLowerCase("tr-TR").includes(f);
-  const sorted = <T,>(arr: T[], name: (x: T) => string) =>
-    sort === "custom" ? arr : [...arr].sort((a, b) => name(a).localeCompare(name(b), "tr") * (sort === "az" ? 1 : -1));
-  const lists = sorted(lib.playlists.filter((p) => match(p.name)), (p) => p.name);
-  const tapeRows = sorted(tapes.tapes.filter((t) => match(t.name)), (t) => t.name);
-  const extraRows = sorted(extra.items.filter((x) => match(x.name ?? "")), (x) => x.name ?? "");
-  const sortLabel = sort === "custom" ? "Özel sıra" : sort === "az" ? "A → Z" : "Z → A";
+  const lists = sortLib(lib.playlists.filter((p) => match(p.name)), sort, (p) => ({ name: p.name, uri: p.uri, owner: p.owner.display_name }));
+  const { pins, folders } = useStore(settings, (s) => ({ pins: s.wheelPins ?? [], folders: s.listFolders }));
+  const mini = useStore(settings, (s) => s.sideMini);
+  const view = useStore(settings, (s) => (s.sideMini ? "list" : s.libView));
+  const groups = groupLists(lists, pins, folders, sort !== "custom");
+  const tapeRows = sortLib(tapes.tapes.filter((t) => match(t.name)), sort, (t) => ({ name: t.name }));
+  const extraRows = sortLib(extra.items.filter((x) => match(x.name ?? "")), sort, (x) => ({ name: x.name ?? "", uri: x.uri, owner: x.artists?.[0]?.name ?? x.publisher ?? "" }));
+  const sortLabel = SORT_NAMES.find(([k]) => k === sort)?.[1] ?? "Özel sıra";
   const sortMenu = (e: MouseEvent) =>
     openMenu(e, [
-      { label: (sort === "custom" ? "● " : "  ") + "ÖZEL SIRA", run: () => setSort("custom") },
-      { label: (sort === "az" ? "● " : "  ") + "A → Z", run: () => setSort("az") },
-      { label: (sort === "za" ? "● " : "  ") + "Z → A", run: () => setSort("za") },
+      ...SORT_NAMES.map(([k, l]): MenuItem => ({ label: (sort === k ? "● " : "  ") + l, raw: true, run: () => setSetting("libSort", k) })),
+      { label: "", sep: true },
+      ...VIEWS.map(([v, l]): MenuItem => ({ label: (view === v ? "● " : "  ") + l, run: () => setSetting("libView", v) })),
     ]);
   const plusMenu = (e: MouseEvent) =>
     openMenu(e, [
       { label: "YENİ ÇALMA LİSTESİ", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
+      { label: "BAŞKA UYGULAMADAN LİSTE TAŞI", run: () => ui.set({ dialog: { kind: "listImport" } }) },
+      { label: "YENİ KLASÖR", run: () => newFolder() },
       { label: "KASETLERE DOSYA EKLE", run: () => go({ page: "kaset" }) },
-      { label: "KİTAPLIĞI YENİLE", run: () => { loadLibrary(true); if (tab !== "lists") loadLibTab(tab, true).then((items) => setExtra({ tab, items, loading: false, error: false })); } },
+      { label: "KİTAPLIĞI YENİLE", run: () => { loadLibrary(true); if (tab !== "lists") loadLibTab(tab, true).then((items) => setExtra((x) => (x.tab === tab ? { tab, items, loading: false, error: false } : x))).catch(toastError); } },
     ]);
+  const listRow = (p: Playlist, inFolder = false) => (
+    <button
+      key={(inFolder ? "f:" : "") + p.id}
+      class={`lrow ${inFolder ? "in-folder" : ""} ${route.page === "playlist" && (route as any).id === p.id ? "on" : ""} ${ctx === p.uri && src === "spotify" ? "playing" : ""}`}
+      data-drop={p.owner.id === lib.me?.id || p.collaborative ? `pl:${p.id}` : inFolder ? undefined : "nofolder"}
+      onPointerDown={(e) => dragStart(e, () => ({ kind: "list", id: p.id, label: p.name }))}
+      onClick={() => go({ page: "playlist", id: p.id })}
+      onContextMenu={(e) =>
+        openMenu(e, [
+          { label: "AÇ", run: () => go({ page: "playlist", id: p.id }) },
+          { label: "ÇAL", run: () => playSpotify({ contextUri: p.uri }) },
+          { label: pins.includes(p.id) ? "SABİTLEMEYİ KALDIR" : "SABİTLE", run: () => togglePin(p.id) },
+          moveToFolderMenu(p.id),
+          shareItem(p.uri),
+          tasteItem(p.uri),
+          { label: "", sep: true },
+          ...(p.owner.id === lib.me?.id ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) }, ...playlistOps(p)] : []),
+          { label: "YENİLE", run: () => loadLibrary(true) },
+        ])
+      }
+      title={p.name}
+    >
+      <Cover src={bestImage(p.images, 64)} size={44} label={p.name} />
+      <span class="lrow-text">
+        <span class="lrow-name">{p.name}</span>
+        <span class="lrow-sub">
+          {pins.includes(p.id) ? <Icon name="pin" size={10} class="pinned" /> : null}
+          {p.owner.display_name ?? "Çalma listesi"}
+        </span>
+      </span>
+      {ctx === p.uri && src === "spotify" ? <Icon name="volume" size={14} class="lrow-playing" /> : null}
+    </button>
+  );
   const TABS: [LibTab, string][] = [
     ["lists", "Liste"],
     ["artists", "Sanatçı"],
@@ -99,6 +161,9 @@ export function Sidebar() {
           <button class="lib-title" onClick={() => go({ page: "library" })} title="Kitaplığı aç">
             <Icon name="library" size={18} />
             <span>Kitaplığın</span>
+          </button>
+          <button class="icon-btn lib-fold" title={mini ? "Kitaplığı genişlet (Alt+Shift+L)" : "Kitaplığı daralt (Alt+Shift+L)"} aria-expanded={!mini} onClick={() => setSetting("sideMini", !mini)}>
+            <Icon name={mini ? "forward" : "back"} size={14} />
           </button>
         </header>
         <label class="lib-search">
@@ -121,15 +186,15 @@ export function Sidebar() {
           <button class="lib-tool" title="Ekle" onClick={plusMenu}>
             <Icon name="plus" size={14} />
           </button>
-          <button class="lib-tool sort" onClick={sortMenu} title="Sıralama">
+          <button class="lib-tool sort" onClick={sortMenu} title="Sıralama ve görünüm">
             {sortLabel} <Icon name="queue" size={12} />
           </button>
         </div>
-        <div class="side-list">
+        <div class={`side-list v-${view}`} data-drop="nofolder">
           {tab === "lists" ? (
             <>
               {match("Beğenilen Şarkılar") ? (
-                <button class={`lrow ${route.page === "liked" ? "on" : ""}`} onClick={() => go({ page: "liked" })}>
+                <button data-drop="liked" title="Beğenilen Şarkılar" class={`lrow ${route.page === "liked" ? "on" : ""}`} onClick={() => go({ page: "liked" })}>
                   <span class="lcover liked">
                     <Icon name="heart" size={18} />
                   </span>
@@ -142,7 +207,7 @@ export function Sidebar() {
                 </button>
               ) : null}
               {match("Kasetçalar") ? (
-                <button class={`lrow ${route.page === "kaset" && !(route as any).tape ? "on" : ""} ${kTape === "all" && src === "kaset" ? "playing" : ""}`} onClick={() => go({ page: "kaset" })}>
+                <button title="Kasetçalar" class={`lrow ${route.page === "kaset" && !(route as any).tape ? "on" : ""} ${kTape === "all" && src === "kaset" ? "playing" : ""}`} onClick={() => go({ page: "kaset" })}>
                   <span class="lcover tape">
                     <Icon name="tape" size={18} />
                   </span>
@@ -157,6 +222,7 @@ export function Sidebar() {
               {tapeRows.map((t) => (
                 <button
                   key={t.id}
+                  title={t.name}
                   class={`lrow ${route.page === "kaset" && (route as any).tape === t.id ? "on" : ""} ${kTape === t.id && src === "kaset" ? "playing" : ""}`}
                   onClick={() => go({ page: "kaset", tape: t.id })}
                 >
@@ -170,31 +236,51 @@ export function Sidebar() {
                 </button>
               ))}
               {!lib.loaded ? <div class="side-loading">Yükleniyor…</div> : null}
-              {lists.map((p) => (
-                <button
-                  key={p.id}
-                  class={`lrow ${route.page === "playlist" && (route as any).id === p.id ? "on" : ""} ${ctx === p.uri && src === "spotify" ? "playing" : ""}`}
-                  onClick={() => go({ page: "playlist", id: p.id })}
-                  onContextMenu={(e) =>
-                    openMenu(e, [
-                      { label: "AÇ", run: () => go({ page: "playlist", id: p.id }) },
-                      ...(p.owner.id === lib.me?.id ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) }] : []),
-                      { label: "YENİLE", run: () => loadLibrary(true) },
-                    ])
-                  }
-                  title={p.name}
-                >
-                  <Cover src={bestImage(p.images, 64)} size={44} label={p.name} />
-                  <span class="lrow-text">
-                    <span class="lrow-name">{p.name}</span>
-                    <span class="lrow-sub">{p.owner.display_name ?? "Çalma listesi"}</span>
-                  </span>
-                  {ctx === p.uri && src === "spotify" ? <Icon name="volume" size={14} class="lrow-playing" /> : null}
-                </button>
-              ))}
+              {/* Ararken klasörler açılır: sonuç düz liste */}
+              {f ? (
+                lists.map((p) => listRow(p))
+              ) : (
+                <>
+                  {groups.pinned.map((p) => listRow(p))}
+                  {groups.folders.map(({ f: fo, lists: inside }) => (
+                    <Fragment key={fo.id}>
+                      <button data-drop={`folder:${fo.id}`} class={`lrow folder ${fo.open ? "open" : ""}`} aria-expanded={fo.open} title={fo.name} onClick={() => toggleFolder(fo.id)} onContextMenu={(e) => openMenu(e, folderMenu(fo))}>
+                        <span class="lcover fold">
+                          <Icon name="folder" size={18} />
+                        </span>
+                        <span class="lrow-text">
+                          <span class="lrow-name">{fo.name}</span>
+                          <span class="lrow-sub">Klasör · {inside.length} liste</span>
+                        </span>
+                        <Icon name="forward" size={12} class="fold-arrow" />
+                      </button>
+                      {fo.open ? (
+                        <div class="folder-in" data-drop={`folder:${fo.id}`}>
+                          {inside.map((p) => listRow(p, true))}
+                          {!inside.length ? <div class="side-loading in-folder">Boş. Bir listeyi klasörün üstüne sürükle.</div> : null}
+                        </div>
+                      ) : null}
+                    </Fragment>
+                  ))}
+                  {groups.rest.map((p) => listRow(p))}
+                </>
+              )}
             </>
           ) : (
             <>
+              {tab === "shows" && match("Bölümlerin") ? (
+                <button class={`lrow ${route.page === "episodes" ? "on" : ""}`} onClick={() => go({ page: "episodes" })}>
+                  <span class="lcover eps">
+                    <Icon name="podcast" size={18} />
+                  </span>
+                  <span class="lrow-text">
+                    <span class="lrow-name">Bölümlerin</span>
+                    <span class="lrow-sub">
+                      <Icon name="pin" size={10} class="pinned" /> Kaydedilen ve yeni bölümler
+                    </span>
+                  </span>
+                </button>
+              ) : null}
               {extra.loading && !extraRows.length ? <div class="side-loading">Yükleniyor…</div> : null}
               {extra.error ? <div class="side-loading">Spotify bu listeyi şu an vermedi.</div> : null}
               {!extra.loading && !extra.error && !extraRows.length ? <div class="side-loading">Burada henüz bir şey yok.</div> : null}
@@ -203,7 +289,7 @@ export function Sidebar() {
                 const on = route.page === page && (route as any).id === x.id;
                 const sub = tab === "artists" ? "Sanatçı" : tab === "albums" ? (x.artists?.map((a: any) => a.name).join(", ") ?? "Albüm") : (x.publisher ?? "Podcast");
                 return (
-                  <button key={x.id} class={`lrow ${on ? "on" : ""} ${ctx === x.uri && src === "spotify" ? "playing" : ""}`} onClick={() => go({ page, id: x.id } as Route)} title={x.name}>
+                  <button key={x.id} class={`lrow ${on ? "on" : ""} ${ctx === x.uri && src === "spotify" ? "playing" : ""}`} onClick={() => go({ page, id: x.id } as Route)} onContextMenu={(e) => openCollectionMenu(e, x.uri, x.name)} title={x.name}>
                     <Cover src={bestImage(x.images, 64)} size={44} round={tab === "artists"} label={x.name} />
                     <span class="lrow-text">
                       <span class="lrow-name">{x.name}</span>
@@ -270,7 +356,9 @@ function SideCover() {
   const innerW = width - (pixel ? 32 : 24);
   // Üst üste: kapak genişliği kadar, altına ad + saat satırı sığsın.
   // Yan yana: kapak yükseklik kadar, sağdaki bilgi sütununa en az 120 piksel kalsın.
-  const art = stack ? Math.max(64, Math.min(innerW, inner - 44)) : Math.max(64, Math.min(inner, innerW - 132));
+  // Dar pencerede sol sütun yalnız simgelerden oluşur: kapak o genişliğe sığar, yazılar görünmez.
+  const rail = width < 130;
+  const art = rail ? Math.max(40, width - 12) : stack ? Math.max(64, Math.min(innerW, inner - 44)) : Math.max(64, Math.min(inner, innerW - 132));
   const item = now.item;
   const dur = now.durationMs || 0;
   const pct = dur ? Math.min(1, pos / dur) : 0;
@@ -278,12 +366,12 @@ function SideCover() {
   const lit = Math.round(pct * dashes);
   const big = art >= 200;
   return (
-    <section ref={ref} class={`side-box side-cover ${big ? "big" : ""} ${stack ? "stack" : ""}`} style={{ height: `${size}px` }}>
+    <section ref={ref} class={`side-box side-cover ${big ? "big" : ""} ${rail ? "rail" : stack ? "stack" : ""}`} style={{ height: rail ? "auto" : `${size}px` }}>
       <div class="sc-grip" onPointerDown={startDrag} onDblClick={() => setSetting("sideCoverSize", COVER_DEFAULT)} title="Sürükleyerek boyutlandır, çift tıklayınca eski haline döner" />
       <button class="sc-art" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
         <Cover src={item?.cover} size={art} label={item?.name ?? "N"} />
       </button>
-      {stack ? (
+      {rail ? null : stack ? (
         <div class="sc-row">
           <div class="sc-text">
             {item ? <Marquee text={item.name} class="sc-title" /> : <div class="sc-title">Bir şarkı seç</div>}
@@ -469,16 +557,22 @@ export function TopBar() {
   const quick = useStore(ui, (x) => x.quick);
   const sohbetU = useStore(salon, (x) => ({ panel: x.panel, unread: x.unread }));
   const sohbet = { ...sohbetU, on: useStore(settings, (x) => x.salonOn) };
+  const hush = useStore(privacy, (x) => x.on);
   const meMenu = (e: MouseEvent) =>
     openMenu(e, [
       { label: "PROFİL", run: () => go({ page: "profile" }) },
       { label: "HESAP", run: () => go({ page: "settings", tab: "hesap" }) },
+      { label: "YIL ÖZETİ", run: () => go({ page: "recap" }) },
+      { label: "SON DİNLEDİKLERİN", run: () => go({ page: "recent" }) },
+      { label: "YENİLİKLER", run: () => go({ page: "news" }) },
       { label: "İSTATİSTİKLER", run: () => go({ page: "stats" }) },
       { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
+      { label: (hush ? "● " : "") + "GİZLİ OTURUM", run: togglePrivate },
       { label: "AYARLAR", run: () => go({ page: "settings" }) },
       { label: "YAMA NOTLARI", run: openPatchNotes },
       { label: "", sep: true },
       { label: "KOMUT PALETİ  (CTRL+K)", run: () => ui.set({ palette: true }) },
+      { label: "KLAVYE KISAYOLLARI  (CTRL+/)", run: () => ui.set({ dialog: { kind: "keys" } }) },
       ...(isTauri ? [{ label: "", sep: true }, { label: "TAMAMEN KAPAT", run: () => void invoke("app_quit") }] : []),
     ]);
   return (
@@ -538,6 +632,11 @@ export function TopBar() {
         <button class={`tb-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Görünüm ve ayarlar (Ctrl+,)" aria-expanded={quick}>
           <Icon name="settings" size={18} />
         </button>
+        {hush ? (
+          <button class="tb-gear tb-hush on" onClick={togglePrivate} title="Gizli oturum açık: dinlediklerin Naphian'da kaydedilmiyor, Discord'da görünmüyor. Kapatmak için tıkla.">
+            <Icon name="mask" size={18} />
+          </button>
+        ) : null}
         <button class="me" onClick={meMenu} title={me?.display_name ?? "Hesap"}>
           <Cover src={settings.get().profilePhoto || bestImage(me?.images, 40)} size={32} round label={settings.get().profileName || me?.display_name || "?"} />
         </button>
@@ -572,6 +671,8 @@ const FX: { id: FxMode; label: string }[] = [
 function fxMenuItems(): MenuItem[] {
   const { fxMode: fx, fx16d: d16 } = settings.get();
   return [
+    { label: (eqActive() ? "● " : "  ") + "Ekolayzer…", run: () => ui.set({ dialog: { kind: "eq" } }) },
+    { label: "", sep: true },
     ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
     { label: "", sep: true },
     {
@@ -706,6 +807,7 @@ function StairVolume({ vol }: { vol: number }) {
       tabIndex={0}
       title={`Ses ${vol}`}
       onKeyDown={(e) => {
+        if (e.ctrlKey || e.metaKey) return; // Ctrl+ok genel kısayol: ikisi birden çalışmasın
         if (e.key === "ArrowRight" || e.key === "ArrowUp") setVolume(Math.min(100, vol + 5));
         if (e.key === "ArrowLeft" || e.key === "ArrowDown") setVolume(Math.max(0, vol - 5));
       }}
@@ -750,6 +852,7 @@ function LineVolume({ vol }: { vol: number }) {
       tabIndex={0}
       title={`Ses ${vol}`}
       onKeyDown={(e) => {
+        if (e.ctrlKey || e.metaKey) return; // Ctrl+ok genel kısayol: ikisi birden çalışmasın
         if (e.key === "ArrowRight" || e.key === "ArrowUp") setVolume(Math.min(100, vol + 5));
         if (e.key === "ArrowLeft" || e.key === "ArrowDown") setVolume(Math.max(0, vol - 5));
       }}
@@ -784,19 +887,13 @@ function Volume() {
   const vol = useStore(settings, (s) => s.volume);
   const std = useStore(settings, (s) => s.standardMode);
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
-  const [before, setBefore] = useState(70);
   if (rack) return <VolumeKnob vol={vol} />;
   return (
     <div class="volume" onWheel={(e) => setVolume(vol + (e.deltaY < 0 ? 5 : -5))}>
       <button
         class="icon-btn"
-        title={vol ? "Sessiz" : "Sesi aç"}
-        onClick={() => {
-          if (vol) {
-            setBefore(vol);
-            setVolume(0);
-          } else setVolume(before || 50);
-        }}
+        title={vol ? "Sessiz (M)" : "Sesi aç (M)"}
+        onClick={toggleMute}
       >
         <Icon name={vol ? "volume" : "mute"} />
       </button>
@@ -825,6 +922,11 @@ export function PlayerBar() {
   }, [now.item?.uri]);
 
   const fxMenu = (e: MouseEvent) => openFxMenu(e, isK);
+  const eqOn = useStore(settings, () => eqActive());
+  const mix = useStore(settings, (s) => s.smartMix);
+  const episode = !isK && !!now.item?.uri.startsWith("spotify:episode:");
+  const mixItem: MenuItem = { label: (mix ? "● " : "  ") + "AKILLI MİX", run: toggleSmartMix };
+  const shuffleMenu = (e: MouseEvent) => openMenu(e, [{ label: (shuffle ? "● " : "  ") + "KARIŞTIR", run: toggleShuffle }, mixItem]);
 
   const tools = [
           <button key="t0" class={`tbtn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Şimdi çalıyor paneli" data-l="PANEL">
@@ -833,13 +935,20 @@ export function PlayerBar() {
           <button key="t1" class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => go({ page: "lyrics" })} title="Sözler" data-l="SÖZ">
             <Icon name="mic" />
           </button>,
-          <button key="t2" class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra" data-l="SIRA">
+          <button key="t2" data-drop="queue" class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra" data-l="SIRA">
             <Icon name="queue" />
           </button>,
-          <button key="t3" class={`tbtn ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
+          ...(rack
+            ? []
+            : [
+                <button key="td" class="tbtn t-dev" onClick={openDevices} title="Bir cihaza bağlan" data-l="CİHAZ">
+                  <Icon name="devices" />
+                </button>,
+              ]),
+          <button key="t3" class={`tbtn t-sleep ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
             <Icon name="moon" />
           </button>,
-          <button key="t4" class={`tbtn ${kSet.fx !== "off" && (isK || kSet.lsFx) ? "lit" : ""} ${isK || kSet.lsFx ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={`Efekt: ${FX.find((f) => f.id === kSet.fx)?.label}`}>
+          <button key="t4" class={`tbtn ${eqOn || kSet.fx !== "off" && (isK || kSet.lsFx) ? "lit" : ""} ${isK || kSet.lsFx ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={`Ekolayzer ve efekt: ${FX.find((f) => f.id === kSet.fx)?.label}`}>
             <Icon name="fx" />
           </button>,
           <button key="t5"
@@ -849,9 +958,14 @@ export function PlayerBar() {
             onClick={(e) =>
               openMenu(e, [
                 ...(std ? [{ label: "DİNLEME MODU  (F11)", run: () => ui.set({ view: "listen" }) }] : []),
+                ...(rack ? [{ label: "BİR CİHAZA BAĞLAN…", run: () => void openDevices(e) }] : []),
+                mixItem,
+                ...(!isK && now.item?.uri.startsWith("spotify:track:") ? [{ label: "ÇALAN ŞARKIYI LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: [now.item!.uri] } }) }] : []),
                 { label: "MİNİ OYNATICI  (CTRL+SHIFT+M)", run: enterMini },
                 { label: "HI-FI GÖRÜNÜMÜ  (CTRL+D)", run: () => ui.set({ view: "deck" }) },
+                { label: "ÇALAN ŞARKIYA GİT  (ALT+SHIFT+J)", run: jumpToPlaying },
                 { label: "SÖZLER SAYFASI", run: () => go({ page: "lyrics" }) },
+                { label: "UYKU ZAMANLAYICISI…", run: () => ui.set({ dialog: { kind: "sleep" } }) },
                 { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
               ])
             }
@@ -860,7 +974,10 @@ export function PlayerBar() {
           </button>,
           ...(std
             ? [
-                <button key="t6" class="tbtn" onClick={() => ui.set({ view: "listen" })} title="Dinleme modu (F11)" data-l="TAM">
+                <button key="tm" class="tbtn t-mini" onClick={enterMini} title="Mini oynatıcı (Ctrl+Shift+M)" data-l="MİNİ">
+                  <Icon name="mini" />
+                </button>,
+                <button key="t6" class="tbtn t-full" onClick={() => ui.set({ view: "listen" })} title="Dinleme modu (F11)" data-l="TAM">
                   <Icon name="expand" />
                 </button>,
               ]
@@ -869,10 +986,10 @@ export function PlayerBar() {
 
   const nowMenu = (e: MouseEvent) => {
     const items = !isK && now.item ? nowItemMenuItems(now.item) : null;
-    if (items) openMenu(e, items);
+    if (items) openMenu(e, [{ label: "ÇALAN ŞARKIYA GİT", icon: "queue", run: jumpToPlaying }, ...items.slice(1)]);
   };
 
-  if (rack) return <HifiDeck shuffle={shuffle} repeat={repeat} liked={!!liked} isK={isK} tools={tools} />;
+  if (rack) return <HifiDeck episode={episode} onShuffleMenu={shuffleMenu} mix={mix} shuffle={shuffle} repeat={repeat} liked={!!liked} isK={isK} tools={tools} />;
 
   return (
     <footer class="deck">
@@ -898,9 +1015,16 @@ export function PlayerBar() {
               <span class={`dev-tag ${isK || sol.active ? "here" : ""}`}>{isK ? "KASET · BU BİLGİSAYAR" : sol.active ? "NAPHIAN'DA ÇALIYOR" : "BAŞKA CİHAZDA ÇALIYOR"}</span>
             </div>
             {!isK ? (
-              <button class={`like ${liked ? "on" : ""}`} title={liked ? "Beğenilenlerden çıkar (Ctrl+S)" : "Beğenilenlere ekle (Ctrl+S)"} onClick={() => setLiked([now.item!.uri], !liked)}>
-                <Icon name={liked ? "heart" : "heartOutline"} />
-              </button>
+              <>
+                <button class={`like ${liked ? "on" : ""}`} title={liked ? "Beğenilenlerden çıkar (Ctrl+S)" : "Beğenilenlere ekle (Ctrl+S)"} onClick={() => setLiked([now.item!.uri], !liked)}>
+                  <Icon name={liked ? "heart" : "heartOutline"} />
+                </button>
+                {episode ? null : (
+                  <button class="like add" title="Çalma listesine ekle" onClick={() => ui.set({ dialog: { kind: "addToPlaylist", uris: [now.item!.uri] } })}>
+                    <Icon name="plus" />
+                  </button>
+                )}
+              </>
             ) : null}
           </>
         ) : (
@@ -912,9 +1036,15 @@ export function PlayerBar() {
 
       <div class="deck-center">
         <div class="transport">
-          <button class={`tbtn ${shuffle ? "lit" : ""}`} onClick={toggleShuffle} title={shuffle ? "Karıştırmayı kapat" : "Karıştır"}>
-            <Icon name="shuffle" />
-          </button>
+          {episode ? (
+            <button class="tbtn" onClick={() => seekBy(-15000)} title="15 saniye geri (Shift+←)">
+              <Icon name="back15" size={18} />
+            </button>
+          ) : (
+            <button class={`tbtn ${shuffle || mix ? "lit" : ""}`} onClick={toggleShuffle} onContextMenu={shuffleMenu} title={`${shuffle ? "Karıştırmayı kapat" : "Karıştır"} (Ctrl+Shift+S) · sağ tık: Akıllı Mix${mix ? " açık" : ""}`}>
+              <Icon name={mix ? "mixSmart" : "shuffle"} />
+            </button>
+          )}
           <button class="tbtn" onClick={prev} title="Önceki (Ctrl+←)">
             <Icon name="prev" />
           </button>
@@ -924,9 +1054,15 @@ export function PlayerBar() {
           <button class="tbtn" onClick={next} title="Sonraki (Ctrl+→)">
             <Icon name="next" />
           </button>
-          <button class={`tbtn ${repeat !== "off" ? "lit" : ""}`} onClick={cycleRepeat} title={repeat === "track" ? "Tekrar: şarkı" : repeat === "context" ? "Tekrar: liste" : "Tekrarla"}>
-            <Icon name={repeat === "track" ? "repeatOne" : "repeat"} />
-          </button>
+          {episode ? (
+            <button class="tbtn" onClick={() => seekBy(15000)} title="15 saniye ileri (Shift+→)">
+              <Icon name="fwd15" size={18} />
+            </button>
+          ) : (
+            <button class={`tbtn ${repeat !== "off" ? "lit" : ""}`} onClick={cycleRepeat} title={repeat === "track" ? "Tekrar: şarkı" : repeat === "context" ? "Tekrar: liste" : "Tekrarla"}>
+              <Icon name={repeat === "track" ? "repeatOne" : "repeat"} />
+            </button>
+          )}
         </div>
         <SeekBar durationMs={now.durationMs} />
       </div>
@@ -947,13 +1083,14 @@ function MiniLyrics() {
   const [idx, setIdx] = useState(-1);
   useEffect(() => {
     setLyr(undefined);
+    setIdx(-1);
     if (!now.item) return;
     let alive = true;
     getLyrics(now.item.name, now.item.artists[0]?.name ?? "", now.item.album?.name ?? "", now.item.durationMs).then((l) => alive && setLyr(l));
     return () => {
       alive = false;
     };
-  }, [now.item?.uri, now.item?.name]);
+  }, [now.item?.uri, now.item?.name, now.item?.artists[0]?.name]);
   useEffect(() => {
     if (!lyr?.synced) return;
     const t = setInterval(() => setIdx(lineIndex(lyr.synced!, positionNow())), 250);
@@ -970,7 +1107,7 @@ function MiniLyrics() {
       ) : lines && lines.length ? (
         <>
           <span class="ml-prev">{lines[idx - 1]?.text ?? ""}</span>
-          <span class="ml-cur">{idx >= 0 ? lines[idx].text || "♪" : "♪"}</span>
+          <span class="ml-cur">{lines[idx]?.text || "♪"}</span>
           <span class="ml-next">{lines[idx + 1]?.text ?? ""}</span>
         </>
       ) : lyr?.plain ? (
@@ -986,6 +1123,7 @@ function MiniLyrics() {
 export function RightPanel() {
   const now = useNow();
   const up = useStore(soloist, (s) => s.upcoming.slice(0, 4));
+  const auto = useStore(settings, (s) => s.autoplayOn);
   const k = useStore(kaset, (s) => ({ queue: s.queue, index: s.index, lib: s.library }));
   const ctxName = useStore(soloist, (s) => s.contextName);
   const salonOn = useStore(settings, (s) => s.salonOn);
@@ -993,16 +1131,18 @@ export function RightPanel() {
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
   const isK = now.source === "kaset";
   const nextItems = isK
-    ? k.queue.slice(k.index + 1, k.index + 5).map((id) => {
+    ? k.queue.slice(k.index + 1, k.index + 5).map((id, i) => {
         const t = k.lib.tracks.find((x) => x.id === id);
-        return { key: id, name: t?.title ?? "?", artist: t?.artist ?? "", cover: undefined as string | undefined };
+        return { key: id, name: t?.title ?? "?", artist: t?.artist ?? "", cover: undefined as string | undefined, play: () => jumpKaset(k.index + 1 + i) };
       })
-    : up.map((q) => ({ key: q.uid, name: q.item.name, artist: (q.item.artists ?? []).map((a) => a.name).join(", "), cover: q.item.cover }));
+    : up.filter((q) => auto || q.source !== "autoplay").map((q, i) => ({ key: q.uid, name: q.item.name, artist: (q.item.artists ?? []).map((a) => a.name).join(", "), cover: q.item.cover, play: () => void playFromUpcoming(i) }));
   return (
     <aside class="right">
       <RightResizer />
       <header class="rp-top">
-        <span class="rp-ctxname">{isK ? "Kasetler" : ctxName ?? "Şimdi çalıyor"}</span>
+        <button class="rp-ctxname" title="Çalan şarkının listesine git (Alt+Shift+J)" onClick={jumpToPlaying}>
+          {isK ? "Kasetler" : ctxName ?? "Şimdi çalıyor"}
+        </button>
         {salonOn ? (
           <button class="icon-btn rp-chat" title="Sohbete geç" onClick={() => salon.set({ panel: true })}>
             <Icon name="chat" size={15} />
@@ -1056,6 +1196,8 @@ export function RightPanel() {
           </section>
         )}
 
+        {isK ? null : <AboutArtist uri={now.item?.artists?.[0]?.uri} />}
+
         <section class="rp-card">
           <header class="rp-card-head">
             <span>Sırada</span>
@@ -1065,13 +1207,13 @@ export function RightPanel() {
           </header>
           {nextItems.length === 0 ? <div class="dim small">Sıra boş</div> : null}
           {nextItems.map((n) => (
-            <div class="rp-row" key={n.key}>
+            <button class="rp-row" key={n.key} title={`${n.name}: bu şarkıya geç`} onClick={n.play}>
               <Cover src={n.cover} size={40} label={n.name} />
-              <div class="tt">
+              <span class="tt">
                 <span class="t-name">{n.name}</span>
                 <span class="t-artist">{n.artist}</span>
-              </div>
-            </div>
+              </span>
+            </button>
           ))}
         </section>
       </div>

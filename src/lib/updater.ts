@@ -10,6 +10,8 @@ import { settings } from "./settings";
 const FIRST_CHECK_MS = 15_000;
 const EVERY_MS = 10 * 60 * 1000;
 const FOCUS_GAP_MS = 2 * 60 * 1000;
+/** İndirme bu kadar süre hiç ilerlemezse bırakılır, sonraki denetimde yeniden denenir. */
+const STALL_MS = 90_000;
 let lastCheck = 0;
 
 export type UpdatePhase = "idle" | "downloading" | "ready" | "installing" | "error";
@@ -21,10 +23,12 @@ if (!isTauri && typeof location !== "undefined" && new URLSearchParams(location.
 }
 
 let busy = false;
-let pending: { install: () => Promise<void> } | null = null;
+/** İndirilmiş, kurulmayı bekleyen sürüm. */
+let pending: { version: string; install: () => Promise<void> } | null = null;
 
 /** Hazır güncellemeyi kurar ve Naphian'ı yeniden başlatır. */
 export async function installUpdate() {
+  if (updates.get().phase === "installing") return;
   const u = pending;
   if (!u) {
     if (updates.get().phase !== "downloading") void checkForUpdate(true);
@@ -62,7 +66,11 @@ export async function installUpdate() {
 }
 
 export async function checkForUpdate(manual = false): Promise<"none" | "ready" | "error"> {
-  if (!isTauri || busy) return "none";
+  if (!isTauri) return "none";
+  if (busy) {
+    if (manual) toast(updates.get().phase === "downloading" ? "GÜNCELLEME İNDİRİLİYOR, BİTİNCE DÜĞMESİ ÇIKACAK" : "GÜNCELLEMELERE BAKILIYOR", "info");
+    return "none";
+  }
   if (pending && manual) {
     toast(`NAPHIAN ${updates.get().version} HAZIR, SAĞ ÜSTTEKİ GÜNCELLE DÜĞMESİNE BAS`, "info");
     return "ready";
@@ -71,7 +79,7 @@ export async function checkForUpdate(manual = false): Promise<"none" | "ready" |
   lastCheck = Date.now();
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
-    const u = await check();
+    const u = await check({ timeout: 30_000 });
     // Hazır bekleyen sürümden daha yenisi çıkmadıysa bir şey yapma
     if (pending && (!u || u.version === updates.get().version)) return "ready";
     if (!u) {
@@ -81,13 +89,21 @@ export async function checkForUpdate(manual = false): Promise<"none" | "ready" |
     updates.set({ phase: "downloading", version: u.version, pct: 0 });
     let total = 0;
     let got = 0;
-    await u.download((ev) => {
+    // Bağlantı donarsa indirme sonsuza kadar beklemesin: yoksa Naphian yeniden açılana kadar güncelleme aranmazdı
+    let moved = Date.now();
+    let watch: number | undefined;
+    const stalled = new Promise<never>((_, no) => {
+      watch = window.setInterval(() => Date.now() - moved > STALL_MS && no(new Error("indirme durdu")), 5000);
+    });
+    const down = u.download((ev) => {
+      moved = Date.now();
       if (ev.event === "Started") total = ev.data.contentLength ?? 0;
       else if (ev.event === "Progress") {
         got += ev.data.chunkLength;
         if (total) updates.set({ pct: Math.min(99, Math.round((got / total) * 100)) });
       }
     });
+    await Promise.race([down, stalled]).finally(() => clearInterval(watch));
     pending = u;
     updates.set({ phase: "ready", pct: null });
     invoke("tray_set_update", { version: u.version }).catch(() => {});
@@ -95,7 +111,8 @@ export async function checkForUpdate(manual = false): Promise<"none" | "ready" |
     return "ready";
   } catch (e) {
     console.warn("güncelleme denetimi başarısız", e);
-    if (updates.get().phase === "downloading") updates.set({ phase: "idle", pct: null });
+    // Daha yenisi inemediyse önceden inen sürüm hâlâ kurulabilir: düğme kaybolmasın
+    if (updates.get().phase === "downloading") updates.set(pending ? { phase: "ready", version: pending.version, pct: null } : { phase: "idle", pct: null });
     if (manual) toast("GÜNCELLEME DENETLENEMEDİ, İNTERNETİ KONTROL ET", "error");
     return "error";
   } finally {

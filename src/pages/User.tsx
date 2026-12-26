@@ -40,14 +40,14 @@ export function UserPage({ id, name }: { id: string; name?: string }) {
       {pls.length ? (
         <Shelf title="Çalma listeleri" count={pls.length}>
           {pls.map((p) => (
-            <Card key={p.id} img={bestImage(p.images)} title={p.name} sub="Çalma listesi" onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
+            <Card key={p.id} uri={p.uri} img={bestImage(p.images)} title={p.name} sub="Çalma listesi" onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
           ))}
         </Shelf>
       ) : null}
       {followed.length ? (
         <Shelf title="Takip ettiği listeler" count={followed.length}>
           {followed.map((p) => (
-            <Card key={p.id} img={bestImage(p.images)} title={p.name} sub={p.owner?.display_name ?? "Çalma listesi"} onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
+            <Card key={p.id} uri={p.uri} img={bestImage(p.images)} title={p.name} sub={p.owner?.display_name ?? "Çalma listesi"} onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
           ))}
         </Shelf>
       ) : null}

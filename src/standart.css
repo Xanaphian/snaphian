@@ -756,6 +756,16 @@
   }
 }
 
+/* En küçük pencerede arayüz %110-120 büyütülmüşse ses çubuğu dışarı taşmasın: gizlenenler "Daha fazla" menüsünde de var */
+@media (max-width: 900px) {
+  :root.std-mode .app.std .deck {
+    grid-template-columns: minmax(170px, 1fr) minmax(220px, 1.5fr) minmax(max-content, 1fr);
+  }
+  :root.std-mode .app.std .deck-tools :is(.t-sleep, .t-full) {
+    display: none;
+  }
+}
+
 /* ---------- Akan sözler: kapağın renklerinden sıvı arka plan, bulanıklaşan uzak satırlar ---------- */
 .main-scroll:has(.lyrics-page.flow) .page-anim {
   height: 100%;
@@ -941,6 +951,8 @@
   position: absolute;
   inset: -12%;
   pointer-events: none;
+  /* bulanık kapak ayrı katmanda bir kez boyanır, önündeki her harekette yeniden bulanıklaştırılmaz */
+  will-change: transform;
 }
 .listen .lsn-bg img {
   width: 100%;
@@ -1226,6 +1238,8 @@
   background: radial-gradient(circle at var(--halo-x, 50%) 46%, color-mix(in srgb, var(--lsn-acc) 45%, transparent), transparent 42%);
   opacity: calc(0.3 + var(--lv, 0) * 0.6);
   transform: scale(calc(1 + var(--kick, 0) * 0.12));
+  /* ayrı katman: ses her değiştiğinde tam ekran yeniden boyanmaz, yalnız saydamlığı değişir */
+  will-change: transform, opacity;
 }
 .listen.lyr-right {
   --halo-x: 27%;

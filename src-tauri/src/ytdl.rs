@@ -52,6 +52,8 @@ async fn http_download(app: &AppHandle, url: &str, dest: &Path) -> Result<(), St
 pub async fn http_download_stage(app: &AppHandle, url: &str, dest: &Path, stage: &'static str) -> Result<(), String> {
     let http = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
+        // bağlantı donarsa indirme sonsuza kadar beklemesin
+        .read_timeout(Duration::from_secs(60))
         .user_agent("Naphian")
         .build()
         .map_err(|e| e.to_string())?;
@@ -99,9 +101,13 @@ fn extract_ffmpeg(zip_path: &Path, tools: &Path) -> Result<(), String> {
         let name = entry.name().replace('\\', "/");
         let base = name.rsplit('/').next().unwrap_or("").to_ascii_lowercase();
         if (base == "ffmpeg.exe" || base == "ffprobe.exe") && name.contains("/bin/") {
+            // Yarıda kalan çıkarma (uygulama kapandı, disk doldu) "kurulu" sanılmasın: bitince yerine geçer
             let dest = tools.join(&base);
-            let mut out = std::fs::File::create(&dest).map_err(|e| e.to_string())?;
+            let part = dest.with_extension("part");
+            let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
             std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
+            drop(out);
+            std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
             if base == "ffmpeg.exe" {
                 found = true;
             }
@@ -121,7 +127,7 @@ pub(crate) async fn ensure_tools(app: &AppHandle, tools: &Path) -> Result<(), St
         emit(app, "tools", Some(0.0));
         http_download(app, YTDLP_URL, &ytdlp).await?;
     }
-    if !exe(tools, "ffmpeg").exists() {
+    if !exe(tools, "ffmpeg").exists() || !exe(tools, "ffprobe").exists() {
         emit(app, "tools", Some(0.0));
         let zip_path = tools.join("ffmpeg.zip");
         http_download(app, FFMPEG_URL, &zip_path).await?;
@@ -164,7 +170,8 @@ struct Run {
 async fn run_ytdlp(app: &AppHandle, tools: &Path, dir: &Path, url: &str, name_tpl: &str) -> Result<Run, String> {
     let template = dir.join(name_tpl);
     let mut cmd = Command::new(exe(tools, "yt-dlp"));
-    cmd.args(["--no-playlist", "--no-colors", "--newline", "--progress", "--windows-filenames", "--no-mtime"])
+    // utf-8: Türkçe Windows'ta yt-dlp yoksa kendi kod sayfasıyla yazar, "ş/ğ/ı" geçen satırda okuma dururdu.
+    cmd.args(["--encoding", "utf-8", "--no-playlist", "--no-colors", "--newline", "--progress", "--windows-filenames", "--no-mtime"])
         .args(["-x", "--audio-format", "mp3", "--audio-quality", "0"])
         .args(["--embed-metadata", "--embed-thumbnail", "--convert-thumbnails", "jpg"])
         .args(["--progress-template", "download:NAPH %(progress._percent_str)s"])
@@ -267,7 +274,8 @@ async fn self_update(tools: &Path) {
 
 /// Bağlantıdaki şarkıyı MP3 olarak `dir` klasörüne indirir, dosyanın yolunu döndürür.
 pub async fn download(app: &AppHandle, tools: &Path, dir: &Path, url: &str) -> Result<PathBuf, String> {
-    download_named(app, tools, dir, url, "%(title).120B.%(ext)s", true).await
+    // Ad yalnız başlık olsaydı aynı adlı başka bir şarkı ("Intro") inmez, yt-dlp eski dosyayı döndürürdü.
+    download_named(app, tools, dir, url, "%(title).100B [%(id).40B].%(ext)s", true).await
 }
 
 /// `download` ile aynı; dosya adı şablonu ve başarısızlıkta yt-dlp'nin güncellenip yeniden denenmesi seçilebilir.
@@ -353,7 +361,7 @@ fn parse_playlist(json: &str) -> Result<(String, Vec<PlaylistEntry>), String> {
 
 async fn fetch_playlist_json(tools: &Path, url: &str) -> Result<(bool, String, Option<String>), String> {
     let mut cmd = Command::new(exe(tools, "yt-dlp"));
-    cmd.args(["--flat-playlist", "--yes-playlist", "-J", "--no-warnings", "--no-colors"])
+    cmd.args(["--encoding", "utf-8", "--flat-playlist", "--yes-playlist", "-J", "--no-warnings", "--no-colors"])
         .args(["--playlist-end", &PLAYLIST_MAX.to_string()])
         .arg("--")
         .arg(url)

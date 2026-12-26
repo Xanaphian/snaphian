@@ -4,7 +4,7 @@
 import { createStore } from "./store";
 import { settings } from "./settings";
 import { send, soloist } from "./soloist";
-import { player, playSpotify } from "./player";
+import { isSilentRead, player, playSpotify } from "./player";
 import { toast } from "./ui";
 
 /** uris: döngüdeki şarkılar (boşsa döngü yok). ownRepeat: bağlam tekrarını döngü mü açtı. */
@@ -41,6 +41,7 @@ let lastUri = "";
 export function initPickLoop() {
   // Döngü dışında bir şarkı çalmaya başladıysa (başka bir şey açıldı) döngü biter.
   soloist.sub(() => {
+    if (isSilentRead()) return; // liste okumak için geçici açılan şarkı döngüyü bitirmesin
     const uri = soloist.get().item?.uri ?? "";
     if (!uri || uri === lastUri) return;
     lastUri = uri;

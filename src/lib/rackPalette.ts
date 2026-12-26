@@ -53,6 +53,20 @@ export function luma(c: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 const light = (c: string) => luma(c) > 0.32;
+/** WCAG karşıtlık oranı (1..21) */
+export const contrast = (a: string, b: string) => {
+  const x = luma(a), y = luma(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+/** Rengi, verilen zeminlerin hepsinde `min` karşıtlığa ulaşana kadar siyaha ya da beyaza çeker. */
+export const readable = (c: string, to: string, on: string[], min: number) => {
+  const worst = (x: string) => Math.min(...on.map((b) => contrast(x, b)));
+  for (let k = 0; k < 1; k += 0.1) {
+    const x = mix(c, to, k);
+    if (worst(x) >= min) return x;
+  }
+  return to;
+};
 
 /** Tohumlardan bütün raf değişkenlerini üretir. */
 export function deriveRack(s: RackSeeds): Record<string, string> {
@@ -112,6 +126,10 @@ export function deriveRack(s: RackSeeds): Record<string, string> {
     "wink-2": mix(F, W, 0.74),
     "wink-dim": mix(F, W, 0.5),
   };
+  // orta ton panellerde (bakır, titanyum) soluk yazılar panele karışmasın
+  const to = faceLight ? K : W, metal = [v["alu-1"], v["alu-2"]];
+  v["ink-2"] = readable(v["ink-2"], to, metal, 3.8);
+  v["ink-dim"] = readable(v["ink-dim"], to, metal, 3);
   return v;
 }
 
@@ -251,7 +269,7 @@ const LIGHT_WELL = (paper: string, ink: string, vfd: string): Record<string, str
   "vfd-bg": paper,
   "vfd-dim": mix(paper, ink, 0.16),
   "vfd-glow": "transparent",
-  "vfd-sub": mix(vfd, paper, 0.3),
+  "vfd-sub": readable(mix(vfd, paper, 0.3), ink, [paper], 4),
   wink: ink,
   "wink-hi": ink,
   "wink-2": mix(ink, paper, 0.2),
@@ -260,7 +278,7 @@ const LIGHT_WELL = (paper: string, ink: string, vfd: string): Record<string, str
 export const TARZ_PALETTES: Record<string, { seeds: RackSeeds; over?: Record<string, string> }> = {
   cam: {
     seeds: { face: "#5d6f9c", vfd: "#ffffff", acc: "#ff8fc6", key: "#e9eefa" },
-    over: { well: "rgba(18, 22, 48, 0.32)", "well-2": "rgba(18, 22, 48, 0.26)", "vfd-bg": "rgba(16, 20, 46, 0.34)", "vfd-dim": "rgba(255, 255, 255, 0.22)", "vfd-sub": "#dfe6ff", ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#eef1ff", "ink-dim": "#cdd5f0", "face-vfd": "#ffffff", "face-hot": "#ffd0e6" },
+    over: { well: "rgba(18, 22, 48, 0.32)", "well-2": "rgba(18, 22, 48, 0.26)", "vfd-bg": "rgba(16, 20, 46, 0.34)", "vfd-dim": "rgba(255, 255, 255, 0.22)", "vfd-sub": "#dfe6ff", ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#eef1ff", "ink-dim": "#e6ebff", "face-vfd": "#ffffff", "face-hot": "#ffd0e6" },
   },
   pas: {
     seeds: { face: "#4a3527", vfd: "#f0913f", acc: "#c8642a", key: "#d9cbb4" },
@@ -316,7 +334,7 @@ export const TARZ_PALETTES: Record<string, { seeds: RackSeeds; over?: Record<str
   },
   blok: {
     seeds: { face: "#5e5e62", vfd: "#8cff6a", acc: "#5aa832", key: "#a37a44" },
-    over: { "vfd-bg": "#16181a", well: "#1b1d20", "well-2": "#222428", "lcd-1": "#8cff6a", "lcd-2": "#5aa832", "lcd-ink": "#102008", "key-text": "#fff6e0", "face-vfd": "#ffffff", ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#e6e6e6", "ink-dim": "#a0a0a0" },
+    over: { "vfd-bg": "#16181a", well: "#1b1d20", "well-2": "#222428", "lcd-1": "#8cff6a", "lcd-2": "#5aa832", "lcd-ink": "#102008", "key-text": "#fff6e0", "face-vfd": "#ffffff", ink: "#ffffff", "ink-hi": "#ffffff", "ink-2": "#e6e6e6", "ink-dim": "#d2d2d2" },
   },
   orgu: {
     seeds: { face: "#262c40", vfd: "#f4e3c8", acc: "#d0485a", key: "#c8955a" },

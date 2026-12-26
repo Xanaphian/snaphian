@@ -104,7 +104,7 @@ export function LyricRoll({ class: cls = "" }: { class?: string }) {
     return () => {
       alive = false;
     };
-  }, [now.item?.uri, now.item?.name]);
+  }, [now.item?.uri, now.item?.name, now.item?.artists[0]?.name]);
   const lines = lyr?.synced;
   if (!lines?.length) {
     const msg = lyr === undefined ? "Sözler aranıyor…" : lyr?.instrumental ? "♪ Enstrümantal ♪" : lyr?.plain ? "Sözler zamanlamasız" : "Söz bulunamadı";

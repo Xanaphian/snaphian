@@ -128,10 +128,10 @@ export function createEsle() {
         case "follow": {
           if (!isCode(p.code) || p.code === me.code) return send(ws, { t: "error", code: "bad_code" });
           unfollow(ws);
-          me.follow = p.code;
           let set = followers.get(p.code);
+          if (set && set.size >= 200) return send(ws, { t: "error", code: "full" });
           if (!set) followers.set(p.code, (set = new Set()));
-          if (set.size >= 200) return send(ws, { t: "error", code: "full" });
+          me.follow = p.code;
           set.add(ws);
           pushCount(p.code);
           return send(ws, snapshot(p.code));

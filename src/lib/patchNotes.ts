@@ -37,6 +37,238 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Sana özel listeler, yıl özeti, ekolayzer ve eksik düğmeler",
+    items: [
+      {
+        title: "Sana özel listeler",
+        text: "Ana sayfada dört hazır liste: Haftalık keşif (her pazartesi bilmediğin şarkılar), Günün karışımı, günün saatine göre değişen karışım ve sevdiğin sanatçıların yeni çıkanları (her cuma). Beğendiğin karışımı tek tuşla kendi listene çevirebilirsin.",
+        img: "next-sana-ozel.webp",
+      },
+      {
+        title: "Karışımların",
+        text: "Bu ay en çok döndürdüklerin (Tekrar tekrar), çok dinleyip bıraktığın şarkılar (Eski sevdiklerin), en sevdiğin türler ve yıllar için ayrı karışımlar. Ana sayfada, Hi-Fi rafta ve Çark menüsünde.",
+        img: "next-karisimlar.webp",
+      },
+      {
+        title: "Karışım kur",
+        text: "Tür, yıl ve ne kadar tanıdık olsun seç, Naphian sana 20, 30 ya da 50 şarkılık bir karışım kursun. Haftalık keşifte de artık tür seçebilirsin.",
+        img: "next-karisim-kur.webp",
+      },
+      {
+        title: "Yıl özetin",
+        text: "Kaç dakika dinlediğin, en çok dinlediğin şarkılar ve sanatçılar, en sevdiğin saatler ve paylaşabileceğin bir görsel. Hangi yılların müziğini sevdiğine göre dinleme yaşın ve bu yıl zevkinin nasıl değiştiği de yazar. Profil menüsünde, İstatistik sayfasında ve Çark menüsünde.",
+        img: "next-yil-ozeti.webp",
+      },
+      {
+        title: "Ekolayzer",
+        text: "6 bant ve 12 hazır ayar. Spotify şarkılarında da kasetlerde de çalışır; kapalıyken ses hiçbir işlemden geçmez. Efekt düğmesinde ve Ayarlar > Ses'te.",
+        img: "next-ekolayzer.webp",
+      },
+      {
+        title: "Şarkı ve sanatçı gizleme",
+        text: "Sağ tıkla gizlediğin şarkı ya da sanatçı sırada gelince atlanır, karışımlara ve önerilere girmez. Kendin açarsan yine çalar. Bıktığın şarkıyı yalnız 30 gün de gizleyebilirsin. Ayarlar > Görünüm'deki Müstehcen şarkıları çalma düğmesi E işaretli şarkıları atlar.",
+      },
+      {
+        title: "Karışımlarıma katma",
+        text: "Uyku sesleri ya da çocuk şarkıları gibi bir listeye, albüme ya da tek bir şarkıya sağ tıklayıp bunu seçersen, dinlediklerin karışımlarını ve özetindeki sıralamaları etkilemez.",
+      },
+      {
+        title: "Klasörler, sabitleme ve öneriler",
+        text: "Çalma listelerini klasörlere ayır, sevdiklerini en üste sabitle. Bir şarkı listede zaten varsa Naphian haber verir. Kendi listenin altındaki Şarkı öner düğmesi o listeye yakın şarkılar bulur.",
+        img: "next-klasorler.webp",
+      },
+      {
+        title: "Eksik düğmeler",
+        text: "Bir cihaza bağlan (telefon, hoparlör), listeye ekle ve mini oynatıcı alt çubukta. Podcastte 15 saniye geri ve ileri. Sıradan tek şarkı çıkarma ve Sırayı temizle. Karıştır düğmesine sağ tıkta Akıllı Mix. Sanatçı sayfasında Karışık ve Radyo. Mini oynatıcıda beğenme.",
+      },
+      {
+        title: "Sürükle bırak",
+        text: "Şarkıyı tutup soldaki bir listeye, Beğenilen Şarkılar'a ya da Sıra düğmesine bırak. Birden çok şarkı seçip birlikte de taşıyabilirsin. Listeler klasörlere sürüklenir. Kendi listende şarkıların yerini sürükleyerek değiştirmek Windows'ta da çalışır.",
+        img: "next-surukle.webp",
+      },
+      {
+        title: "Listenin içinden şarkı bul",
+        text: "Kendi listenin altındaki arama kutusuna yaz, çıkan şarkıyı Ekle ile listeye koy; sayfadan çıkmana gerek yok. Üç nokta menüsündeki Tekrarları çıkar, iki kez eklenmiş şarkıları temizler. Çark görünümünde de listeye sağ tıkla.",
+        img: "next-listeye-bul.webp",
+      },
+      {
+        title: "Şarkıları kopyala yapıştır",
+        text: "Listede şarkıları seçip Ctrl + C, başka bir listende Ctrl + V. Shift + ok tuşlarıyla seçim uzar. Kopyalanan şarkılar bağlantı olarak da paylaşılabilir.",
+      },
+      {
+        title: "Başka uygulamadan liste taşı",
+        text: "Şarkı adlarını yapıştır ya da CSV dosyasını seç, Naphian hepsini Spotify'da bulup liste yapar. Yanlış eşleşenlerin işaretini kaldırabilirsin. Kitaplıktaki artı düğmesinde.",
+        img: "next-liste-tasi.webp",
+      },
+      {
+        title: "Bölümü dinlendi olarak işaretle",
+        text: "Podcast bölümünün yanındaki işarete basınca bölüm Dinlenmemiş süzgecinden düşer. Tekrar basınca geri gelir.",
+      },
+      {
+        title: "Aramada podcast bölümleri",
+        text: "Arama artık podcast bölümlerini de bulur, Bölümler sekmesinde hepsi görünür. Beğendiğin şarkılar arasında eşleşen varsa ayrıca gösterilir.",
+      },
+      {
+        title: "Diskografi",
+        text: "Sanatçı sayfasında Albümler'in yanındaki Tümünü göster, sanatçının bütün albüm ve teklilerini açar. Yıla ya da ada göre sırala, içinde ara. Aynı sayfada sanatçının geçtiği çalma listeleri de görünür.",
+        img: "next-diskografi.webp",
+      },
+      {
+        title: "Liste ve albüm radyosu",
+        text: "Bir listeye ya da albüme sağ tıklayıp radyosunu aç: içindekilere yakın ama listede olmayan şarkılar çalar. Şarkı menüsündeki Hemen sonra çal, şarkıyı sıraya eklediklerinin önüne geçirir. Sağ paneldeki Sırada bölümünde bir şarkıya basınca ona geçilir.",
+      },
+      {
+        title: "Liste bitince devam et",
+        text: "Albüm ya da liste bitince benzer şarkılar çalmasın istersen Ayarlar > Görünüm'den kapat, müzik orada durur.",
+      },
+      {
+        title: "Göz at ve sağ tık",
+        text: "Arama sayfası boşken türler görünür: Türkçe Pop, Türkçe Rap, Arabesk, Elektronik ve diğerleri. Albüm, liste, sanatçı ve podcast kapaklarına sağ tıklayınca çal, sıraya ekle, kitaplığa ekle, paylaş seçenekleri açılır.",
+        img: "next-goz-at.webp",
+      },
+      {
+        title: "Kitaplık ve sayfalar",
+        text: "Soldaki kitaplık sıkışık ya da ızgara görünebilir (sıralama düğmesinde). Her liste kendi sıralamasını hatırlar. Sıranı liste olarak kaydedebilirsin. Albümün altında sanatçının diğer albümleri, podcastte Dinlenmemiş ve Yarım kalan süzgeçleri var.",
+      },
+      {
+        title: "Yeni klavye kısayolları",
+        text: "Shift + ok tuşlarıyla sarma, M ile sessize alma, Ctrl + Shift + S karıştır, Ctrl + R tekrar, Ctrl + F listede ara, Ctrl + artı ve eksi ile yakınlaştırma, Alt + Shift + harf ile sayfalar arası geçiş. Hepsinin listesi Ctrl + / ile açılır.",
+      },
+      {
+        title: "Podcast bölümlerin",
+        text: "Kaydettiğin bölümler ve takip ettiğin podcastlerin yeni bölümleri tek sayfada. Bölümün yanındaki kalbe basınca kaydedilir, yarım bıraktığın yer çubukta görünür.",
+        img: "next-bolumler.webp",
+      },
+      {
+        title: "Yenilikler ve son dinlediklerin",
+        text: "Ana sayfadaki zil, takip ettiğin sanatçıların yeni şarkılarını ve podcastlerin yeni bölümlerini gösterir. Saat simgesi son dinlediklerini gün gün açar.",
+        img: "next-yenilikler.webp",
+      },
+      {
+        title: "Beğenilenlerde türler",
+        text: "Beğenilen Şarkılar'ın üstünde tür düğmeleri var. Birine basınca yalnız o tür kalır, istersen tek tuşla ayrı bir liste yaparsın. Sanatçı sayfasında o sanatçıdan beğendiklerin görünür.",
+        img: "next-turler.webp",
+      },
+      {
+        title: "Sözleri görsel olarak paylaş",
+        text: "Sözler sayfasındaki Paylaş düğmesiyle sevdiğin satırları seç, rengini belirle, görseli kaydet ya da kopyala.",
+        img: "next-soz-paylas.webp",
+      },
+      {
+        title: "Şarkıyı, albümü, listeyi görsel olarak paylaş",
+        text: "Sağ tık menüsündeki Görsel olarak paylaş, kapağın renginde bir kart hazırlar. İstersen kaç kez dinlediğin de yazar. Kopyalayıp sohbete yapıştırabilir ya da hikâyene koymak için kaydedebilirsin.",
+        img: "next-kart.webp",
+      },
+      {
+        title: "Listede var işareti",
+        text: "Listeye ekle penceresi şarkının hangi listelerde olduğunu gösterir. Yuvarlak düğmeyle pencereyi kapatmadan birkaç listeye ekleyebilir ya da listeden çıkarabilirsin.",
+        img: "next-listede-var.webp",
+      },
+      {
+        title: "Listelerde yeni düzen",
+        text: "Sütun başlığına basınca liste ona göre sıralanır. Sıralama menüsündeki En çok dinlediğim, şarkıları kaç kez dinlediğine göre dizer. Sık görünümde daha çok şarkı sığar. Ortak listede şarkıyı kimin eklediği yazar, çok diskli albümler disk disk ayrılır. Listeyi silebilir (geri alınır) ya da kopyasını oluşturabilirsin.",
+      },
+      {
+        title: "Kitaplığı daralt",
+        text: "Alt + Shift + L ya da soldaki ok, kitaplığı yalnız kapaklara indirir. Sıralamaya Son çalınanlar ve Oluşturan eklendi.",
+        img: "next-dar-kitaplik.webp",
+      },
+      {
+        title: "Arama hatırlar, bağlantı açar",
+        text: "Boş arama sayfasında son baktığın sanatçı, albüm ve listeler durur. Arama kutusuna Spotify bağlantısı yapıştırınca o şarkı ya da liste gelir.",
+      },
+      {
+        title: "Sırada çoklu seçim",
+        text: "Ctrl ve Shift ile birden çok şarkı seç, birlikte çıkar ya da en üste al. Yeniden karıştır düğmesi sıradaki şarkıları baştan karıştırır. Son dinlediklerin de Sıra sayfasında bir sekme.",
+      },
+      {
+        title: "Sanatçı ve podcast sayfaları",
+        text: "Sanatçı sayfasında son çıkanı, benzer sanatçılar ve (Spotify bağlantısı varsa) hayat öyküsü var. Podcastte bölümlerde arayabilir, en eskiden başlayarak dinleyebilirsin.",
+        img: "next-sanatci.webp",
+      },
+      {
+        title: "Liste kapağını değiştir ya da yap",
+        text: "Kendi listende kapağa basınca bilgisayarından resim seçebilir ya da renk, desen ve yazıyla kapak yapabilirsin. Kapak Spotify'daki listene yüklenir.",
+        img: "next-kapak-yap.webp",
+      },
+      {
+        title: "Çalan şarkıya git, sanatçı kartı",
+        text: "Sağ panelin başlığına ya da Alt + Shift + J'ye basınca çalan şarkının listesi o satırda açılır. Panelde sanatçının fotoğrafı ve Takip et düğmesi var.",
+      },
+      {
+        title: "Gizli oturum ve mono ses",
+        text: "Profil menüsündeki gizli oturum açıkken dinlediklerin Discord'da, geçmişinde ve özetinde görünmez; 6 saat sonra kapanır. Ayarlar > Ses'teki mono, tek kulaklıkla dinleyenler için iki tarafa aynı sesi verir.",
+      },
+      {
+        title: "Çark'ta göz at ve bölümler",
+        text: "Çark menüsünde türlere göz atma, beğenilenlerde tür seçme, podcast bölümlerin, yenilikler ve son dinlediklerin de var.",
+        img: "next-cark-goz-at.webp",
+      },
+      {
+        title: "İnternet geç gelince yeniden eşleştirme istemez",
+        text: "librespot motorunda uygulama internetten önce açılırsa (bilgisayarla birlikte başlarken) kayıtlı Spotify girişi unutulmaz; bağlantı gelene kadar kendiliğinden yeniden dener.",
+      },
+      {
+        title: "Kitaplıkta bütün albümler ve podcastler",
+        text: "Kaydettiğin albümler ve podcastler 50 taneyle sınırlı değil, hepsi listelenir.",
+      },
+      {
+        title: "Uzun listeler ve dinleme modu hafifledi",
+        text: "Binlerce şarkılık listelerde tıklamak ve kaydırmak takılmaz, daha az bellek kullanılır. Dinleme modu, Çark ve büyük kasetler çalarken bilgisayarı daha az yorar.",
+      },
+      {
+        title: "DJ ekranı",
+        text: "Karışık ve Tekrar düğmeleri kaset çalarken de çalışır. Şarkının sonuna yakın kurulan döngü şarkıyı bitirmez, fren düğmesine art arda basınca ses kısık kalmaz. Remiks açıkken uygulama kapanırsa ses düzeyin bir sonraki açılışta geri gelir.",
+      },
+      {
+        title: "Kısayollar ve Esc",
+        text: "Esc yalnız en üstteki pencereyi kapatır, alttaki ekrana dokunmaz. Ses ya da efekt çubuğuna tıkladıktan sonra Boşluk yine çalar/duraklatır. Kısayollar görünmeyen ekranları gizlice açmaz.",
+      },
+      {
+        title: "Listeler ve beğeniler",
+        text: "Bağlantı yavaşken şarkı listeye iki kez eklenmez, aynı liste iki kez oluşmaz. Yeni verdiğin beğeni eski bilgiyle geri dönmez.",
+      },
+      {
+        title: "Sohbet ve birlikte dinleme",
+        text: "Sohbeti ayardan kapatınca arkada yeniden bağlanmaz. Birlikte dinlemeye kaset çalarken katılınca iki ses üst üste çalmaz.",
+      },
+      {
+        title: "Kitaplık her yerde güncel",
+        text: "Kaydettiğin albüm, sanatçı ya da listenin kitaplıkta görünmesi için beklemek gerekmez. Açık duran listeye başka yerden şarkı eklersen hemen görünür. A→Z sıralaması klasörlerin içinde ve sabitlenenlerde de geçerli.",
+      },
+      {
+        title: "Kasetler ve sözler",
+        text: "Kaset çalarken Karışık düğmesi sıraya hemen uygulanır, kapatınca liste eski sırasına döner. Bilgisi geç gelen şarkılarda sözler doğru sanatçıyla aranır. Yalnız düz metni bulunan şarkılarda zamanlı sözler de aranır.",
+      },
+      {
+        title: "Hesap değiştirme ve giriş",
+        text: "Başka bir Spotify hesabına geçince beğenilenler, karışımlar ve son çalınanlar eski hesaptan kalmaz. Tarayıcıdaki giriş sekmesini kapattıysan yeniden deneyebilirsin. Açılan pencerelerde yazı alanı her zaman yazmaya hazır gelir.",
+      },
+      {
+        title: "Ses",
+        text: "DJ'de \"Bu haliyle kaydet\" tek kanallı (mono) şarkıları iki hoparlöre de yazar, sağ taraf sessiz kalmaz; ekolayzer açıksa kayda da işlenir. Remikste ses kısayolu iki şarkıyı birlikte kısar. Tempo eşleme, Spotify çalarken eski kasetin temposunu kullanmaz. Uygulama saatlerce açık kalınca kaset ve su altı gibi efektlerin dalgalanması bozulmaz.",
+      },
+      {
+        title: "Klavye",
+        text: "Ctrl + L artık Hi-Fi görünümünden, dinleme modundan ve Çark'tan da aramayı açar. Tuşu basılı tutmak görünümü ya da çalmayı durmadan açıp kapatmaz. Açık pencerede Tab arkadaki sayfaya kaçmaz, Esc yalnız en üsttekini kapatır.",
+      },
+      {
+        title: "Sohbet",
+        text: "Bilgisayar uykudan dönünce ya da internet değişince sohbet ve Eşlik et kendiliğinden yeniden bağlanır, bu arada yazılanlar okunmamış sayılır. İsimler açık renkli görünümlerde de okunur.",
+      },
+      { title: "Okunaklı yazılar", text: "Bazı renklerde zemine karışan yazılar düzeldi: açık renk raflarda yama notları, komut paleti ve sağ tık menüsü, Çark'ın turuncu, mavi ve gri kasaları, Buzlu Cam ve Ukiyo-e tarzları, Standart görünümde yeşil düğmeler." },
+      {
+        title: "Küçük pencere",
+        text: "Uzun şarkı adları alttaki kapağı ezmez. Dar pencerede sol alttaki kapak yerine sığar. Mini oynatıcı daraltılınca düğmeler kenarda kesilmez. Arayüz %110 ya da %120 büyütülünce mini oynatıcının büyütme düğmesi ve alttaki ses çubuğu dışarıda kalmaz.",
+      },
+      {
+        title: "Daha sağlam",
+        text: "Spotify'da silinmiş tek bir şarkı ya da liste, Beğenilenler'in ve kitaplığın açılmasını artık engellemez. 100'den çok şarkı listeden bir kerede kaldırılabilir. Kaset kitaplığı bilgisayar aniden kapansa da korunur. Art arda şarkı açınca hep son seçtiğin çalar. Tekrar açıkken dinlediğin her tur istatistiklere ayrı yazılır. İnternet kısa süre donunca sayfalar ve güncelleme takılı kalmaz; bağlantı dönünce kitaplık, arama, Çark listeleri ve açık sayfa kendiliğinden yüklenir. İnternetin kötü olduğu anda kurulan yarım karışım bütün gün kalmaz. Çark binlerce beğenide takılmaz; uygulama günlerce açık kalsa da listeler tazelenir. Aynı adlı iki şarkıyı bağlantıdan indirince ikisi de gelir. Sıradaki bir şarkının sağ tık menüsü açıkken şarkı değişirse yanlış şarkı sıradan çıkmaz. Liste açıklamasındaki kesme işareti düzenleyince bozulmaz.",
+      },
+    ],
+  },
+  {
     version: "0.8.158",
     date: "2026-12-20",
     title: "Sözlere tıklayınca atla ve düzeltmeler",

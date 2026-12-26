@@ -1,5 +1,5 @@
 // Kasetler: bilgisayardaki ses dosyaları ve kendi "mixtape"lerin.
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import {
   coverSrc,
@@ -16,11 +16,13 @@ import {
 } from "../lib/kaset";
 import { Cover, Empty } from "../components/common";
 import { BigCassette } from "../components/Hifi";
+import { dragStart } from "../lib/drag";
 import { Icon } from "../components/Icon";
 import { fmtTime, fmtTotal, plural } from "../lib/format";
 import { isTauri } from "../lib/tauri";
-import { askConfirm, askText, openMenu, toast, toastError } from "../lib/ui";
+import { askConfirm, askText, openMenu, toast, toastError, focusOnMount } from "../lib/ui";
 import { player } from "../lib/player";
+import { useRowWindow } from "../lib/rowWindow";
 import { hasSingleVideo, isPlaylistUrl, linkJob, playlistJob, runLinkImport, runPlaylistImport, stopPlaylistImport } from "../lib/linkImport";
 import { settings } from "../lib/settings";
 import { loadYtStatus, ytAccount, ytErrorText, ytPlaylists, type YtPlaylist } from "../lib/youtube";
@@ -219,7 +221,7 @@ function EditDialog({ track, onClose }: { track: KasetTrack; onClose: () => void
         >
           <label>
             AD
-            <input class="input" value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} autoFocus />
+            <input class="input" value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} ref={focusOnMount} />
           </label>
           <label>
             SANATÇI
@@ -308,6 +310,8 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
     return n ? base.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLocaleLowerCase("tr-TR").includes(n)) : base;
   }, [base, filter]);
   const total = list.reduce((a, t) => a + t.duration_ms, 0);
+  const rowsBox = useRef<HTMLDivElement>(null);
+  const win = useRowWindow(rowsBox, list.length);
 
   const play = (t?: KasetTrack) => playKaset(list.map((x) => x.id), t?.id, tape?.id ?? null);
 
@@ -335,12 +339,17 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
   };
 
   const rowMenu = (e: MouseEvent, t: KasetTrack) => {
-    const ids = sel.has(t.id) ? [...sel] : [t.id];
+    // Yalnız ekrandaki seçili satırlar: başka sekmede ya da süzgeçte kalan seçimler sayılmasın
+    const ids = sel.has(t.id) ? list.filter((x) => sel.has(x.id)).map((x) => x.id) : [t.id];
+    const enqueue = (next: boolean) => {
+      enqueueKaset(ids, next);
+      toast(ids.length > 1 ? `${ids.length} ŞARKI SIRAYA EKLENDİ` : "SIRAYA EKLENDİ", "ok");
+    };
     if (!sel.has(t.id)) setSel(new Set([t.id]));
     openMenu(e, [
       { label: "ÇAL", run: () => play(t) },
-      { label: "SIRADAKİ OLARAK ÇAL", run: () => enqueueKaset(ids, true) },
-      { label: "SIRAYA EKLE", run: () => enqueueKaset(ids) },
+      { label: "SIRADAKİ OLARAK ÇAL", run: () => enqueue(true) },
+      { label: "SIRAYA EKLE", run: () => enqueue(false) },
       { label: "", sep: true },
       ...s.lib.tapes.filter((tp) => tp.id !== tape?.id).map((tp) => ({ label: `KASETE EKLE: ${tp.name.toLocaleUpperCase("tr-TR")}`, run: () => addToTape(tp.id, ids) })),
       { label: "YENİ KASETE EKLE…", run: () => createTape(`Kaset ${s.lib.tapes.length + 1}`, ids) },
@@ -494,14 +503,16 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
             : "mp3, m4a, flac, wav, ogg dosyalarını bu pencereye sürükle, Dosya ekle'ye bas ya da yukarıya bir YouTube / SoundCloud linki yapıştır. YouTube playlist linki yapıştırırsan bütün liste iner ve kendi kasetine konur. Ad, sanatçı ve kapak dosyanın içinden okunur; dosyalar kopyalanmaz."}
         </Empty>
       ) : (
-        <div class="tracklist kaset-list" tabIndex={0}>
+        <div class="tracklist kaset-list" tabIndex={0} ref={rowsBox}>
           <div class="tl-head">
             <span class="c-num">#</span>
             <span class="c-title">Başlık</span>
             <span class="c-album">Albüm</span>
             <span class="c-dur">Süre</span>
           </div>
-          {list.map((t, i) => {
+          {win.top ? <div key="gap" class="tl-gap" style={{ height: `${win.top}px` }} /> : null}
+          {list.slice(win.from, win.to).map((t, k) => {
+            const i = win.from + k;
             const isNow = s.current?.id === t.id && source === "kaset";
             return (
               <div
@@ -514,13 +525,11 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
                 }}
                 onDblClick={() => play(t)}
                 onContextMenu={(e) => rowMenu(e, t)}
-                draggable={!!tape && !filter}
-                onDragStart={(e) => e.dataTransfer?.setData("text/plain", String(i))}
-                onDragOver={(e) => tape && e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const from = Number(e.dataTransfer?.getData("text/plain"));
-                  if (!isNaN(from) && from !== i) moveInTape(from, i);
+                data-drop={tape && !filter ? `row:${i}` : undefined}
+                onPointerDown={(e) => {
+                  if (!tape || filter) return;
+                  const list = (e.currentTarget as HTMLElement).parentElement!;
+                  dragStart(e, () => ({ kind: "songs", label: t.title, move: { list, from: i, to: moveInTape } }));
                 }}
               >
                 <span class="c-num">
@@ -547,6 +556,7 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
               </div>
             );
           })}
+          {win.bottom ? <div key="gap-end" class="tl-gap" style={{ height: `${win.bottom}px` }} /> : null}
         </div>
       )}
       {dragging ? <div class="drop-hint">BIRAK: KASETLERE EKLENECEK</div> : null}

@@ -1,7 +1,7 @@
 // Çalma listesi kapağı: dosya seç, kare kırp, Spotify'ın 256 KB sınırına sığacak JPEG'e çevir, yükle.
 import { sp } from "./spotify";
 import { library, loadLibrary } from "./library";
-import { toast } from "./ui";
+import { toast, ui, type MenuItem } from "./ui";
 
 const LIMIT = 256 * 1024;
 
@@ -20,8 +20,14 @@ function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = () => res(img);
-    img.onerror = () => rej(new Error("img"));
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      res(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      rej(new Error("img"));
+    };
     img.src = url;
   });
 }
@@ -53,18 +59,31 @@ export async function changePlaylistCover(id: string): Promise<void> {
     toast("Bu resim kullanılamadı, başka bir resim dene.", "info");
     return;
   }
+  await uploadCover(id, data);
+}
+
+/** `data`: önekli JPEG (data:image/jpeg;base64,…). Yüklenemezse nedenini söyler ve false döner. */
+export async function uploadCover(id: string, data: string): Promise<boolean> {
   // önce burada göster; Spotify yeni kapağı birkaç saniyede işler
   library.set((s) => ({ playlists: s.playlists.map((p) => (p.id === id ? { ...p, images: [{ url: data }] } : p)) }));
   try {
     await sp.uploadPlaylistCover(id, data.slice(data.indexOf(",") + 1));
     toast("Kapak değişti.");
     setTimeout(() => loadLibrary(true), 6000);
+    return true;
   } catch (e) {
     const st = (e as { status?: number }).status;
     toast(st === 401 || st === 403 ? "Spotify izin vermedi. Ayarlar'dan çıkış yapıp tekrar giriş yapmayı dene." : "Kapak yüklenemedi.", "info");
     loadLibrary(true);
+    return false;
   }
 }
+
+/** "Kapağı değiştir" seçenekleri: bilgisayardan resim ya da burada yapılan kapak. */
+export const coverItems = (id: string): MenuItem[] => [
+  { label: "RESİM SEÇ", icon: "image", run: () => void changePlaylistCover(id) },
+  { label: "KAPAK YAP", icon: "spark", run: () => ui.set({ dialog: { kind: "coverMaker", id } }) },
+];
 
 /** Profil fotoğrafı için: dosya seç, ortadan kare kırp, küçük bir JPEG (data:) döndür. İptalde null. */
 export async function pickSquarePhoto(side = 256): Promise<string | null> {

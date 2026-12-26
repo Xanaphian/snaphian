@@ -457,7 +457,14 @@ const server = http.createServer(async (req, res) => {
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 server.on("upgrade", (req, socket, head) => {
-  const url = new URL(req.url ?? "/", "http://x");
+  // Bozuk adres ("//" gibi) burada hata fırlatırsa bütün sunucu çökerdi
+  let url;
+  try {
+    url = new URL(req.url ?? "/", "http://x");
+  } catch {
+    socket.write("HTTP/1.1 400 Bad Request\r\n\r\n");
+    return socket.destroy();
+  }
   if ((url.pathname !== "/ws" && url.pathname !== "/esle/ws") || !rlConnIp(clientIp(req))) {
     socket.write("HTTP/1.1 429 Too Many Requests\r\n\r\n");
     return socket.destroy();
