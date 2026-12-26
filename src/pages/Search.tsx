@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { BROWSE } from "../lib/browse";
-import { bestImage, idFromUri, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
+import { bestImage, idFromUri, parseLink, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
 import { Card, Empty, ErrorBox, Skeleton } from "../components/common";
 import { TrackList } from "../components/TrackList";
@@ -37,7 +37,7 @@ interface Results {
 }
 
 function saveRecent(q: string) {
-  if (q.length < 2) return;
+  if (q.length < 2 || parseLink(q)) return;
   const cur = settings.get().recentSearches;
   if (cur[0] === q) return;
   setSetting("recentSearches", [q, ...cur.filter((x) => x.toLocaleLowerCase("tr-TR") !== q.toLocaleLowerCase("tr-TR"))].slice(0, 10));

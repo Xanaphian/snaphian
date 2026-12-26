@@ -53,6 +53,8 @@ export interface Settings {
   sideCoverSize: number;
   /** sol sütun genişliği (0 = varsayılan) */
   sideWidth: number;
+  /** Sol kitaplık yalnız kapaklara daraltılmış mı (Alt+Shift+L) */
+  sideMini: boolean;
   /** sağ panel genişliği (0 = varsayılan) */
   rightWidth: number;
   /** Hi-Fi Raf alt deck ölçeği (1 = varsayılan) */
@@ -189,6 +191,7 @@ export const defaults: Settings = {
   sideCover: true,
   sideCoverSize: 170,
   sideWidth: 0,
+  sideMini: false,
   rightWidth: 0,
   deckScale: 1,
   sideCoverLayout: "side",

@@ -92,7 +92,8 @@ export function Sidebar() {
   const match = (n: string) => !f || n.toLocaleLowerCase("tr-TR").includes(f);
   const lists = sortLib(lib.playlists.filter((p) => match(p.name)), sort, (p) => ({ name: p.name, uri: p.uri, owner: p.owner.display_name }));
   const { pins, folders } = useStore(settings, (s) => ({ pins: s.wheelPins ?? [], folders: s.listFolders }));
-  const view = useStore(settings, (s) => s.libView);
+  const mini = useStore(settings, (s) => s.sideMini);
+  const view = useStore(settings, (s) => (s.sideMini ? "list" : s.libView));
   const groups = groupLists(lists, pins, folders, sort !== "custom");
   const tapeRows = sortLib(tapes.tapes.filter((t) => match(t.name)), sort, (t) => ({ name: t.name }));
   const extraRows = sortLib(extra.items.filter((x) => match(x.name ?? "")), sort, (x) => ({ name: x.name ?? "", uri: x.uri, owner: x.artists?.[0]?.name ?? x.publisher ?? "" }));
@@ -155,6 +156,9 @@ export function Sidebar() {
             <Icon name="library" size={18} />
             <span>Kitaplığın</span>
           </button>
+          <button class="icon-btn lib-fold" title={mini ? "Kitaplığı genişlet (Alt+Shift+L)" : "Kitaplığı daralt (Alt+Shift+L)"} aria-expanded={!mini} onClick={() => setSetting("sideMini", !mini)}>
+            <Icon name={mini ? "forward" : "back"} size={14} />
+          </button>
         </header>
         <label class="lib-search">
           <Icon name="search" size={14} />
@@ -184,7 +188,7 @@ export function Sidebar() {
           {tab === "lists" ? (
             <>
               {match("Beğenilen Şarkılar") ? (
-                <button data-drop="liked" class={`lrow ${route.page === "liked" ? "on" : ""}`} onClick={() => go({ page: "liked" })}>
+                <button data-drop="liked" title="Beğenilen Şarkılar" class={`lrow ${route.page === "liked" ? "on" : ""}`} onClick={() => go({ page: "liked" })}>
                   <span class="lcover liked">
                     <Icon name="heart" size={18} />
                   </span>
@@ -197,7 +201,7 @@ export function Sidebar() {
                 </button>
               ) : null}
               {match("Kasetçalar") ? (
-                <button class={`lrow ${route.page === "kaset" && !(route as any).tape ? "on" : ""} ${kTape === "all" && src === "kaset" ? "playing" : ""}`} onClick={() => go({ page: "kaset" })}>
+                <button title="Kasetçalar" class={`lrow ${route.page === "kaset" && !(route as any).tape ? "on" : ""} ${kTape === "all" && src === "kaset" ? "playing" : ""}`} onClick={() => go({ page: "kaset" })}>
                   <span class="lcover tape">
                     <Icon name="tape" size={18} />
                   </span>
@@ -212,6 +216,7 @@ export function Sidebar() {
               {tapeRows.map((t) => (
                 <button
                   key={t.id}
+                  title={t.name}
                   class={`lrow ${route.page === "kaset" && (route as any).tape === t.id ? "on" : ""} ${kTape === t.id && src === "kaset" ? "playing" : ""}`}
                   onClick={() => go({ page: "kaset", tape: t.id })}
                 >

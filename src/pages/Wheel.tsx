@@ -582,6 +582,9 @@ export function WheelView() {
           rows = [
             ...fresh(r.artists?.items ?? []).slice(0, 3).map(artistRow),
             ...fresh(r.albums?.items ?? []).slice(0, 3).map(albumRow),
+            // Yalnız Spotify bağlantısı yapıştırılınca dolu gelir
+            ...toRows("playlist", r.playlists?.items ?? []),
+            ...toRows("show", r.shows?.items ?? []),
             ...trackRows2(allTracks),
           ];
         } else {

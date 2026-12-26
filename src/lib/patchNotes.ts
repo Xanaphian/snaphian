@@ -87,6 +87,61 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Shift + ok tuşlarıyla sarma, M ile sessize alma, Ctrl + Shift + S karıştır, Ctrl + R tekrar, Ctrl + F listede ara, Ctrl + artı ve eksi ile yakınlaştırma, Alt + Shift + harf ile sayfalar arası geçiş. Hepsinin listesi Ctrl + / ile açılır.",
       },
       {
+        title: "Podcast bölümlerin",
+        text: "Kaydettiğin bölümler ve takip ettiğin podcastlerin yeni bölümleri tek sayfada. Bölümün yanındaki kalbe basınca kaydedilir, yarım bıraktığın yer çubukta görünür.",
+        img: "next-bolumler.webp",
+      },
+      {
+        title: "Yenilikler ve son dinlediklerin",
+        text: "Ana sayfadaki zil, takip ettiğin sanatçıların yeni şarkılarını ve podcastlerin yeni bölümlerini gösterir. Saat simgesi son dinlediklerini gün gün açar.",
+        img: "next-yenilikler.webp",
+      },
+      {
+        title: "Beğenilenlerde türler",
+        text: "Beğenilen Şarkılar'ın üstünde tür düğmeleri var. Birine basınca yalnız o tür kalır, istersen tek tuşla ayrı bir liste yaparsın. Sanatçı sayfasında o sanatçıdan beğendiklerin görünür.",
+        img: "next-turler.webp",
+      },
+      {
+        title: "Sözleri görsel olarak paylaş",
+        text: "Sözler sayfasındaki Paylaş düğmesiyle sevdiğin satırları seç, rengini belirle, görseli kaydet ya da kopyala.",
+        img: "next-soz-paylas.webp",
+      },
+      {
+        title: "Listede var işareti",
+        text: "Listeye ekle penceresi şarkının hangi listelerde olduğunu gösterir. Yuvarlak düğmeyle pencereyi kapatmadan birkaç listeye ekleyebilir ya da listeden çıkarabilirsin.",
+        img: "next-listede-var.webp",
+      },
+      {
+        title: "Listelerde yeni düzen",
+        text: "Sütun başlığına basınca liste ona göre sıralanır. Sık görünümde daha çok şarkı sığar. Ortak listede şarkıyı kimin eklediği yazar, çok diskli albümler disk disk ayrılır. Listeyi silebilir (geri alınır) ya da kopyasını oluşturabilirsin.",
+      },
+      {
+        title: "Kitaplığı daralt",
+        text: "Alt + Shift + L ya da soldaki ok, kitaplığı yalnız kapaklara indirir. Sıralamaya Son çalınanlar ve Oluşturan eklendi.",
+        img: "next-dar-kitaplik.webp",
+      },
+      {
+        title: "Arama hatırlar, bağlantı açar",
+        text: "Boş arama sayfasında son baktığın sanatçı, albüm ve listeler durur. Arama kutusuna Spotify bağlantısı yapıştırınca o şarkı ya da liste gelir.",
+      },
+      {
+        title: "Sırada çoklu seçim",
+        text: "Ctrl ve Shift ile birden çok şarkı seç, birlikte çıkar ya da en üste al. Yeniden karıştır düğmesi sıradaki şarkıları baştan karıştırır.",
+      },
+      {
+        title: "Çalan şarkıya git, sanatçı kartı",
+        text: "Sağ panelin başlığına ya da Alt + Shift + J'ye basınca çalan şarkının listesi o satırda açılır. Panelde sanatçının fotoğrafı ve Takip et düğmesi var.",
+      },
+      {
+        title: "Gizli oturum ve mono ses",
+        text: "Profil menüsündeki gizli oturum açıkken dinlediklerin Discord'da, geçmişinde ve özetinde görünmez; 6 saat sonra kapanır. Ayarlar > Ses'teki mono, tek kulaklıkla dinleyenler için iki tarafa aynı sesi verir.",
+      },
+      {
+        title: "Çark'ta göz at ve bölümler",
+        text: "Çark menüsünde türlere göz atma, beğenilenlerde tür seçme, podcast bölümlerin, yenilikler ve son dinlediklerin de var.",
+        img: "next-cark-goz-at.webp",
+      },
+      {
         title: "İnternet geç gelince yeniden eşleştirme istemez",
         text: "librespot motorunda uygulama internetten önce açılırsa (bilgisayarla birlikte başlarken) kayıtlı Spotify girişi unutulmaz; bağlantı gelene kadar kendiliğinden yeniden dener.",
       },

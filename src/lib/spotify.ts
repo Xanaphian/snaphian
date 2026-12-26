@@ -536,7 +536,24 @@ export const sp = {
     return (r.tracks?.items ?? []).filter((t): t is Track => !!t && t.artists.some((a) => a.id === id));
   },
 
+  /** Arama kutusuna Spotify bağlantısı yapıştırıldıysa yalnız o şey bulunur (sanki tek sonuçlu arama gibi). */
+  async byLink(link: { type: string; id: string }) {
+    const { type, id } = link;
+    const one = <T>(on: boolean, item: T | null | undefined): Page<T> | null => (on && item ? { items: [item], total: 1, next: null, offset: 0 } as Page<T> : null);
+    const raw = await api<any>(`/${type}s/${encodeURIComponent(id)}`);
+    return {
+      tracks: one(type === "track" || type === "episode", type === "track" || type === "episode" ? toTrack(raw) : null),
+      artists: one(type === "artist", type === "artist" ? toArtist(raw) : null),
+      albums: one(type === "album", type === "album" ? albumRef(raw) : null),
+      playlists: one(type === "playlist", type === "playlist" ? toPlaylist(raw) : null),
+      shows: one(type === "show", type === "show" ? toShow(raw) : null),
+      episodes: null as Page<Track> | null,
+    };
+  },
+
   async search(q: string, types: string[], offset = 0, limit = 10) {
+    const link = parseLink(q);
+    if (link) return sp.byLink(link);
     const raw = await api<any>("/search", { query: { q, type: types.join(","), limit, offset } });
     return {
       tracks: raw.tracks ? page(raw.tracks, (t) => toTrack(t)) : null,
@@ -673,6 +690,12 @@ export const sp = {
     return { current: toTrack(raw?.currently_playing), queue: (raw?.queue ?? []).map((t: any) => toTrack(t)).filter(Boolean) as Track[] };
   },
 };
+
+/** "https://open.spotify.com/intl-tr/track/…?si=…" ya da "spotify:track:…" adresinden tür ve kimlik. */
+export function parseLink(q: string): { type: string; id: string } | null {
+  const m = q.trim().match(/^(?:spotify:|(?:https?:\/\/)?open\.spotify\.com\/(?:intl-[a-z-]+\/)?)(track|album|artist|playlist|show|episode)[:/]([A-Za-z0-9]+)(?:[/?#].*)?$/i);
+  return m ? { type: m[1].toLowerCase(), id: m[2] } : null;
+}
 
 export function idFromUri(uri: string): string {
   return uri.split(":").pop() ?? uri;

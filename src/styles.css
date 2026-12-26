@@ -12372,3 +12372,15 @@ button.rp-ctxname:hover { text-decoration: underline; }
 .rp-about-name { display: block; max-width: 100%; overflow: hidden; padding: 0; border: 0; background: none; color: var(--text); font: 700 16px/1.3 var(--f-ui); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .rp-about-name:hover { text-decoration: underline; }
 .rp-about-row .btn { flex: none; }
+
+/* ---- Daraltılmış kitaplık: yalnız kapaklar ---- */
+.lib-fold { margin-left: auto; }
+.side-mini .side-lib { padding: 10px 6px 0; }
+.side-mini :is(.lib-title span, .lib-search, .lib-tabs, .lib-tools, .lrow-text, .lrow-playing, .fold-arrow, .side-cover, .side-resizer, .side-loading) { display: none; }
+.side-mini .side-lib .lib-head { flex-direction: column; align-items: center; gap: 4px; padding: 2px 0 0; }
+.side-mini .lib-fold { margin: 0; }
+.side-mini :is(.lib-title, .lrow) { justify-content: center; padding-left: 0; padding-right: 0; }
+.side-mini .side-lib .side-list { padding: 2px; }
+.side-mini .lrow { position: relative; }
+.side-mini .lrow.playing::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 10px; height: 10px; border: 2px solid var(--panel); border-radius: 50%; background: var(--accent); }
+:root.rack .side-mini .lrow::before { display: none; }

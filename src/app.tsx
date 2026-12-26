@@ -206,6 +206,11 @@ function useShortcuts() {
           if (!ui.get().dialog) ui.set({ dialog: { kind: "newPlaylist" } });
           return;
         }
+        if (e.code === "KeyL" && appView) {
+          e.preventDefault();
+          setSetting("sideMini", !settings.get().sideMini);
+          return;
+        }
         if (e.code === "KeyR" && appView) {
           e.preventDefault();
           setSetting("rightPanel", !settings.get().rightPanel);
@@ -357,7 +362,8 @@ export function App() {
   const route = useStore(ui, (s) => s.route);
   const view = useStore(ui, (s) => s.view);
   const st = useStore(settings, (s) => ({ theme: s.theme, panel: s.rightPanel, crt: s.crtLines, scale: s.uiScale, motion: s.motion, perf: s.perf, rackPal: s.rackPalette, rackCustom: s.rackCustom }));
-  const sideW = useStore(settings, (s) => s.sideWidth);
+  const sideMini = useStore(settings, (s) => s.sideMini);
+  const sideW = useStore(settings, (s) => (s.sideMini ? 76 : s.sideWidth));
   const rightW = useStore(settings, (s) => s.rightWidth);
   const deckZ = useStore(settings, (s) => s.deckScale || 1);
   const wheel = useStore(settings, (s) => s.wheelMode);
@@ -596,7 +602,7 @@ export function App() {
 
   return (
     <div
-      class={`app ${std ? "std" : ""} ${theme.rack ? "rack" : ""} ${st.panel || sohbetPanel ? "with-right" : ""} ${sohbetPanel ? "with-sohbet" : ""} ${sideW ? "wide-side" : ""} ${rightW ? "wide-right" : ""}`}
+      class={`app ${std ? "std" : ""} ${theme.rack ? "rack" : ""} ${st.panel || sohbetPanel ? "with-right" : ""} ${sohbetPanel ? "with-sohbet" : ""} ${sideW ? "wide-side" : ""} ${sideMini ? "side-mini" : ""} ${rightW ? "wide-right" : ""}`}
       style={{ ...(sideW ? { "--side-w": `${sideW}px` } : {}), ...(rightW ? { "--right-w": `${rightW}px` } : {}), "--deck-z": String(deckZ) }}
     >
       {theme.animated && st.perf !== "eco" && !std ? <WaveBackground /> : null}

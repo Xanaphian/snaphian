@@ -23,6 +23,7 @@ export const KEYS: [string, string][] = [
   ["Alt + Shift + N", "Yeni çıkanlar"],
   ["Alt + Shift + 0 … 4", "Kitaplık: hepsi, listeler, podcastler, sanatçılar, albümler"],
   ["Alt + Shift + P", "Yeni çalma listesi"],
+  ["Alt + Shift + L", "Soldaki kitaplığı daralt / genişlet"],
   ["Alt + Shift + R", "Şimdi çalıyor panelini aç / kapat"],
   ["Ctrl + D", "Hi-Fi görünümü (Esc ile çık)"],
   ["Ctrl + Shift + M", "Mini oynatıcı"],
