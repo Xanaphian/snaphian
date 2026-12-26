@@ -9,7 +9,7 @@ import { getAnalyser, kaset, playKaset, type KasetTrack } from "./kaset";
 import { fileSrc } from "./tauri";
 import { player, positionNow } from "./player";
 import { soloist } from "./soloist";
-import { deckB, loadB, pauseB, playB, primeBpm, resetFxB, seekB, setBassCut, setFade, setFxB, setKeyLock, setLoop, setMix, setRateB } from "./deckB";
+import { closeB, deckB, deckCloses, loadB, pauseB, playB, primeBpm, resetFxB, seekB, setBassCut, setFade, setFxB, setKeyLock, setLoop, setMix, setRateB } from "./deckB";
 
 export interface Analysis {
   bpm: number | null;
@@ -335,10 +335,14 @@ let rampRaf = 0;
 function rampMix(to: number, sec: number) {
   cancelAnimationFrame(rampRaf);
   const from = deckB.get().mix;
+  let set = from;
+  const at = deckCloses();
   const t0 = performance.now();
   const step = () => {
+    // crossfader bu arada elle oynatıldıysa (ya da DJ kapandıysa) karışma
+    if (deckB.get().mix !== set || at !== deckCloses()) return;
     const k = Math.min(1, (performance.now() - t0) / (sec * 1000));
-    setMix(from + (to - from) * (0.5 - Math.cos(k * Math.PI) / 2));
+    setMix((set = from + (to - from) * (0.5 - Math.cos(k * Math.PI) / 2)));
     if (k < 1) rampRaf = requestAnimationFrame(step);
   };
   rampRaf = requestAnimationFrame(step);
@@ -355,6 +359,10 @@ export async function smartRemix(): Promise<string> {
   const tracks = kaset.get().library.tracks;
   if (tracks.length < 2) return "KASETLERDE EN AZ 2 ŞARKI OLMALI · GETİR İLE İNDİR";
   smart.set({ busy: true });
+  // Ölçüm uzun sürebilir: bu arada DJ görünümünden çıkıldıysa B arkadan çalmaya başlamasın
+  const at = deckCloses();
+  const left = () => at !== deckCloses();
+  const LEFT = "AKILLI REMİKS BIRAKILDI";
   try {
     cancelAnimationFrame(rampRaf);
     // B dinlemeyi bozmasın: eskisini durdur
@@ -376,6 +384,7 @@ export async function smartRemix(): Promise<string> {
       aTrack = pool[Math.floor(Math.random() * pool.length)];
       busy("A ÖLÇÜLÜYOR");
       a = await analyzeTrack(aTrack).catch(() => null);
+      if (left()) return LEFT;
       playKaset(
         tracks.map((t) => t.id),
         aTrack.id,
@@ -391,6 +400,7 @@ export async function smartRemix(): Promise<string> {
     const fresh = pool.filter((t) => !store()[t.id]).sort(() => Math.random() - 0.5).slice(0, 16);
     let done = 0;
     for (const t of fresh) {
+      if (left()) return LEFT;
       busy(`KASETLER ÖLÇÜLÜYOR ${++done}/${fresh.length}`);
       await analyzeTrack(t).catch(() => remember(t.id, { bpm: null, phase: 0, key: null, minor: false, rms: 0 }));
     }
@@ -408,10 +418,13 @@ export async function smartRemix(): Promise<string> {
     const pick = scored[0];
     if (!pick) return "UYGUN ŞARKI BULUNAMADI";
 
+    if (left()) return LEFT;
+
     // B'yi kur
     busy("B AYARLANIYOR");
     if (pick.b.bpm) primeBpm(pick.t.id, pick.b.bpm);
     await loadB(pick.t, false);
+    if (left()) return (closeB(), LEFT);
     resetFxB();
     setKeyLock(true);
     setRateB(pick.tm?.rate ?? 1);
@@ -423,11 +436,13 @@ export async function smartRemix(): Promise<string> {
     const target = canAlign ? alignedB(a!, pick.b, pick.tm!.rate) : 0;
     seekB(Math.max(0, target));
     await playB();
+    if (left()) return (closeB(), LEFT);
     if (canAlign) {
       // çalmaya başlarken gecikme olur: oturduktan sonra vuruşu yeniden hizala (B henüz sessiz)
       await sleep(350);
       seekB(Math.max(0, alignedB(a!, pick.b, pick.tm!.rate)));
     }
+    if (left()) return LEFT;
     rampMix(0.5, 6);
 
     const score = Math.round(Math.max(0, Math.min(1, pick.score)) * 100);

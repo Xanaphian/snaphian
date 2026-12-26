@@ -4,7 +4,7 @@
 import { createStore } from "./store";
 import { invoke, isTauri, logLine } from "./tauri";
 import { settings } from "./settings";
-import { library } from "./library";
+import { library, onAccountSwitch } from "./library";
 import { player, positionNow } from "./player";
 import { soloist } from "./soloist";
 import { kaset } from "./kaset";
@@ -294,6 +294,20 @@ export function initSalon() {
 }
 // Uygulama uykudan dönünce bağlantı kopmuş olabilir
 if (isTauri) window.addEventListener("online", () => started && ws?.readyState !== 1 && (clearTimeout(retryTimer), connect()));
+
+// Başka hesaba geçilince eski hesabın adıyla yazılmasın: kimlik yeniden alınır
+onAccountSwitch(() => {
+  token = "";
+  const sock = ws;
+  ws = null;
+  sock?.close(1000);
+  salon.set({ uid: "", admin: false, replyTo: null, sending: false, loadingMore: false });
+  if (!started) return;
+  retry = 0;
+  clearTimeout(retryTimer);
+  // yeni hesabın adı bu çağrıdan hemen sonra yazılır: onunla bağlansın
+  retryTimer = window.setTimeout(connect, 0);
+});
 
 export function stopSalon() {
   if (!started) return;

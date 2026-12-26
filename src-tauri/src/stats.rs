@@ -60,19 +60,14 @@ async fn own_session() -> Result<Session, String> {
 /// (sonradan librespot motoru seçilirse o da kullanır).
 pub async fn login() -> Result<(), String> {
     let client_id = SessionConfig::default().client_id;
-    let token = tokio::task::spawn_blocking(move || {
-        librespot_oauth::OAuthClientBuilder::new(&client_id, crate::librespot::OAUTH_REDIRECT, vec!["streaming"])
-            .open_in_browser()
-            .with_custom_message("Naphian'a giriş tamam, bu sekmeyi kapatabilirsin.")
-            .build()
-            .and_then(|c| c.get_access_token())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| format!("stats_oauth: {e}"))?;
+    let token = tokio::task::spawn_blocking(move || crate::librespot::browser_login(&client_id))
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or("login_replaced")?
+        .map_err(|e| format!("stats_oauth: {e}"))?;
     let cache = cache().ok_or("stats_cache")?;
     let s = Session::new(SessionConfig::default(), Some(cache));
-    s.connect(Credentials::with_access_token(token.access_token), true).await.map_err(|e| format!("stats_login: {e}"))?;
+    s.connect(Credentials::with_access_token(token), true).await.map_err(|e| format!("stats_login: {e}"))?;
     let old = OWN.lock().await.replace(s);
     if let Some(o) = old.filter(|o| !o.is_invalid()) {
         o.shutdown();
@@ -114,8 +109,9 @@ fn parse_hashes(js: &str) -> HashMap<String, String> {
     while let Some(i) = js[from..].find(needle) {
         let at = from + i;
         from = at + needle.len();
-        let hash = &js[from..js.len().min(from + 64)];
-        if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        // get: 64. bayt bir harfin ortasına gelirse dilimleme çökerdi
+        let Some(hash) = js.get(from..from + 64) else { continue };
+        if !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
             continue;
         }
         let Some(start) = js[..at].rfind('"') else { continue };
@@ -213,6 +209,8 @@ mod tests {
         assert_eq!(m.get("queryArtistOverview").map(String::as_str), Some("eafb1620d783ece118e72fbfede2b0064483e029d3c1aafafa1c2de0e25a89e7"));
         assert_eq!(m.get("getAlbum").map(String::as_str), Some("0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f"));
         assert!(!m.contains_key("bad"));
+        // özet yerine Türkçe metin: çökmemeli
+        assert!(parse_hashes(&format!("\"x\",\"query\",\"a{}", "ş".repeat(60))).is_empty());
     }
 
     #[test]

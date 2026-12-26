@@ -125,6 +125,8 @@ pub async fn download(app: &AppHandle, raw: &str, dir: &Path) -> Result<PathBuf,
     let url = normalize(raw)?;
     let http = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
+        // bağlantı donarsa indirme sonsuza kadar beklemesin
+        .read_timeout(Duration::from_secs(60))
         .user_agent("Naphian")
         .build()
         .map_err(|e| e.to_string())?;

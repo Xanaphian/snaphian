@@ -9,6 +9,7 @@ import { latestReleases } from "../lib/discover";
 import { newEpisodes } from "../lib/episodes";
 import { clearHistory, history, type Play } from "../lib/history";
 import { kaset, playKaset } from "../lib/kaset";
+import { onAccountSwitch } from "../lib/library";
 import { playSpotify, refreshLiked } from "../lib/player";
 import { bestImage, idFromUri, sp } from "../lib/spotify";
 import { useStore } from "../lib/store";
@@ -24,6 +25,7 @@ const NEWS = [
 type NewsTab = (typeof NEWS)[number][0];
 /** Yeni çıkanlar sanatçı başına bir istek ister: yarım saat saklanır. */
 let relCache: { at: number; list: { a: AlbumRef; at: number }[] } | null = null;
+onAccountSwitch(() => (relCache = null));
 
 export function NewsPage() {
   const [tab, setTab] = useState<NewsTab>("music");

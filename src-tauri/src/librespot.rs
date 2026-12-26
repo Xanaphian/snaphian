@@ -44,7 +44,47 @@ use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Message;
 
 /// Tarayıcıyla giriş için librespot'un kayıtlı geri dönüş adresi.
-pub(crate) const OAUTH_REDIRECT: &str = "http://127.0.0.1:5588/login";
+const OAUTH_REDIRECT: &str = "http://127.0.0.1:5588/login";
+const LOGIN_PORT: u16 = 5588;
+/// Kaçıncı tarayıcı girişi: yenisi başlayınca bekleyen eskisi bırakılır.
+static LOGIN_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Tarayıcıda Spotify girişi açar ve bitmesini bekler (iş parçacığını tutar). `None`: bu sırada
+/// yeni bir giriş başlatıldı. librespot'un geri dönüş sunucusu süresiz bekler; sekme kapatılıp
+/// yeniden denenince eskisi portu tuttuğu için yenisi "adres kullanımda" hatasıyla açılmıyordu.
+/// Yeni giriş, eskisine boş bir istek gönderip onu bitirir.
+pub(crate) fn browser_login(client_id: &str) -> Option<Result<String, String>> {
+    use std::sync::atomic::Ordering::SeqCst;
+    let mine = LOGIN_SEQ.fetch_add(1, SeqCst) + 1;
+    release_login_port(([127, 0, 0, 1], LOGIN_PORT).into());
+    let res = librespot_oauth::OAuthClientBuilder::new(client_id, OAUTH_REDIRECT, vec!["streaming"])
+        .open_in_browser()
+        .with_custom_message("Naphian'a giriş tamam, bu sekmeyi kapatabilirsin.")
+        .build()
+        .and_then(|c| c.get_access_token());
+    if LOGIN_SEQ.load(SeqCst) != mine {
+        return None;
+    }
+    Some(res.map(|t| t.access_token).map_err(|e| e.to_string()))
+}
+
+/// Portta bekleyen eski giriş varsa bitirir ve portun boşalmasını kısa süre bekler.
+fn release_login_port(addr: std::net::SocketAddr) {
+    let wait = Duration::from_millis(300);
+    let Ok(mut old) = std::net::TcpStream::connect_timeout(&addr, wait) else { return };
+    let _ = old.write_all(b"GET /iptal HTTP/1.1\r\n\r\n");
+    let _ = old.set_read_timeout(Some(wait));
+    // Eski sunucu yanıtını yazıp kapanır; kapanınca okuma biter.
+    let _ = std::io::copy(&mut old, &mut std::io::sink());
+    drop(old);
+    for _ in 0..20 {
+        if std::net::TcpListener::bind(addr).is_ok() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 /// Örnekleme hızı ve kanal sayısı (Spotify'ın çözülmüş sesi hep böyle).
 pub const SAMPLE_RATE: u32 = 44_100;
 const CHANNELS: usize = 2;
@@ -524,14 +564,10 @@ fn on_command(v: Value, state: &Arc<Mutex<State>>, spirc: Option<&Spirc>, cmd_tx
             let tx = cmd_tx.clone();
             let client_id = client_id.to_string();
             std::thread::spawn(move || {
-                let res = librespot_oauth::OAuthClientBuilder::new(&client_id, OAUTH_REDIRECT, vec!["streaming"])
-                    .open_in_browser()
-                    .with_custom_message("Naphian'a giriş tamam, bu sekmeyi kapatabilirsin.")
-                    .build()
-                    .and_then(|c| c.get_access_token());
-                let _ = match res {
-                    Ok(t) => tx.send(Cmd::Credentials(Credentials::with_access_token(t.access_token))),
-                    Err(e) => tx.send(Cmd::Error(format!("librespot_oauth: {e}"))),
+                let _ = match browser_login(&client_id) {
+                    None => return,
+                    Some(Ok(token)) => tx.send(Cmd::Credentials(Credentials::with_access_token(token))),
+                    Some(Err(e)) => tx.send(Cmd::Error(format!("librespot_oauth: {e}"))),
                 };
             });
             Ok(())
@@ -881,6 +917,24 @@ mod tests {
         assert!(is_key_denied("librespot_core::audio_key", "error audio key 0 1"));
         assert!(!is_key_denied("librespot_core::audio_key", "error audio key 0 2"));
         assert!(!is_key_denied("librespot_playback", "error audio key 0 1"));
+    }
+
+    #[test]
+    fn new_login_releases_waiting_one() {
+        use std::io::{BufRead, BufReader};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        // librespot'un geri dönüş sunucusu gibi: tek istek bekler, yanıtlar, kapanır.
+        let old = std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(&s).read_line(&mut line).unwrap();
+            let _ = s.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n");
+            line
+        });
+        release_login_port(addr);
+        assert!(old.join().unwrap().starts_with("GET /iptal"));
+        assert!(std::net::TcpListener::bind(addr).is_ok());
     }
 
     #[test]

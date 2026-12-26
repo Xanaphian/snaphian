@@ -20,8 +20,14 @@ function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = () => res(img);
-    img.onerror = () => rej(new Error("img"));
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      res(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      rej(new Error("img"));
+    };
     img.src = url;
   });
 }

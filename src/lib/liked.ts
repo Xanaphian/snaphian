@@ -1,9 +1,11 @@
 // Beğenilen şarkıların hepsi: sanatçı sayfasındaki "Beğendiklerin" ve Çark için. On dakika saklanır.
 import { sp } from "./spotify";
 import { likesChanged } from "./player";
+import { onAccountSwitch } from "./library";
 import type { Track } from "./types";
 
 let all: { at: number; p: Promise<Track[]>; done?: Track[] } | null = null;
+onAccountSwitch(() => (all = null));
 // beğeni değiştiyse (kalp, sağ tık, Ctrl+S) saklanan liste eskidir
 const valid = () => !!all && Date.now() - all.at < 10 * 60_000 && likesChanged() <= all.at;
 

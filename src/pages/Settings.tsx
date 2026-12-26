@@ -8,7 +8,7 @@ import { RackPalettePicker } from "../components/RackPalette";
 import { invoke, isTauri } from "../lib/tauri";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
 import { askConfirm, go, toast, toastError } from "../lib/ui";
-import { library, loadLibrary } from "../lib/library";
+import { library, loadLibrary, signedOut } from "../lib/library";
 import { clearApiCache } from "../lib/spotify";
 import { Cover } from "../components/common";
 import { Icon } from "../components/Icon";
@@ -363,12 +363,14 @@ function StatsLogin() {
     check();
   }, []);
   const login = async () => {
+    // Beklerken yeniden basılabilir (tarayıcı sekmesi kapatılmış olabilir): eski giriş bırakılır
     setBusy(true);
     toast("TARAYICIDA SPOTIFY GİRİŞİ AÇILDI", "info");
     try {
       await invoke("stats_login");
       toast("BAĞLANDI: DİNLENME SAYILARI GÖRÜNECEK", "ok");
     } catch (e) {
+      if (String(e).includes("login_replaced")) return;
       toastError(e);
     }
     setBusy(false);
@@ -381,8 +383,8 @@ function StatsLogin() {
     >
       <SetRow title={has ? "Bağlı" : "Bağlı değil"} hint={has ? "Sanatçı ve albüm sayfalarında dinlenme sayıları görünür." : "Bir kez Spotify hesabınla giriş yapman yeterli."}>
         {has ? null : (
-          <button class="btn primary" disabled={busy || has === null} onClick={login}>
-            {busy ? "Bekleniyor…" : "Spotify ile bağlan"}
+          <button class="btn primary" disabled={has === null} onClick={login}>
+            {busy ? "Bekleniyor… (yeniden aç)" : "Spotify ile bağlan"}
           </button>
         )}
       </SetRow>
@@ -563,7 +565,7 @@ function Account() {
           status={auth}
           onChange={(s) => {
             setAuth(s);
-            if (!s.logged_in) library.set({ me: null, playlists: [] });
+            if (!s.logged_in) signedOut();
           }}
         />
       </SetCard>
@@ -572,10 +574,7 @@ function Account() {
           status={auth}
           onChange={(s) => {
             setAuth(s);
-            if (s.logged_in) {
-              clearApiCache();
-              loadLibrary(true);
-            } else library.set({ me: null, playlists: [] });
+            if (!s.logged_in) signedOut();
           }}
         />
       </SetCard>
@@ -602,8 +601,12 @@ function Account() {
             class="btn danger"
             onClick={async () => {
               if (!(await askConfirm("Spotify hesabından çıkış yapılsın mı?", "ÇIKIŞ YAP", true))) return;
-              setAuth(await invoke<AuthStatus>("auth_logout"));
-              library.set({ me: null, playlists: [] });
+              try {
+                setAuth(await invoke<AuthStatus>("auth_logout"));
+                signedOut();
+              } catch (e) {
+                toastError(e);
+              }
             }}
           >
             Çıkış yap

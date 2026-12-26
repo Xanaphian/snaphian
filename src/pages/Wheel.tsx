@@ -51,7 +51,7 @@ import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { PatchNotesButton, useUnseenNotes } from "../components/PatchNotes";
 import { openPatchNotes } from "../lib/patchNotes";
 import { useStore } from "../lib/store";
-import { isOwn, library, listEdits, loadLibrary } from "../lib/library";
+import { isOwn, library, listEdits, loadLibrary, signedOut } from "../lib/library";
 import { kaset, playKaset, coverSrc, moveKaset, jumpKaset, removeTracks, saveTapes } from "../lib/kaset";
 import { soloist, type QueueEntry } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
@@ -554,7 +554,7 @@ export function WheelView() {
         const items = fresh(r[pageType + "s"]?.items ?? []);
         const total = r[pageType + "s"]?.total ?? 0;
         offset += 10;
-        if (offset >= total || !items.length) offset = 50;
+        if (offset >= total) offset = 50;
         if (!items.length) return;
         if (pageType === "track") {
           // Satıra basınca tüm şarkı listesi çalsın diye satırları yeniden kur
@@ -643,7 +643,7 @@ export function WheelView() {
       while (off !== null) {
         try {
           const pg = await get(off);
-          if (!pg.items.length) break;
+          // Boş sayfa son demek değil: içindekilerin hepsi elenmiş olabilir. Sonu "next" söyler.
           append(toRows(pg.items, from));
           from += pg.items.length;
           const n = nextOff(pg.next);
@@ -1491,7 +1491,7 @@ export function WheelView() {
   const logout = async () => {
     if (!(await askConfirm("Spotify hesabından çıkış yapılsın mı?", "ÇIKIŞ YAP", true))) return;
     await invoke("auth_logout").catch(() => {});
-    library.set({ me: null, playlists: [] });
+    signedOut();
     setSetting("wheelMode", false);
     go({ page: "settings", tab: "hesap" });
   };
@@ -1850,7 +1850,7 @@ export function WheelView() {
   const [hz, setHz] = useState<string | null>(null);
   const onDown = (e: PointerEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest(".wh-center")) return;
+    if (t.closest(".wh-center") || e.button) return; // sağ/orta tuş şarkı değiştirmesin
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     // çarkın hangi çeyreğine basıldıysa o tuş sayılır (yalnız yazı/simge değil, bütün dilim)
     const a = angAt(e);

@@ -4,6 +4,8 @@ import { ui } from "./ui";
 
 const MINI = { w: 480, h: 176 };
 const NORMAL_MIN = { w: 940, h: 600 };
+/** Mini'ye geçiş ve dönüş sırayla işler: hızlı basınca biri ötekinin yarısında başlayıp pencereyi küçük bırakmasın. */
+let sizeJob: Promise<void> = Promise.resolve();
 let before: { w: number; h: number; maximized: boolean } | null = null;
 
 async function win() {
@@ -15,6 +17,9 @@ export async function enterMini() {
   if (ui.get().view === "mini") return;
   ui.set({ view: "mini", palette: false, dialog: null, menu: null });
   if (!isTauri) return;
+  await (sizeJob = sizeJob.then(shrink));
+}
+async function shrink() {
   try {
     await setListenFullscreen(false); // tam ekran dinleme modundan geçildiyse önce o kapansın (boy doğru ölçülsün)
     const { w, LogicalSize } = await win();
@@ -35,6 +40,9 @@ export async function exitMini() {
   if (ui.get().view !== "mini") return;
   ui.set({ view: "app" });
   if (!isTauri) return;
+  await (sizeJob = sizeJob.then(grow));
+}
+async function grow() {
   try {
     const { w, LogicalSize } = await win();
     await w.setAlwaysOnTop(false);

@@ -307,7 +307,7 @@ function albumRef(a: any): AlbumRef | undefined {
   if (!a) return undefined;
   return {
     id: a.id,
-    name: a.name,
+    name: a.name ?? "",
     uri: a.uri,
     images: a.images ?? [],
     release_date: a.release_date,
@@ -323,7 +323,7 @@ export function toTrack(t: any, extra: Partial<Track> = {}): Track | null {
     return {
       id: t.id,
       uri: t.uri,
-      name: t.name,
+      name: t.name ?? "",
       artists: t.show ? [{ id: t.show.id, name: t.show.name, uri: t.show.uri }] : [],
       duration_ms: t.duration_ms ?? 0,
       type: "episode",
@@ -357,7 +357,7 @@ function toPlaylist(p: any): Playlist {
   return {
     id: p.id,
     uri: p.uri,
-    name: p.name,
+    name: p.name ?? "",
     description: p.description,
     images: p.images ?? [],
     owner: { id: p.owner?.id, display_name: p.owner?.display_name },
@@ -370,14 +370,14 @@ function toPlaylist(p: any): Playlist {
 }
 
 function toArtist(a: any): Artist {
-  return { id: a.id, uri: a.uri, name: a.name, images: a.images ?? [], genres: a.genres };
+  return { id: a.id, uri: a.uri, name: a.name ?? "", images: a.images ?? [], genres: a.genres };
 }
 
 function toShow(s: any): Show {
   return {
     id: s.id,
     uri: s.uri,
-    name: s.name,
+    name: s.name ?? "",
     publisher: s.publisher,
     description: s.description,
     images: s.images ?? [],
@@ -402,9 +402,10 @@ async function everyPage<T>(get: (offset: number) => Promise<Page<T>>, max = 100
   return out;
 }
 
-function page<T>(raw: any, map: (x: any) => T | null): Page<T> {
+/** Spotify listelerin arasına boş satır koyabiliyor (silinmiş liste, kaldırılmış şarkı): tek boş satır bütün sayfayı bozmasın. */
+function page<T>(raw: any, map: (x: any, i: number) => T | null): Page<T> {
   return {
-    items: (raw?.items ?? []).map(map).filter(Boolean) as T[],
+    items: (raw?.items ?? []).map((x: any, i: number) => (x ? map(x, i) : null)).filter(Boolean) as T[],
     total: raw?.total ?? 0,
     next: raw?.next ?? null,
     offset: raw?.offset ?? 0,
@@ -414,9 +415,11 @@ function page<T>(raw: any, map: (x: any) => T | null): Page<T> {
 // ---- Uç noktalar ----
 
 let recentMemo: { at: number; data: { track: Track; played_at: string; context: any }[] } | null = null;
+/** Başka hesaba geçildi: son çalınanlar eski hesabındı. */
+export const forgetRecent = () => void (recentMemo = null);
 async function fetchRecent(): Promise<{ track: Track; played_at: string; context: any }[]> {
   const raw = await api<any>("/me/player/recently-played", { query: { limit: 50 }, cache: false });
-  return (raw?.items ?? []).map((it: any) => ({ track: toTrack(it.track)!, played_at: it.played_at, context: it.context })).filter((x: any) => x.track);
+  return (raw?.items ?? []).map((it: any) => ({ track: toTrack(it?.track)!, played_at: it?.played_at, context: it?.context })).filter((x: any) => x.track);
 }
 
 export const sp = {
@@ -466,7 +469,7 @@ export const sp = {
     while (offset < max) {
       const p = await sp.myPlaylists(offset);
       out.push(...p.items);
-      if (!p.next || p.items.length === 0) break;
+      if (!p.next) break;
       offset += 50;
     }
     return out;
@@ -476,21 +479,18 @@ export const sp = {
 
   async playlistItems(id: string, offset = 0, limit = 100): Promise<Page<Track>> {
     const raw = await api<any>(`/playlists/${id}/items`, { query: { limit, offset } });
-    let i = offset;
-    return page(raw, (it: any) => {
-      const pos = i++;
-      return toTrack(it?.item ?? it?.track, { added_at: it?.added_at, added_by: it?.added_by?.id || undefined, pos });
-    });
+    // Sıra numarası Spotify'daki yeridir: boş satırlar da sayılır
+    return page(raw, (it, i) => toTrack(it.item ?? it.track, { added_at: it.added_at, added_by: it.added_by?.id || undefined, pos: offset + i }));
   },
 
   async album(id: string): Promise<Album> {
     const a = await api<any>(`/albums/${id}`);
     const ref = albumRef(a)!;
-    const tracks: Track[] = (a.tracks?.items ?? []).map((t: any) => toTrack({ ...t, album: a }));
+    const tracks: Track[] = (a.tracks?.items ?? []).map((t: any) => toTrack(t && { ...t, album: a }));
     let next: string | null = a.tracks?.next ?? null;
     while (next && tracks.length < 500) {
       const more = await api<any>(next);
-      tracks.push(...(more.items ?? []).map((t: any) => toTrack({ ...t, album: a })));
+      tracks.push(...(more.items ?? []).map((t: any) => toTrack(t && { ...t, album: a })));
       next = more.next;
     }
     return { ...ref, tracks: tracks.filter(Boolean), label: a.label, copyrights: a.copyrights };
@@ -576,7 +576,7 @@ export const sp = {
     let after: string | undefined;
     for (let i = 0; i < 10; i++) {
       const raw = await api<any>("/me/following", { query: { type: "artist", limit: 50, after } });
-      out.push(...(raw.artists?.items ?? []).map(toArtist));
+      out.push(...(raw.artists?.items ?? []).filter(Boolean).map(toArtist));
       after = raw.artists?.cursors?.after;
       if (!after || !raw.artists?.next) break;
     }
@@ -668,8 +668,13 @@ export const sp = {
     }
   },
 
-  removeFromPlaylist: (id: string, items: { uri: string; positions?: number[] }[], snapshot_id?: string) =>
-    api(`/playlists/${id}/items`, { method: "DELETE", body: { items, ...(snapshot_id ? { snapshot_id } : {}) } }),
+  /** Spotify bir istekte en çok 100 şarkı kaldırır: fazlası parça parça gider. */
+  async removeFromPlaylist(id: string, items: { uri: string }[], snapshot_id?: string) {
+    for (let i = 0; i < items.length; i += 100) {
+      const r = await api<{ snapshot_id?: string } | null>(`/playlists/${id}/items`, { method: "DELETE", body: { items: items.slice(i, i + 100), ...(snapshot_id ? { snapshot_id } : {}) } });
+      snapshot_id = r?.snapshot_id ?? snapshot_id;
+    }
+  },
 
   reorderPlaylist: (id: string, range_start: number, insert_before: number, snapshot_id?: string) =>
     api<any>(`/playlists/${id}/items`, { method: "PUT", body: { range_start, insert_before, range_length: 1, snapshot_id } }),

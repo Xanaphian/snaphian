@@ -216,7 +216,7 @@ export function VuMeters({ big = false, class: cls = "" }: { big?: boolean; clas
       last = t;
       // İbreler sıfırda durduysa yeniden çizme
       const quiet = idle() && needle[0] < 0.002 && needle[1] < 0.002;
-      if (quiet && settled && gen === themeGen && c.width === Math.round(c.clientWidth * canvasDpr())) return;
+      if (quiet && settled && gen === themeGen && c.width === Math.floor(c.clientWidth * canvasDpr())) return;
       settled = quiet;
       gen = themeGen;
       const dpr = canvasDpr();

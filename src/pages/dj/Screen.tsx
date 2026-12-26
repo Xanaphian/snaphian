@@ -2,6 +2,7 @@
 // fareyle tıklanır ve kaydırılır; sağ çeneyle de gezilir. Büyüt tuşuyla mikserin üstüne açılır.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useStore } from "../../lib/store";
+import { focusOnMount } from "../../lib/ui";
 import { next, playSpotify, prev, seek, togglePlay, useNow } from "../../lib/player";
 import { settings } from "../../lib/settings";
 import { library } from "../../lib/library";
@@ -213,7 +214,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
           <NowScreen pos={pos} dur={dur} fxLabel={fxLabel} vol={vol} onLib={() => setTab("lib")} />
         ) : tab === "lib" || tab === "search" ? (
           <div class="dj-list" ref={listRef}>
-            {tab === "search" ? <input class="dj-q" placeholder="Şarkı ya da sanatçı ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} autoFocus /> : null}
+            {tab === "search" ? <input class="dj-q" placeholder="Şarkı ya da sanatçı ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} ref={focusOnMount} /> : null}
             {tab === "lib" && crumb ? (
               <button class="dj-crumb" onClick={() => setPlace(place.k === "tape" ? { k: "tapes" } : { k: "home" })}>
                 <Icon name="back" size={10} /> {crumb}

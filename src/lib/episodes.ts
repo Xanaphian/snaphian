@@ -1,6 +1,7 @@
 // Podcast bölümleri: kaydedilenler (Spotify'daki "Bölümlerin") ve takip edilen podcastlerin yeni bölümleri.
 import type { Track } from "./types";
 import { likesChanged } from "./player";
+import { onAccountSwitch } from "./library";
 import { sp } from "./spotify";
 import { stripHtml } from "./format";
 
@@ -15,6 +16,8 @@ export async function savedEpisodes(force = false): Promise<Track[]> {
 /** Yeni bölümler en çok bu kadar podcastten toplanır (podcast başına bir istek). */
 const MAX_SHOWS = 20;
 let fresh: { at: number; items: Track[] } | null = null;
+
+onAccountSwitch(() => (saved = fresh = null));
 
 /** Takip ettiğin podcastlerin son `days` gündeki bölümleri, yeniden eskiye. Yarım saat saklanır. */
 export async function newEpisodes(force = false, days = 45): Promise<Track[]> {

@@ -1,6 +1,6 @@
 // Kullanıcı profili ve çalma listeleri (sol panel ve "listeye ekle" için).
 import { createStore } from "./store";
-import { clearApiCache, sp } from "./spotify";
+import { clearApiCache, forgetRecent, sp } from "./spotify";
 import type { Playlist, User } from "./types";
 import { logLine } from "./tauri";
 
@@ -25,6 +25,31 @@ export function libraryEdited(uris: string[]) {
   if (uris.some((u) => /^spotify:(album|artist|show):/.test(u))) library.set((s) => ({ savedRev: s.savedRev + 1 }));
 }
 
+/** Hesap değişince (çıkış ya da başka hesapla giriş) o hesaba ait saklanan bilgiler burada unutulur. */
+const onSwitch: (() => void)[] = [];
+export const onAccountSwitch = (forget: () => void) => void onSwitch.push(forget);
+/** Belleği doldurmuş olan hesap */
+let owner: string | null = null;
+function forgetAccount() {
+  owner = null;
+  clearApiCache();
+  forgetRecent();
+  onSwitch.forEach((f) => f());
+}
+
+/** Çıkış yapıldı: eski hesabın listeleri, beğenileri ve önbelleği kalmasın. */
+export function signedOut() {
+  loadSeq++; // yolda olan yükleme eski hesabı geri yazmasın
+  loading = null;
+  forgetAccount();
+  library.set((s) => ({ me: null, playlists: [], error: null, savedRev: s.savedRev + 1 }));
+}
+/** Giriş yapıldı: kitaplık yeni oturumla baştan yüklensin. */
+export function signedIn() {
+  clearApiCache();
+  return loadLibrary(true);
+}
+
 let loading: Promise<void> | null = null;
 /** Art arda istenen yüklemelerden yalnız sonuncusu yazar (geç gelen eski yanıt yeni listeyi ezmesin). */
 let loadSeq = 0;
@@ -36,7 +61,12 @@ export function loadLibrary(force = false): Promise<void> {
   const run = (async () => {
     try {
       const [me, playlists] = await Promise.all([sp.me(), sp.allMyPlaylists()]);
-      if (seq === loadSeq) library.set({ me, playlists, loaded: true, error: null });
+      if (seq === loadSeq) {
+        const other = !!owner && owner !== me.id;
+        if (other) forgetAccount();
+        owner = me.id;
+        library.set((s) => ({ me, playlists, loaded: true, error: null, savedRev: s.savedRev + (other ? 1 : 0) }));
+      }
     } catch (e) {
       logLine(`library load failed: ${e}`);
       if (seq === loadSeq) library.set({ loaded: true, error: String((e as any)?.message ?? e) });

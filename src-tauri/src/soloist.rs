@@ -233,7 +233,11 @@ impl Soloist {
             let _ = std::fs::remove_file(&prev);
             let _ = std::fs::rename(&exe, &prev);
         }
-        std::fs::rename(&new_path, &exe).map_err(|e| e.to_string())?;
+        if let Err(e) = std::fs::rename(&new_path, &exe) {
+            // Yeni dosya yerine konamadı (virüs tarayıcısı tutuyor olabilir): eski motor çalışmaya devam etsin
+            let _ = std::fs::rename(&prev, &exe);
+            return Err(format!("soloist_download: {e}"));
+        }
 
         let version = run_version(&exe).await;
         {

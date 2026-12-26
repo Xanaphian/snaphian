@@ -11,7 +11,7 @@ import { Icon } from "../components/Icon";
 import { go, openMenu, toast, toastError, ui } from "../lib/ui";
 import { likesChanged, player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue, startRadio } from "../lib/player";
 import { createStore, useStore } from "../lib/store";
-import { isOwn, library, listEdits, loadLibrary, noteListEdit } from "../lib/library";
+import { isOwn, library, listEdits, loadLibrary, noteListEdit, onAccountSwitch } from "../lib/library";
 import { moveToFolderMenu, togglePin } from "../lib/folders";
 import { hideArtist, isArtistHidden, showArtist } from "../lib/hidden";
 import { setSetting, settings } from "../lib/settings";
@@ -237,7 +237,7 @@ export function PlaylistPage({ id }: { id: string }) {
         const p = await sp.playlistItems(id, offset);
         if (seq !== loadSeq.current) return;
         all = [...all, ...p.items];
-        const last = !p.next || p.items.length === 0;
+        const last = !p.next;
         if (!quiet || last) setTracks(all);
         if (last) break;
         offset += 100;
@@ -674,12 +674,19 @@ function LikedOf({ id, name }: { id: string; name: string }) {
 
 /** Sayfa dışında tutulur: yüklenirken sayfadan çıkıp dönünce aynı yükleme sürer, baştan ikinci kez başlamaz. */
 const likedList = createStore<{ tracks: Track[] | null; total: number; err: unknown; loading: boolean; at: number }>({ tracks: null, total: 0, err: null, loading: false, at: 0 });
+/** Başka hesaba geçilince artar: süren yükleme eski hesabın şarkılarını yazmasın */
+let likedRun = 0;
+onAccountSwitch(() => {
+  likedRun++;
+  likedList.set({ tracks: null, total: 0, err: null, loading: false, at: 0 });
+});
 /** Liste yüklendikten sonra başka yerden (kalp düğmesi, sağ tık) beğeni değişti mi? */
 const likedStale = () => Date.now() - likedList.get().at >= 120000 || likesChanged() > likedList.get().at;
 
 async function loadLiked(force = false) {
   if (likedList.get().loading || (!force && !likedStale())) return;
   const at = Date.now(); // yüklenirken beğeni değişirse liste eski sayılsın
+  const run = ++likedRun;
   likedList.set({ err: null, loading: true });
   try {
     let all: Track[] = [];
@@ -688,6 +695,7 @@ async function loadLiked(force = false) {
     const first = !likedList.get().tracks;
     for (let guard = 0; guard < 200; guard++) {
       const p = await sp.savedTracks(offset, 50);
+      if (run !== likedRun) return;
       all = [...all, ...p.items];
       // Buradaki her şarkı beğenilmiştir: listeye girmeden işaretle ki ayrıca sorulmasın
       if (likesChanged() <= at)
@@ -697,12 +705,13 @@ async function loadLiked(force = false) {
           return { liked };
         });
       likedList.set(first ? { total: p.total, tracks: all } : { total: p.total });
-      if (!p.next || p.items.length === 0) break;
+      if (!p.next) break;
       offset += 50;
     }
     likedList.set({ at, tracks: all, total: all.length });
     keepLiked(all, at);
   } catch (e) {
+    if (run !== likedRun) return;
     likedList.set({ err: e });
   }
   likedList.set({ loading: false });
@@ -717,6 +726,10 @@ export function LikedPage() {
   const tracks = useMemo(() => all && all.filter((t) => !(gone.has(t.uri) && !likedMap[t.uri])), [all, gone, likedMap]);
 
   useEffect(() => void loadLiked(), []);
+  // Sayfa açıkken başka hesaba geçildiyse onun beğenileri yüklensin
+  useEffect(() => {
+    if (me) void loadLiked();
+  }, [me?.id]);
 
   // Tür düğmeleri: liste bitince bilinmeyen sanatçıların türü bir kez sorulur, gelince düğmeler dolar
   const [genre, setGenre] = useState<string | null>(null);

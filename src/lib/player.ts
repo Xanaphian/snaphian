@@ -20,7 +20,7 @@ import { esle, esleUrl, hostUpdate } from "./esle";
 import { fetchMeta, useFilledItem } from "./fillMeta";
 import { sp, SpotifyError } from "./spotify";
 import { buildRadio, RADIO_SIZE } from "./radio";
-import { libraryEdited } from "./library";
+import { libraryEdited, onAccountSwitch } from "./library";
 import { allowHidden, hiddenAllowed, isHidden } from "./hidden";
 import type { Track } from "./types";
 import { invoke, isTauri, listen, logLine } from "./tauri";
@@ -72,10 +72,14 @@ export function positionNow(): number {
   return player.get().source === "kaset" ? kaset.get().positionMs : currentPosition();
 }
 
+/** Son çalma isteği: motor ya da cihaz beklenirken yenisi geldiyse eskisi sonradan başlamaz. */
+let playSeq = 0;
+
 // Kaset başlayınca Spotify'ı duraklat.
 setKasetStartHook(() => {
   const st = soloist.get().status;
   if (st === "playing" || st === "buffering") send("pause");
+  playSeq++; // cihazı bekleyen Spotify çalması kasetin üstüne başlamasın
   player.set({ source: "kaset" });
 });
 
@@ -145,7 +149,7 @@ const isNotFound = (e: unknown) => e instanceof SpotifyError && e.status === 404
  * başladı, Spotify cihazı "bulunamadı" diyor) listedeki öbür aynı adlı cihazları dener; hiçbiri
  * olmazsa motor Spotify'a yeni bağlanıyor olabilir: kısa aralıklarla listeyi yeniden sorar.
  */
-async function withDevice(run: (id: string) => Promise<unknown>): Promise<boolean> {
+async function withDevice(run: (id: string) => Promise<unknown>, live = () => true): Promise<boolean> {
   const tried = new Set<string>();
   let last: unknown = null;
   for (const wait of [0, 1500, 3000]) {
@@ -154,6 +158,7 @@ async function withDevice(run: (id: string) => Promise<unknown>): Promise<boolea
     const ids = [...cached, ...(await deviceIds()).filter((x) => !cached.includes(x))];
     for (const id of ids) {
       if (tried.has(id) && wait === 0) continue;
+      if (!live()) return true;
       tried.add(id);
       try {
         await run(id);
@@ -391,8 +396,11 @@ export async function playSpotify(req: PlayRequest, internal = false) {
     return;
   }
   useSpotify();
-  if (!(await ready())) return;
+  const seq = ++playSeq;
+  const live = () => seq === playSeq;
+  if (!(await ready()) || !live()) return;
   if (await deviceId()) {
+    if (!live()) return;
     try {
       let body: any;
       if (req.contextUri) {
@@ -410,7 +418,7 @@ export async function playSpotify(req: PlayRequest, internal = false) {
         body = { uris, offset: { position: start } };
       }
       if (req.positionMs && body) body.position_ms = req.positionMs;
-      if (await withDevice((d) => sp.play(d, body))) return;
+      if (await withDevice((d) => sp.play(d, body), live)) return;
     } catch (e) {
       deviceIdCache = null;
       logLine(`web api play failed: ${e}`);
@@ -420,6 +428,7 @@ export async function playSpotify(req: PlayRequest, internal = false) {
       }
     }
   }
+  if (!live()) return;
   // Yedek yol: Soloist komutu (bağlamın başından ya da tek şarkı).
   const uri = req.contextUri && !req.startUri ? req.contextUri : req.startUri ?? req.uris?.[req.startIndex ?? 0] ?? req.contextUri;
   if (!uri) return;
@@ -557,6 +566,10 @@ export function cycleRepeat() {
 
 /** Şu an sorulmakta olanlar: liste sayfa sayfa yüklenirken aynı şarkılar yeniden sorulmasın, yanıt beklensin. */
 const askingLiked = new Map<string, Promise<void>>();
+onAccountSwitch(() => {
+  askingLiked.clear();
+  player.set({ liked: {} });
+});
 
 export async function refreshLiked(uris: string[]) {
   const unknown = uris.filter((u) => u.startsWith("spotify:") && !(u in player.get().liked));

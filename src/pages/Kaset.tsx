@@ -20,7 +20,7 @@ import { dragStart } from "../lib/drag";
 import { Icon } from "../components/Icon";
 import { fmtTime, fmtTotal, plural } from "../lib/format";
 import { isTauri } from "../lib/tauri";
-import { askConfirm, askText, openMenu, toast, toastError } from "../lib/ui";
+import { askConfirm, askText, openMenu, toast, toastError, focusOnMount } from "../lib/ui";
 import { player } from "../lib/player";
 import { useRowWindow } from "../lib/rowWindow";
 import { hasSingleVideo, isPlaylistUrl, linkJob, playlistJob, runLinkImport, runPlaylistImport, stopPlaylistImport } from "../lib/linkImport";
@@ -221,7 +221,7 @@ function EditDialog({ track, onClose }: { track: KasetTrack; onClose: () => void
         >
           <label>
             AD
-            <input class="input" value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} autoFocus />
+            <input class="input" value={title} onInput={(e) => setTitle((e.target as HTMLInputElement).value)} ref={focusOnMount} />
           </label>
           <label>
             SANATÇI

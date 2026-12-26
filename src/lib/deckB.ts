@@ -574,8 +574,13 @@ export async function restartBoth(seekA: (ms: number) => void) {
   deckB.set({ link: { aMs: 0, bMs: 0 } });
 }
 
+/** DJ görünümü kaç kez kapandı: uzun süren hazırlıklar arada kapanınca vazgeçsin. */
+let closes = 0;
+export const deckCloses = () => closes;
+
 /** DJ görünümünden çıkınca: B'yi durdur, ses düzeyini geri ver. */
 export function closeB() {
+  closes++;
   endFade();
   cancelAnimationFrame(loopRaf);
   deckB.set({ loop: null });

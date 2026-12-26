@@ -26,6 +26,7 @@ let pending: { version: string; install: () => Promise<void> } | null = null;
 
 /** Hazır güncellemeyi kurar ve Naphian'ı yeniden başlatır. */
 export async function installUpdate() {
+  if (updates.get().phase === "installing") return;
   const u = pending;
   if (!u) {
     if (updates.get().phase !== "downloading") void checkForUpdate(true);

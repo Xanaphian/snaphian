@@ -62,17 +62,31 @@ function count() {
   cur.started = now;
 }
 
+function save(info: Omit<Play, "ms" | "at">, ms: number) {
+  if (ms < 30000) return;
+  const list = history();
+  const play = { ...info, at: Date.now(), ms };
+  addToRecap(play, list);
+  list.push(play);
+  write(list);
+}
+
+/** Tekrar açıkken aynı şarkı baştan başlayınca şarkı değişmiş görünmez: süresi dolan her tur ayrı dinlemedir. */
+function splitRepeats() {
+  const dur = cur?.play.dur ?? 0;
+  if (!cur || dur < 30000) return;
+  // 30 sn pay: biraz geri sarıp dinlemek yeni tur sayılmasın
+  while (cur.acc >= dur + 30000) {
+    if (!cur.secret) save(cur.play, dur);
+    cur.acc -= dur;
+  }
+}
+
 function flush() {
   if (!cur) return;
   count();
-  const ms = cur.acc;
-  if (ms >= 30000 && !cur.secret) {
-    const list = history();
-    const play = { ...cur.play, at: Date.now(), ms };
-    addToRecap(play, list);
-    list.push(play);
-    write(list);
-  }
+  splitRepeats();
+  if (!cur.secret) save(cur.play, cur.acc);
   cur = null;
 }
 
@@ -116,6 +130,6 @@ export function initHistory() {
   kaset.sub(update);
   player.sub(update);
   privacy.sub(update);
-  window.setInterval(count, TICK_MS);
+  window.setInterval(() => (count(), splitRepeats()), TICK_MS);
   window.addEventListener("beforeunload", flush);
 }
