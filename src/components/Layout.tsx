@@ -250,6 +250,19 @@ export function Sidebar() {
             </>
           ) : (
             <>
+              {tab === "shows" && match("Bölümlerin") ? (
+                <button class={`lrow ${route.page === "episodes" ? "on" : ""}`} onClick={() => go({ page: "episodes" })}>
+                  <span class="lcover eps">
+                    <Icon name="podcast" size={18} />
+                  </span>
+                  <span class="lrow-text">
+                    <span class="lrow-name">Bölümlerin</span>
+                    <span class="lrow-sub">
+                      <Icon name="pin" size={10} class="pinned" /> Kaydedilen ve yeni bölümler
+                    </span>
+                  </span>
+                </button>
+              ) : null}
               {extra.loading && !extraRows.length ? <div class="side-loading">Yükleniyor…</div> : null}
               {extra.error ? <div class="side-loading">Spotify bu listeyi şu an vermedi.</div> : null}
               {!extra.loading && !extra.error && !extraRows.length ? <div class="side-loading">Burada henüz bir şey yok.</div> : null}

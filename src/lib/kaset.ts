@@ -656,6 +656,11 @@ export function moveKaset(from: number, to: number) {
   });
 }
 
+/** Çalan şarkıdan sonrasını verilen düzene koyar (karıştır, seçilenleri başa al). */
+export function setKasetUpcoming(ids: string[]) {
+  kaset.set((s) => ({ queue: [...s.queue.slice(0, s.index + 1), ...ids] }));
+}
+
 /** Sıradan şarkı çıkar (çalan şarkı çıkmaz). */
 export function removeFromKasetQueue(indexes: number[]) {
   kaset.set((s) => {

@@ -50,6 +50,7 @@ import { SalonView } from "./components/Salon";
 import "./standart.css";
 import { StdBackground } from "./components/StdBackground";
 import { UserPage } from "./pages/User";
+import { EpisodesPage } from "./pages/Episodes";
 import { Icon } from "./components/Icon";
 
 if (!isTauri) setMock(mockInvoke);
@@ -72,6 +73,8 @@ function Page({ route }: { route: Route }) {
       return <ArtistPage id={route.id} />;
     case "show":
       return <ShowPage id={route.id} />;
+    case "episodes":
+      return <EpisodesPage tab={route.tab} />;
     case "queue":
       return <QueuePage />;
     case "lyrics":

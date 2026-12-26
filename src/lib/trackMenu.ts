@@ -81,8 +81,8 @@ export function trackMenuItems(list: TrackMenuTarget[], { play, onRemove }: Trac
     { label: one ? "ÇAL" : `${list.length} ŞARKIYI ÇAL`, icon: "play", run: play },
     { label: "ÇALMA LİSTESİNE EKLE", icon: "plus", key: "p", sub: playlistSub(uris) },
     allLiked
-      ? { label: "Beğenilen Şarkılar'dan kaldır", raw: true, icon: "heart", key: "l", run: () => setLiked(uris, false) }
-      : { label: "Beğenilen Şarkılar'a kaydet", raw: true, icon: "heartOutline", key: "l", run: () => setLiked(uris, true) },
+      ? { label: ep ? "Kaydedilen bölümlerden çıkar" : "Beğenilen Şarkılar'dan kaldır", raw: true, icon: "heart", key: "l", run: () => setLiked(uris, false) }
+      : { label: ep ? "Bölümü kaydet" : "Beğenilen Şarkılar'a kaydet", raw: true, icon: "heartOutline", key: "l", run: () => setLiked(uris, true) },
     { label: "SIRAYA EKLE", icon: "queue", key: "q", run: () => addToSpotifyQueue(uris) },
     { label: "UYKU ZAMANLAYICI", icon: "moon", sub: sleepSub() },
   ];

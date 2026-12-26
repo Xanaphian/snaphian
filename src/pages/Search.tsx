@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { BROWSE } from "../lib/browse";
 import { bestImage, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
 import { Card, Empty, ErrorBox, Skeleton } from "../components/common";
@@ -43,34 +44,6 @@ function saveRecent(q: string) {
 }
 
 const empty = (): Results => ({ tracks: [], artists: [], albums: [], playlists: [], shows: [], users: [], more: {} });
-
-/** Aramaya başlamadan: türlere göz at (Spotify'daki "Hepsine göz at"). Basınca o türün listeleri aranır. */
-const BROWSE: [string, string][] = [
-  ["Türkçe Pop", "#e0457b"],
-  ["Türkçe Rap", "#ba5d07"],
-  ["Türk Rock", "#8d3b2f"],
-  ["Arabesk", "#7358ff"],
-  ["Türkü", "#1e7a5f"],
-  ["90'lar Türkçe", "#c0392b"],
-  ["Pop", "#148a08"],
-  ["Hip-Hop", "#b5521b"],
-  ["Rock", "#a3262a"],
-  ["Elektronik", "#1f5fbf"],
-  ["R&B", "#7d3fa8"],
-  ["Metal", "#4a4f5c"],
-  ["Caz", "#8a6a1f"],
-  ["Klasik", "#5a4a7a"],
-  ["Lo-fi", "#476e8c"],
-  ["K-pop", "#d13b8a"],
-  ["Latin", "#c4441c"],
-  ["Odaklanma", "#3b6e63"],
-  ["Spor", "#5b6b12"],
-  ["Uyku", "#263a78"],
-  ["Parti", "#9b2fae"],
-  ["Yolculuk", "#2b7a9b"],
-  ["Oyun", "#5a35c8"],
-  ["Akustik", "#8c5a3c"],
-];
 
 export function SearchPage({ q, start }: { q?: string; start?: string }) {
   const query = (q ?? "").trim();

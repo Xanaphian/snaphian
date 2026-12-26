@@ -17,6 +17,8 @@ import { hideArtist, isArtistHidden, showArtist } from "../lib/hidden";
 import { settings } from "../lib/settings";
 import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
+import { EpisodeRow } from "./Episodes";
+import { genreCounts, inGenre, learnGenres } from "../lib/genres";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
 
 export function Header({
@@ -569,10 +571,25 @@ export function LikedPage() {
     load();
   }, []);
 
-  const { list, controls } = useFilterSort(tracks ?? [], "liked");
+  // Tür düğmeleri: liste bitince bilinmeyen sanatçıların türü bir kez sorulur, gelince düğmeler dolar
+  const [genre, setGenre] = useState<string | null>(null);
+  const [learned, setLearned] = useState(0);
+  useEffect(() => {
+    if (loading || !tracks?.length) return;
+    let alive = true;
+    learnGenres(tracks, () => alive && setLearned((n) => n + 1));
+    return () => {
+      alive = false;
+    };
+  }, [loading, tracks]);
+  const genres = useMemo(() => genreCounts(tracks ?? []), [tracks, learned]);
+  // Türün son şarkısı da kaldırıldıysa süzgeç boş listede takılı kalmasın
+  const on = genre && genres.some(([g]) => g === genre) ? genre : null;
+  const ofGenre = useMemo(() => (on ? (tracks ?? []).filter((t) => inGenre(t, on)) : tracks ?? []), [tracks, on, learned]);
+  const { list, controls } = useFilterSort(ofGenre, "liked");
   const play = (t?: Track) => {
-    const uris = (tracks ?? []).map((x) => x.uri);
-    if (me) playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t?.uri });
+    const uris = (on ? list : tracks ?? []).map((x) => x.uri);
+    if (me && !on) playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t?.uri });
     else playSpotify({ uris, startUri: t?.uri });
   };
   const remove = async (items: Track[]) => {
@@ -580,11 +597,11 @@ export function LikedPage() {
     // Spotify kabul etmediyse satırlar yerinde kalır.
     if (await setLiked(uris, false)) setGone((g) => new Set([...g, ...uris]));
   };
-  const dur = (tracks ?? []).reduce((s, t) => s + t.duration_ms, 0);
+  const dur = ofGenre.reduce((s, t) => s + t.duration_ms, 0);
   return (
     <div class="page">
-      <Header kind="Çalma listesi" title="Beğenilen Şarkılar" liked meta={`${plural(loading ? total || tracks?.length || 0 : tracks?.length ?? total, "şarkı")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
-        <PlayButtons onPlay={() => play()} onShuffle={tracks?.length ? () => playSpotify({ uris: shuffled(tracks.map((t) => t.uri)).slice(0, 100) }) : undefined} />
+      <Header kind="Çalma listesi" title="Beğenilen Şarkılar" liked meta={`${on ? `${on} · ` : ""}${plural(on ? ofGenre.length : loading ? total || tracks?.length || 0 : tracks?.length ?? total, "şarkı")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
+        <PlayButtons onPlay={() => play()} onShuffle={ofGenre.length ? () => playSpotify({ uris: shuffled(ofGenre.map((t) => t.uri)).slice(0, 100) }) : undefined} />
         <button class="icon-btn" title="Yenile" onClick={() => load(true)}>
           <Icon name="refresh" />
         </button>
@@ -596,6 +613,7 @@ export function LikedPage() {
               openMenu(e, [
                 { label: "İLK 100 ŞARKIYI SIRAYA EKLE", run: () => addToSpotifyQueue(list.slice(0, 100).map((t) => t.uri)) },
                 { label: "HEPSİNİ BİR LİSTEYE KOPYALA…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: list.map((t) => t.uri) } }) },
+                ...(on ? [{ label: `Yeni liste yap: ${on}`, raw: true, run: () => ui.set({ dialog: { kind: "newPlaylist" as const, uris: list.map((t) => t.uri), name: `Beğendiklerim · ${on}` } }) }] : []),
               ])
             }
           >
@@ -603,6 +621,16 @@ export function LikedPage() {
           </button>
         ) : null}
       </Header>
+      {genres.length ? (
+        <div class="chips genres" role="group" aria-label="Türe göre süz">
+          {genres.slice(0, 14).map(([g, n]) => (
+            <button key={g} class={`chip ${on === g ? "on" : ""}`} aria-pressed={on === g} title={on === g ? "Süzgeci kaldır" : `${n} şarkı`} onClick={() => setGenre(on === g ? null : g)}>
+              {g}
+              {on === g ? <Icon name="close" size={11} /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {tracks?.length ? controls : null}
       {err ? <ErrorBox error={err} retry={() => load(true)} /> : null}
       {tracks === null ? <Skeleton /> : <TrackList tracks={list} showAdded onPlay={(t) => play(t)} onRemove={remove} emptyText="HENÜZ BEĞENDİĞİN ŞARKI YOK" />}
@@ -634,6 +662,9 @@ export function ShowPage({ id }: { id: string }) {
   if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
   if (!data) return <div class="page"><Skeleton /></div>;
   const eps = [...data.eps, ...more];
+  useEffect(() => {
+    refreshLiked(eps.map((e) => e.uri));
+  }, [eps.length, id]);
   const shown = eps.filter((e) => epTab === "all" || (!e.fully_played && (epTab === "new" || !!e.resume_ms)));
   const loadMore = async () => {
     if (moreBusy.current) return; // çift tık aynı bölümleri iki kez eklemesin
@@ -665,33 +696,9 @@ export function ShowPage({ id }: { id: string }) {
       </div>
       <div class="episodes">
         {!shown.length ? <div class="dim pad">{epTab === "half" ? "Yarım bıraktığın bölüm yok." : "Buradaki bölümlerin hepsini dinledin."}</div> : null}
-        {shown.map((e) => {
-          const pct = e.resume_ms && e.duration_ms ? Math.min(100, (e.resume_ms / e.duration_ms) * 100) : 0;
-          return (
-            <div class="episode" key={e.uri}>
-              <Cover src={bestImage(e.images, 100)} size={72} label={e.name} />
-              <div class="ep-body">
-                <div class="ep-title">{e.name}</div>
-                <div class="ep-desc">{stripHtml(e.description).slice(0, 220)}</div>
-                <div class="ep-meta">
-                  {fmtDate(e.release_date)} · {fmtTotal(e.duration_ms)}
-                  {e.fully_played ? " · DİNLENDİ" : pct ? ` · %${Math.round(pct)}` : ""}
-                </div>
-                {pct && !e.fully_played ? (
-                  <div class="ep-progress">
-                    <div style={{ width: `${pct}%` }} />
-                  </div>
-                ) : null}
-              </div>
-              <button class="icon-btn" title="Sıraya ekle" onClick={() => addToSpotifyQueue([e.uri])}>
-                <Icon name="queue" />
-              </button>
-              <button class="key" title="Çal" onClick={() => playSpotify({ contextUri: data.show.uri, startUri: e.uri, positionMs: e.fully_played ? 0 : e.resume_ms })}>
-                <Icon name="play" />
-              </button>
-            </div>
-          );
-        })}
+        {shown.map((e) => (
+          <EpisodeRow key={e.uri} e={e} onPlay={() => playSpotify({ contextUri: data.show.uri, startUri: e.uri, positionMs: e.fully_played ? 0 : e.resume_ms })} />
+        ))}
       </div>
       {(data.next && hasMore) ? (
         <button class="btn more" onClick={loadMore}>

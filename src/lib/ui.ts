@@ -11,6 +11,7 @@ export type Route =
   | { page: "album"; id: string }
   | { page: "artist"; id: string }
   | { page: "show"; id: string }
+  | { page: "episodes"; tab?: string }
   | { page: "queue" }
   | { page: "lyrics" }
   | { page: "kaset"; tape?: string }

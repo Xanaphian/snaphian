@@ -12290,3 +12290,15 @@ body.dnd, body.dnd * { cursor: grabbing !important; user-select: none !important
 .ep-tabs { margin-bottom: 12px; }
 .q-head .grow { flex: 1; }
 .top-result.sq img { border-radius: 6px; }
+
+/* ---- Podcast bölümleri ve tür düğmeleri ---- */
+.episode .like { opacity: 0.75; }
+.episode .like.on { opacity: 1; }
+.ep-show { padding: 0; border: 0; background: none; color: var(--text-dim); font: inherit; font-size: 13px; cursor: pointer; }
+.ep-show:hover { color: var(--text); text-decoration: underline; }
+.lcover.eps { background: linear-gradient(135deg, #0f6b54, #35a884); }
+.chips.genres { margin: 0 0 12px; }
+.chips.genres .chip { padding: 6px 12px; }
+.chips.genres .chip.on { background: var(--text); color: var(--base); }
+.q-row.sel { background: color-mix(in srgb, var(--text) 14%, transparent) !important; }
+.q-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--surface-hi2); color: var(--text); font-size: 13px; }

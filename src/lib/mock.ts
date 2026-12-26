@@ -22,7 +22,7 @@ const img = (seed: number, label = "") => [{ url: fakeCover(seed, label), width:
 
 const artists = [
   "Gece Treni", "Kuzey Rüzgârı", "Mavi Kaset", "Neon Ada", "Plak Kulübü", "Yarım Ay", "Sahil Radyosu", "Eski Dostlar",
-].map((name, i) => ({ id: `ar${i}`, uri: `spotify:artist:ar${i}`, name, images: img(i + 3, name.slice(0, 2).toUpperCase()), genres: ["synthwave", "indie"] }));
+].map((name, i) => ({ id: `ar${i}`, uri: `spotify:artist:ar${i}`, name, images: img(i + 3, name.slice(0, 2).toUpperCase()), genres: [["turkish rock", "anatolian rock"], ["turkish pop"], ["synthwave", "indie"], ["turkish hip hop", "turkish trap"], ["turkish rock"], ["indie", "turkish pop"], ["turkish folk"], ["arabesk"]][i] }));
 
 const songNames = [
   "Gece Yarısı Otobanı", "Kıyıda Bekleyen", "Kaset Sesleri", "Son Vapur", "Neon Yağmur", "Uzak Şehir", "Analog Kalp",
@@ -79,6 +79,18 @@ const shows = ["Gece Sohbetleri", "Kayıt Dışı", "Bilim Saati"].map((name, i)
   total_episodes: 12,
 }));
 
+const mockEpisode = (i: number, show = "") => ({
+  id: `ep${i}${show === "sh0" ? "" : show}`,
+  uri: `spotify:episode:ep${i}${show === "sh0" ? "" : show}`,
+  type: "episode",
+  name: `Bölüm ${40 - i}: ${songNames[(i + (Number(show.replace(/\D/g, "")) || 0) * 5) % songNames.length]}`,
+  duration_ms: 1800000 + i * 60000,
+  release_date: new Date(Date.now() - (i * 5 + 1 + (Number(show.replace(/\D/g, "")) || 0)) * 86400_000).toISOString().slice(0, 10),
+  description: "Bu bölümde eski kasetleri, gece radyolarını ve şehir seslerini konuştuk.",
+  images: (shows.find((s) => s.id === show) ?? shows[0]).images,
+  resume_point: { resume_position_ms: i === 1 || i === 2 ? 600000 : 0, fully_played: i > 4 },
+});
+
 const pageOf = (items: any[]) => ({ items, total: items.length, next: null, offset: 0 });
 
 export async function mockApi(path: string, opts: any): Promise<unknown> {
@@ -128,21 +140,17 @@ export async function mockApi(path: string, opts: any): Promise<unknown> {
   }
   if (p === "/me/albums") return pageOf(albums.map((a) => ({ album: a })));
   if (p === "/me/following") return { artists: { items: artists, next: null, cursors: {} } };
-  if (p === "/me/shows") return pageOf(shows.map((s) => ({ show: s })));
-  if (p.match(/^\/shows\/[^/]+\/episodes/))
+  if (p === "/me/episodes")
     return pageOf(
-      Array.from({ length: 8 }, (_, i) => ({
-        id: `ep${i}`,
-        uri: `spotify:episode:ep${i}`,
-        type: "episode",
-        name: `Bölüm ${40 - i}: ${songNames[i]}`,
-        duration_ms: 1800000 + i * 60000,
-        release_date: `2026-11-${String(25 - i * 3).padStart(2, "0")}`,
-        description: "Bu bölümde eski kasetleri, gece radyolarını ve şehir seslerini konuştuk.",
-        images: shows[0].images,
-        resume_point: { resume_position_ms: i === 1 ? 600000 : 0, fully_played: i > 4 },
+      Array.from({ length: 5 }, (_, i) => ({
+        added_at: "2026-12-20T10:00:00Z",
+        episode: { ...mockEpisode(i * 2), show: shows[i % 3], images: shows[i % 3].images },
       })),
     );
+  if (p === "/artists") return { artists: String(opts?.query?.ids ?? "").split(",").map((id) => artists.find((a) => a.id === id) ?? null) };
+  if (p === "/me/shows") return pageOf(shows.map((s) => ({ show: s })));
+  if (p.match(/^\/shows\/[^/]+\/episodes/))
+    return pageOf(Array.from({ length: Math.min(8, opts?.query?.limit ?? 8) }, (_, i) => mockEpisode(i, p.split("/")[2])));
   if (p.startsWith("/shows/")) return shows.find((x) => x.id === p.split("/")[2]) ?? shows[0];
   if (p === "/me/player/recently-played") return { items: tracks.slice(3, 15).map((t) => ({ track: t, played_at: "2026-11-26T20:00:00Z" })) };
   if (p === "/me/top/tracks") return pageOf(tracks.slice(5, 17));

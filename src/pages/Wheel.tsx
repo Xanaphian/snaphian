@@ -87,6 +87,9 @@ import { history } from "../lib/history";
 import { eqActive } from "../lib/eq";
 import { folderMenu, groupLists, moveToFolderMenu, togglePin as togglePinId } from "../lib/folders";
 import { listenerType, recapImage, recapOf, recapYears } from "../lib/recap";
+import { BROWSE } from "../lib/browse";
+import { epPercent, newEpisodes, savedEpisodes } from "../lib/episodes";
+import { genreCounts, inGenre, learnGenres } from "../lib/genres";
 import { dailyMix, latestReleases, momentMix, momentTitle, weeklyDiscover } from "../lib/discover";
 import { bestImage, idFromUri, openLink, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
 import { cachedTracks, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
@@ -731,12 +734,84 @@ export function WheelView() {
         (off) => sp.savedTracks(off, 50),
         (items, from) => {
           const tracks = items.filter(Boolean);
-          return trackRows(tracks, (t) => (me ? playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t.uri }) : playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri })), from);
+          const rows = trackRows(tracks, (t) => (me ? playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t.uri }) : playSpotify({ uris: tracks.map((x) => x.uri), startUri: t.uri })), from);
+          return from || !tracks.length ? rows : [{ key: "genres", icon: "library", label: "Türe göre", sub: "Rock, pop, rap… beğendiklerini türüne göre aç", more: true, run: openLikedGenres }, ...rows];
         },
         append,
       );
     }, { fresh });
   };
+
+  /** Beğenilenleri türüne göre açar (Standart görünümdeki tür düğmeleri). */
+  const openLikedGenres = () =>
+    openList(
+      "liked:genres",
+      "Türe göre",
+      async () => {
+        const all = await allLiked();
+        await learnGenres(all, () => {});
+        return genreCounts(all).map(([g, n]) => ({
+          key: g,
+          icon: "note",
+          label: g,
+          sub: `${n} şarkı`,
+          more: true,
+          run: () =>
+            openList(
+              `liked:g:${g}`,
+              g,
+              async () => {
+                const mine = (await allLiked()).filter((t) => inGenre(t, g));
+                const uris = mine.map((t) => t.uri);
+                return [
+                  { key: "shuf", icon: "shuffle", label: "Karıştırarak çal", sub: `${mine.length} şarkı`, run: () => (playSpotify({ uris: [...uris].sort(() => Math.random() - 0.5).slice(0, 100) }), goNow()) },
+                  ...trackRows(mine, (t) => playSpotify({ uris, startUri: t.uri })),
+                ];
+              },
+              { fresh: true },
+            ),
+        }));
+      },
+      { fresh: true, empty: "Beğendiğin şarkıların türü Spotify'da yazmıyor" },
+    );
+
+  /** Göz at: tür ve ruh haline göre hazır listeler (Arama sayfasındaki kutular). */
+  const openBrowse = () =>
+    openList("browse", "Göz at", async () =>
+      BROWSE.map(([name]) => ({
+        key: name,
+        icon: "note",
+        label: name,
+        more: true,
+        run: () =>
+          openList(
+            `browse:${name}`,
+            name,
+            async () => {
+              const pages = await Promise.all([0, 10].map((off) => sp.search(name, ["playlist"], off, 10).then((r) => r.playlists?.items ?? [])));
+              const seen = new Set<string>();
+              return pages
+                .flat()
+                .filter((p) => p?.id && !seen.has(p.id) && (seen.add(p.id), true))
+                .map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), more: true, pl: p, run: () => openPlaylist(p) }));
+            },
+            { empty: "Bu türde liste bulunamadı" },
+          ),
+      })),
+    );
+
+  /** Podcast bölümü satırları: podcastin adı, ne kadar kaldığı; yarım kalan bölüm kaldığı yerden sürer. */
+  const episodeRows = (eps: Track[], ctx?: string): Row[] =>
+    trackRows(eps, (e) => playSpotify({ ...(ctx ? { contextUri: ctx } : { uris: eps.map((x) => x.uri) }), startUri: e.uri, positionMs: e.fully_played ? 0 : e.resume_ms })).map((r, i) => {
+      const e = eps[i];
+      const left = Math.round((e.duration_ms - (e.resume_ms ?? 0)) / 60000);
+      return { ...r, sub: [r.sub, e.release_date ? ago(Date.parse(`${e.release_date}T12:00:00`), true) : ""].filter(Boolean).join(" · "), value: e.fully_played ? "✓" : epPercent(e) ? `${left} dk kaldı` : "" };
+    });
+  const openEpisodes = () =>
+    openList("episodes", "Bölümlerin", async () => [
+      { key: "saved", icon: "heart", label: "Kaydedilen bölümler", more: true, run: () => openList("ep:saved", "Kaydedilen bölümler", async () => episodeRows(await savedEpisodes()), { fresh: true, empty: "Bir bölüme sağ tıklayıp kaydedince burada birikir" }) },
+      { key: "new", icon: "spark", label: "Yeni bölümler", sub: "Takip ettiğin podcastlerden", more: true, run: () => openList("ep:new", "Yeni bölümler", async () => episodeRows(await newEpisodes()), { fresh: true, empty: "Takip ettiğin podcastlerde yeni bölüm yok" }) },
+    ]);
 
   function openAlbum(uri: string, name: string) {
     if (uri.startsWith("spotify:show:")) return openShow(uri, name);
@@ -752,7 +827,7 @@ export function WheelView() {
     const id = idFromUri(uri);
     openList(`show:${id}`, name || "Podcast", async () => {
       const eps = (await sp.showEpisodes(id)).items.filter(Boolean);
-      return trackRows(eps, (t) => playSpotify({ contextUri: uri, startUri: t.uri }));
+      return episodeRows(eps, uri);
     });
   }
 
@@ -846,9 +921,10 @@ export function WheelView() {
     );
 
   const openShows = () =>
-    openList("shows", "Podcastler", async () =>
-      (await sp.allSavedShows()).map((s) => ({ key: s.uri, label: s.name, sub: s.publisher, cover: bestImage(s.images, 64), more: true, run: () => openShow(s.uri, s.name) })),
-    );
+    openList("shows", "Podcastler", async () => [
+      { key: "episodes", icon: "podcast", label: "Bölümlerin", sub: "Kaydedilen ve yeni bölümler", more: true, run: openEpisodes },
+      ...(await sp.allSavedShows()).map((s) => ({ key: s.uri, label: s.name, sub: s.publisher, cover: bestImage(s.images, 64), more: true, run: () => openShow(s.uri, s.name) })),
+    ]);
 
   const openTape = (id: string | null, name: string) =>
     openList(`tape:${id ?? "all"}`, name, async () => {
@@ -1308,6 +1384,7 @@ export function WheelView() {
     { key: "tapes", label: "Kasetler", more: true, run: () => push({ kind: "tapes" }) },
     { key: "queue", label: "Sırada", more: true, run: () => push({ kind: "queue" }) },
     { key: "lyrics", label: "Sözler", more: true, run: () => push({ kind: "lyrics" }) },
+    { key: "browse", label: "Göz at", more: true, run: openBrowse },
     { key: "weekly", label: "Haftalık keşif", more: true, run: openWeekly },
     { key: "daily", label: "Günün karışımı", more: true, run: openDaily },
     { key: "moment", label: momentTitle(), more: true, run: () => openMoment() },
@@ -1953,7 +2030,7 @@ export function WheelView() {
                   </span>
                 </button>
                 <div class="wh-wing-scroll">
-                  <WheelLibrary active={activePl} openLiked={openLiked} openPlaylist={openPlaylist} openArtist={openArtist} openAlbum={openAlbum} openTape={openTape} onOptions={openOptions} onPlay={playOpt} />
+                  <WheelLibrary active={activePl} openLiked={openLiked} openPlaylist={openPlaylist} openArtist={openArtist} openAlbum={openAlbum} openTape={openTape} openEpisodes={openEpisodes} onOptions={openOptions} onPlay={playOpt} />
                 </div>
               </div>
             ) : SHAPE ? (

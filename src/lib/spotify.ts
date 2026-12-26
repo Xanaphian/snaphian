@@ -496,6 +496,9 @@ export const sp = {
 
   artist: async (id: string) => toArtist(await api<any>(`/artists/${id}`)),
 
+  /** En çok 50 sanatçı tek istekte (kişisel katmanda Aralık 2026'da yeniden açıldı). */
+  artists: async (ids: string[]): Promise<Artist[]> => ((await api<any>("/artists", { query: { ids: ids.join(",") } }))?.artists ?? []).filter(Boolean).map(toArtist),
+
   track: async (id: string) => toTrack(await api<any>(`/tracks/${id}`)),
 
   /** Spotify 2026'dan beri geliştirme modundaki uygulamalarda bu uçta en çok 10'luk sayfa veriyor; sayfalayarak topla. */
@@ -568,10 +571,19 @@ export const sp = {
   allSavedAlbums: () => everyPage((off) => sp.savedAlbums(off)),
   allSavedShows: () => everyPage((off) => sp.savedShows(off)),
 
+  /** Kaydedilen podcast bölümleri (Spotify'daki "Bölümlerin"). */
+  savedEpisodes: async (offset = 0) =>
+    page(await api<any>("/me/episodes", { query: { limit: 50, offset } }), (it: any) => (it?.episode ? toTrack({ ...it.episode, type: "episode" }, { added_at: it.added_at }) : null)),
+  allSavedEpisodes: () => everyPage((off) => sp.savedEpisodes(off)),
+
   show: async (id: string) => toShow(await api<any>(`/shows/${id}`)),
 
   showEpisodes: async (id: string, offset = 0) =>
     page(await api<any>(`/shows/${id}/episodes`, { query: { limit: 50, offset } }), (e: any) => toTrack({ ...e, type: "episode" })),
+
+  /** Podcastin son 5 bölümü: tek küçük istek ("Yeni bölümler" için). */
+  showLatest: async (id: string) =>
+    page(await api<any>(`/shows/${id}/episodes`, { query: { limit: 5, offset: 0 } }), (e: any) => toTrack({ ...e, type: "episode" })).items,
 
   recentlyPlayed: async (maxAgeMs = 0) => {
     if (maxAgeMs > 0 && recentMemo && Date.now() - recentMemo.at < maxAgeMs) return recentMemo.data;

@@ -5,11 +5,11 @@ import type { AlbumRef, Artist, Show, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, SkeletonGrid, useAsync } from "../components/common";
 import { TrackList } from "../components/TrackList";
 import { go, openMenu, toast, ui } from "../lib/ui";
-import { playSpotify, useNow, seek, setSpotifyUpcoming, playFromUpcoming, removeFromUpcoming, clearUpcoming } from "../lib/player";
+import { playSpotify, useNow, seek, setSpotifyUpcoming, playFromUpcoming, removeFromUpcoming } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library, loadLibrary } from "../lib/library";
 import { soloist, send, type QueueEntry } from "../lib/soloist";
-import { kaset, coverSrc, moveKaset, jumpKaset, removeFromKasetQueue } from "../lib/kaset";
+import { kaset, coverSrc, moveKaset, jumpKaset, removeFromKasetQueue, setKasetUpcoming } from "../lib/kaset";
 import { QueueList, type QItem } from "../components/QueueList";
 import { getLyrics, type Lyrics } from "../lib/lyrics";
 import { setSetting, settings } from "../lib/settings";
@@ -28,6 +28,13 @@ const LIKED_COVER =
   "data:image/svg+xml," +
   encodeURIComponent(
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#4b2bb3'/><stop offset='1' stop-color='#a78bfa'/></linearGradient></defs><rect width='300' height='300' fill='url(#g)'/><path fill='#fff' d='M150 208l-8-7c-30-27-50-45-50-67 0-18 14-32 32-32 10 0 20 5 26 12 6-7 16-12 26-12 18 0 32 14 32 32 0 22-20 40-50 67l-8 7z'/></svg>",
+  );
+
+/** "Bölümlerin" kartının kapağı. */
+const EPISODES_COVER =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'><rect width='300' height='300' fill='#0f6b54'/><g fill='none' stroke='#fff' stroke-width='14' stroke-linecap='round'><path d='M107 193a60 60 0 1 1 86 0M83 217a94 94 0 1 1 134 0'/></g><circle cx='150' cy='150' r='20' fill='#fff'/><path fill='#fff' d='M136 184h28l-6 56h-16z'/></svg>",
   );
 
 export function LibraryPage({ tab: initial }: { tab?: string }) {
@@ -132,10 +139,9 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
           <ErrorBox error={shows.error} retry={shows.reload} />
         ) : shows.loading ? (
           <SkeletonGrid />
-        ) : (shows.data ?? []).length === 0 ? (
-          <Empty title="TAKİP ETTİĞİN PODCAST YOK" />
         ) : (
           <div class="grid wrap">
+            {match("Bölümlerin") ? <Card img={EPISODES_COVER} title="Bölümlerin" sub="Kaydedilen ve yeni bölümler" onOpen={() => go({ page: "episodes" })} /> : null}
             {order((shows.data ?? []).filter((s) => match(s.name))).map((s) => (
               <Card key={s.id} uri={s.uri} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "PODCAST"} onOpen={() => go({ page: "show", id: s.id })} />
             ))}
@@ -148,11 +154,34 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
 
 // ---------------- Sıra ----------------
 
-function QueueHead({ onClear, uris }: { onClear?: () => void; /** Sırayı listeye kaydet (Spotify şarkıları) */ uris?: string[] }) {
+const mix = <T,>(a: T[]): T[] => {
+  const b = [...a];
+  for (let i = b.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [b[i], b[j]] = [b[j], b[i]];
+  }
+  return b;
+};
+/** Seçilenler başta, kalanlar kendi sırasıyla. */
+const toTop = <T,>(a: T[], idx: number[]): T[] => [...idx.map((i) => a[i]), ...a.filter((_, i) => !idx.includes(i))];
+
+/** Sırayı değiştirir; bildirimdeki düğmeyle eski sıra geri gelir. */
+function changeQueue(entries: QueueEntry[], text: string) {
+  const before = soloist.get().upcoming;
+  setSpotifyUpcoming(entries);
+  toast(text, "ok", { label: "GERİ AL", run: () => setSpotifyUpcoming(before) });
+}
+
+function QueueHead({ onClear, onMix, uris }: { onClear?: () => void; /** Sırayı yeniden karıştır */ onMix?: () => void; /** Sırayı listeye kaydet (Spotify şarkıları) */ uris?: string[] }) {
   return (
     <div class="row between q-head">
       <h2 class="sub-title">SIRADAKİLER</h2>
       <span class="grow" />
+      {onMix ? (
+        <button class="btn sm" title="Sıradaki şarkıları yeni bir düzende karıştır" onClick={onMix}>
+          <Icon name="shuffle" size={14} /> Yeniden karıştır
+        </button>
+      ) : null}
       {uris?.length ? (
         <button class="btn sm" title="Çalan şarkıyı ve sıradakileri yeni listeye kaydet" onClick={() => ui.set({ dialog: { kind: "newPlaylist", uris, name: `Sıram · ${new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}` } })}>
           <Icon name="plus" size={14} /> Liste olarak kaydet
@@ -167,12 +196,7 @@ function QueueHead({ onClear, uris }: { onClear?: () => void; /** Sırayı liste
   );
 }
 
-/** Sırayı boşaltır; bildirimdeki düğmeyle eski sıra geri gelir. */
-function clearQueue() {
-  const before = soloist.get().upcoming;
-  clearUpcoming();
-  toast("SIRA TEMİZLENDİ", "ok", { label: "GERİ AL", run: () => setSpotifyUpcoming(before) });
-}
+const clearQueue = () => changeQueue([], "SIRA TEMİZLENDİ");
 
 export function QueuePage() {
   const now = useNow();
@@ -202,9 +226,9 @@ export function QueuePage() {
             <QueueList items={[cur]} />
           </>
         ) : null}
-        <QueueHead onClear={up.length ? () => removeFromKasetQueue(up.map((x) => x.abs)) : undefined} />
+        <QueueHead onMix={up.length > 1 ? () => setKasetUpcoming(mix(up.map((x) => k.queue[x.abs]))) : undefined} onClear={up.length ? () => removeFromKasetQueue(up.map((x) => x.abs)) : undefined} />
         {up.length ? (
-          <QueueList items={up} onMove={(f, t) => moveKaset(up[f].abs, up[t].abs)} onPlay={(i) => jumpKaset(up[i].abs)} onRemove={(i) => removeFromKasetQueue([up[i].abs])} />
+          <QueueList items={up} onMove={(f, t) => moveKaset(up[f].abs, up[t].abs)} onPlay={(i) => jumpKaset(up[i].abs)} onRemove={(i) => removeFromKasetQueue([up[i].abs])} onRemoveMany={(is) => removeFromKasetQueue(is.map((i) => up[i].abs))} onTop={(is) => setKasetUpcoming(toTop(up.map((x) => k.queue[x.abs]), is))} />
         ) : (
           <div class="dim pad">SIRADA ŞARKI YOK</div>
         )}
@@ -247,9 +271,9 @@ export function QueuePage() {
           </div>
         </>
       ) : null}
-      <QueueHead onClear={s.upcoming.length ? clearQueue : undefined} uris={s.upcoming.length ? [now.item?.uri, ...s.upcoming.map((q) => q.item.uri)].filter((u): u is string => !!u?.startsWith("spotify:track:")) : undefined} />
+      <QueueHead onMix={s.upcoming.length > 1 ? () => changeQueue(mix(s.upcoming), "SIRA YENİDEN KARIŞTIRILDI") : undefined} onClear={s.upcoming.length ? clearQueue : undefined} uris={s.upcoming.length ? [now.item?.uri, ...s.upcoming.map((q) => q.item.uri)].filter((u): u is string => !!u?.startsWith("spotify:track:")) : undefined} />
       {s.upcoming.length ? (
-        <QueueList items={upcoming.map((q, i) => toItem(q, i))} onMove={move} onPlay={(i) => playFromUpcoming(i)} onRemove={removeFromUpcoming} />
+        <QueueList items={upcoming.map((q, i) => toItem(q, i))} onMove={move} onPlay={(i) => playFromUpcoming(i)} onRemove={removeFromUpcoming} onRemoveMany={(is) => changeQueue(s.upcoming.filter((_, i) => !is.includes(i)), `${is.length} ŞARKI SIRADAN ÇIKARILDI`)} onTop={(is) => setSpotifyUpcoming(toTop(s.upcoming, is))} />
       ) : (
         <div class="dim pad">SIRADA ŞARKI YOK</div>
       )}
@@ -259,7 +283,7 @@ export function QueuePage() {
           <QueueList items={s.previous.slice(0, 15).map((q, i) => toItem(q, i, true))} past />
         </>
       ) : null}
-      <p class="note">Basılı tutup sürükleyerek ya da soldaki tutamaktan sıranın yerini değiştirebilirsin; şarkı adına tıkla albüme, sanatçı adına tıkla sanatçıya git; çift tıkla o şarkıya atla, sağ tıkla daha fazlası. Spotify sırayı yerinde değiştirmeye izin vermediği için yeni düzen, çalan şarkı kaldığı yerden sürecek şekilde yeniden başlatılır.</p>
+      <p class="note">Basılı tutup sürükleyerek ya da soldaki tutamaktan sıranın yerini değiştirebilirsin; şarkı adına tıkla albüme, sanatçı adına tıkla sanatçıya git; çift tıkla o şarkıya atla, Ctrl ya da Shift ile birden çok şarkı seç, sağ tıkla daha fazlası. Spotify sırayı yerinde değiştirmeye izin vermediği için yeni düzen, çalan şarkı kaldığı yerden sürecek şekilde yeniden başlatılır.</p>
     </div>
   );
 }

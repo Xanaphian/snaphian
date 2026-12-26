@@ -58,6 +58,8 @@ export interface LibActions {
   openArtist: (uri: string, name: string) => void;
   openAlbum: (uri: string, name: string) => void;
   openTape: (id: string | null, name: string) => void;
+  /** Kaydedilen ve yeni podcast bölümleri */
+  openEpisodes: () => void;
   /** sağ tık: öğe çaların ekranında seçenekleriyle açılır */
   onOptions: (o: WOpt) => void;
   /** çift tık: öğeyi hemen çal */
@@ -76,7 +78,7 @@ interface Row {
   name: string;
   sub: string;
   cover?: string;
-  icon?: "heart" | "tape" | "folder";
+  icon?: "heart" | "tape" | "folder" | "podcast";
   color?: string | null;
   round?: boolean;
   run: () => void;
@@ -238,6 +240,7 @@ export function WheelLibrary(a: LibActions) {
         run: () => (tab === "artists" ? a.openArtist(x.uri, x.name) : a.openAlbum(x.uri, x.name)),
       };
     });
+    if (tab === "shows") rows.unshift({ key: "episodes", active: "episodes", name: "Bölümlerin", sub: "Kaydedilen ve yeni bölümler", icon: "podcast", run: a.openEpisodes, pin: true });
   }
   const f = filter.toLocaleLowerCase("tr-TR");
   const pinned = rows.filter((r) => r.pin && (!f || r.name.toLocaleLowerCase("tr-TR").includes(f)));
