@@ -18,6 +18,7 @@ import { Equalizer } from "./Equalizer";
 import { HiddenList } from "./HiddenList";
 import { ShareCard } from "./ShareImage";
 import { CoverMaker } from "./CoverMaker";
+import { ListImport } from "./ListImport";
 import { MixMaker } from "./MixMaker";
 import { KeysList } from "./SettingBits";
 import { player, playSpotify, setSleep, SLEEP_MINUTES, sleepEndLabel, togglePlay, next, prev } from "../lib/player";
@@ -464,6 +465,12 @@ export function Dialogs() {
         <MixMaker from={d.from} onDone={close} />
       </Modal>
     );
+  if (d.kind === "listImport")
+    return (
+      <Modal title="LİSTE TAŞI" onClose={close}>
+        <ListImport />
+      </Modal>
+    );
   if (d.kind === "coverMaker")
     return (
       <Modal title="KAPAK YAP" onClose={close}>
@@ -783,6 +790,7 @@ export function CommandPalette() {
       { label: "Yeni çalma listesi", hint: "Komut", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
       { label: "Uyku zamanlayıcısı", hint: "Komut", run: () => ui.set({ dialog: { kind: "sleep" } }) },
       { label: "Ekolayzer", hint: "Ses", run: () => ui.set({ dialog: { kind: "eq" } }) },
+      { label: "Liste taşı (başka uygulamadan)", hint: "Komut", run: () => ui.set({ dialog: { kind: "listImport" } }) },
       { label: "Karışım kur", hint: "Komut", run: () => ui.set({ dialog: { kind: "mixMaker" } }) },
       { label: "Sözleri paylaş", hint: "Komut", run: () => ui.set({ dialog: { kind: "lyricShare" } }) },
       { label: "Gizli oturum aç / kapat", hint: "Komut", run: togglePrivate },

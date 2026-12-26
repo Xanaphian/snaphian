@@ -7,6 +7,7 @@ import { idFromUri, openLink, sp } from "./spotify";
 import { library, loadLibrary, ownPlaylists } from "./library";
 import { addToList } from "./playlistAdd";
 import { hideArtist, hideTrack, isArtistHidden, isTrackHidden, showArtist, showTrack } from "./hidden";
+import { epDone, markEpisode } from "./episodes";
 import { tasteItem } from "./taste";
 import { openUrl } from "./tauri";
 import { go, toast, ui, type MenuItem } from "./ui";
@@ -18,6 +19,8 @@ export interface TrackMenuTarget {
   artists: { id: string; name: string }[];
   albumId?: string;
   showId?: string;
+  /** Bölüm dinlendi mi (yalnız bölümlerde) */
+  done?: boolean;
   /** Önerilen sıra için tam şarkı bilgisi; yoksa uri'den çekilir. */
   track?: Track;
 }
@@ -91,6 +94,7 @@ export function trackMenuItems(list: TrackMenuTarget[], { play, onRemove }: Trac
       : { label: ep ? "Bölümü kaydet" : "Beğenilen Şarkılar'a kaydet", raw: true, icon: "heartOutline", key: "l", run: () => setLiked(uris, true) },
     { label: "SIRAYA EKLE", icon: "queue", key: "q", run: () => addToSpotifyQueue(uris) },
     ...(hasOwnQueue() && list.every((t) => t.track) ? [{ label: "HEMEN SONRA ÇAL", icon: "next", run: () => void playNext(list.map((t) => trackNowItem(t.track!))) }] : []),
+    ...(ep && one.done !== undefined ? [{ label: one.done ? "DİNLENMEDİ OLARAK İŞARETLE" : "DİNLENDİ OLARAK İŞARETLE", icon: "check" as const, run: () => markEpisode(one.uri, !one.done) }] : []),
     { label: "UYKU ZAMANLAYICI", icon: "moon", sub: sleepSub() },
   ];
   if (one) {
@@ -137,6 +141,7 @@ export const trackTarget = (t: Track): TrackMenuTarget => ({
   artists: t.artists.filter((a) => a.id).map((a) => ({ id: a.id!, name: a.name })),
   albumId: t.album?.id || undefined,
   showId: t.type === "episode" ? t.show?.id || undefined : undefined,
+  done: t.type === "episode" ? epDone(t) : undefined,
   track: t.type === "track" ? t : undefined,
 });
 

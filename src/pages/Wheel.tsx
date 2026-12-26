@@ -94,7 +94,7 @@ import { listenerType, recapImage, recapOf, recapYears } from "../lib/recap";
 import { privacy, togglePrivate } from "../lib/privacy";
 import { allLiked } from "../lib/liked";
 import { BROWSE } from "../lib/browse";
-import { epPercent, newEpisodes, savedEpisodes } from "../lib/episodes";
+import { epDone, epPercent, epStart, newEpisodes, savedEpisodes } from "../lib/episodes";
 import { genreCounts, inGenre, learnGenres } from "../lib/genres";
 import { dailyMix, latestReleases, loadMix, mixCover, momentMix, momentTitle, mixById, moreMixes, weeklyDiscover, type MixInfo } from "../lib/discover";
 import { bestImage, idFromUri, openLink, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify";
@@ -797,10 +797,10 @@ export function WheelView() {
 
   /** Podcast bölümü satırları: podcastin adı, ne kadar kaldığı; yarım kalan bölüm kaldığı yerden sürer. */
   const episodeRows = (eps: Track[], ctx?: string): Row[] =>
-    trackRows(eps, (e) => playSpotify({ ...(ctx ? { contextUri: ctx } : { uris: eps.map((x) => x.uri) }), startUri: e.uri, positionMs: e.fully_played ? 0 : e.resume_ms })).map((r, i) => {
+    trackRows(eps, (e) => playSpotify({ ...(ctx ? { contextUri: ctx } : { uris: eps.map((x) => x.uri) }), startUri: e.uri, positionMs: epStart(e) })).map((r, i) => {
       const e = eps[i];
       const left = Math.round((e.duration_ms - (e.resume_ms ?? 0)) / 60000);
-      return { ...r, sub: [r.sub, e.release_date ? ago(Date.parse(`${e.release_date}T12:00:00`), true) : ""].filter(Boolean).join(" · "), value: e.fully_played ? "✓" : epPercent(e) ? `${left} dk kaldı` : "" };
+      return { ...r, sub: [r.sub, e.release_date ? ago(Date.parse(`${e.release_date}T12:00:00`), true) : ""].filter(Boolean).join(" · "), value: epDone(e) ? "✓" : epPercent(e) ? `${left} dk kaldı` : "" };
     });
   const openEpisodes = () =>
     openList("episodes", "Bölümlerin", async () => [

@@ -92,6 +92,8 @@ export interface Settings {
   noExplicit: boolean;
   /** Dinlenince karışımlara katılmayan liste ve albümler (Spotify'daki "zevk profilinden çıkar") */
   noTaste: string[];
+  /** Elle "dinlendi" (true) ya da "dinlenmedi" (false) denen podcast bölümleri; Spotify'a yazılamıyor */
+  epMarks: Record<string, boolean>;
   /** Ekolayzer: açık mı ve 6 bandın kazancı (dB, eq.ts) */
   eqOn: boolean;
   eqBands: number[];
@@ -237,6 +239,7 @@ export const defaults: Settings = {
   hiddenArtists: [],
   noExplicit: false,
   noTaste: [],
+  epMarks: {},
   eqOn: false,
   eqBands: [0, 0, 0, 0, 0, 0],
   mono: false,

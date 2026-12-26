@@ -270,6 +270,7 @@ export function WheelLibrary(a: LibActions) {
   const plus = (e: MouseEvent) =>
     openMenu(e, [
       { label: "YENİ ÇALMA LİSTESİ", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
+      { label: "BAŞKA UYGULAMADAN LİSTE TAŞI", run: () => ui.set({ dialog: { kind: "listImport" } }) },
       { label: "YENİ KLASÖR", run: () => newFolder() },
       {
         label: "KİTAPLIĞI YENİLE",

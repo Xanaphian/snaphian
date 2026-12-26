@@ -78,6 +78,9 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
             <button class="btn" onClick={() => ui.set({ dialog: { kind: "newPlaylist" } })}>
               <Icon name="plus" /> YENİ LİSTE
             </button>
+            <button class="btn" title="Başka bir uygulamadaki listeni şarkı adlarından kur" onClick={() => ui.set({ dialog: { kind: "listImport" } })}>
+              <Icon name="folder" /> LİSTE TAŞI
+            </button>
             <button class="btn" onClick={() => loadLibrary(true)}>
               <Icon name="refresh" /> YENİLE
             </button>

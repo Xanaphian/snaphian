@@ -3,10 +3,11 @@ import { useEffect, useState } from "preact/hooks";
 import type { Track } from "../lib/types";
 import { Cover, Empty, ErrorBox, Skeleton, useRetryOnline } from "../components/common";
 import { Icon } from "../components/Icon";
-import { epPercent, epText, newEpisodes, savedEpisodes } from "../lib/episodes";
+import { epDone, epPercent, epStart, epText, markEpisode, newEpisodes, savedEpisodes } from "../lib/episodes";
 import { fmtDate, fmtTotal } from "../lib/format";
 import { addToSpotifyQueue, player, playSpotify, refreshLiked, setLiked } from "../lib/player";
 import { bestImage } from "../lib/spotify";
+import { settings } from "../lib/settings";
 import { useStore } from "../lib/store";
 import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 import { go, openMenu } from "../lib/ui";
@@ -14,6 +15,8 @@ import { go, openMenu } from "../lib/ui";
 /** Bir bölüm satırı: kaydet, sıraya ekle, çal. `show`: podcastin adını da göster. */
 export function EpisodeRow({ e, onPlay, show }: { e: Track; onPlay: () => void; show?: boolean }) {
   const liked = useStore(player, (s) => !!s.liked[e.uri]);
+  useStore(settings, (s) => s.epMarks[e.uri]);
+  const done = epDone(e);
   const pct = epPercent(e);
   return (
     <div class="episode" onContextMenu={(ev) => openMenu(ev, trackMenuItems([trackTarget(e)], { play: onPlay }))}>
@@ -28,9 +31,9 @@ export function EpisodeRow({ e, onPlay, show }: { e: Track; onPlay: () => void; 
         <div class="ep-desc">{epText(e)}</div>
         <div class="ep-meta">
           {fmtDate(e.release_date)} · {fmtTotal(e.duration_ms)}
-          {e.fully_played ? " · DİNLENDİ" : pct ? ` · ${fmtTotal(e.duration_ms - e.resume_ms!)} kaldı` : ""}
+          {done ? " · DİNLENDİ" : pct ? ` · ${fmtTotal(e.duration_ms - e.resume_ms!)} kaldı` : ""}
         </div>
-        {pct && !e.fully_played ? (
+        {pct && !done ? (
           <div class="ep-progress">
             <div style={{ width: `${pct}%` }} />
           </div>
@@ -38,6 +41,9 @@ export function EpisodeRow({ e, onPlay, show }: { e: Track; onPlay: () => void; 
       </div>
       <button class={`icon-btn like ${liked ? "on" : ""}`} aria-pressed={liked} title={liked ? "Kaydedilen bölümlerden çıkar" : "Bölümü kaydet"} onClick={() => setLiked([e.uri], !liked)}>
         <Icon name={liked ? "heart" : "heartOutline"} />
+      </button>
+      <button class={`icon-btn ${done ? "lit" : ""}`} aria-pressed={done} title={done ? "Dinlenmedi olarak işaretle" : "Dinlendi olarak işaretle"} onClick={() => markEpisode(e.uri, !done)}>
+        <Icon name="check" />
       </button>
       <button class="icon-btn" title="Sıraya ekle" onClick={() => addToSpotifyQueue([e.uri])}>
         <Icon name="queue" />
@@ -63,6 +69,7 @@ export function EpisodesPage({ tab: start }: { tab?: string }) {
   const [filter, setFilter] = useState("");
   const [left, setLeft] = useState(false);
   const likedMap = useStore(player, (s) => s.liked);
+  useStore(settings, (s) => s.epMarks);
 
   useRetryOnline(!!err, () => load(tab, true));
   const load = (t: Tab, force = false) => {
@@ -83,9 +90,9 @@ export function EpisodesPage({ tab: start }: { tab?: string }) {
   const n = filter.trim().toLocaleLowerCase("tr-TR");
   // Buradan çıkarılan bölüm listeden düşer; "geri al" denirse yerine gelir
   const kept = (all ?? []).filter((e) => tab !== "saved" || likedMap[e.uri] !== false);
-  const list = kept.filter((e) => (!left || !e.fully_played) && (!n || `${e.name} ${e.show?.name ?? ""}`.toLocaleLowerCase("tr-TR").includes(n)));
+  const list = kept.filter((e) => (!left || !epDone(e)) && (!n || `${e.name} ${e.show?.name ?? ""}`.toLocaleLowerCase("tr-TR").includes(n)));
   const uris = list.map((e) => e.uri);
-  const play = (e: Track) => playSpotify({ uris, startUri: e.uri, positionMs: e.fully_played ? 0 : e.resume_ms });
+  const play = (e: Track) => playSpotify({ uris, startUri: e.uri, positionMs: epStart(e) });
   return (
     <div class="page">
       <div class="row between">

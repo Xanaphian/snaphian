@@ -31,6 +31,7 @@ import { profileInfo } from "../lib/profiles";
 import { releaseAt } from "../lib/discover";
 import { genreArtists } from "../lib/radio";
 import { EpisodeRow } from "./Episodes";
+import { epDone, epPercent, epStart } from "../lib/episodes";
 import { genreCounts, inGenre, learnGenres } from "../lib/genres";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
 
@@ -873,6 +874,7 @@ export function ShowPage({ id }: { id: string }) {
     const [show, eps] = await Promise.all([sp.show(id), sp.showEpisodes(id)]);
     return { show, eps: eps.items, next: eps.next, total: eps.total };
   }, [id]);
+  useStore(settings, (s) => s.epMarks); // işaretlenen bölüm süzgeçten hemen düşsün
   const [old, setOld] = useState(false);
   const [q, setQ] = useState("");
   const [more, setMore] = useState<Track[]>([]);
@@ -895,7 +897,7 @@ export function ShowPage({ id }: { id: string }) {
     refreshLiked(eps.map((e) => e.uri));
   }, [eps.length, id]);
   const n = q.trim().toLocaleLowerCase("tr-TR");
-  const shown = eps.filter((e) => (epTab === "all" || (!e.fully_played && (epTab === "new" || !!e.resume_ms))) && (!n || `${e.name} ${e.description ?? ""}`.toLocaleLowerCase("tr-TR").includes(n)));
+  const shown = eps.filter((e) => (epTab === "all" || (!epDone(e) && (epTab === "new" || epPercent(e) > 0))) && (!n || `${e.name} ${e.description ?? ""}`.toLocaleLowerCase("tr-TR").includes(n)));
   /** Sondan bir sayfa okur; bölümler eskiden yeniye dizilir. */
   const readTail = async (from: number, have: Track[]) => {
     if (moreBusy.current) return;
@@ -956,7 +958,7 @@ export function ShowPage({ id }: { id: string }) {
       <div class="episodes">
         {!shown.length ? <div class="dim pad">{n ? (canMore ? "Yüklenen bölümlerde yok. Aşağıdan daha fazlasını yükleyebilirsin." : "Eşleşen bölüm yok.") : epTab === "half" ? "Yarım bıraktığın bölüm yok." : "Buradaki bölümlerin hepsini dinledin."}</div> : null}
         {shown.map((e) => (
-          <EpisodeRow key={e.uri} e={e} onPlay={() => playSpotify({ contextUri: data.show.uri, startUri: e.uri, positionMs: e.fully_played ? 0 : e.resume_ms })} />
+          <EpisodeRow key={e.uri} e={e} onPlay={() => playSpotify({ contextUri: data.show.uri, startUri: e.uri, positionMs: epStart(e) })} />
         ))}
       </div>
       {canMore ? (

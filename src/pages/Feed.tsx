@@ -7,7 +7,7 @@ import { Icon } from "../components/Icon";
 import { EpisodeRow } from "./Episodes";
 import { QueueTabs } from "./Misc";
 import { latestReleases } from "../lib/discover";
-import { newEpisodes } from "../lib/episodes";
+import { epStart, newEpisodes } from "../lib/episodes";
 import { clearHistory, history, type Play } from "../lib/history";
 import { kaset, playKaset } from "../lib/kaset";
 import { onAccountSwitch } from "../lib/library";
@@ -110,7 +110,7 @@ export function NewsPage() {
       ) : (
         <div class="episodes">
           {eps.map((e) => (
-            <EpisodeRow key={e.uri} e={e} show onPlay={() => playSpotify({ uris: eps.map((x) => x.uri), startUri: e.uri, positionMs: e.fully_played ? 0 : e.resume_ms })} />
+            <EpisodeRow key={e.uri} e={e} show onPlay={() => playSpotify({ uris: eps.map((x) => x.uri), startUri: e.uri, positionMs: epStart(e) })} />
           ))}
         </div>
       )}

@@ -12,6 +12,7 @@ import { go, openMenu, type MenuItem } from "../lib/ui";
 import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 import { settings } from "../lib/settings";
 import { isHidden } from "../lib/hidden";
+import { epDone, epPercent } from "../lib/episodes";
 import { dragStart } from "../lib/drag";
 import { copySongs } from "../lib/clipboard";
 import { jump } from "../lib/jump";
@@ -343,7 +344,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
                       </a>
                     </span>
                   ))}
-                  {t.type === "episode" && t.resume_ms && !t.fully_played ? <span class="resume"> · {fmtTime(t.duration_ms - t.resume_ms)} KALDI</span> : null}
+                  {t.type === "episode" && epPercent(t) && !epDone(t) ? <span class="resume"> · {fmtTime(t.duration_ms - t.resume_ms!)} KALDI</span> : null}
                   {mine?.get(t.uri) ? <span class="t-mine"> · {mine.get(t.uri)} kez</span> : null}
                 </span>
               </span>

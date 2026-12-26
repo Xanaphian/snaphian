@@ -110,6 +110,7 @@ export function Sidebar() {
   const plusMenu = (e: MouseEvent) =>
     openMenu(e, [
       { label: "YENİ ÇALMA LİSTESİ", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
+      { label: "BAŞKA UYGULAMADAN LİSTE TAŞI", run: () => ui.set({ dialog: { kind: "listImport" } }) },
       { label: "YENİ KLASÖR", run: () => newFolder() },
       { label: "KASETLERE DOSYA EKLE", run: () => go({ page: "kaset" }) },
       { label: "KİTAPLIĞI YENİLE", run: () => { loadLibrary(true); if (tab !== "lists") loadLibTab(tab, true).then((items) => setExtra((x) => (x.tab === tab ? { tab, items, loading: false, error: false } : x))).catch(toastError); } },

@@ -4,6 +4,8 @@ import { likesChanged } from "./player";
 import { onAccountSwitch } from "./library";
 import { sp } from "./spotify";
 import { stripHtml } from "./format";
+import { setSetting, settings } from "./settings";
+import { toast } from "./ui";
 
 let saved: { at: number; items: Track[] } | null = null;
 export async function savedEpisodes(force = false): Promise<Track[]> {
@@ -43,5 +45,16 @@ export async function newEpisodes(force = false, days = 45): Promise<Track[]> {
   return out;
 }
 
-export const epPercent = (e: Track) => (e.resume_ms && e.duration_ms ? Math.min(100, (e.resume_ms / e.duration_ms) * 100) : 0);
+/** Elle işaretlenen bölüm işaretine, ötekiler Spotify'ın bildiğine bakar. */
+export const epDone = (e: Pick<Track, "uri" | "fully_played">) => settings.get().epMarks[e.uri] ?? !!e.fully_played;
+const MAX_MARKS = 2000;
+export function markEpisode(uri: string, done: boolean) {
+  const { [uri]: _, ...rest } = settings.get().epMarks;
+  setSetting("epMarks", Object.fromEntries([...Object.entries(rest).slice(1 - MAX_MARKS), [uri, done]]));
+  toast(done ? "BÖLÜM DİNLENDİ OLARAK İŞARETLENDİ" : "BÖLÜM DİNLENMEDİ OLARAK İŞARETLENDİ", "ok");
+}
+/** Bölümün başlayacağı yer: dinlendiyse ya da dinlenmedi denmişse baştan. */
+export const epStart = (e: Track) => (epDone(e) || e.uri in settings.get().epMarks ? 0 : e.resume_ms);
+
+export const epPercent = (e: Track) => (e.uri in settings.get().epMarks ? 0 : e.resume_ms && e.duration_ms ? Math.min(100, (e.resume_ms / e.duration_ms) * 100) : 0);
 export const epText = (e: Track) => stripHtml(e.description).slice(0, 220);

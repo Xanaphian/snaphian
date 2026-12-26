@@ -97,6 +97,15 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Listede şarkıları seçip Ctrl + C, başka bir listende Ctrl + V. Shift + ok tuşlarıyla seçim uzar. Kopyalanan şarkılar bağlantı olarak da paylaşılabilir.",
       },
       {
+        title: "Başka uygulamadan liste taşı",
+        text: "Şarkı adlarını yapıştır ya da CSV dosyasını seç, Naphian hepsini Spotify'da bulup liste yapar. Yanlış eşleşenlerin işaretini kaldırabilirsin. Kitaplıktaki artı düğmesinde.",
+        img: "next-liste-tasi.webp",
+      },
+      {
+        title: "Bölümü dinlendi olarak işaretle",
+        text: "Podcast bölümünün yanındaki işarete basınca bölüm Dinlenmemiş süzgecinden düşer. Tekrar basınca geri gelir.",
+      },
+      {
         title: "Aramada podcast bölümleri",
         text: "Arama artık podcast bölümlerini de bulur, Bölümler sekmesinde hepsi görünür. Beğendiğin şarkılar arasında eşleşen varsa ayrıca gösterilir.",
       },
