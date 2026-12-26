@@ -264,7 +264,8 @@ async function send<T>(path: string, url: string, method: string, opts: ReqOpts,
           ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}),
         },
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-        signal: AbortSignal.timeout(REQ_TIMEOUT),
+        // çalma komutunda kullanıcı bekliyor: daha kısa
+        signal: AbortSignal.timeout(path.startsWith("/me/player") ? 10_000 : REQ_TIMEOUT),
       });
       // Gövde de aynı süre içinde gelmeli
       if (res.ok) body = await res.text();

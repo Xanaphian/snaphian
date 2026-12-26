@@ -269,7 +269,13 @@ function onPacket(p: any) {
       return;
     }
     case "deleted":
-      salon.set({ msgs: s.msgs.map((m) => (m.id === p.id ? { ...m, deleted: true, text: "", track: null, image: null } : m)) });
+      // Silinen mesajı alıntılayan yanıtlarda da metni kalmasın
+      salon.set({
+        msgs: s.msgs.map((m) =>
+          m.id === p.id ? { ...m, deleted: true, text: "", track: null, image: null } : m.reply?.id === p.id ? { ...m, reply: { ...m.reply!, deleted: true, text: "" } } : m,
+        ),
+        ...(s.replyTo?.id === p.id ? { replyTo: null } : {}),
+      });
       return;
     case "online":
       salon.set({ online: p.n });

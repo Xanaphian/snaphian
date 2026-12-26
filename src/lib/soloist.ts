@@ -385,7 +385,9 @@ function connect(port: number) {
   sock.onclose = () => {
     if (ws !== sock) return;
     ws = null;
-    soloist.set({ connected: false });
+    // Motor gitti: şarkı çalıyor gibi görünüp süre ilerlemesin (dinleme süresine de yazılmasın)
+    const { status } = soloist.get();
+    soloist.set({ connected: false, ...(status === "playing" || status === "buffering" ? { status: "paused", positionMs: currentPosition(), positionAt: performance.now() } : {}) });
     setPcmLive(false);
     if (!wanted) return;
     // Motor art arda çöküyorsa sonsuza kadar yeniden başlatma: 1 dakikada 4 denemeden sonra dur.
