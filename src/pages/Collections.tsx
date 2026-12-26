@@ -22,6 +22,7 @@ import { shareItem } from "../lib/collectionMenu";
 import { tasteItem } from "../lib/taste";
 import { history } from "../lib/history";
 import { playCounts } from "../lib/recap";
+import { coverItems } from "../lib/playlistCover";
 import { playlistOps } from "../lib/playlistOps";
 import { profileInfo } from "../lib/profiles";
 import { releaseAt } from "../lib/discover";
@@ -39,6 +40,7 @@ export function Header({
   round,
   liked,
   plain,
+  onCover,
   children,
 }: {
   img?: string;
@@ -50,6 +52,8 @@ export function Header({
   liked?: boolean;
   /** Arkadaki renkli geçiş olmadan, temanın düz panel zemini (profil, sanatçı) */
   plain?: boolean;
+  /** Kapağa basınca (kendi listende kapağı değiştir) */
+  onCover?: (e: MouseEvent) => void;
   children?: ComponentChildren;
 }) {
   return (
@@ -58,6 +62,13 @@ export function Header({
         <div class="col-cover liked-cover">
           <Icon name="heart" size={64} />
         </div>
+      ) : onCover ? (
+        <button class="cover-edit" title="Kapağı değiştir" onClick={onCover}>
+          <Cover src={img} size={180} label={title} class="col-cover" />
+          <span>
+            <Icon name="image" size={28} /> Kapağı değiştir
+          </span>
+        </button>
       ) : (
         <Cover src={img} size={180} round={round} label={title} class="col-cover" />
       )}
@@ -319,6 +330,8 @@ export function PlaylistPage({ id }: { id: string }) {
   const viewTracks = restricted ? learned?.tracks ?? null : tracks;
   const { list, controls, heads, mine, sorted } = useFilterSort(viewTracks ?? [], id);
   const addedBy = useAdders(viewTracks, pl);
+  // Kapak değişince önce kitaplıktaki kayıt güncellenir
+  const libImages = useStore(library, (s) => s.playlists.find((p) => p.id === id)?.images);
 
   if (meta.error) return <div class="page"><ErrorBox error={meta.error} retry={meta.reload} /></div>;
   if (!pl) return <div class="page"><Skeleton /></div>;
@@ -382,7 +395,8 @@ export function PlaylistPage({ id }: { id: string }) {
   return (
     <div class="page">
       <Header
-        img={bestImage(pl.images, 300)}
+        img={bestImage(libImages ?? pl.images, 300)}
+        onCover={pl.owner.id === me?.id ? (e) => openMenu(e, coverItems(id)) : undefined}
         kind={pl.collaborative ? "ORTAK LİSTE" : pl.public ? "HERKESE AÇIK LİSTE" : "ÇALMA LİSTESİ"}
         title={pl.name}
         desc={stripHtml(pl.description)}

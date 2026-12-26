@@ -1,5 +1,6 @@
 // Yıl özeti sayfası (Spotify Wrapped gibi): dakikalar, en çok dinlenenler, saatler ve paylaşılacak görsel.
 import { useMemo, useState } from "preact/hooks";
+import type { Artist } from "../lib/types";
 import { bestImage, sp } from "../lib/spotify";
 import { Cover, Empty, useAsync } from "../components/common";
 import { Icon } from "../components/Icon";
@@ -16,6 +17,45 @@ import { go, toast, toastError } from "../lib/ui";
 const FEW = 30;
 const nf = (n: number) => n.toLocaleString("tr-TR");
 const dayName = (d: Date) => d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
+
+/** Son 4 hafta, 6 ay ve bir yılın sanatçıları karşılaştırılır: kim yeni, kim hep var, kim geride kaldı. */
+function TasteShift() {
+  const { data } = useAsync(
+    () =>
+      Promise.all(["short_term", "medium_term", "long_term"].map((r) => sp.topArtists(r).then((p) => p.items.filter(Boolean)))).then(([s, m, l]) => {
+        const has = (list: Artist[], a: Artist) => list.some((x) => x.id === a.id);
+        return [
+          ["Yeni gözdelerin", "Son 4 haftada öne çıktı", s.slice(0, 25).filter((a) => !has(l, a))],
+          ["Vazgeçmediklerin", "Hem bu ay hem bütün yıl", s.slice(0, 20).filter((a) => has(l.slice(0, 20), a))],
+          ["Ara verdiklerin", "Yıl boyunca vardı, bu aralar yok", l.slice(0, 25).filter((a) => !has(s, a) && !has(m.slice(0, 15), a))],
+        ] as [string, string, Artist[]][];
+      }),
+    [],
+  );
+  const cols = (data ?? []).filter(([, , l]) => l.length);
+  if (!cols.length) return null;
+  return (
+    <section class="rc-card rc-shift">
+      <h2 class="keep">Zevkin nasıl değişti</h2>
+      <div class="rc-cols">
+        {cols.map(([title, note, list]) => (
+          <div key={title}>
+            <b>{title}</b>
+            <p class="dim">{note}</p>
+            {list.slice(0, 4).map((a) => (
+              <button class="rc-row" key={a.id} onClick={() => go({ page: "artist", id: a.id })}>
+                <Cover src={bestImage(a.images, 100)} size={40} round label={a.name} />
+                <span class="tt">
+                  <span class="t-name">{a.name}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export function RecapPage() {
   const now = new Date();
@@ -180,6 +220,7 @@ export function RecapPage() {
                 <span class="dim">Art arda müzik dinlediğin en uzun dönem</span>
               </p>
             </section>
+            {typeof tab === "number" ? <TasteShift /> : null}
           </div>
           <p class="note">
             Dakikalar Naphian'da {new Date(r.since).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" })} tarihinden beri 30 saniyeden uzun dinlediklerinden sayılır ve bu bilgisayardan çıkmaz.

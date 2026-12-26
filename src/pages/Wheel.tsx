@@ -14,7 +14,7 @@ import { JamMiniView, PlMiniView } from "./WheelMini";
 import { applySkinToPage, skinRackVars, skinVars } from "../lib/wheelSkin";
 import { WingShape } from "./WheelWing";
 import { WheelLibrary, orderPlaylists, type WOpt } from "./WheelLibrary";
-import { changePlaylistCover } from "../lib/playlistCover";
+import { coverItems } from "../lib/playlistCover";
 import { useFilled } from "../lib/fillMeta";
 import { dragWindow, startClickThrough } from "../lib/clickThrough";
 import { invoke, isTauri, openUrl } from "../lib/tauri";
@@ -1269,7 +1269,7 @@ export function WheelView() {
         { key: "folder", icon: "folder", label: "Klasöre taşı", more: true, run: () => void setTimeout(() => ui.set({ menu: { x: innerWidth / 2, y: innerHeight / 3, items: moveToFolderMenu(p.id).sub ?? [] } })) },
         ...(mine
           ? [
-              { key: "cover", label: "Kapağı değiştir", run: () => changePlaylistCover(p.id) },
+              { key: "cover", label: "Kapağı değiştir", more: true, run: () => void setTimeout(() => ui.set({ menu: { x: innerWidth / 2, y: innerHeight / 3, items: coverItems(p.id) } })) },
               { key: "edit", label: "Adını ve açıklamasını düzenle", run: () => ui.set({ dialog: { kind: "editPlaylist", id: p.id } }) },
               {
                 key: "vis",

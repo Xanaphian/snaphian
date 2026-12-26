@@ -17,6 +17,7 @@ import { MIXES } from "../lib/discover";
 import { Equalizer } from "./Equalizer";
 import { HiddenList } from "./HiddenList";
 import { ShareCard } from "./ShareImage";
+import { CoverMaker } from "./CoverMaker";
 import { MixMaker } from "./MixMaker";
 import { KeysList } from "./SettingBits";
 import { player, playSpotify, setSleep, SLEEP_MINUTES, sleepEndLabel, togglePlay, next, prev } from "../lib/player";
@@ -441,6 +442,12 @@ export function Dialogs() {
     return (
       <Modal title="KARIŞIM KUR" onClose={close}>
         <MixMaker from={d.from} onDone={close} />
+      </Modal>
+    );
+  if (d.kind === "coverMaker")
+    return (
+      <Modal title="KAPAK YAP" onClose={close}>
+        <CoverMaker id={d.id} onDone={close} />
       </Modal>
     );
   if (d.kind === "shareCard")

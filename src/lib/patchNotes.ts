@@ -57,7 +57,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Yıl özetin",
-        text: "Kaç dakika dinlediğin, en çok dinlediğin şarkılar ve sanatçılar, en sevdiğin saatler ve paylaşabileceğin bir görsel. Hangi yılların müziğini sevdiğine göre dinleme yaşın da yazar. Profil menüsünde, İstatistik sayfasında ve Çark menüsünde.",
+        text: "Kaç dakika dinlediğin, en çok dinlediğin şarkılar ve sanatçılar, en sevdiğin saatler ve paylaşabileceğin bir görsel. Hangi yılların müziğini sevdiğine göre dinleme yaşın ve bu yıl zevkinin nasıl değiştiği de yazar. Profil menüsünde, İstatistik sayfasında ve Çark menüsünde.",
         img: "next-yil-ozeti.webp",
       },
       {
@@ -151,6 +151,11 @@ export const PATCH_NOTES: PatchNote[] = [
         title: "Sanatçı ve podcast sayfaları",
         text: "Sanatçı sayfasında son çıkanı, benzer sanatçılar ve (Spotify bağlantısı varsa) hayat öyküsü var. Podcastte bölümlerde arayabilir, en eskiden başlayarak dinleyebilirsin.",
         img: "next-sanatci.webp",
+      },
+      {
+        title: "Liste kapağını değiştir ya da yap",
+        text: "Kendi listende kapağa basınca bilgisayarından resim seçebilir ya da renk, desen ve yazıyla kapak yapabilirsin. Kapak Spotify'daki listene yüklenir.",
+        img: "next-kapak-yap.webp",
       },
       {
         title: "Çalan şarkıya git, sanatçı kartı",

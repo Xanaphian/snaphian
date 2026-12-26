@@ -12416,3 +12416,25 @@ button.rp-ctxname:hover { text-decoration: underline; }
 
 /* Dar pencerede kitaplık yalnız kapaklardır: alttaki büyük kapak sığmıyor, yarısı kesik duruyordu */
 @media (max-width: 1000px) { .sidebar .side-cover { display: none; } }
+
+/* ---- Liste kapağı: değiştir ve yap ---- */
+.cover-edit { position: relative; flex: none; padding: 0; border: 0; background: none; line-height: 0; cursor: pointer; }
+.cover-edit > span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: inherit; background: rgba(0, 0, 0, 0.6); color: #fff; font: 600 13px/1.2 var(--f-ui); opacity: 0; transition: opacity 0.15s; }
+.cover-edit:hover > span, .cover-edit:focus-visible > span { opacity: 1; }
+.modal:has(.cover-maker) { width: min(700px, calc(100vw - 40px)); max-width: none; }
+.cover-maker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 20px; align-items: start; }
+.cm-prev canvas { display: block; width: 100%; border-radius: 8px; }
+.cm-side { display: flex; flex-direction: column; gap: 16px; font-size: 13px; color: var(--text-dim); }
+.cm-side > :is(label, div) { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.cm-side .input { width: 100%; }
+.cm-side .ls-colors { flex-wrap: wrap; }
+.cm-own { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border: 1px dashed var(--text-dim); border-radius: 50%; cursor: pointer; }
+.cm-own input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* ---- Özet: zevkin nasıl değişti ---- */
+.rc-shift { grid-column: 1 / -1; }
+.rc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+.rc-cols p { margin: 2px 0 10px; font-size: 13px; }
+.cm-side .btn { align-self: flex-start; }
+.cover-maker .cm-side .seg.sm { display: flex; flex-wrap: nowrap; width: auto; max-width: 100%; }
+.cm-side .seg button { padding-left: 9px; padding-right: 9px; min-width: 0; }

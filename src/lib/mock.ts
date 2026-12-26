@@ -159,7 +159,11 @@ export async function mockApi(path: string, opts: any): Promise<unknown> {
   if (p.startsWith("/shows/")) return shows.find((x) => x.id === p.split("/")[2]) ?? shows[0];
   if (p === "/me/player/recently-played") return { items: tracks.slice(3, 15).map((t) => ({ track: t, played_at: "2026-11-26T20:00:00Z" })) };
   if (p === "/me/top/tracks") return pageOf(tracks.slice(5, 17));
-  if (p === "/me/top/artists") return pageOf(artists);
+  if (p === "/me/top/artists") {
+    // Dönemler biraz farklı olsun ("Zevkin nasıl değişti")
+    const r = opts?.query?.time_range;
+    return pageOf(r === "short_term" ? artists.slice(0, -2) : r === "long_term" ? artists.slice(2) : artists);
+  }
   if (p === "/me/library/contains") return (opts?.query?.uris ?? "").split(",").map((_: string, i: number) => i % 3 === 0);
   if (p === "/me/player/devices")
     return {

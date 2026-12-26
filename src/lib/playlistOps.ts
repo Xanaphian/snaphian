@@ -1,5 +1,6 @@
 // Kendi listelerin için işler: sil (geri alınabilir) ve kopyasını oluştur.
 import { library, loadLibrary } from "./library";
+import { coverItems } from "./playlistCover";
 import { sp } from "./spotify";
 import type { Playlist } from "./types";
 import { askConfirm, go, toast, toastError, ui, type MenuItem } from "./ui";
@@ -40,6 +41,7 @@ export async function copyPlaylist(p: Playlist) {
 }
 
 export const playlistOps = (p: Playlist): MenuItem[] => [
+  { label: "KAPAĞI DEĞİŞTİR", icon: "image", sub: coverItems(p.id) },
   { label: "KOPYASINI OLUŞTUR", icon: "plus", run: () => void copyPlaylist(p) },
   { label: "LİSTEYİ SİL", icon: "trash", danger: true, run: () => void deletePlaylist(p) },
 ];
