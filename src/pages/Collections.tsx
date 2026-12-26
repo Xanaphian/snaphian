@@ -10,8 +10,8 @@ import { albumPlays, artistStats, fmtPlays } from "../lib/stats";
 import { Icon } from "../components/Icon";
 import { go, openMenu, toast, toastError, ui } from "../lib/ui";
 import { likesChanged, player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue, startRadio } from "../lib/player";
-import { useStore } from "../lib/store";
-import { isOwn, library, loadLibrary } from "../lib/library";
+import { createStore, useStore } from "../lib/store";
+import { isOwn, library, listEdits, loadLibrary, noteListEdit } from "../lib/library";
 import { moveToFolderMenu, togglePin } from "../lib/folders";
 import { hideArtist, isArtistHidden, showArtist } from "../lib/hidden";
 import { settings } from "../lib/settings";
@@ -186,9 +186,12 @@ export function PlaylistPage({ id }: { id: string }) {
 
   // Her yüklemede artar: yarıda kalan eski yükleme (başka liste, yenileme) sonucu üstüne yazmasın.
   const loadSeq = useRef(0);
-  const loadItems = async () => {
+  const loadedAt = useRef(0);
+  /** `quiet`: ekrandaki liste durur, yenisi hazır olunca yerine geçer (başka yerden şarkı eklendi). */
+  const loadItems = async (quiet = false) => {
     const seq = ++loadSeq.current;
-    setTracks(null);
+    loadedAt.current = Date.now();
+    if (!quiet) setTracks(null);
     setItemsErr(null);
     setLoadingMore(false);
     try {
@@ -198,13 +201,14 @@ export function PlaylistPage({ id }: { id: string }) {
         const p = await sp.playlistItems(id, offset);
         if (seq !== loadSeq.current) return;
         all = [...all, ...p.items];
-        setTracks(all);
-        if (!p.next || p.items.length === 0) break;
+        const last = !p.next || p.items.length === 0;
+        if (!quiet || last) setTracks(all);
+        if (last) break;
         offset += 100;
-        setLoadingMore(true);
+        if (!quiet) setLoadingMore(true);
       }
     } catch (e) {
-      if (seq !== loadSeq.current) return;
+      if (seq !== loadSeq.current || quiet) return;
       setItemsErr(e);
       setTracks([]);
     }
@@ -215,6 +219,19 @@ export function PlaylistPage({ id }: { id: string }) {
     if (!pl) return;
     loadItems();
   }, [pl?.id, me?.id]);
+
+  // Bu liste açıkken başka yerden (sürükle bırak, sağ tık) şarkı eklendi
+  const editedAt = useStore(listEdits, (s) => s[id] ?? 0);
+  useEffect(() => {
+    if (pl && editedAt > loadedAt.current) loadItems(!!tracks && !loadingMore);
+  }, [editedAt]);
+  /** Değişikliği bu sayfa yaptı ve ekranda zaten gösterdi: yeniden yükleme gerekmez. */
+  const edited = () => {
+    clearApiCache(`/playlists/${id}`);
+    noteListEdit(id);
+    loadedAt.current = Date.now();
+    loadLibrary(true);
+  };
 
   // Başkasının listesi: Spotify şarkıları vermiyor. Liste çalarken Soloist sırasından okuruz.
   const itemsSt = (itemsErr as { status?: number } | null)?.status;
@@ -271,7 +288,7 @@ export function PlaylistPage({ id }: { id: string }) {
   const play = (t?: Track) =>
     playSpotify(
       t
-        ? { contextUri: pl.uri, ...(typeof t.pos === "number" && !sorted && (viewTracks ?? []).filter((x) => x.uri === t.uri).length > 1 ? { startIndex: t.pos } : { startUri: t.uri }) }
+        ? { contextUri: pl.uri, ...(typeof t.pos === "number" && !sorted && (viewTracks ?? []).filter((x) => x.uri === t.uri).length > 1 ? { startIndex: t.pos, pickedUri: t.uri } : { startUri: t.uri }) }
         : { contextUri: pl.uri },
     );
 
@@ -282,7 +299,7 @@ export function PlaylistPage({ id }: { id: string }) {
     setTracks(before.filter((t) => !uris.includes(t.uri)).map((t, i) => (typeof t.pos === "number" ? { ...t, pos: i } : t)));
     try {
       await sp.removeFromPlaylist(id, uris.map((uri) => ({ uri })), pl.snapshot_id);
-      clearApiCache(`/playlists/${id}`);
+      edited();
       toast(`${uris.length} ŞARKI LİSTEDEN KALDIRILDI`, "ok", {
         label: "GERİ AL",
         run: async () => {
@@ -290,7 +307,7 @@ export function PlaylistPage({ id }: { id: string }) {
             // Eski yerlerine, küçük sıradan büyüğe ekle.
             const back = before.filter((t) => uris.includes(t.uri)).sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0));
             for (const t of back) await sp.addToPlaylist(id, [t.uri], t.pos);
-            clearApiCache(`/playlists/${id}`);
+            edited();
             loadItems();
           } catch (e) {
             toastError(e);
@@ -312,7 +329,7 @@ export function PlaylistPage({ id }: { id: string }) {
     setTracks(next.map((t, i) => ({ ...t, pos: i })));
     try {
       await sp.reorderPlaylist(id, from, to > from ? to + 1 : to);
-      clearApiCache(`/playlists/${id}`);
+      edited();
     } catch (e) {
       setTracks(before);
       toastError(e);
@@ -373,7 +390,7 @@ export function PlaylistPage({ id }: { id: string }) {
           </div>
         </Empty>
       ) : itemsErr ? (
-        <ErrorBox error={itemsErr} retry={loadItems} />
+        <ErrorBox error={itemsErr} retry={() => loadItems()} />
       ) : null}
       {viewTracks && (!restricted || learned) ? (
         <TrackList
@@ -385,7 +402,7 @@ export function PlaylistPage({ id }: { id: string }) {
           emptyText={viewTracks.length ? "EŞLEŞEN ŞARKI YOK" : "LİSTE BOŞ. ŞARKILARA SAĞ TIKLAYIP 'LİSTEYE EKLE' DİYEBİLİRSİN."}
         />
       ) : null}
-      {own && tracks && !loadingMore && !itemsErr ? <PlaylistRecs key={id} id={id} tracks={tracks} onAdded={(t) => setTracks((l) => [...(l ?? []), { ...t, added_at: new Date().toISOString(), pos: l?.length ?? 0 }])} /> : null}
+      {own && tracks && !loadingMore && !itemsErr ? <PlaylistRecs key={id} id={id} tracks={tracks} onAdded={(t) => (loadedAt.current = Date.now(), setTracks((l) => [...(l ?? []), { ...t, added_at: new Date().toISOString(), pos: l?.length ?? 0 }]))} /> : null}
       {loadingMore ? <div class="dim pad">DEVAMI YÜKLENİYOR…</div> : null}
     </div>
   );
@@ -523,51 +540,50 @@ export function ArtistPage({ id }: { id: string }) {
 
 // ---------------- Beğenilen şarkılar ----------------
 
-let likedCache: { at: number; tracks: Track[]; total: number } | null = null;
+/** Sayfa dışında tutulur: yüklenirken sayfadan çıkıp dönünce aynı yükleme sürer, baştan ikinci kez başlamaz. */
+const likedList = createStore<{ tracks: Track[] | null; total: number; err: unknown; loading: boolean; at: number }>({ tracks: null, total: 0, err: null, loading: false, at: 0 });
 /** Liste yüklendikten sonra başka yerden (kalp düğmesi, sağ tık) beğeni değişti mi? */
-const likedStale = () => !likedCache || Date.now() - likedCache.at >= 120000 || likesChanged() > likedCache.at;
+const likedStale = () => Date.now() - likedList.get().at >= 120000 || likesChanged() > likedList.get().at;
 
-export function LikedPage() {
-  const me = useStore(library, (s) => s.me);
-  const [all, setTracks] = useState<Track[] | null>(likedCache?.tracks ?? null);
-  const [total, setTotal] = useState(likedCache?.total ?? 0);
-  const [err, setErr] = useState<unknown>(null);
-  const [loading, setLoading] = useState(false);
-  // Buradan kaldırılan şarkı listeden düşer; "geri al" denirse (yeniden beğenilince) yerine geri gelir.
-  const [gone, setGone] = useState<Set<string>>(new Set());
-  const likedMap = useStore(player, (s) => s.liked);
-  const tracks = useMemo(() => all && all.filter((t) => !(gone.has(t.uri) && !likedMap[t.uri])), [all, gone, likedMap]);
-
-  const load = async (force = false) => {
-    if (!force && !likedStale()) return;
-    setErr(null);
-    setLoading(true);
-    try {
-      let all: Track[] = [];
-      let offset = 0;
-      for (let guard = 0; guard < 200; guard++) {
-        const p = await sp.savedTracks(offset, 50);
-        all = [...all, ...p.items];
-        // Buradaki her şarkı beğenilmiştir: listeye girmeden işaretle ki ayrıca sorulmasın
+async function loadLiked(force = false) {
+  if (likedList.get().loading || (!force && !likedStale())) return;
+  const at = Date.now(); // yüklenirken beğeni değişirse liste eski sayılsın
+  likedList.set({ err: null, loading: true });
+  try {
+    let all: Track[] = [];
+    let offset = 0;
+    // Yenilemede ekrandaki uzun liste kısalıp baştan uzamasın: yenisi hazır olunca değişir
+    const first = !likedList.get().tracks;
+    for (let guard = 0; guard < 200; guard++) {
+      const p = await sp.savedTracks(offset, 50);
+      all = [...all, ...p.items];
+      // Buradaki her şarkı beğenilmiştir: listeye girmeden işaretle ki ayrıca sorulmasın
+      if (likesChanged() <= at)
         player.set((s) => {
           const liked = { ...s.liked };
           p.items.forEach((t) => (liked[t.uri] = true));
           return { liked };
         });
-        setTotal(p.total);
-        setTracks(all);
-        if (!p.next || p.items.length === 0) break;
-        offset += 50;
-      }
-      likedCache = { at: Date.now(), tracks: all, total: all.length };
-    } catch (e) {
-      setErr(e);
+      likedList.set(first ? { total: p.total, tracks: all } : { total: p.total });
+      if (!p.next || p.items.length === 0) break;
+      offset += 50;
     }
-    setLoading(false);
-  };
-  useEffect(() => {
-    load();
-  }, []);
+    likedList.set({ at, tracks: all, total: all.length });
+  } catch (e) {
+    likedList.set({ err: e });
+  }
+  likedList.set({ loading: false });
+}
+
+export function LikedPage() {
+  const me = useStore(library, (s) => s.me);
+  const { tracks: all, total, err, loading } = useStore(likedList, (s) => s);
+  // Buradan kaldırılan şarkı listeden düşer; "geri al" denirse (yeniden beğenilince) yerine geri gelir.
+  const [gone, setGone] = useState<Set<string>>(() => new Set((all ?? []).filter((t) => player.get().liked[t.uri] === false).map((t) => t.uri)));
+  const likedMap = useStore(player, (s) => s.liked);
+  const tracks = useMemo(() => all && all.filter((t) => !(gone.has(t.uri) && !likedMap[t.uri])), [all, gone, likedMap]);
+
+  useEffect(() => void loadLiked(), []);
 
   const { list, controls } = useFilterSort(tracks ?? [], "liked");
   const play = (t?: Track) => {
@@ -585,7 +601,7 @@ export function LikedPage() {
     <div class="page">
       <Header kind="Çalma listesi" title="Beğenilen Şarkılar" liked meta={`${plural(loading ? total || tracks?.length || 0 : tracks?.length ?? total, "şarkı")}${tracks ? " · " + fmtTotal(dur) : ""}${loading ? " · YÜKLENİYOR…" : ""}`}>
         <PlayButtons onPlay={() => play()} onShuffle={tracks?.length ? () => playSpotify({ uris: shuffled(tracks.map((t) => t.uri)).slice(0, 100) }) : undefined} />
-        <button class="icon-btn" title="Yenile" onClick={() => load(true)}>
+        <button class="icon-btn" title="Yenile" onClick={() => loadLiked(true)}>
           <Icon name="refresh" />
         </button>
         {tracks?.length ? (
@@ -604,7 +620,7 @@ export function LikedPage() {
         ) : null}
       </Header>
       {tracks?.length ? controls : null}
-      {err ? <ErrorBox error={err} retry={() => load(true)} /> : null}
+      {err ? <ErrorBox error={err} retry={() => loadLiked(true)} /> : null}
       {tracks === null ? <Skeleton /> : <TrackList tracks={list} showAdded onPlay={(t) => play(t)} onRemove={remove} emptyText="HENÜZ BEĞENDİĞİN ŞARKI YOK" />}
     </div>
   );

@@ -38,17 +38,18 @@ import { themeById } from "../lib/themes";
 /** Spotify düzeni: üstte gezinme kutusu, altında "Kitaplığın" kutusu. */
 export type LibTab = "lists" | "artists" | "albums" | "shows";
 type SortMode = "custom" | "az" | "za";
-const libCache: Partial<Record<Exclude<LibTab, "lists">, { at: number; items: any[] }>> = {};
+const libCache: Partial<Record<Exclude<LibTab, "lists">, { at: number; rev: number; items: any[] }>> = {};
 export async function loadLibTab(tab: Exclude<LibTab, "lists">, force = false): Promise<any[]> {
   const c = libCache[tab];
-  if (c && !force && Date.now() - c.at < 10 * 60 * 1000) return c.items;
+  const rev = library.get().savedRev;
+  if (c && !force && c.rev === rev && Date.now() - c.at < 10 * 60 * 1000) return c.items;
   const items =
     tab === "artists"
       ? await sp.followedArtists()
       : tab === "albums"
         ? await sp.allSavedAlbums()
         : await sp.allSavedShows();
-  libCache[tab] = { at: Date.now(), items: items.filter(Boolean) };
+  libCache[tab] = { at: Date.now(), rev, items: items.filter(Boolean) };
   return libCache[tab]!.items;
 }
 
@@ -62,6 +63,7 @@ const VIEWS = [
 export function Sidebar() {
   const route = useStore(ui, (s) => s.route);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded, me: s.me }));
+  const savedRev = useStore(library, (s) => s.savedRev);
   const tapes = useStore(kaset, (s) => ({ tapes: s.library.tapes, count: s.library.tracks.length }));
   const ctx = useStore(soloist, (s) => s.contextUri);
   const src = useStore(player, (s) => s.source);
@@ -80,7 +82,7 @@ export function Sidebar() {
     return () => {
       alive = false;
     };
-  }, [tab]);
+  }, [tab, savedRev]);
   const f = filter.toLocaleLowerCase("tr-TR");
   const match = (n: string) => !f || n.toLocaleLowerCase("tr-TR").includes(f);
   const sorted = <T,>(arr: T[], name: (x: T) => string) =>
@@ -88,7 +90,7 @@ export function Sidebar() {
   const lists = sorted(lib.playlists.filter((p) => match(p.name)), (p) => p.name);
   const { pins, folders } = useStore(settings, (s) => ({ pins: s.wheelPins ?? [], folders: s.listFolders }));
   const view = useStore(settings, (s) => s.libView);
-  const groups = groupLists(lists, pins, folders);
+  const groups = groupLists(lists, pins, folders, sort !== "custom");
   const tapeRows = sorted(tapes.tapes.filter((t) => match(t.name)), (t) => t.name);
   const extraRows = sorted(extra.items.filter((x) => match(x.name ?? "")), (x) => x.name ?? "");
   const sortLabel = sort === "custom" ? "Özel sıra" : sort === "az" ? "A → Z" : "Z → A";
@@ -240,8 +242,12 @@ export function Sidebar() {
                         </span>
                         <Icon name="forward" size={12} class="fold-arrow" />
                       </button>
-                      {fo.open ? inside.map((p) => listRow(p, true)) : null}
-                      {fo.open && !inside.length ? <div class="side-loading in-folder">Boş. Bir listeyi klasörün üstüne sürükle.</div> : null}
+                      {fo.open ? (
+                        <div class="folder-in" data-drop={`folder:${fo.id}`}>
+                          {inside.map((p) => listRow(p, true))}
+                          {!inside.length ? <div class="side-loading in-folder">Boş. Bir listeyi klasörün üstüne sürükle.</div> : null}
+                        </div>
+                      ) : null}
                     </Fragment>
                   ))}
                   {groups.rest.map((p) => listRow(p))}

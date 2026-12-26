@@ -4,7 +4,7 @@ import { bestImage, idFromUri, sp } from "../lib/spotify";
 import type { AlbumRef, Artist, Show, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, SkeletonGrid, useAsync } from "../components/common";
 import { TrackList } from "../components/TrackList";
-import { go, openMenu, toast, ui } from "../lib/ui";
+import { go, toast, ui } from "../lib/ui";
 import { playSpotify, useNow, seek, setSpotifyUpcoming, playFromUpcoming, removeFromUpcoming, clearUpcoming } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library, loadLibrary } from "../lib/library";
@@ -35,9 +35,10 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
   const [filter, setFilter] = useState("");
   const [sort, setSort] = useState<"recent" | "name">("recent");
   const pls = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded, me: s.me }));
-  const albums = useAsync(async () => (tab === "albums" ? sp.allSavedAlbums() : ([] as AlbumRef[])), [tab]);
-  const artists = useAsync(() => (tab === "artists" ? sp.followedArtists() : Promise.resolve([] as Artist[])), [tab]);
-  const shows = useAsync(async () => (tab === "shows" ? sp.allSavedShows() : ([] as Show[])), [tab]);
+  const savedRev = useStore(library, (s) => s.savedRev);
+  const albums = useAsync(async () => (tab === "albums" ? sp.allSavedAlbums() : ([] as AlbumRef[])), [tab, savedRev]);
+  const artists = useAsync(() => (tab === "artists" ? sp.followedArtists() : Promise.resolve([] as Artist[])), [tab, savedRev]);
+  const shows = useAsync(async () => (tab === "shows" ? sp.allSavedShows() : ([] as Show[])), [tab, savedRev]);
   const n = filter.trim().toLocaleLowerCase("tr-TR");
   const match = (s: string) => !n || s.toLocaleLowerCase("tr-TR").includes(n);
   const order = <T extends { name: string }>(list: T[]) => (sort === "name" ? [...list].sort((a, b) => a.name.localeCompare(b.name, "tr")) : list);
@@ -84,13 +85,6 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
                 sub={`${p.owner.id === pls.me?.id ? "Sen" : p.owner.display_name ?? ""}${p.total ? " · " + p.total : ""}`}
                 onOpen={() => go({ page: "playlist", id: p.id })}
                 onPlay={() => playSpotify({ contextUri: p.uri })}
-                onContext={(e) =>
-                  openMenu(e, [
-                    { label: "AÇ", run: () => go({ page: "playlist", id: p.id }) },
-                    { label: "ÇAL", run: () => playSpotify({ contextUri: p.uri }) },
-                    ...(p.owner.id === pls.me?.id ? [{ label: "DÜZENLE", run: () => ui.set({ dialog: { kind: "editPlaylist" as const, id: p.id } }) }] : []),
-                  ])
-                }
               />
             ))}
           </div>
@@ -100,7 +94,7 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
       {tab === "albums" ? (
         albums.error ? (
           <ErrorBox error={albums.error} retry={albums.reload} />
-        ) : albums.loading ? (
+        ) : albums.loading && !albums.data?.length ? (
           <SkeletonGrid />
         ) : (albums.data ?? []).length === 0 ? (
           <Empty title="KAYDEDİLMİŞ ALBÜM YOK" />
@@ -115,7 +109,7 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
       {tab === "artists" ? (
         artists.error ? (
           <ErrorBox error={artists.error} retry={artists.reload} />
-        ) : artists.loading ? (
+        ) : artists.loading && !artists.data?.length ? (
           <SkeletonGrid />
         ) : (artists.data ?? []).length === 0 ? (
           <Empty title="TAKİP ETTİĞİN SANATÇI YOK" />
@@ -130,7 +124,7 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
       {tab === "shows" ? (
         shows.error ? (
           <ErrorBox error={shows.error} retry={shows.reload} />
-        ) : shows.loading ? (
+        ) : shows.loading && !shows.data?.length ? (
           <SkeletonGrid />
         ) : (shows.data ?? []).length === 0 ? (
           <Empty title="TAKİP ETTİĞİN PODCAST YOK" />

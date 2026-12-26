@@ -114,6 +114,10 @@ export const PATCH_NOTES: PatchNote[] = [
         title: "Sohbet ve birlikte dinleme",
         text: "Sohbeti ayardan kapatınca arkada yeniden bağlanmaz. Birlikte dinlemeye kaset çalarken katılınca iki ses üst üste çalmaz.",
       },
+      {
+        title: "Kitaplık her yerde güncel",
+        text: "Kaydettiğin albüm, sanatçı ya da listenin kitaplıkta görünmesi için beklemek gerekmez. Açık duran listeye başka yerden şarkı eklersen hemen görünür. A→Z sıralaması klasörlerin içinde ve sabitlenenlerde de geçerli.",
+      },
     ],
   },
   {

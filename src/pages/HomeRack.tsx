@@ -106,7 +106,7 @@ function Row({ i, rank, img, title, sub, right, round, onPlay, onOpen }: { i: nu
 
 function Tile({ img, title, sub, round, onOpen, onPlay, uri }: { uri?: string; img?: string; title: string; sub?: string; round?: boolean; onOpen: () => void; onPlay?: () => void }) {
   return (
-    <div class="rk-tile" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()} onContextMenu={uri ? (e) => openCollectionMenu(e, uri, title) : undefined} title={title}>
+    <div class="rk-tile" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && onOpen()} onContextMenu={uri ? (e) => openCollectionMenu(e, uri, title) : undefined} title={title}>
       <div class="rk-tart">
         <Cover src={img} size="100%" round={round} label={title} />
         {onPlay ? (

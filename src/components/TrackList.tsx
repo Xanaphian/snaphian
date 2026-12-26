@@ -125,12 +125,14 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   };
 
   const keydown = (e: KeyboardEvent) => {
-    if (e.key === "Enter" && selected.size) {
+    // Odak satırdaki bir düğmedeyse Enter yalnız o düğmeye basar
+    const onButton = !!(e.target as HTMLElement).closest("button, a");
+    if (e.key === "Enter" && selected.size && !onButton) {
       const i = Math.min(...selected);
       playRow(tracks[i], i);
     } else if (e.key === "Delete" && onRemove && selected.size) {
       onRemove([...selected].map((k) => tracks[k]));
-    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && tracks.length) {
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.ctrlKey && !e.metaKey && !e.altKey && tracks.length) {
       e.preventDefault();
       const cur = anchor ?? -1;
       const n = Math.max(0, Math.min(tracks.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1)));

@@ -154,12 +154,14 @@ export const momentTitle = () => MOMENTS[momentNow()].title;
 /** Günün bu saatlerinde dinlediklerin (Naphian'daki geçmişten) ve onlara yakın şarkılar. */
 export async function momentMix(fresh = false): Promise<Track[]> {
   const m = momentNow();
-  const key = `naphian.moment.d${day()}.${m}`;
+  // Gece karışımı gece yarısını aşar: sabaha kadar aynı karışım kalsın
+  const d = day() - (new Date().getHours() < MOMENTS.sabah.from ? 1 : 0);
+  const key = `naphian.moment.d${d}.${m}`;
   if (!fresh) {
     const c = load(key);
     if (c) return c;
   }
-  const r = rng(day() * 15485863 + m.length + m.charCodeAt(0) + (fresh ? Date.now() : 0));
+  const r = rng(d * 15485863 + m.length + m.charCodeAt(0) + (fresh ? Date.now() : 0));
   const count = new Map<string, { n: number; t: Track }>();
   for (const p of history()) {
     if (p.source !== "spotify" || !p.uri.startsWith("spotify:track:") || !inMoment(m, new Date(p.at).getHours())) continue;

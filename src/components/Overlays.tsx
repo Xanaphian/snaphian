@@ -15,7 +15,7 @@ import { MIXES } from "../lib/discover";
 import { Equalizer } from "./Equalizer";
 import { HiddenList } from "./HiddenList";
 import { KeysList } from "./SettingBits";
-import { player, setSleep, togglePlay, next, prev } from "../lib/player";
+import { player, playSpotify, setSleep, togglePlay, next, prev } from "../lib/player";
 import { setAutostart } from "../lib/autostart";
 import { invoke, openUrl } from "../lib/tauri";
 import { setSetting, settings } from "../lib/settings";
@@ -667,6 +667,8 @@ export function CommandPalette() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
+  // Çark ve DJ görünümünde sayfalar yok: orada listeler doğrudan çalınır, sayfa komutları gösterilmez
+  const alone = useStore(settings, (s) => (s.djMode ? "dj" : s.wheelMode ? "wheel" : ""));
   const cmds: Cmd[] = useMemo(() => {
     const pages: [string, Route][] = [
       ["Ana sayfa", { page: "home" }],
@@ -682,11 +684,11 @@ export function CommandPalette() {
       ["Ayarlar", { page: "settings" }],
     ];
     return [
-      ...pages.map(([l, r]) => ({ label: l, hint: "Sayfa", run: () => go(r) })),
-      ...pls.map((p) => ({ label: p.name, hint: "Çalma listesi", run: () => go({ page: "playlist", id: p.id }) })),
-      { label: "Hi-Fi görünümü", hint: "Ctrl+D", run: () => ui.set({ view: "deck" }) },
+      ...(alone ? [] : pages.map(([l, r]) => ({ label: l, hint: "Sayfa", run: () => go(r) }))),
+      ...pls.map((p) => (alone ? { label: p.name, hint: "Listeyi çal", run: () => playSpotify({ contextUri: p.uri }) } : { label: p.name, hint: "Çalma listesi", run: () => go({ page: "playlist", id: p.id }) })),
+      ...(alone ? [] : [{ label: "Hi-Fi görünümü", hint: "Ctrl+D", run: () => ui.set({ view: "deck" }) }]),
       { label: "Mini oynatıcı", hint: "Ctrl+Shift+M", run: () => import("../lib/window").then((m) => m.enterMini()) },
-      { label: "Hızlı ayarlar", hint: "Ctrl+,", run: () => ui.set({ quick: true }) },
+      ...(alone === "dj" ? [] : [{ label: "Hızlı ayarlar", hint: "Ctrl+,", run: () => ui.set({ quick: true }) }]),
       { label: "Çal / duraklat", hint: "Boşluk", run: togglePlay },
       { label: "Sonraki şarkı", hint: "Ctrl+→", run: next },
       { label: "Önceki şarkı", hint: "Ctrl+←", run: prev },
@@ -698,7 +700,7 @@ export function CommandPalette() {
       { label: "Yama notları", hint: "Yenilikler", run: openPatchNotes },
       { label: "Kitaplığı yenile", hint: "Komut", run: () => loadLibrary(true) },
     ];
-  }, [pls]);
+  }, [pls, alone]);
   const norm = (s: string) => s.toLocaleLowerCase("tr-TR");
   const list = useMemo(() => {
     const n = norm(q.trim());

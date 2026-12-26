@@ -51,7 +51,7 @@ import { QueueList, type QItem, type QueueNav } from "../components/QueueList";
 import { PatchNotesButton, useUnseenNotes } from "../components/PatchNotes";
 import { openPatchNotes } from "../lib/patchNotes";
 import { useStore } from "../lib/store";
-import { isOwn, library, loadLibrary } from "../lib/library";
+import { isOwn, library, listEdits, loadLibrary } from "../lib/library";
 import { kaset, playKaset, coverSrc, moveKaset, jumpKaset, removeTracks, saveTapes } from "../lib/kaset";
 import { soloist, type QueueEntry } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
@@ -692,11 +692,15 @@ export function WheelView() {
     setLists((m) => ({ ...m, [id]: { title: p.name, rows: restrictedRows(p, known), loading: false } }));
   };
 
+  const plLoadedAt = useRef<Record<string, number>>({});
   const openPlaylist = (p: Playlist) => {
     // Şarkı adresiyle çal: sıra numarası liste açıldıktan sonra kayabilir (ortak listeye şarkı
     // eklenip silinmesi, bölgede çalınamayan şarkılar) ve komşu şarkı çalardı. Numara yalnız aynı
     // şarkı listede birden çok kez geçiyorsa kullanılır.
     const seen = new Map<string, number>();
+    // Listeye sonradan şarkı eklendiyse ilk yüklenen hâli değil yenisi gelsin
+    const fresh = (listEdits.get()[p.id] ?? 0) > (plLoadedAt.current[p.id] ?? 0);
+    if (fresh || !lists[`pl:${p.id}`]) plLoadedAt.current[p.id] = Date.now();
     return openList(`pl:${p.id}`, p.name, async (append) => {
       seen.clear();
       try {
@@ -705,7 +709,7 @@ export function WheelView() {
           (items, from) => {
             const list = items.filter(Boolean);
             for (const t of list) seen.set(t.uri, (seen.get(t.uri) ?? 0) + 1);
-            return trackRows(list, (t) => playSpotify({ contextUri: p.uri, ...(typeof t.pos === "number" && (seen.get(t.uri) ?? 0) > 1 ? { startIndex: t.pos } : { startUri: t.uri }) }), from);
+            return trackRows(list, (t) => playSpotify({ contextUri: p.uri, ...(typeof t.pos === "number" && (seen.get(t.uri) ?? 0) > 1 ? { startIndex: t.pos, pickedUri: t.uri } : { startUri: t.uri }) }), from);
           },
           append,
         );
@@ -716,7 +720,7 @@ export function WheelView() {
         const known = cachedTracks(p.uri) ?? (await silentLearn(p.uri));
         return restrictedRows(p, known);
       }
-    });
+    }, { fresh });
   };
 
   // Beğenilenler ekranı son ne zaman yüklendi: sonra bir şarkı beğenilip/çıkarıldıysa yeniden yüklenir
@@ -921,9 +925,9 @@ export function WheelView() {
     { key: "again", icon: "refresh", label: `${what} yeniden kur`, sub: "Başka şarkılarla", run: again },
   ];
   const openWeekly = (fresh = false) =>
-    openList("weekly", "Haftalık keşif", async () => mixRows(await weeklyDiscover(fresh), "Keşfi", "her pazartesi yenilenir", () => openWeekly(true)), { fresh });
+    openList("weekly", "Haftalık keşif", async () => mixRows(await weeklyDiscover(fresh), "Keşfi", "her pazartesi yenilenir", () => openWeekly(true)), { fresh: true });
   const openDaily = (fresh = false) =>
-    openList("daily", "Günün karışımı", async () => mixRows(await dailyMix(fresh), "Karışımı", "her gün yenilenir", () => openDaily(true)), { fresh });
+    openList("daily", "Günün karışımı", async () => mixRows(await dailyMix(fresh), "Karışımı", "her gün yenilenir", () => openDaily(true)), { fresh: true });
 
   /** Günün saatine göre karışım (Spotify'daki "daylist" gibi). */
   const openMoment = (fresh = false) =>
@@ -941,6 +945,16 @@ export function WheelView() {
         if (!t) return [];
         const r = recapOf(t, y);
         const nf = (n: number) => n.toLocaleString("tr-TR");
+        // Özette kasetler de olabilir: Spotify'a yalnız kendi şarkıları gönderilir
+        const playRecap = (uri: string) => {
+          const kind = uri.startsWith("kaset:") ? "kaset:" : "spotify:";
+          const uris = r.tracks.map((q) => q.uri).filter((u) => u.startsWith(kind));
+          if (kind === "spotify:") return playSpotify({ uris, startUri: uri });
+          const have = new Set(kaset.get().library.tracks.map((t) => t.id));
+          const ids = uris.map((u) => u.slice(6)).filter((id) => have.has(id));
+          if (have.has(uri.slice(6))) playKaset(ids, uri.slice(6));
+          else toast("BU KASET ARTIK KİTAPLIKTA YOK", "info");
+        };
         return [
           { key: "min", icon: "spark", label: `${nf(r.minutes)} dakika müzik`, sub: `${nf(r.plays)} dinleme · ${nf(r.trackCount)} farklı şarkı`, run: () => {} },
           {
@@ -955,7 +969,7 @@ export function WheelView() {
                 .catch(toastError),
           },
           { key: "type", icon: "moon", label: listenerType(r.peakHour).name, sub: `En çok saat ${String(r.peakHour).padStart(2, "0")}.00 civarı · ${r.streak} gün art arda`, run: () => {} },
-          ...r.tracks.map((x, i) => ({ key: x.uri, label: x.name, sub: x.artist, cover: x.cover, value: `#${i + 1}`, run: () => (playSpotify({ uris: r.tracks.map((q) => q.uri), startUri: x.uri }), goNow()) })),
+          ...r.tracks.map((x, i) => ({ key: x.uri, label: x.name, sub: x.artist, cover: x.cover, value: `#${i + 1}`, run: () => (playRecap(x.uri), goNow()) })),
           ...r.artists.map((x, i) => ({ key: `ar:${x.name}`, icon: "mic", label: x.name, sub: `${nf(x.minutes)} dakika`, value: `#${i + 1}`, run: () => setQ(x.name) })),
         ] as Row[];
       },
@@ -1564,9 +1578,10 @@ export function WheelView() {
     rows = [linkRow, ...tapeTrackRows(screen.id === "tape:all" ? null : screen.id.slice(5))];
   } else if (screen.kind === "list" && screen.id.startsWith("folder:")) {
     // Klasör her çizimde ayarlardan taze kurulur
-    title = screen.title;
+    const fo = groups.folders.find(({ f }) => f.id === screen.id.slice(7));
+    title = fo?.f.name ?? screen.title;
     emptyNote = "Bu klasör boş. Bir listeye sağ tıklayıp Klasöre taşı de.";
-    rows = groups.folders.find(({ f }) => f.id === screen.id.slice(7))?.lists.map(playlistRow) ?? [];
+    rows = fo?.lists.map(playlistRow) ?? [];
   } else if (screen.kind === "list") {
     const d = lists[artistId ? `${screen.id}:${tabOf(artistId)}` : screen.id];
     title = screen.title;
@@ -1666,6 +1681,7 @@ export function WheelView() {
     try {
       await sp.removeFromPlaylist(p.id, [{ uri }]);
       clearApiCache(`/playlists/${p.id}`);
+      loadLibrary(true);
       toast("ŞARKI LİSTEDEN KALDIRILDI", "ok", {
         label: "GERİ AL",
         run: async () => {
@@ -1673,6 +1689,7 @@ export function WheelView() {
             for (const i of at) await sp.addToPlaylist(p.id, [uri], i);
             clearApiCache(`/playlists/${p.id}`);
             setLists((m) => ({ ...m, [key]: before }));
+            loadLibrary(true);
           } catch (e) {
             toastError(e);
           }

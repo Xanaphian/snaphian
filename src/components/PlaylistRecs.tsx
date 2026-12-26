@@ -3,6 +3,7 @@
 import { useState } from "preact/hooks";
 import type { Track } from "../lib/types";
 import { bestImage, clearApiCache, recentRequests, sp } from "../lib/spotify";
+import { loadLibrary, noteListEdit } from "../lib/library";
 import { buildRadio } from "../lib/radio";
 import { playSpotify } from "../lib/player";
 import { toastError } from "../lib/ui";
@@ -49,7 +50,9 @@ export function PlaylistRecs({ id, tracks, onAdded }: { id: string; tracks: Trac
       await sp.addToPlaylist(id, [t.uri]);
       clearApiCache(`/playlists/${id}`);
       setRecs((r) => r.filter((x) => x.uri !== t.uri));
+      noteListEdit(id);
       onAdded(t);
+      loadLibrary(true); // soldaki şarkı sayısı ve kapak
     } catch (e) {
       toastError(e);
     }

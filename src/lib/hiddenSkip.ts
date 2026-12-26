@@ -1,7 +1,7 @@
 // Gizlenen şarkı sırada gelince atlar. Kullanıcı "Önceki"ye basıp gizli bir şarkıya düştüyse
 // geriye doğru, yoksa ileriye doğru geçilir.
 import { soloist, send } from "./soloist";
-import { isSilentRead, lastSkipDir, player } from "./player";
+import { isSilentRead, lastSkipDir, player, sleepJustStopped } from "./player";
 import { settings } from "./settings";
 import { esle } from "./esle";
 import { pickLoopActive } from "./pickLoop";
@@ -17,7 +17,7 @@ let skips = 0;
 function check() {
   const s = soloist.get();
   const it = s.item;
-  if (!it || isSilentRead() || player.get().source !== "spotify") return;
+  if (!it || isSilentRead() || sleepJustStopped() || player.get().source !== "spotify") return;
   // Yalnız çalarken: açılışta duraklatılmış gösterilen son şarkı kendiliğinden değişmesin
   if (s.status !== "playing" && s.status !== "buffering") return;
   if (!isHidden(it)) {
