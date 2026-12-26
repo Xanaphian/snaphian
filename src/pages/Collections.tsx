@@ -8,7 +8,7 @@ import { TrackList, type ListSort, type SortKey } from "../components/TrackList"
 import { PlaylistRecs } from "../components/PlaylistRecs";
 import { albumPlays, artistStats, fmtPlays } from "../lib/stats";
 import { Icon } from "../components/Icon";
-import { go, openMenu, toast, toastError, ui } from "../lib/ui";
+import { askConfirm, go, openMenu, toast, toastError, ui } from "../lib/ui";
 import { likesChanged, player, playSpotify, refreshLiked, setLiked, addToSpotifyQueue, startRadio } from "../lib/player";
 import { createStore, useStore } from "../lib/store";
 import { isOwn, library, listEdits, loadLibrary, noteListEdit, onAccountSwitch } from "../lib/library";
@@ -18,6 +18,9 @@ import { setSetting, settings } from "../lib/settings";
 import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
 import { allLiked, keepLiked, knownLiked } from "../lib/liked";
+import { songsIn } from "../lib/clipboard";
+import { findDuplicates } from "../lib/duplicates";
+import { addToList } from "../lib/playlistAdd";
 import { shareItem } from "../lib/collectionMenu";
 import { tasteItem } from "../lib/taste";
 import { history } from "../lib/history";
@@ -286,6 +289,18 @@ export function PlaylistPage({ id }: { id: string }) {
     loadLibrary(true);
   };
 
+  // Kopyalanan şarkı bağlantıları: Ctrl + V ile bu listeye eklenir
+  useEffect(() => {
+    if (!own || !pl) return;
+    const paste = (e: ClipboardEvent) => {
+      if ((e.target as HTMLElement).closest?.("input, textarea, [contenteditable]") || ui.get().dialog || ui.get().palette || ui.get().view !== "app") return;
+      const uris = songsIn(e.clipboardData?.getData("text") ?? "");
+      if (uris.length) void addToList(id, pl.name, uris);
+    };
+    document.addEventListener("paste", paste);
+    return () => document.removeEventListener("paste", paste);
+  }, [own, pl?.id, pl?.name]);
+
   // Başkasının listesi: Spotify şarkıları vermiyor. Liste çalarken Soloist sırasından okuruz.
   const itemsSt = (itemsErr as { status?: number } | null)?.status;
   const restricted = itemsSt === 403 || itemsSt === 404;
@@ -376,6 +391,40 @@ export function PlaylistPage({ id }: { id: string }) {
     }
   };
 
+  const dedupe = async () => {
+    if (!tracks) return;
+    const before = tracks;
+    const drop = new Set(findDuplicates(before));
+    if (!drop.size) return toast("BU LİSTEDE TEKRAR EDEN ŞARKI YOK", "ok");
+    const names = [...new Set([...drop].map((i) => before[i].name))];
+    if (!(await askConfirm(`${drop.size} tekrar bulundu: ${names.slice(0, 4).join(", ")}${names.length > 4 ? "…" : ""}. Çıkarılsın mı? Her şarkının ilk eklendiği yer kalır.`, "TEKRARLARI ÇIKAR"))) return;
+    const keep = before.filter((_, i) => !drop.has(i));
+    const uris = [...new Set([...drop].map((i) => before[i].uri))];
+    // Spotify bir şarkıyı silince listedeki bütün kopyaları gider: kalacak olan eski yerine geri konur
+    const back = keep.flatMap((t, i) => (uris.includes(t.uri) ? [{ uri: t.uri, pos: i }] : []));
+    setTracks(keep.map((t, i) => ({ ...t, pos: i })));
+    const putBack = async () => {
+      try {
+        while (back.length) {
+          await sp.addToPlaylist(id, [back[0].uri], back[0].pos);
+          back.shift();
+        }
+        edited();
+        toast(`${drop.size} TEKRAR ÇIKARILDI`, "ok");
+      } catch {
+        // Yarıda kaldı (bağlantı koptu): kalan şarkılar kaybolmasın
+        toast(`${back.length} ŞARKI YERİNE KONAMADI`, "error", { label: "TEKRAR DENE", run: () => void putBack() }, 120_000);
+      }
+    };
+    try {
+      await sp.removeFromPlaylist(id, uris.map((uri) => ({ uri })), pl.snapshot_id);
+    } catch (e) {
+      setTracks(before);
+      return toastError(e);
+    }
+    await putBack();
+  };
+
   const move = async (from: number, to: number) => {
     if (!tracks) return;
     const before = tracks;
@@ -419,6 +468,7 @@ export function PlaylistPage({ id }: { id: string }) {
               ...(own ? [{ label: "DÜZENLE", icon: "settings", run: () => ui.set({ dialog: { kind: "editPlaylist", id } }) }] : []),
               ...(viewTracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", icon: "queue", run: () => addToSpotifyQueue(viewTracks.map((t) => t.uri)) }] : []),
               ...(viewTracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", icon: "plus", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: viewTracks.map((t) => t.uri) } }) }] : []),
+              ...(own && tracks?.length && !loadingMore ? [{ label: "TEKRARLARI ÇIKAR", icon: "check", run: () => void dedupe() }] : []),
               { label: "BAĞLANTIYI KOPYALA", icon: "share", run: () => navigator.clipboard.writeText(openLink(pl.uri)).then(() => toast("KOPYALANDI", "ok")) }, shareItem(pl.uri), tasteItem(pl.uri),
               ...(pl.owner.id === me?.id ? playlistOps(pl) : []),
               { label: "YENİLE", icon: "refresh", run: () => { clearApiCache(id); meta.reload(); loadItems(); loadLibrary(true); } },
@@ -460,7 +510,7 @@ export function PlaylistPage({ id }: { id: string }) {
           onPlay={(t) => play(t)}
           onRemove={own ? remove : undefined}
           onMove={own && !sorted && !loadingMore ? move : undefined}
-          emptyText={viewTracks.length ? "EŞLEŞEN ŞARKI YOK" : "LİSTE BOŞ. ŞARKILARA SAĞ TIKLAYIP 'LİSTEYE EKLE' DİYEBİLİRSİN."}
+          emptyText={viewTracks.length ? "EŞLEŞEN ŞARKI YOK" : "LİSTE BOŞ. AŞAĞIDAN ŞARKI ARAYIP EKLEYEBİLİRSİN."}
         />
       ) : null}
       {own && tracks && !loadingMore && !itemsErr ? <PlaylistRecs key={id} id={id} tracks={tracks} onAdded={(t) => (loadedAt.current = Date.now(), setTracks((l) => [...(l ?? []), { ...t, added_at: new Date().toISOString(), pos: l?.length ?? 0 }]))} /> : null}

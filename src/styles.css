@@ -12243,6 +12243,11 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .recs-play > * { grid-area: 1 / 1; }
 .recs-play .ico, .recs-play > svg { opacity: 0; z-index: 1; filter: drop-shadow(0 1px 3px #000); }
 .recs-row:hover .recs-play .ico, .recs-row:hover .recs-play > svg { opacity: 1; }
+.recs-find { position: relative; flex: 0 1 340px; display: flex; align-items: center; }
+.recs-find > .ico, .recs-find > svg { position: absolute; left: 12px; color: var(--text-dim); pointer-events: none; }
+.recs-find .input { width: 100%; padding-left: 38px; padding-right: 36px; }
+.recs-find .icon-btn { position: absolute; right: 4px; width: 28px; height: 28px; }
+.recs-in { display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; font-size: 13px; color: var(--accent); }
 .recs-dur { font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 
 /* ---- Yıl özeti ---- */

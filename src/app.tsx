@@ -12,6 +12,7 @@ import { initOutput } from "./lib/output";
 import { loadKaset } from "./lib/kaset";
 import { cycleRepeat, initPlayer, next, prev, seekBy, setLiked, setVolume, toggleMute, togglePlay, toggleShuffle, useNow, player } from "./lib/player";
 import { SCALE_OPTS } from "./components/SettingBits";
+import { initAutoplayStop } from "./lib/autoplayStop";
 import { initHiddenSkip } from "./lib/hiddenSkip";
 import { initSmartMix } from "./lib/smartMix";
 import { initPickLoop } from "./lib/pickLoop";
@@ -409,6 +410,7 @@ export function App() {
       initSmartMix();
       initPickLoop();
       initHiddenSkip();
+      initAutoplayStop();
       initEsle();
       initHistory();
       initRecentLists();

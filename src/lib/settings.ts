@@ -31,6 +31,8 @@ export interface Settings {
   notifySong: boolean;
   /** Tek şarkı açılınca ~60 şarkılık önerilen sıra (radyo) kur */
   radioOnPlay: boolean;
+  /** Liste ya da albüm bitince Spotify'ın benzer şarkıları çalsın mı */
+  autoplayOn: boolean;
   /** Akıllı Mix: kendi listeni dinlerken araya dinlediğin türde başka şarkılar karışsın */
   smartMix: boolean;
   /** Seçili şarkılar döngüsü: şarkı listelerinde satır başına seçim kutusu; seçilenler arasında döngü */
@@ -182,6 +184,7 @@ export const defaults: Settings = {
   discordOn: true,
   notifySong: false,
   radioOnPlay: true,
+  autoplayOn: true,
   smartMix: false,
   pickLoop: false,
   // X düğmesi Naphian'ı (ve Soloist'i) kapatır; isteyen arkada çalmayı açar.

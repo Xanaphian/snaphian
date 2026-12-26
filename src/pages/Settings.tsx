@@ -182,7 +182,7 @@ function StdReadability() {
 }
 
 function Appearance() {
-  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, pick: s.pickLoop, clean: s.noExplicit, mix: s.smartMix, std: s.standardMode }));
+  const st = useStore(settings, (s) => ({ theme: s.theme, motion: s.motion, crt: s.crtLines, scale: s.uiScale, perf: s.perf, tray: s.closeToTray, usage: s.usageStats, cover: s.sideCover, coverSize: s.sideCoverSize, coverLayout: s.sideCoverLayout, rackPal: s.rackPalette, wheel: s.wheelMode, dj: s.djMode, radio: s.radioOnPlay, auto: s.autoplayOn, pick: s.pickLoop, clean: s.noExplicit, mix: s.smartMix, std: s.standardMode }));
   return (
     <>
       <SetCard title="Standart görünüm" hint="Retro süsler olmadan sade, tanıdık bir müzik uygulaması düzeni. Arka planını ve renklerini değiştirebilirsin.">
@@ -260,6 +260,9 @@ function Appearance() {
       <SetCard title="Çalma">
         <SetRow title="Önerilen sıra" hint="Aramadan ya da bir listeden tek şarkı açınca Spotify'daki gibi 60 şarkılık karışık bir sıra kurulur. Aynı albümden şarkılar art arda gelmez. Albüm ve çalma listeleri kendi sırasıyla çalar.">
           <Switch label="Önerilen sıra" value={st.radio} onChange={(v) => setSetting("radioOnPlay", v)} />
+        </SetRow>
+        <SetRow title="Liste bitince devam et" hint="Albüm ya da liste bitince benzer şarkılar çalmaya devam eder. Kapalıyken müzik listenin sonunda durur.">
+          <Switch label="Liste bitince devam et" value={st.auto} onChange={(v) => setSetting("autoplayOn", v)} />
         </SetRow>
         <SetRow title="Akıllı Mix" hint="Kendi listeni dinlerken araya aynı havada, listede olmayan şarkılar karışır (Spotify'daki akıllı karıştırma gibi). Tek şarkı açınca sıra o tarzda sürer.">
           <Switch label="Akıllı Mix" value={st.mix} onChange={() => toggleSmartMix()} />

@@ -13,6 +13,7 @@ import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 import { settings } from "../lib/settings";
 import { isHidden } from "../lib/hidden";
 import { dragStart } from "../lib/drag";
+import { copySongs } from "../lib/clipboard";
 import { jump } from "../lib/jump";
 import { showRow, useRowWindow } from "../lib/rowWindow";
 import { pickLoop, playPickLoop, stopPickLoop } from "../lib/pickLoop";
@@ -194,13 +195,16 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
       e.preventDefault();
       const cur = anchor ?? -1;
       const n = Math.max(0, Math.min(tracks.length - 1, cur + (e.key === "ArrowDown" ? 1 : -1)));
-      setSelected(new Set([n]));
+      setSelected(new Set(e.shiftKey ? [...selected, n] : [n])); // Shift ile seçim uzar
       setAnchor(n);
       // sayfada birden çok liste olabilir: yalnız bu listenin satırına kaydır
       showRow(e.currentTarget as HTMLElement, win, n);
     } else if (e.key === "a" && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       setSelected(new Set(tracks.map((_, i) => i)));
+    } else if ((e.key === "c" || e.key === "C") && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && selected.size) {
+      e.preventDefault();
+      copySongs([...selected].sort((a, b) => a - b).map((k) => tracks[k].uri));
     }
   };
 

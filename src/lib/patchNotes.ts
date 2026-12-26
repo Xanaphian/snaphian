@@ -88,6 +88,19 @@ export const PATCH_NOTES: PatchNote[] = [
         img: "next-surukle.webp",
       },
       {
+        title: "Listenin içinden şarkı bul",
+        text: "Kendi listenin altındaki arama kutusuna yaz, çıkan şarkıyı Ekle ile listeye koy; sayfadan çıkmana gerek yok. Üç nokta menüsündeki Tekrarları çıkar, iki kez eklenmiş şarkıları temizler.",
+        img: "next-listeye-bul.webp",
+      },
+      {
+        title: "Şarkıları kopyala yapıştır",
+        text: "Listede şarkıları seçip Ctrl + C, başka bir listende Ctrl + V. Shift + ok tuşlarıyla seçim uzar. Kopyalanan şarkılar bağlantı olarak da paylaşılabilir.",
+      },
+      {
+        title: "Liste bitince devam et",
+        text: "Albüm ya da liste bitince benzer şarkılar çalmasın istersen Ayarlar > Görünüm'den kapat, müzik orada durur.",
+      },
+      {
         title: "Göz at ve sağ tık",
         text: "Arama sayfası boşken türler görünür: Türkçe Pop, Türkçe Rap, Arabesk, Elektronik ve diğerleri. Albüm, liste, sanatçı ve podcast kapaklarına sağ tıklayınca çal, sıraya ekle, kitaplığa ekle, paylaş seçenekleri açılır.",
         img: "next-goz-at.webp",

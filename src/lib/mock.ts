@@ -96,14 +96,19 @@ const pageOf = (items: any[]) => ({ items, total: items.length, next: null, offs
 export async function mockApi(path: string, opts: any): Promise<unknown> {
   await new Promise((r) => setTimeout(r, 120));
   const p = path.replace(/^https:\/\/api\.spotify\.com\/v1/, "");
-  if (opts?.method && opts.method !== "GET") return null;
+  if (opts?.method && opts.method !== "GET") {
+    (globalThis as any).__mockWrites?.push([opts.method, p, opts.body]); // deneme betikleri yazılan istekleri okur
+    return null;
+  }
   if (p === "/me") return me;
   if (p === "/me/playlists") return pageOf(playlists);
   if (p.startsWith("/playlists/") && p.endsWith("/items")) {
     const id = p.split("/")[2];
     const pl = playlists.find((x) => x.id === id);
     if (pl && pl.owner.id !== me.id) throw Object.assign(new Error("BU LİSTENİN ŞARKILARI GÖRÜNTÜLENEMİYOR"), { status: 403 });
-    return pageOf(tracks.map((t, i) => ({ item: t, added_by: { id: id === "pl2" && i % 3 === 1 ? "deniz.k" : me.id }, added_at: `2026-11-${String((i % 27) + 1).padStart(2, "0")}T10:00:00Z` })));
+    // pl2'de iki tekrar: aynı şarkı bir kez daha ve aynı kaydın başka albümdeki kopyası
+    const items = id === "pl2" ? [...tracks.slice(0, 6), tracks[1], ...tracks.slice(6), { ...tracks[3], id: `${tracks[3].id}b`, uri: `${tracks[3].uri}b` }] : tracks;
+    return pageOf(items.map((t, i) => ({ item: t, added_by: { id: id === "pl2" && i % 3 === 1 ? "deniz.k" : me.id }, added_at: `2026-11-${String((i % 27) + 1).padStart(2, "0")}T10:00:00Z` })));
   }
   if (p.startsWith("/playlists/")) return playlists.find((x) => x.id === p.split("/")[2]) ?? playlists[0];
   if (p.startsWith("/albums/")) {
