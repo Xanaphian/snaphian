@@ -57,7 +57,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Şarkı ve sanatçı gizleme",
-        text: "Sağ tıkla gizlediğin şarkı ya da sanatçı sırada gelince atlanır, karışımlara ve önerilere girmez. Kendin açarsan yine çalar. Gizlediklerin Ayarlar > Ses'te durur.",
+        text: "Sağ tıkla gizlediğin şarkı ya da sanatçı sırada gelince atlanır, karışımlara ve önerilere girmez. Kendin açarsan yine çalar. Gizlediklerin Ayarlar > Görünüm'de durur.",
       },
       {
         title: "Klasörler, sabitleme ve öneriler",
