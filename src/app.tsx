@@ -51,6 +51,7 @@ import "./standart.css";
 import { StdBackground } from "./components/StdBackground";
 import { UserPage } from "./pages/User";
 import { EpisodesPage } from "./pages/Episodes";
+import { NewsPage, RecentPage } from "./pages/Feed";
 import { Icon } from "./components/Icon";
 
 if (!isTauri) setMock(mockInvoke);
@@ -75,6 +76,10 @@ function Page({ route }: { route: Route }) {
       return <ShowPage id={route.id} />;
     case "episodes":
       return <EpisodesPage tab={route.tab} />;
+    case "news":
+      return <NewsPage />;
+    case "recent":
+      return <RecentPage />;
     case "queue":
       return <QueuePage />;
     case "lyrics":

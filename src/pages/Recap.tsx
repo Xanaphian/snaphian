@@ -9,31 +9,13 @@ import { listenerType, recapImage, recapOf, recapYears, tally, type Recap } from
 import { settings } from "../lib/settings";
 import { useStore } from "../lib/store";
 import { playSpotify } from "../lib/player";
-import { isTauri } from "../lib/tauri";
+import { copyImage, saveImage } from "../lib/image";
 import { go, toast, toastError } from "../lib/ui";
 
 /** Yerel kayıt bundan azsa en çok dinlenenler Spotify'dan alınır. */
 const FEW = 30;
 const nf = (n: number) => n.toLocaleString("tr-TR");
 const dayName = (d: Date) => d.toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long" });
-
-async function saveImage(blob: Blob, name: string) {
-  if (!isTauri) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    return true;
-  }
-  const { save } = await import("@tauri-apps/plugin-dialog");
-  const path = await save({ defaultPath: name, filters: [{ name: "PNG", extensions: ["png"] }] });
-  if (!path) return false;
-  const { invoke } = await import("@tauri-apps/api/core");
-  await invoke("save_bytes", new Uint8Array(await blob.arrayBuffer()), { headers: { "x-path": encodeURIComponent(path) } });
-  return true;
-}
 
 export function RecapPage() {
   const now = new Date();
@@ -73,7 +55,7 @@ export function RecapPage() {
     try {
       const make = recapImage(r, title[0].toLocaleUpperCase("tr-TR") + title.slice(1), name);
       if (how === "copy") {
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": make })]);
+        await copyImage(make);
         toast("GÖRSEL KOPYALANDI, İSTEDİĞİN YERE YAPIŞTIR", "ok");
       } else if (await saveImage(await make, `Naphian ${title}.png`)) toast("GÖRSEL KAYDEDİLDİ", "ok");
     } catch (e) {

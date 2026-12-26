@@ -1,5 +1,6 @@
 // Yıl özeti (Spotify Wrapped gibi). Dinleme geçmişi (history.ts) yalnız 60 gün saklanır; yıl için
 // her dinlemede güncellenen küçük bir toplam tutulur. Her şey bu bilgisayarda kalır.
+import { loadImg } from "./image";
 import type { Play } from "./history";
 
 export interface Tally {
@@ -152,16 +153,6 @@ export function listenerType(peak: number): { name: string; text: string } {
 }
 
 // ---- Paylaşılacak görsel (1080 × 1920) ----
-
-const loadImg = (src: string) =>
-  new Promise<HTMLImageElement | null>((res) => {
-    if (!src) return res(null);
-    const i = new Image();
-    i.crossOrigin = "anonymous";
-    i.onload = () => res(i);
-    i.onerror = () => res(null);
-    i.src = src;
-  });
 
 export async function recapImage(r: Recap, title: string, who: string): Promise<Blob> {
   const W = 1080;

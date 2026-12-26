@@ -1,4 +1,6 @@
 // Bağlam menüsü, bildirimler, diyaloglar ve komut paleti.
+import { LyricShare } from "./LyricShare";
+import { togglePrivate } from "../lib/privacy";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { sentence } from "../lib/format";
@@ -390,6 +392,12 @@ export function Dialogs() {
         <HiddenList />
       </Modal>
     );
+  if (d.kind === "lyricShare")
+    return (
+      <Modal title="SÖZLERİ PAYLAŞ" onClose={close}>
+        <LyricShare />
+      </Modal>
+    );
   if (d.kind === "keys")
     return (
       <Modal title="KLAVYE KISAYOLLARI" onClose={close}>
@@ -676,6 +684,9 @@ export function CommandPalette() {
       ["Kasetler", { page: "kaset" }],
       ["Sıradakiler", { page: "queue" }],
       ["Sözler", { page: "lyrics" }],
+      ["Son dinlediklerin", { page: "recent" }],
+      ["Yenilikler", { page: "news" }],
+      ["Podcast bölümlerin", { page: "episodes" }],
       ["İstatistikler", { page: "stats" }],
       ...MIXES.map((m): [string, Route] => [m.title(), { page: "mix", id: m.id }]),
       ["Yıl özeti", { page: "recap" }],
@@ -693,6 +704,8 @@ export function CommandPalette() {
       { label: "Yeni çalma listesi", hint: "Komut", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
       { label: "Uyku zamanlayıcısı", hint: "Komut", run: () => ui.set({ dialog: { kind: "sleep" } }) },
       { label: "Ekolayzer", hint: "Ses", run: () => ui.set({ dialog: { kind: "eq" } }) },
+      { label: "Sözleri paylaş", hint: "Komut", run: () => ui.set({ dialog: { kind: "lyricShare" } }) },
+      { label: "Gizli oturum aç / kapat", hint: "Komut", run: togglePrivate },
       { label: "Gizlenen şarkılar", hint: "Komut", run: () => ui.set({ dialog: { kind: "hidden" } }) },
       { label: "Klavye kısayolları", hint: "Ctrl+/", run: () => ui.set({ dialog: { kind: "keys" } }) },
       { label: "Yama notları", hint: "Yenilikler", run: openPatchNotes },

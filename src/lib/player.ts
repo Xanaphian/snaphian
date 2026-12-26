@@ -1,4 +1,5 @@
 // Tek oynatıcı yüzü: Spotify (Soloist) ve Kaset aynı düğmelerle yönetilir.
+import { isPrivate, privacy } from "./privacy";
 import { createStore, useStore } from "./store";
 import { currentPosition, ensureSoloist, noteLocalVolume, send, soloist, soloistErrorText, waitLoggedIn, type NowItem, type QueueEntry } from "./soloist";
 import {
@@ -699,9 +700,10 @@ let presenceTimer: number | undefined;
 let presenceSeq = 0;
 let lastPresenceKey = "";
 let lastStateKey = "";
+/** Çalan şarkı Discord'da ve eşlikte görünsün mü: ayar açık ve gizli oturum kapalı. */
+const showOutside = () => settings.get().discordOn && !isPrivate();
 /** Yalnız anlamlı bir şey değişince (şarkı, çal/dur, kaynak, ayar) güncelle; konum değişimi sayılmaz. */
 function presenceKey(): string {
-  const st = settings.get();
   const src = player.get().source;
   const k = kaset.get();
   const s = soloist.get();
@@ -711,7 +713,7 @@ function presenceKey(): string {
   // Konum ileri/geri atlarsa (sarma) da güncelle: beklenen konumdan 3 sn'den fazla sapma
   const drift = Math.round((positionNow() - (playing ? performance.now() : 0)) / 3000);
   const liked = src === "kaset" || !s.item ? "" : player.get().liked[s.item.uri];
-  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${s.item?.artists.length}|${st.discordOn}|${DISCORD_APP_ID}|${drift}|${liked}|${esle.get().code}`;
+  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${s.item?.artists.length}|${showOutside()}|${DISCORD_APP_ID}|${drift}|${liked}|${esle.get().code}`;
 }
 
 /** Çalan şarkı beğenilmiş mi (görev çubuğu önizlemesindeki beğen tuşu için); null: beğenilemez. */
@@ -742,7 +744,6 @@ function pushPresence() {
   clearTimeout(presenceTimer);
   const seq = ++presenceSeq;
   presenceTimer = window.setTimeout(async () => {
-    const st = settings.get();
     const src = player.get().source;
     const k = kaset.get();
     const s = soloist.get();
@@ -751,7 +752,7 @@ function pushPresence() {
       : s.item;
     // Spotify bazen çalan şarkıyı yalnız adı ile verir (sanatçı ve kapak yok). Discord kartı ve
     // eşlik edenler için eksik bilgiyi şarkının kendisinden tamamla.
-    if (item && src !== "kaset" && st.discordOn && item.uri.startsWith("spotify:track:") && (!item.artists.length || !item.cover)) {
+    if (item && src !== "kaset" && showOutside() && item.uri.startsWith("spotify:track:") && (!item.artists.length || !item.cover)) {
       const meta = await fetchMeta(item.uri);
       if (seq !== presenceSeq) return;
       if (meta) item = { ...item, name: item.name || meta.name || "", artists: item.artists.length ? item.artists : meta.artists ?? [], album: item.album ?? meta.album, cover: item.cover ?? meta.cover, durationMs: item.durationMs || meta.durationMs || 0 };
@@ -771,12 +772,12 @@ function pushPresence() {
     // Eşlik et: Spotify şarkısı çalarken durum sunucuya gider, eşlik edenler takip eder.
     const shareable = !!item && playing && src !== "kaset" && /^spotify:(track|episode):/.test(item.uri);
     hostUpdate(
-      st.discordOn && !!appId,
+      showOutside() && !!appId,
       shareable && item
         ? { uri: item.uri, name: item.name, artist, image: item.cover?.startsWith("https://") ? item.cover : null, dur: Math.round(item.durationMs || 0), pos: Math.round(pos), playing }
         : null,
     );
-    if (!st.discordOn || !appId) {
+    if (!showOutside() || !appId) {
       if (lastPresenceKey !== "off") invoke("discord_set", { appId: "", presence: null }).catch(() => {});
       lastPresenceKey = "off";
       return;
@@ -897,6 +898,7 @@ export function initPlayer() {
   kaset.sub(pushPresence);
   player.sub(pushPresence);
   settings.sub(pushPresence);
+  privacy.sub(pushPresence);
   esle.sub(pushPresence);
   // Ses seviyesini Soloist'e ilk bağlantıda bildir.
   let sentVolume = false;

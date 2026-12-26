@@ -114,6 +114,13 @@ function HomeClassic() {
             {l}
           </button>
         ))}
+        <span class="grow" />
+        <button class="icon-btn" title="Yenilikler: sevdiğin sanatçılardan ve podcastlerden yeni çıkanlar" onClick={() => go({ page: "news" })}>
+          <Icon name="bell" size={18} />
+        </button>
+        <button class="icon-btn" title="Son dinlediklerin" onClick={() => go({ page: "recent" })}>
+          <Icon name="clock" size={18} />
+        </button>
       </div>
       <h1 class="page-title greet">
         {sentence(greeting())}
@@ -148,7 +155,7 @@ function HomeClassic() {
       {!data && !err && chip !== "kaset" ? <SkeletonGrid n={6} /> : null}
 
       {show("music") && data?.recent.length ? (
-        <Shelf title="SON ÇALINANLAR" count={data.recent.length}>
+        <Shelf title="SON ÇALINANLAR" more={() => go({ page: "recent" })}>
           {data.recent.slice(0, 18).map((t) => (
             <Card
               key={t.uri}

@@ -3,6 +3,7 @@
 import { soloist } from "./soloist";
 import { kaset, coverSrc } from "./kaset";
 import { isSilentRead, player } from "./player";
+import { isPrivate, privacy } from "./privacy";
 import { addToRecap } from "./recap";
 
 export interface Play {
@@ -41,12 +42,17 @@ export function history(): Play[] {
   return read().filter((p) => p.at > cut);
 }
 
-let cur: { key: string; play: Omit<Play, "ms" | "at">; started: number; acc: number; playing: boolean } | null = null;
+/** Dinleme geçmişini siler (yıl özetinin sayaçları ayrı durur). */
+export function clearHistory() {
+  write([]);
+}
+
+let cur: { key: string; play: Omit<Play, "ms" | "at">; started: number; acc: number; playing: boolean; secret?: boolean } | null = null;
 
 function flush() {
   if (!cur) return;
   const ms = cur.acc + (cur.playing ? Date.now() - cur.started : 0);
-  if (ms >= 30000) {
+  if (ms >= 30000 && !cur.secret) {
     const list = history();
     const play = { ...cur.play, at: Date.now(), ms };
     addToRecap(play, list);
@@ -79,9 +85,10 @@ function update() {
   }
   if (!cur || cur.key !== key) {
     flush();
-    if (info) cur = { key, play: info, started: Date.now(), acc: 0, playing };
+    if (info) cur = { key, play: info, started: Date.now(), acc: 0, playing, secret: isPrivate() };
     return;
   }
+  if (isPrivate()) cur.secret = true; // bir kısmı bile gizliyse kaydedilmez
   // Spotify bazen şarkıyı önce adsız ve kapaksız bildirir: tam bilgi gelince kaydı tamamla
   if (info?.name && (!cur.play.name || !cur.play.artist || !cur.play.cover)) cur.play = info;
   if (cur.playing !== playing) {
@@ -95,5 +102,6 @@ export function initHistory() {
   soloist.sub(update);
   kaset.sub(update);
   player.sub(update);
+  privacy.sub(update);
   window.addEventListener("beforeunload", flush);
 }

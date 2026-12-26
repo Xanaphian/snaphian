@@ -87,6 +87,7 @@ import { history } from "../lib/history";
 import { eqActive } from "../lib/eq";
 import { folderMenu, groupLists, moveToFolderMenu, togglePin as togglePinId } from "../lib/folders";
 import { listenerType, recapImage, recapOf, recapYears } from "../lib/recap";
+import { privacy, togglePrivate } from "../lib/privacy";
 import { BROWSE } from "../lib/browse";
 import { epPercent, newEpisodes, savedEpisodes } from "../lib/episodes";
 import { genreCounts, inGenre, learnGenres } from "../lib/genres";
@@ -1438,6 +1439,7 @@ export function WheelView() {
     for (const h of hideItems(it)) out.push({ key: `hide:${h.label}`, icon: "hide", label: h.raw ? h.label : h.label[0] + h.label.slice(1).toLocaleLowerCase("tr-TR"), run: () => h.run?.() });
     if (isSp) out.push({ key: "dev", icon: "devices", label: "Bir cihaza bağlan", sub: "Telefon, hoparlör, başka bilgisayar", run: openDeviceList });
     out.push({ key: "lyr", icon: "lyrics", label: "Sözleri göster", more: true, run: () => push({ kind: "lyrics" }) });
+    out.push({ key: "lyrs", icon: "image", label: "Sözleri paylaş", sub: "Seçtiğin satırlardan görsel", more: true, run: () => ui.set({ dialog: { kind: "lyricShare" } }) });
     if (ar) out.push({ key: "artist", icon: "mic", label: "Sanatçıya git", sub: ar.name, more: true, run: () => openArtist(ar.uri!, ar.name) });
     if (al) out.push({ key: "album", icon: "disc", label: al.uri!.startsWith("spotify:show:") ? "Podcast'e git" : "Albüme git", sub: al.name, more: true, run: () => openAlbum(al.uri!, al.name) });
     if (isSp) {
@@ -1486,6 +1488,7 @@ export function WheelView() {
     setSetting("wheelMode", false);
     go({ page: "settings", tab: "hesap" });
   };
+  const hush = useStore(privacy, (x) => x.on);
   const profRows: Row[] = [
     { key: "toptr", icon: "stats", label: "Çok dinlediklerin", more: true, run: () => push({ kind: "top", what: "tracks" }) },
     { key: "topar", icon: "star", label: "Favori sanatçıların", more: true, run: () => push({ kind: "top", what: "artists" }) },
@@ -1519,6 +1522,7 @@ export function WheelView() {
         toast("ÖNBELLEK TEMİZLENDİ", "ok");
       },
     },
+    { key: "hush", icon: "mask", label: "Gizli oturum", sub: "Dinlediklerin kaydedilmez, Discord'da görünmez", value: hush ? "AÇIK" : "", run: togglePrivate },
     { key: "out", icon: "power", label: "Çıkış yap", sub: "Bu bilgisayardaki Spotify oturumunu kapatır", run: logout },
   ];
 

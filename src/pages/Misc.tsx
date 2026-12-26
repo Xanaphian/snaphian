@@ -326,6 +326,11 @@ export function LyricsPage() {
           <div class="lyr-title">{now.item.name}</div>
           <div class="dim">{now.item.artists.map((a) => a.name).join(", ")}</div>
         </div>
+        {lyr && !lyr.instrumental && (lyr.synced?.length || lyr.plain) ? (
+          <button class="icon-btn lyr-share-btn" title="Sözleri görsel olarak paylaş" onClick={() => ui.set({ dialog: { kind: "lyricShare" } })}>
+            <Icon name="share" size={16} />
+          </button>
+        ) : null}
         {canFlow ? (
           <button class={`icon-btn lyr-flow-btn ${flow ? "on" : ""}`} aria-pressed={flow} aria-label="Akan arka plan" title={flow ? "Akan arka planı kapat" : "Akan arka planı aç"} onClick={() => setSetting("lyricsFlow", !flowOn)}>
             <Icon name="spark" size={16} />

@@ -23,6 +23,7 @@ import { settings, setSetting, type FxMode } from "../lib/settings";
 import { salon } from "../lib/salon";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
+import { privacy, togglePrivate } from "../lib/privacy";
 import { enterMini } from "../lib/window";
 import { invoke, isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
@@ -537,13 +538,17 @@ export function TopBar() {
   const quick = useStore(ui, (x) => x.quick);
   const sohbetU = useStore(salon, (x) => ({ panel: x.panel, unread: x.unread }));
   const sohbet = { ...sohbetU, on: useStore(settings, (x) => x.salonOn) };
+  const hush = useStore(privacy, (x) => x.on);
   const meMenu = (e: MouseEvent) =>
     openMenu(e, [
       { label: "PROFİL", run: () => go({ page: "profile" }) },
       { label: "HESAP", run: () => go({ page: "settings", tab: "hesap" }) },
       { label: "YIL ÖZETİ", run: () => go({ page: "recap" }) },
+      { label: "SON DİNLEDİKLERİN", run: () => go({ page: "recent" }) },
+      { label: "YENİLİKLER", run: () => go({ page: "news" }) },
       { label: "İSTATİSTİKLER", run: () => go({ page: "stats" }) },
       { label: "SES MOTORU", run: () => go({ page: "settings", tab: "motor" }) },
+      { label: (hush ? "● " : "") + "GİZLİ OTURUM", run: togglePrivate },
       { label: "AYARLAR", run: () => go({ page: "settings" }) },
       { label: "YAMA NOTLARI", run: openPatchNotes },
       { label: "", sep: true },
@@ -608,6 +613,11 @@ export function TopBar() {
         <button class={`tb-gear ${quick ? "on" : ""}`} onClick={() => ui.set({ quick: !quick })} title="Görünüm ve ayarlar (Ctrl+,)" aria-expanded={quick}>
           <Icon name="settings" size={18} />
         </button>
+        {hush ? (
+          <button class="tb-gear tb-hush on" onClick={togglePrivate} title="Gizli oturum açık: dinlediklerin Naphian'da kaydedilmiyor, Discord'da görünmüyor. Kapatmak için tıkla.">
+            <Icon name="mask" size={18} />
+          </button>
+        ) : null}
         <button class="me" onClick={meMenu} title={me?.display_name ?? "Hesap"}>
           <Cover src={settings.get().profilePhoto || bestImage(me?.images, 40)} size={32} round label={settings.get().profileName || me?.display_name || "?"} />
         </button>
