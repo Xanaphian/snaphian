@@ -134,6 +134,10 @@ export const PATCH_NOTES: PatchNote[] = [
         title: "Klavye",
         text: "Ctrl + L artık Hi-Fi görünümünden, dinleme modundan ve Çark'tan da aramayı açar. Tuşu basılı tutmak görünümü ya da çalmayı durmadan açıp kapatmaz. Açık pencerede Tab arkadaki sayfaya kaçmaz, Esc yalnız en üsttekini kapatır.",
       },
+      {
+        title: "Sohbet",
+        text: "Bilgisayar uykudan dönünce ya da internet değişince sohbet ve Eşlik et kendiliğinden yeniden bağlanır, bu arada yazılanlar okunmamış sayılır. İsimler açık renkli görünümlerde de okunur.",
+      },
       { title: "Okunaklı yazılar", text: "Bazı renklerde zemine karışan yazılar düzeldi: açık renk raflarda yama notları, komut paleti ve sağ tık menüsü, Çark'ın turuncu, mavi ve gri kasaları, Buzlu Cam ve Ukiyo-e tarzları, Standart görünümde yeşil düğmeler." },
       {
         title: "Küçük pencere",

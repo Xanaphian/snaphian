@@ -8,6 +8,7 @@ import { library, onAccountSwitch } from "./library";
 import { player, positionNow } from "./player";
 import { soloist } from "./soloist";
 import { kaset } from "./kaset";
+import { heartbeat } from "./wsBeat";
 
 export const SALON_URL = "https://sohbet.xanaphian.com";
 const WS_URL = SALON_URL.replace(/^http/, "ws") + "/ws";
@@ -120,7 +121,7 @@ async function auth(quiet = false): Promise<boolean> {
       // Spotify anahtarı eskimiş olabilir: bir kez yenileyip dene
       spotifyToken = await invoke<string>("auth_token", { force: true }).catch(() => "");
       if (!spotifyToken) return false;
-      const r2 = await fetch(`${SALON_URL}/api/auth`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spotifyToken, name }) });
+      const r2 = await fetch(`${SALON_URL}/api/auth`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ spotifyToken, name }), signal: AbortSignal.timeout(15_000) });
       if (!r2.ok) return false;
       return takeToken(await r2.json());
     }
@@ -209,6 +210,7 @@ async function connect() {
     } catch {
       return;
     }
+    if (p.t === "ready") heartbeat(sock);
     onPacket(p);
   };
   sock.onclose = (ev) => {
@@ -244,7 +246,12 @@ function onPacket(p: any) {
         // Yukarı kaydırınca gelen eski mesajlar: seçim aynı mesajda kalsın
         const sel = s.sel >= 0 ? s.sel + msgs.length : s.sel;
         salon.set({ msgs: [...msgs, ...s.msgs], more: !!p.more, loadingMore: false, sel });
-      } else salon.set({ msgs, more: !!p.more, loadingMore: false, sel: -1 });
+      } else {
+        // Yeniden bağlanıldı: bağlantı yokken yazılanlar da okunmamış sayılsın
+        const last = s.msgs[s.msgs.length - 1]?.id;
+        const missed = last === undefined || s.viewing ? 0 : msgs.filter((m) => m.id > last && m.uid && m.uid !== s.uid && !m.deleted).length;
+        salon.set({ msgs, more: !!p.more, loadingMore: false, sel: -1, unread: s.unread + missed });
+      }
       return;
     }
     case "msg": {
@@ -390,7 +397,9 @@ export async function sendImage(file: Blob): Promise<void> {
       body = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Fotoğraf okunamadı."))), "image/webp", 0.85));
     }
     if (body.size > 5 * 1024 * 1024) throw new Error("Fotoğraf 5 MB'tan büyük.");
-    const r = await fetch(`${SALON_URL}/api/upload`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": body.type || "application/octet-stream" }, body });
+    const r = await fetch(`${SALON_URL}/api/upload`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": body.type || "application/octet-stream" }, body, signal: AbortSignal.timeout(60_000) }).catch(() => {
+      throw new Error("Fotoğraf gönderilemedi, bağlantını kontrol et.");
+    });
     if (r.status === 429) throw new Error("Çok fazla fotoğraf gönderdin, biraz bekle.");
     if (!r.ok) throw new Error("Fotoğraf gönderilemedi.");
     const j = await r.json();

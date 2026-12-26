@@ -336,7 +336,7 @@ export function SalonView({ compact = false }: { compact?: boolean }) {
               <div class="sl-body">
               {grouped(s.msgs[i - 1], m) ? null : (
                 <div class="sl-meta">
-                  <span class="sl-name" role="link" style={{ color: `hsl(${hue(m.uid ?? m.name)} 70% 68%)` }} onClick={(e) => openCard(e as MouseEvent, m)}>
+                  <span class="sl-name" role="link" style={{ "--sl-hue": `hsl(${hue(m.uid ?? m.name)} 70% 58%)` } as any} onClick={(e) => openCard(e as MouseEvent, m)}>
                     {m.name}
                   </span>
                   <span class="sl-time">{hhmm(m.ts)}</span>
