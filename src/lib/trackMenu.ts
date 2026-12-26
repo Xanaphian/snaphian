@@ -2,7 +2,7 @@
 // aynı menüyü kullanır. Menü açıkken sağdaki harfe basmak satırı çalıştırır.
 import type { Track } from "./types";
 import type { NowItem } from "./soloist";
-import { player, setLiked, addToSpotifyQueue, startRadio, playUri, setSleep, SLEEP_MINUTES, sleepEndLabel } from "./player";
+import { player, setLiked, addToSpotifyQueue, hasOwnQueue, playNext, trackNowItem, startRadio, playUri, setSleep, SLEEP_MINUTES, sleepEndLabel } from "./player";
 import { idFromUri, openLink, sp } from "./spotify";
 import { library, loadLibrary, ownPlaylists } from "./library";
 import { addToList } from "./playlistAdd";
@@ -90,6 +90,7 @@ export function trackMenuItems(list: TrackMenuTarget[], { play, onRemove }: Trac
       ? { label: ep ? "Kaydedilen bölümlerden çıkar" : "Beğenilen Şarkılar'dan kaldır", raw: true, icon: "heart", key: "l", run: () => setLiked(uris, false) }
       : { label: ep ? "Bölümü kaydet" : "Beğenilen Şarkılar'a kaydet", raw: true, icon: "heartOutline", key: "l", run: () => setLiked(uris, true) },
     { label: "SIRAYA EKLE", icon: "queue", key: "q", run: () => addToSpotifyQueue(uris) },
+    ...(hasOwnQueue() && list.every((t) => t.track) ? [{ label: "HEMEN SONRA ÇAL", icon: "next", run: () => void playNext(list.map((t) => trackNowItem(t.track!))) }] : []),
     { label: "UYKU ZAMANLAYICI", icon: "moon", sub: sleepSub() },
   ];
   if (one) {

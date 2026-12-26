@@ -1,28 +1,30 @@
 // Kapaklara (albüm, liste, sanatçı, podcast) sağ tık menüsü: ana sayfa, arama, kitaplık ve profilde aynı.
 import { idFromUri, openLink, sp } from "./spotify";
 import { isOwn, library } from "./library";
+import { listRadio } from "./listRadio";
 import { addToSpotifyQueue, player, playSpotify, refreshLiked, setLiked } from "./player";
 import { moveToFolderMenu, togglePin } from "./folders";
 import { hideArtist, isArtistHidden, showArtist } from "./hidden";
 import { playlistOps } from "./playlistOps";
 import { settings } from "./settings";
 import { tasteItem } from "./taste";
+import type { Track } from "./types";
 import { go, openMenu, toast, toastError, ui, type MenuItem, type Route } from "./ui";
 
 /** Uzun listelerde istek sınırı için en çok bu kadar şarkı alınır. */
 const MAX_URIS = 500;
-async function uris(type: string, id: string): Promise<string[]> {
-  if (type === "album") return (await sp.album(id)).tracks.map((t) => t.uri);
-  const out: string[] = [];
+async function songs(type: string, id: string): Promise<Track[]> {
+  if (type === "album") return (await sp.album(id)).tracks;
+  const out: Track[] = [];
   for (let off = 0; off < MAX_URIS; off += 100) {
     const p = await sp.playlistItems(id, off);
-    out.push(...p.items.map((t) => t.uri));
+    out.push(...p.items);
     if (!p.next) return out;
   }
   toast(`LİSTE ÇOK UZUN: İLK ${out.length} ŞARKI ALINDI`, "info");
   return out;
 }
-const withUris = (type: string, id: string, run: (u: string[]) => void) => uris(type, id).then((u) => (u.length ? run(u) : toast("BURADA ŞARKI YOK", "info")), toastError);
+const withUris = (type: string, id: string, run: (u: string[]) => void) => songs(type, id).then((l) => (l.length ? run(l.map((t) => t.uri)) : toast("BURADA ŞARKI YOK", "info")), toastError);
 
 export const shareItem = (uri: string): MenuItem => ({ label: "GÖRSEL OLARAK PAYLAŞ", icon: "image", run: () => ui.set({ dialog: { kind: "shareCard", uri } }) });
 
@@ -41,6 +43,7 @@ function items(uri: string, name: string): MenuItem[] {
       ? [
           { label: "SIRAYA EKLE", icon: "queue", run: () => withUris(type, id, addToSpotifyQueue) },
           { label: "ÇALMA LİSTESİNE EKLE…", icon: "plus", run: () => withUris(type, id, (u) => ui.set({ dialog: { kind: "addToPlaylist", uris: u } })) },
+          { label: type === "album" ? "ALBÜM RADYOSU" : "LİSTE RADYOSU", icon: "radio", run: () => songs(type, id).then((l) => listRadio(l, name), toastError) },
         ]
       : []),
     { label: "", sep: true },

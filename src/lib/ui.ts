@@ -10,6 +10,7 @@ export type Route =
   | { page: "playlist"; id: string }
   | { page: "album"; id: string }
   | { page: "artist"; id: string }
+  | { page: "discography"; id: string; name?: string; tab?: "all" | "album" | "single" | "compilation" }
   | { page: "show"; id: string }
   | { page: "episodes"; tab?: string }
   | { page: "news" }

@@ -9,7 +9,7 @@ import { go, goBack, goForward, openMenu, toastError, ui, type MenuItem, type Ro
 import { outputMenuItems, refreshOpenMenu } from "../lib/output";
 import { library, loadLibrary } from "../lib/library";
 import { bestImage, idFromUri, sp } from "../lib/spotify";
-import { cycleRepeat, next, player, playSpotify, positionNow, prev, seek, seekBy, setLiked, setVolume, toggleMute, toggleShuffle, togglePlay, useNow, refreshLiked } from "../lib/player";
+import { cycleRepeat, next, player, playFromUpcoming, playSpotify, positionNow, prev, seek, seekBy, setLiked, setVolume, toggleMute, toggleShuffle, togglePlay, useNow, refreshLiked } from "../lib/player";
 import { folderMenu, groupLists, moveToFolderMenu, newFolder, toggleFolder, togglePin } from "../lib/folders";
 import { openDevices } from "../lib/devices";
 import { dragStart } from "../lib/drag";
@@ -20,7 +20,7 @@ import { eqActive } from "../lib/eq";
 import { AboutArtist } from "./AboutArtist";
 import type { Playlist } from "../lib/types";
 import { soloist } from "../lib/soloist";
-import { kaset, setFx, setFx16d } from "../lib/kaset";
+import { jumpKaset, kaset, setFx, setFx16d } from "../lib/kaset";
 import { settings, setSetting, type FxMode } from "../lib/settings";
 import { salon } from "../lib/salon";
 import { fmtTime } from "../lib/format";
@@ -1120,6 +1120,7 @@ function MiniLyrics() {
 export function RightPanel() {
   const now = useNow();
   const up = useStore(soloist, (s) => s.upcoming.slice(0, 4));
+  const auto = useStore(settings, (s) => s.autoplayOn);
   const k = useStore(kaset, (s) => ({ queue: s.queue, index: s.index, lib: s.library }));
   const ctxName = useStore(soloist, (s) => s.contextName);
   const salonOn = useStore(settings, (s) => s.salonOn);
@@ -1127,11 +1128,11 @@ export function RightPanel() {
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
   const isK = now.source === "kaset";
   const nextItems = isK
-    ? k.queue.slice(k.index + 1, k.index + 5).map((id) => {
+    ? k.queue.slice(k.index + 1, k.index + 5).map((id, i) => {
         const t = k.lib.tracks.find((x) => x.id === id);
-        return { key: id, name: t?.title ?? "?", artist: t?.artist ?? "", cover: undefined as string | undefined };
+        return { key: id, name: t?.title ?? "?", artist: t?.artist ?? "", cover: undefined as string | undefined, play: () => jumpKaset(k.index + 1 + i) };
       })
-    : up.map((q) => ({ key: q.uid, name: q.item.name, artist: (q.item.artists ?? []).map((a) => a.name).join(", "), cover: q.item.cover }));
+    : up.filter((q) => auto || q.source !== "autoplay").map((q, i) => ({ key: q.uid, name: q.item.name, artist: (q.item.artists ?? []).map((a) => a.name).join(", "), cover: q.item.cover, play: () => void playFromUpcoming(i) }));
   return (
     <aside class="right">
       <RightResizer />
@@ -1203,13 +1204,13 @@ export function RightPanel() {
           </header>
           {nextItems.length === 0 ? <div class="dim small">Sıra boş</div> : null}
           {nextItems.map((n) => (
-            <div class="rp-row" key={n.key}>
+            <button class="rp-row" key={n.key} title={`${n.name}: bu şarkıya geç`} onClick={n.play}>
               <Cover src={n.cover} size={40} label={n.name} />
-              <div class="tt">
+              <span class="tt">
                 <span class="t-name">{n.name}</span>
                 <span class="t-artist">{n.artist}</span>
-              </div>
-            </div>
+              </span>
+            </button>
           ))}
         </section>
       </div>

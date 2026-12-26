@@ -12476,3 +12476,11 @@ button.rp-ctxname:hover { text-decoration: underline; }
 /* ses yüzdesi kasanın üstünde durur: tekerlek etiketi rengi turuncu kasada kayboluyordu */
 :root .wheel-app.skinned .wh-device:not(.sk-foto) .wk-pct { color: var(--sk-ink); }
 .modal[tabindex]:focus { outline: none; }
+
+/* ---- Sağ panelde sıradaki şarkıya basınca geç; diskografi ---- */
+button.rp-row { width: 100%; padding: 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button.rp-row:hover { background: var(--surface-hi); }
+.rp-row .tt { display: flex; flex-direction: column; min-width: 0; }
+.disco-artist { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.disco-tools { display: flex; gap: 8px; margin-left: auto; }
+.disco-artist:hover { text-decoration: underline; }

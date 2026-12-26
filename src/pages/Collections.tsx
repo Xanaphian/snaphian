@@ -19,6 +19,7 @@ import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } 
 import { soloist } from "../lib/soloist";
 import { allLiked, keepLiked, knownLiked } from "../lib/liked";
 import { songsIn } from "../lib/clipboard";
+import { listRadio } from "../lib/listRadio";
 import { findDuplicates } from "../lib/duplicates";
 import { addToList } from "../lib/playlistAdd";
 import { shareItem } from "../lib/collectionMenu";
@@ -469,6 +470,7 @@ export function PlaylistPage({ id }: { id: string }) {
               ...(viewTracks?.length ? [{ label: "HEPSİNİ SIRAYA EKLE", icon: "queue", run: () => addToSpotifyQueue(viewTracks.map((t) => t.uri)) }] : []),
               ...(viewTracks?.length ? [{ label: "BAŞKA LİSTEYE KOPYALA", icon: "plus", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: viewTracks.map((t) => t.uri) } }) }] : []),
               ...(own && tracks?.length && !loadingMore ? [{ label: "TEKRARLARI ÇIKAR", icon: "check", run: () => void dedupe() }] : []),
+              ...(viewTracks?.length ? [{ label: "LİSTE RADYOSU", icon: "radio", run: () => void listRadio(viewTracks, pl.name) }] : []),
               { label: "BAĞLANTIYI KOPYALA", icon: "share", run: () => navigator.clipboard.writeText(openLink(pl.uri)).then(() => toast("KOPYALANDI", "ok")) }, shareItem(pl.uri), tasteItem(pl.uri),
               ...(pl.owner.id === me?.id ? playlistOps(pl) : []),
               { label: "YENİLE", icon: "refresh", run: () => { clearApiCache(id); meta.reload(); loadItems(); loadLibrary(true); } },
@@ -553,6 +555,7 @@ export function AlbumPage({ id }: { id: string }) {
         <button class="icon-btn" title="Daha fazla" onClick={(e) => openMenu(e, [
           { label: "HEPSİNİ SIRAYA EKLE", icon: "queue", run: () => addToSpotifyQueue(al.tracks.map((t) => t.uri)) },
           { label: "LİSTEYE EKLE…", icon: "plus", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: al.tracks.map((t) => t.uri) } }) },
+          { label: "ALBÜM RADYOSU", icon: "radio", run: () => void listRadio(al.tracks, al.name) },
           { label: "BAĞLANTIYI KOPYALA", icon: "share", run: () => navigator.clipboard.writeText(openLink(al.uri)).then(() => toast("KOPYALANDI", "ok")) }, shareItem(al.uri), tasteItem(al.uri),
         ])}>
           <Icon name="more" />
@@ -600,6 +603,7 @@ export function ArtistPage({ id }: { id: string }) {
   if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
   if (!data) return <div class="page"><Skeleton /></div>;
   const { artist } = data;
+  const disco = (tab: "album" | "single" | "compilation") => go({ page: "discography", id: artist.id, name: artist.name, tab });
   const latest = newest([...data.albums, ...data.singles]);
   const grid = (list: (AlbumRef | undefined)[]) =>
     list.filter((a): a is AlbumRef => !!a).map((a) => (
@@ -653,10 +657,11 @@ export function ArtistPage({ id }: { id: string }) {
         </section>
       ) : null}
       <LikedOf id={artist.id} name={artist.name} />
-      {data.albums.length ? <Shelf title="Albümler" count={data.albums.length}>{grid(data.albums)}</Shelf> : null}
-      {data.singles.length ? <Shelf title="Tekliler ve EP'ler" count={data.singles.length}>{grid(data.singles)}</Shelf> : null}
-      {data.comps.length ? <Shelf title="Yer aldığı albümler" count={data.comps.length}>{grid(data.comps)}</Shelf> : null}
+      {data.albums.length ? <Shelf title="Albümler" more={() => disco("album")}>{grid(data.albums)}</Shelf> : null}
+      {data.singles.length ? <Shelf title="Tekliler ve EP'ler" more={() => disco("single")}>{grid(data.singles)}</Shelf> : null}
+      {data.comps.length ? <Shelf title="Yer aldığı albümler" more={() => disco("compilation")}>{grid(data.comps)}</Shelf> : null}
       <Similar artist={artist} known={data.related} />
+      <ArtistLists artist={artist} />
       {data.bio ? <Bio text={data.bio} /> : null}
       {!data.top.length && !data.albums.length && !data.singles.length ? <Empty title="Bu sanatçı için içerik alınamadı">Spotify bu sanatçının albümlerini şu an vermedi. Sanatçıyı çalmak için yukarıdaki Çal düğmesini kullanabilirsin.</Empty> : null}
     </div>
@@ -689,6 +694,24 @@ function Similar({ artist, known }: { artist: Artist; known: Artist[] }) {
     <Shelf title="Benzer sanatçılar" count={list.length}>
       {list.map((a) => (
         <Card key={a.id} uri={a.uri} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+      ))}
+    </Shelf>
+  );
+}
+
+/** Adında sanatçının geçtiği çalma listeleri ("Bu …", "… en iyileri"). */
+function ArtistLists({ artist }: { artist: Artist }) {
+  const { data } = useAsync(async () => {
+    if (recentRequests(10 * 60_000) > 120) return [] as Playlist[];
+    const n = artist.name.toLocaleLowerCase("tr-TR");
+    const r = await sp.search(artist.name, ["playlist"], 0, 10).catch(() => null);
+    return (r?.playlists?.items ?? []).filter((p): p is Playlist => !!p && p.name.toLocaleLowerCase("tr-TR").includes(n));
+  }, [artist.id]);
+  if (!data?.length) return null;
+  return (
+    <Shelf title={`${artist.name} olan listeler`} count={data.length}>
+      {data.map((p) => (
+        <Card key={p.id} uri={p.uri} img={bestImage(p.images)} title={p.name} sub={p.owner.display_name ?? "Çalma listesi"} onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
       ))}
     </Shelf>
   );

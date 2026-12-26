@@ -30,6 +30,7 @@ import { HomePage } from "./pages/Home";
 import { SearchPage } from "./pages/Search";
 import { AlbumPage, ArtistPage, LikedPage, PlaylistPage, ShowPage } from "./pages/Collections";
 import { LibraryPage, LyricsPage, QueuePage, StatsPage } from "./pages/Misc";
+import { DiscographyPage } from "./pages/Discography";
 import { MixPage } from "./pages/Mix";
 import { RecapPage } from "./pages/Recap";
 import { KasetPage } from "./pages/Kaset";
@@ -75,6 +76,8 @@ function Page({ route }: { route: Route }) {
       return <AlbumPage id={route.id} />;
     case "artist":
       return <ArtistPage id={route.id} />;
+    case "discography":
+      return <DiscographyPage key={route.id} id={route.id} name={route.name} tab={route.tab} />;
     case "show":
       return <ShowPage id={route.id} />;
     case "episodes":

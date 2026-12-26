@@ -309,6 +309,9 @@ function nowItemTrack(it: NowItem): Track {
   };
 }
 
+/** Tersi: listedeki şarkıyı sıra girdisi olarak. */
+export const trackNowItem = (t: Track): NowItem => ({ uri: t.uri, name: t.name, artists: t.artists, album: t.album ? { name: t.album.name, uri: t.album.uri } : undefined, cover: t.album?.images?.[0]?.url, durationMs: t.duration_ms, type: t.type });
+
 const hasAutoplay = () => soloist.get().upcoming.some((q) => q.source === "autoplay");
 
 /** Spotify'ın otomatik oynatması sıraya öneri koydu mu? Birkaç saniye sırayı sorar. */
@@ -372,7 +375,7 @@ async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
       upcoming: recs.map((t, i) => ({
         uid: `r${i}`,
         source: "autoplay",
-        item: { uri: t.uri, name: t.name, artists: t.artists, album: t.album ? { name: t.album.name, uri: t.album.uri } : undefined, cover: t.album?.images?.[0]?.url, durationMs: t.duration_ms, type: "track" },
+        item: trackNowItem(t),
       })),
     });
   }
@@ -980,6 +983,16 @@ export async function setSpotifyUpcoming(entries: QueueEntry[]) {
   if (paused) send("pause"); // duraklatılmışken sırayı düzenlemek müziği başlatmasın
   if (entries.length > 99) toast("SIRANIN İLK 99 ŞARKISI KORUNDU", "info");
   window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
+}
+
+/** Gösterilecek sıra: "Liste bitince devam et" kapalıysa Spotify'ın önerileri çalmayacağı için görünmez. */
+export const shownUpcoming = (up: QueueEntry[]) => (settings.get().autoplayOn ? up : up.filter((q) => q.source !== "autoplay"));
+
+/** Sırada elle eklenmiş şarkı varsa "Sıraya ekle" onların arkasına koyar; bu, hepsinin önüne geçirir. */
+export const hasOwnQueue = () => player.get().source === "spotify" && soloist.get().upcoming.some((q) => q.source === "queue");
+export async function playNext(items: NowItem[]) {
+  await setSpotifyUpcoming([...items.map((item, i) => ({ uid: `n${Date.now()}${i}`, source: "queue", item })), ...soloist.get().upcoming]);
+  toast(items.length > 1 ? `${items.length} ŞARKI SIRADAKİ` : "BUNDAN SONRA ÇALACAK", "ok");
 }
 
 /** Sıradan bir şarkıyı çıkar. */

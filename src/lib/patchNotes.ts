@@ -97,6 +97,15 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Listede şarkıları seçip Ctrl + C, başka bir listende Ctrl + V. Shift + ok tuşlarıyla seçim uzar. Kopyalanan şarkılar bağlantı olarak da paylaşılabilir.",
       },
       {
+        title: "Diskografi",
+        text: "Sanatçı sayfasında Albümler'in yanındaki Tümünü göster, sanatçının bütün albüm ve teklilerini açar. Yıla ya da ada göre sırala, içinde ara. Aynı sayfada sanatçının geçtiği çalma listeleri de görünür.",
+        img: "next-diskografi.webp",
+      },
+      {
+        title: "Liste ve albüm radyosu",
+        text: "Bir listeye ya da albüme sağ tıklayıp radyosunu aç: içindekilere yakın ama listede olmayan şarkılar çalar. Şarkı menüsündeki Hemen sonra çal, şarkıyı sıraya eklediklerinin önüne geçirir. Sağ paneldeki Sırada bölümünde bir şarkıya basınca ona geçilir.",
+      },
+      {
         title: "Liste bitince devam et",
         text: "Albüm ya da liste bitince benzer şarkılar çalmasın istersen Ayarlar > Görünüm'den kapat, müzik orada durur.",
       },

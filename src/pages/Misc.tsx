@@ -5,7 +5,7 @@ import type { AlbumRef, Artist, Show, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, SkeletonGrid, useAsync } from "../components/common";
 import { TrackList } from "../components/TrackList";
 import { go, toast, ui } from "../lib/ui";
-import { playSpotify, useNow, seek, setSpotifyUpcoming, playFromUpcoming, removeFromUpcoming } from "../lib/player";
+import { playSpotify, shownUpcoming, useNow, seek, setSpotifyUpcoming, playFromUpcoming, removeFromUpcoming } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library, loadLibrary } from "../lib/library";
 import { soloist, send, type QueueEntry } from "../lib/soloist";
@@ -206,7 +206,9 @@ export const QueueTabs = ({ on }: { on: "queue" | "recent" }) => (
 
 export function QueuePage({ tabs = true }: { tabs?: boolean }) {
   const now = useNow();
-  const s = useStore(soloist, (x) => ({ upcoming: x.upcoming, previous: x.previous, connected: x.connected, ctx: x.contextName }));
+  const raw = useStore(soloist, (x) => ({ upcoming: x.upcoming, previous: x.previous, connected: x.connected, ctx: x.contextName }));
+  const auto = useStore(settings, (x) => x.autoplayOn);
+  const s = useMemo(() => ({ ...raw, upcoming: shownUpcoming(raw.upcoming) }), [raw, auto]);
   const k = useStore(kaset, (x) => ({ queue: x.queue, index: x.index, lib: x.library }));
   // Sıra bazen yalnız şarkı adresiyle gelir: boş satır görünmesin, adı ve kapağı tamamla.
   const upcoming = useFilled(s.upcoming, 60);
