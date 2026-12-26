@@ -251,7 +251,7 @@ export function RemixScreen({ sel, setSel, rowsOut }: { sel: number; setSel: (n:
       ) : null}
       <div class="dj-sec">B DECK'E ŞARKI · kasetlerden seç ya da adını yazıp YouTube'dan getir</div>
       <div class="dj-rmx-q">
-        <input class="dj-q" placeholder="Kasetlerde ara ya da şarkı adı yaz…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === "Enter" && !rows.length && (e.preventDefault(), void fetchSong())} />
+        <input class="dj-q" placeholder="Kasetlerde ara ya da şarkı adı yaz…" value={q} onInput={(e) => (setQ((e.target as HTMLInputElement).value), setSel(0))} onKeyDown={(e) => e.key === "Enter" && !rows.length && (e.preventDefault(), void fetchSong())} />
         <button class="dj-chip" disabled={!q.trim() || fetching} onClick={() => void fetchSong()} title="Bu adla YouTube'da ara, Kasetler'e indir ve B'ye yükle">
           {fetching ? "İNİYOR…" : "GETİR"}
         </button>

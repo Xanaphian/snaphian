@@ -1,7 +1,7 @@
 // Bağlam menüsü, bildirimler, diyaloglar ve komut paleti.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
-import { sentence } from "../lib/format";
+import { sentence, stripHtml } from "../lib/format";
 import { closeMenu, go, toast, toastError, ui, type MenuItem, type MenuSlider, type Route, focusOnMount } from "../lib/ui";
 import { library, loadLibrary, ownPlaylists, signedIn } from "../lib/library";
 import { clearApiCache, sp } from "../lib/spotify";
@@ -285,7 +285,7 @@ function AddToPlaylist({ uris }: { uris: string[] }) {
 function PlaylistForm({ id, uris, suggest }: { id?: string; uris?: string[]; suggest?: string }) {
   const existing = useStore(library, (s) => (id ? s.playlists.find((p) => p.id === id) : undefined));
   const [name, setName] = useState(existing?.name ?? suggest ?? "");
-  const [desc, setDesc] = useState(existing?.description ?? "");
+  const [desc, setDesc] = useState(stripHtml(existing?.description));
   const [pub, setPub] = useState(existing?.public ?? false);
   const [busy, setBusy] = useState(false);
   /** Liste oluştu ama şarkılar eklenemediyse yeniden denemede ikinci bir liste açılmasın. */
