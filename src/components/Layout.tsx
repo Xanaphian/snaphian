@@ -331,7 +331,9 @@ function SideCover() {
   const innerW = width - (pixel ? 32 : 24);
   // Üst üste: kapak genişliği kadar, altına ad + saat satırı sığsın.
   // Yan yana: kapak yükseklik kadar, sağdaki bilgi sütununa en az 120 piksel kalsın.
-  const art = stack ? Math.max(64, Math.min(innerW, inner - 44)) : Math.max(64, Math.min(inner, innerW - 132));
+  // Dar pencerede sol sütun yalnız simgelerden oluşur: kapak o genişliğe sığar, yazılar görünmez.
+  const rail = width < 130;
+  const art = rail ? Math.max(40, width - 12) : stack ? Math.max(64, Math.min(innerW, inner - 44)) : Math.max(64, Math.min(inner, innerW - 132));
   const item = now.item;
   const dur = now.durationMs || 0;
   const pct = dur ? Math.min(1, pos / dur) : 0;
@@ -339,12 +341,12 @@ function SideCover() {
   const lit = Math.round(pct * dashes);
   const big = art >= 200;
   return (
-    <section ref={ref} class={`side-box side-cover ${big ? "big" : ""} ${stack ? "stack" : ""}`} style={{ height: `${size}px` }}>
+    <section ref={ref} class={`side-box side-cover ${big ? "big" : ""} ${rail ? "rail" : stack ? "stack" : ""}`} style={{ height: rail ? "auto" : `${size}px` }}>
       <div class="sc-grip" onPointerDown={startDrag} onDblClick={() => setSetting("sideCoverSize", COVER_DEFAULT)} title="Sürükleyerek boyutlandır, çift tıklayınca eski haline döner" />
       <button class="sc-art" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
         <Cover src={item?.cover} size={art} label={item?.name ?? "N"} />
       </button>
-      {stack ? (
+      {rail ? null : stack ? (
         <div class="sc-row">
           <div class="sc-text">
             {item ? <Marquee text={item.name} class="sc-title" /> : <div class="sc-title">Bir şarkı seç</div>}

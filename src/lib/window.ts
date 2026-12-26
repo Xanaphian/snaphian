@@ -28,7 +28,7 @@ async function shrink() {
     const f = await w.scaleFactor();
     const s = (await w.innerSize()).toLogical(f);
     before = { w: Math.round(s.width), h: Math.round(s.height), maximized };
-    await w.setMinSize(new LogicalSize(MINI.w - 80, MINI.h));
+    await w.setMinSize(new LogicalSize(MINI.w - 20, MINI.h));
     await w.setSize(new LogicalSize(MINI.w, MINI.h));
     await w.setAlwaysOnTop(true);
   } catch (e) {

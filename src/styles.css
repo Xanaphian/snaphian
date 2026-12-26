@@ -5571,6 +5571,8 @@ input[type="range"]::-webkit-slider-thumb {
   overflow: hidden;
 }
 .side-cover.stack { flex-direction: column; }
+.side-cover.rail { padding: 6px; }
+.side-cover.rail .sc-grip, .side-cover.rail .sc-close { display: none; }
 .side-cover .sc-art { flex: none; cursor: pointer; border: 0; padding: 0; background: none; line-height: 0; }
 .side-cover.stack .sc-art { width: 100%; }
 .side-cover.stack .sc-art > * { width: 100% !important; height: auto !important; aspect-ratio: 1; }
@@ -5863,7 +5865,7 @@ input[type="range"]::-webkit-slider-thumb {
 .deck-now { gap: 12px; min-width: 0; }
 .deck-now .cover { border-radius: 4px; }
 .deck-text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.deck-title { font-weight: 600; font-size: 14px; }
+.deck-title { font-weight: 600; font-size: 14px; line-height: 1.35; }
 .dev-tag {
   align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: 400 9.5px/1 var(--f-label); letter-spacing: 0.06em; padding: 3px 5px;
@@ -12252,7 +12254,7 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 /* Dar pencerede şarkı adına yer kalsın: bu iki düğme sağ tık ve "Daha fazla" menüsünde de var */
 @media (max-width: 1150px) {
   .deck-now .like.add, .deck-tools .t-mini { display: none; }
-  .deck-now .cover { flex: none; }
+  .deck-now .cover, .deck-cover { flex: none; }
 }
 .shelf.foryou .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
@@ -12292,3 +12294,13 @@ body.dnd, body.dnd * { cursor: grabbing !important; user-select: none !important
 .ep-tabs { margin-bottom: 12px; }
 .q-head .grow { flex: 1; }
 .top-result.sq img { border-radius: 6px; }
+
+/* Uzun şarkı adı: alttaki kapağı ezmesin, aramanın en iyi sonucunu ekran boyu uzatmasın */
+.deck-cover { flex: none; }
+.top-result .top-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

@@ -127,6 +127,10 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Başka bir Spotify hesabına geçince beğenilenler, karışımlar ve son çalınanlar eski hesaptan kalmaz. Tarayıcıdaki giriş sekmesini kapattıysan yeniden deneyebilirsin. Açılan pencerelerde yazı alanı her zaman yazmaya hazır gelir.",
       },
       {
+        title: "Küçük pencere",
+        text: "Uzun şarkı adları alttaki kapağı ezmez. Dar pencerede sol alttaki kapak yerine sığar. Mini oynatıcı daraltılınca düğmeler kenarda kesilmez.",
+      },
+      {
         title: "Daha sağlam",
         text: "Spotify'da silinmiş tek bir şarkı ya da liste, Beğenilenler'in ve kitaplığın açılmasını artık engellemez. 100'den çok şarkı listeden bir kerede kaldırılabilir. Kaset kitaplığı bilgisayar aniden kapansa da korunur. Art arda şarkı açınca hep son seçtiğin çalar. Tekrar açıkken dinlediğin her tur istatistiklere ayrı yazılır.",
       },
