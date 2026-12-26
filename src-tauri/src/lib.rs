@@ -822,6 +822,12 @@ async fn kaset_import_playlist(
                         r.added.first().map(|t| t.id.clone()).or_else(|| kaset.id_for_path(&p))
                     }
                 };
+                // Kaset iniş sürerken silindi: geri getirme, listenin kalanını da indirme
+                if !kaset.has_tape(&tape_id) {
+                    library = kaset.list();
+                    cancelled = true;
+                    break;
+                }
                 match id {
                     Some(id) => library = kaset.upsert_tape(&tape_id, &name, &url, None, &[id])?,
                     None => failed.push(e.title.clone()),
