@@ -49,9 +49,23 @@ export function clearHistory() {
 
 let cur: { key: string; play: Omit<Play, "ms" | "at">; started: number; acc: number; playing: boolean; secret?: boolean } | null = null;
 
+/**
+ * Süre küçük adımlarla toplanır. Bilgisayar çalarken uyursa araya giren saatler dinleme sayılmasın:
+ * iki ölçüm arası bundan uzunsa yalnız bu kadarı eklenir.
+ */
+const TICK_MS = 30_000;
+const MAX_STEP = 90_000;
+function count() {
+  if (!cur) return;
+  const now = Date.now();
+  if (cur.playing) cur.acc += Math.max(0, Math.min(MAX_STEP, now - cur.started));
+  cur.started = now;
+}
+
 function flush() {
   if (!cur) return;
-  const ms = cur.acc + (cur.playing ? Date.now() - cur.started : 0);
+  count();
+  const ms = cur.acc;
   if (ms >= 30000 && !cur.secret) {
     const list = history();
     const play = { ...cur.play, at: Date.now(), ms };
@@ -92,8 +106,7 @@ function update() {
   // Spotify bazen şarkıyı önce adsız ve kapaksız bildirir: tam bilgi gelince kaydı tamamla
   if (info?.name && (!cur.play.name || !cur.play.artist || !cur.play.cover)) cur.play = info;
   if (cur.playing !== playing) {
-    if (cur.playing) cur.acc += Date.now() - cur.started;
-    else cur.started = Date.now();
+    count();
     cur.playing = playing;
   }
 }
@@ -103,5 +116,6 @@ export function initHistory() {
   kaset.sub(update);
   player.sub(update);
   privacy.sub(update);
+  window.setInterval(count, TICK_MS);
   window.addEventListener("beforeunload", flush);
 }

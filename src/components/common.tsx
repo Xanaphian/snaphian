@@ -30,7 +30,6 @@ export function Card({
   round,
   onOpen,
   onPlay,
-  onContext,
   uri,
 }: {
   img?: string;
@@ -39,12 +38,11 @@ export function Card({
   round?: boolean;
   onOpen: () => void;
   onPlay?: () => void;
-  onContext?: (e: MouseEvent) => void;
   /** Spotify adresi: verilirse sağ tık menüsü kendiliğinden gelir */
   uri?: string;
 }) {
   return (
-    <div class="card" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()} onContextMenu={onContext ?? (uri ? (e) => openCollectionMenu(e, uri, title) : undefined)} title={title}>
+    <div class="card" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && onOpen()} onContextMenu={uri ? (e) => openCollectionMenu(e, uri, title) : undefined} title={title}>
       <div class="card-art">
         <Cover src={img} size="100%" round={round} label={title} />
         {onPlay ? (

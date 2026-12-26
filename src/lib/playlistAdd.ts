@@ -1,7 +1,7 @@
 // Listeye ekleme: önce listede zaten var mı bakılır (Spotify'ın "Zaten eklendi" uyarısı gibi).
 // Zaten olanlar eklenmez; istenirse bildirimdeki düğmeyle yine de eklenir.
 import { clearApiCache, recentRequests, sp } from "./spotify";
-import { library, loadLibrary } from "./library";
+import { library, loadLibrary, noteListEdit } from "./library";
 import { logLine } from "./tauri";
 import { toast, toastError } from "./ui";
 
@@ -66,6 +66,7 @@ function noted(id: string, uris: string[], added: boolean) {
 export async function dropFromList(id: string, uris: string[]) {
   await sp.removeFromPlaylist(id, uris.map((uri) => ({ uri })));
   noted(id, uris, false);
+  noteListEdit(id);
   clearApiCache(`/playlists/${id}`);
   loadLibrary(true);
 }
@@ -76,6 +77,7 @@ async function put(id: string, name: string, uris: string[], note = "", again?: 
   await sp.addToPlaylist(id, uris);
   noted(id, uris, true);
   clearApiCache(`/playlists/${id}`);
+  noteListEdit(id); // liste ekranda açıksa yeni şarkılar görünsün
   loadLibrary(true); // kitaplıktaki şarkı sayısı ve kapak tazelensin
   toast(`${uris.length > 1 ? uris.length + " ŞARKI " : ""}"${upper(name)}" LİSTESİNE EKLENDİ${note}`, "ok", again?.length ? { label: "ONLARI DA EKLE", run: () => force(id, name, again) } : undefined);
 }

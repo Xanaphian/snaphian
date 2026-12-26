@@ -17,6 +17,7 @@ const save = (f: ListFolder[]) => setSetting("listFolders", f);
 export const folderOf = (plId: string) => all().find((f) => f.ids.includes(plId));
 
 export function moveToFolder(plId: string, folderId: string | null) {
+  if ((folderOf(plId)?.id ?? null) === folderId) return; // zaten orada
   save(all().map((f) => ({ ...f, ids: f.id === folderId ? [plId, ...f.ids.filter((x) => x !== plId)] : f.ids.filter((x) => x !== plId) })));
 }
 
@@ -70,14 +71,17 @@ export function togglePin(plId: string) {
   toast(on ? "SABİTLEME KALDIRILDI" : "SABİTLENDİ", "ok");
 }
 
-/** Listeleri sabitlenenler, klasörler ve kalanlar olarak ayırır (sabitlenen liste klasöründe de durur). */
-export function groupLists(lists: Playlist[], pins: string[], folders: ListFolder[]) {
+/**
+ * Listeleri sabitlenenler, klasörler ve kalanlar olarak ayırır (sabitlenen liste klasöründe de durur).
+ * `keep`: sabitlenenler ve klasör içleri de `lists` sırasında kalır (A→Z gibi bir sıralama seçiliyken).
+ */
+export function groupLists(lists: Playlist[], pins: string[], folders: ListFolder[], keep = false) {
   const byId = new Map(lists.map((p) => [p.id, p]));
-  const pinned = pins.map((id) => byId.get(id)).filter((p): p is Playlist => !!p);
+  const pick = (ids: string[]) => (keep ? lists.filter((p) => ids.includes(p.id)) : ids.map((id) => byId.get(id)).filter((p): p is Playlist => !!p));
   const inFolder = new Set(folders.flatMap((f) => f.ids));
   return {
-    pinned,
-    folders: folders.map((f) => ({ f, lists: f.ids.map((id) => byId.get(id)).filter((p): p is Playlist => !!p) })),
+    pinned: pick(pins),
+    folders: folders.map((f) => ({ f, lists: pick(f.ids) })),
     rest: lists.filter((p) => !inFolder.has(p.id) && !pins.includes(p.id)),
   };
 }

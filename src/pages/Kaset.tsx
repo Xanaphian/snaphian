@@ -339,12 +339,17 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
   };
 
   const rowMenu = (e: MouseEvent, t: KasetTrack) => {
-    const ids = sel.has(t.id) ? [...sel] : [t.id];
+    // Yalnız ekrandaki seçili satırlar: başka sekmede ya da süzgeçte kalan seçimler sayılmasın
+    const ids = sel.has(t.id) ? list.filter((x) => sel.has(x.id)).map((x) => x.id) : [t.id];
+    const enqueue = (next: boolean) => {
+      enqueueKaset(ids, next);
+      toast(ids.length > 1 ? `${ids.length} ŞARKI SIRAYA EKLENDİ` : "SIRAYA EKLENDİ", "ok");
+    };
     if (!sel.has(t.id)) setSel(new Set([t.id]));
     openMenu(e, [
       { label: "ÇAL", run: () => play(t) },
-      { label: "SIRADAKİ OLARAK ÇAL", run: () => enqueueKaset(ids, true) },
-      { label: "SIRAYA EKLE", run: () => enqueueKaset(ids) },
+      { label: "SIRADAKİ OLARAK ÇAL", run: () => enqueue(true) },
+      { label: "SIRAYA EKLE", run: () => enqueue(false) },
       { label: "", sep: true },
       ...s.lib.tapes.filter((tp) => tp.id !== tape?.id).map((tp) => ({ label: `KASETE EKLE: ${tp.name.toLocaleUpperCase("tr-TR")}`, run: () => addToTape(tp.id, ids) })),
       { label: "YENİ KASETE EKLE…", run: () => createTape(`Kaset ${s.lib.tapes.length + 1}`, ids) },

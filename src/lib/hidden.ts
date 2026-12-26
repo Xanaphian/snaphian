@@ -15,6 +15,9 @@ export interface HiddenArtist {
   name: string;
 }
 
+/** Kullanıcının kendi açtığı şarkı: gizli olsa da çalar (başka bir şey açılana kadar). */
+let allowed = "";
+
 interface Playable {
   uri: string;
   artists: { name: string; uri?: string }[];
@@ -35,6 +38,7 @@ export function isHidden(t: Playable): boolean {
 
 export function hideTrack(t: HiddenTrack) {
   if (isTrackHidden(t.uri)) return;
+  allowed = ""; // kendi açtığı şarkıyı şimdi gizlediyse o da atlanır
   setSetting("hiddenTracks", [{ uri: t.uri, name: t.name, artist: t.artist }, ...settings.get().hiddenTracks]);
   toast("ŞARKI GİZLENDİ, SIRADA GELİNCE ATLANACAK", "ok", { label: "GERİ AL", run: () => showTrack(t.uri) });
 }
@@ -42,13 +46,12 @@ export const showTrack = (uri: string) => setSetting("hiddenTracks", settings.ge
 
 export function hideArtist(a: HiddenArtist) {
   if (isArtistHidden(a)) return;
+  allowed = "";
   setSetting("hiddenArtists", [{ uri: a.uri, name: a.name }, ...settings.get().hiddenArtists]);
   toast(`"${a.name.toLocaleUpperCase("tr-TR")}" GİZLENDİ, ŞARKILARI ATLANACAK`, "ok", { label: "GERİ AL", run: () => showArtist(a) });
 }
 export const showArtist = (a: HiddenArtist) => setSetting("hiddenArtists", settings.get().hiddenArtists.filter((h) => !sameArtist(h, a)));
 
-/** Kullanıcının kendi açtığı şarkı: gizli olsa da çalar (başka bir şey açılana kadar). */
-let allowed = "";
 export const allowHidden = (uri?: string) => {
   allowed = uri ?? "";
 };

@@ -12171,6 +12171,8 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
 .lrow.in-folder, .side-loading.in-folder { margin-left: 18px; }
 .wlb-ic.folder { background: linear-gradient(135deg, #7d8794, #4b535e); }
 .wlb-row.in-folder { padding-left: 22px; }
+.folder-in { display: contents; }
+.folder-in.drop-on > * { box-shadow: inset 2px 0 0 var(--accent); }
 @media (max-width: 1000px) { .lrow.in-folder { margin-left: 0; } .lrow .fold-arrow { display: none; } }
 
 /* ---- Gizlenen şarkı ---- */

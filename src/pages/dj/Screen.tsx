@@ -95,6 +95,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
   const [rows, setRows] = useState<Row[]>([]);
   const [q, setQ] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
+  const shownPlace = useRef<LibPlace | null>(null);
 
   // Kitaplık ve arama satırları
   useEffect(() => {
@@ -106,6 +107,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
     };
     const trackRows = (ts: Track[], play: (t: Track) => void): Row[] =>
       ts.filter(Boolean).map((t) => ({ key: t.uri, label: t.name, sub: t.artists.map((a) => a.name).join(", "), img: bestImage(t.album?.images, 64) ?? "", on: now.item?.uri === t.uri, run: () => (play(t), setTab("now")) }));
+    if (tab !== "lib") shownPlace.current = null;
     if (tab === "search") {
       const qq = q.trim();
       if (!qq) {
@@ -128,6 +130,9 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
       set([]);
       return;
     }
+    // Şarkı değişince yalnız işaret yenilenir: açık liste "Yükleniyor"a dönüp başa sarmasın
+    const fresh = shownPlace.current !== place;
+    shownPlace.current = place;
     switch (place.k) {
       case "home":
         set([
@@ -141,14 +146,14 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
         break;
       case "pl": {
         const s = place;
-        set([{ key: "load", label: "Yükleniyor…", run: () => {} }]);
+        if (fresh) set([{ key: "load", label: "Yükleniyor…", run: () => {} }]);
         sp.playlistItems(s.id, 0, 100)
           .then((pg) => set([{ key: "all", label: "▶ Listeyi baştan çal", sub: s.name, run: () => (playSpotify({ contextUri: s.uri }), setTab("now")) }, ...trackRows(pg.items, (t) => playSpotify({ contextUri: s.uri, startUri: t.uri }))]))
           .catch(() => set([{ key: "err", label: "Liste açılamadı", run: () => setPlace({ k: "home" }) }]));
         break;
       }
       case "liked":
-        set([{ key: "load", label: "Yükleniyor…", run: () => {} }]);
+        if (fresh) set([{ key: "load", label: "Yükleniyor…", run: () => {} }]);
         Promise.all([sp.savedTracks(0, 50), sp.savedTracks(50, 50).catch(() => null)])
           .then(([a, b]) => {
             const ts = [...a.items, ...(b?.items ?? [])].filter(Boolean);

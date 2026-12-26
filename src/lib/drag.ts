@@ -26,7 +26,7 @@ const EDGE = 44;
 function accepts(it: DragItem, el: HTMLElement): boolean {
   const d = el.dataset.drop ?? "";
   if (d.startsWith("row:")) return !!it.move?.list.contains(el) && Number(d.slice(4)) !== it.move.from;
-  if (it.kind === "list") return d.startsWith("folder:") || (d === "nofolder" && !!folderOf(it.id!));
+  if (it.kind === "list") return (d.startsWith("folder:") && d.slice(7) !== folderOf(it.id!)?.id) || (d === "nofolder" && !!folderOf(it.id!));
   return !!it.uris?.length && (d.startsWith("pl:") || d === "liked" || d === "queue");
 }
 
@@ -69,7 +69,9 @@ export function dragStart(e: PointerEvent, item: () => DragItem | null) {
   const look = () => {
     // En içteki yer uymuyorsa dıştakine bakılır (liste, klasör dışındaki boşluğa bırakılabilsin)
     let el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop]") ?? null;
-    while (el && !accepts(it!, el)) el = el.parentElement?.closest<HTMLElement>("[data-drop]") ?? null;
+    const home = it!.kind === "list" ? folderOf(it!.id!) : undefined;
+    // Kendi klasörünün içine bırakılan liste yerinde kalır (klasörden çıkmış sayılmaz)
+    while (el && !accepts(it!, el)) el = home && el.dataset.drop === `folder:${home.id}` ? null : el.parentElement?.closest<HTMLElement>("[data-drop]") ?? null;
     mark(el);
   };
   // Uzun listede kenara yaklaşınca kaydır

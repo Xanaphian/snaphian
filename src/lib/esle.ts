@@ -110,7 +110,7 @@ function schedule() {
 async function connect() {
   if (!isTauri || !needed() || (ws && ws.readyState <= 1)) return;
   if (!(await auth())) return schedule();
-  if (ws && ws.readyState <= 1) return;
+  if (!needed() || (ws && ws.readyState <= 1)) return; // kimlik beklenirken kapatılmış olabilir
   const sock = new WebSocket(WS_URL);
   ws = sock;
   ready = false;

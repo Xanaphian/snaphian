@@ -32,6 +32,6 @@ export function allLiked(): Promise<Track[]> {
 export const knownLiked = (): Track[] | null => (all && valid() ? all.done ?? null : null);
 
 /** Beğenilen Şarkılar sayfası listeyi zaten okudu: ikinci kez istenmesin. */
-export function keepLiked(tracks: Track[]) {
-  all = { at: Date.now(), p: Promise.resolve(tracks), done: tracks };
+export function keepLiked(tracks: Track[], at: number) {
+  all = { at, p: Promise.resolve(tracks), done: tracks };
 }

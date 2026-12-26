@@ -10,6 +10,7 @@ import {
   seekKaset,
   setKasetStartHook,
   setKasetEndHook,
+  setKasetShuffle,
   setKasetVolume,
   toggleKaset,
   coverSrc,
@@ -19,6 +20,7 @@ import { esle, esleUrl, hostUpdate } from "./esle";
 import { fetchMeta, useFilledItem } from "./fillMeta";
 import { sp, SpotifyError } from "./spotify";
 import { buildRadio, RADIO_SIZE } from "./radio";
+import { libraryEdited } from "./library";
 import { allowHidden, hiddenAllowed, isHidden } from "./hidden";
 import type { Track } from "./types";
 import { invoke, isTauri, listen, logLine } from "./tauri";
@@ -243,6 +245,8 @@ export interface PlayRequest {
   startUri?: string;
   /** Bağlam içinde başlanacak sıra (startUri yoksa). */
   startIndex?: number;
+  /** Kullanıcının seçtiği şarkı (yalnız startIndex ile açılırken: gizliyse de çalsın diye). */
+  pickedUri?: string;
   positionMs?: number;
   /** Bu şarkıyla önerilen sıra (radyo) kurulsun: önce şarkı çalar, ardından ~60 öneri eklenir. */
   radio?: Track;
@@ -378,7 +382,7 @@ export async function playSpotify(req: PlayRequest, internal = false) {
     radioSeq++; // yeni bir çalma, yarım kalan öneri kurulumunu iptal eder
     markUserPlay();
     // Kullanıcının kendi açtığı şarkı gizli olsa da çalar
-    allowHidden(req.startUri ?? (req.uris?.length === 1 ? req.uris[0] : undefined));
+    allowHidden(req.startUri ?? req.pickedUri ?? (req.uris?.length === 1 ? req.uris[0] : undefined));
   }
   if (req.radio && settings.get().radioOnPlay !== false) return startRadio(req.radio);
   if (!isTauri) {
@@ -523,7 +527,7 @@ function flushVolume() {
 
 export function toggleShuffle() {
   if (player.get().source === "kaset") {
-    setSetting("kasetShuffle", !settings.get().kasetShuffle);
+    setKasetShuffle(!settings.get().kasetShuffle);
     return;
   }
   send("set_shuffle", { enabled: !soloist.get().shuffle });
@@ -595,6 +599,7 @@ export async function setLiked(uris: string[], value: boolean): Promise<boolean>
     if (value) await sp.librarySave(uris);
     else await sp.libraryRemove(uris);
     likesChangedAt = Date.now();
+    libraryEdited(uris);
     toast(value ? "KİTAPLIĞA EKLENDİ" : "KİTAPLIKTAN ÇIKARILDI", "ok", value ? undefined : { label: "GERİ AL", run: () => setLiked(uris, true) });
     return true;
   } catch (e) {
@@ -647,6 +652,10 @@ export function stopAll() {
   if (spotifyBusy()) send("pause");
 }
 
+/** Uyku zamanlayıcısı az önce durdurdu mu: sıradaki şarkı gizliyse atlama komutu müziği yeniden başlatmasın. */
+let sleepStopAt = -1e9;
+export const sleepJustStopped = () => performance.now() - sleepStopAt < 3000;
+
 // Şarkı değişince "şarkı bitince dur" ayarını uygula.
 let lastUri = "";
 /** Önceki durum: şu ana kadar ilerlemiş konumu (sona gelmiş miydi) hesaplamak için. */
@@ -657,6 +666,7 @@ soloist.sub(() => {
   const uri = s.item?.uri ?? "";
   const pos = currentPosition(s);
   const sleepNow = () => {
+    sleepStopAt = performance.now();
     send("pause");
     player.set({ sleepEndOfTrack: false });
     toast("UYKU ZAMANLAYICISI: MÜZİK DURDU", "info");
@@ -938,7 +948,7 @@ export async function setSpotifyUpcoming(entries: QueueEntry[]) {
   const paused = s.status === "paused";
   soloist.set({ upcoming: entries });
   const uris = [s.item.uri, ...entries.map((q) => q.item.uri)].slice(0, 100);
-  await playSpotify({ uris, startIndex: 0, positionMs: Math.round(currentPosition()) });
+  await playSpotify({ uris, startIndex: 0, pickedUri: s.item.uri, positionMs: Math.round(currentPosition()) });
   if (paused) send("pause"); // duraklatılmışken sırayı düzenlemek müziği başlatmasın
   if (entries.length > 99) toast("SIRANIN İLK 99 ŞARKISI KORUNDU", "info");
   window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
@@ -955,6 +965,6 @@ export async function playFromUpcoming(index: number) {
   const up = soloist.get().upcoming;
   if (!up[index]) return;
   soloist.set({ upcoming: up.slice(index + 1) });
-  await playSpotify({ uris: up.slice(index, index + 100).map((q) => q.item.uri), startIndex: 0 });
+  await playSpotify({ uris: up.slice(index, index + 100).map((q) => q.item.uri), startIndex: 0, pickedUri: up[index].item.uri });
   window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
 }

@@ -507,6 +507,18 @@ export function setBassCut(on: boolean) {
 }
 
 let fadeRaf = 0;
+let echoTimer: number | undefined;
+/** Süren geçişten önceki ayarlar: geçiş bitmeden yenisi başlarsa ya da yarıda kesilirse bunlara dönülür. */
+let fadeKeep: Partial<Pick<DeckB, "filter" | "echo" | "bassCut">> | null = null;
+function endFade() {
+  cancelAnimationFrame(fadeRaf);
+  clearTimeout(echoTimer);
+  if (!fadeKeep) return;
+  const { bassCut, ...fx } = fadeKeep;
+  fadeKeep = null;
+  setFxB(fx);
+  if (bassCut !== undefined) setBassCut(bassCut);
+}
 export const FADE_STYLES: { id: FadeStyle; label: string; tip: string }[] = [
   { id: "yumusak", label: "YUMUŞAK", tip: "İki şarkı yavaşça yer değiştirir" },
   { id: "filtre", label: "FİLTRELİ", tip: "B ince bir filtreyle girer / çıkar" },
@@ -521,7 +533,7 @@ export function setFade(p: { fadeStyle?: FadeStyle; fadeSec?: number }) {
 
 /** Karışımı seçili biçimde öbür tarafa kaydır (otomatik geçiş). */
 export function autoFade(sec = deckB.get().fadeSec) {
-  cancelAnimationFrame(fadeRaf);
+  endFade();
   const s0 = deckB.get();
   const from = s0.mix;
   const to = from < 0.5 ? 1 : 0;
@@ -531,6 +543,8 @@ export function autoFade(sec = deckB.get().fadeSec) {
     return to;
   }
   const keep = { filter: s0.filter, echo: s0.echo, bassCut: s0.bassCut };
+  // yalnız bu biçimin değiştirdiği ayar: geçiş sürerken elle yapılan diğer değişiklikler kalsın
+  fadeKeep = style === "filtre" ? { filter: keep.filter } : style === "yanki" ? { echo: keep.echo } : style === "bas" ? { bassCut: keep.bassCut } : null;
   const toB = to === 1;
   const t0 = performance.now();
   const step = () => {
@@ -543,7 +557,8 @@ export function autoFade(sec = deckB.get().fadeSec) {
     if (k < 1) fadeRaf = requestAnimationFrame(step);
     else {
       if (style === "filtre") setFxB({ filter: toB ? 0 : keep.filter });
-      if (style === "yanki") setTimeout(() => setFxB({ echo: keep.echo }), 2500);
+      if (style === "yanki") echoTimer = window.setTimeout(endFade, 2500);
+      else fadeKeep = null;
       if (style === "bas") setBassCut(toB ? false : keep.bassCut);
     }
   };
@@ -561,7 +576,7 @@ export async function restartBoth(seekA: (ms: number) => void) {
 
 /** DJ görünümünden çıkınca: B'yi durdur, ses düzeyini geri ver. */
 export function closeB() {
-  cancelAnimationFrame(fadeRaf);
+  endFade();
   cancelAnimationFrame(loopRaf);
   deckB.set({ loop: null });
   pauseB();

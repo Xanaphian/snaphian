@@ -94,6 +94,7 @@ export function WheelLibrary(a: LibActions) {
   const pins = useStore(settings, (s) => s.wheelPins ?? []);
   const folders = useStore(settings, (s) => s.listFolders);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded }));
+  const savedRev = useStore(library, (s) => s.savedRev);
   const tapes = useStore(kaset, (s) => s.library);
   const [tab, setTabRaw] = useState<WTab>(readTab);
   const [filter, setFilter] = useState("");
@@ -198,20 +199,20 @@ export function WheelLibrary(a: LibActions) {
   useEffect(() => {
     if (tab === "lists" || tab === "tapes") return;
     let alive = true;
-    setExtra({ tab, items: [], loading: true, error: false });
+    setExtra((x) => ({ tab, items: x.tab === tab ? x.items : [], loading: true, error: false }));
     loadLibTab(tab)
       .then((items) => alive && setExtra({ tab, items, loading: false, error: false }))
       .catch(() => alive && setExtra({ tab, items: [], loading: false, error: true }));
     return () => {
       alive = false;
     };
-  }, [tab]);
+  }, [tab, savedRev]);
 
   let rows: Row[] = [];
   if (tab === "lists") {
     const pl = (p: Playlist, more?: Partial<Row>): Row => ({ key: p.id, active: `pl:${p.id}`, name: p.name, sub: p.owner.display_name ?? "Çalma listesi", cover: bestImage(p.images, 64), run: () => a.openPlaylist(p), opt: { kind: "playlist", p }, ...more });
     // Ararken klasörler açılır, sonuç düz liste olur
-    const g = groupLists(lib.playlists, pins, filter ? [] : folders);
+    const g = groupLists(sort === "custom" ? lib.playlists : [...lib.playlists].sort((x, y) => x.name.localeCompare(y.name, "tr") * (sort === "az" ? 1 : -1)), pins, filter ? [] : folders, sort !== "custom");
     rows = [
       { key: "liked", active: "liked", name: "Beğenilen Şarkılar", sub: "Çalma listesi", icon: "heart", run: a.openLiked, pin: true, opt: { kind: "liked" } },
       ...g.pinned.map((p) => pl(p, { pin: true })),
