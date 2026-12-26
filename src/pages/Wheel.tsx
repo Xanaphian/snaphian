@@ -3,7 +3,7 @@
 // görselleştirici, tıklayınca sağa açılır).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
-import { Cover } from "../components/common";
+import { Cover, useRetryOnline } from "../components/common";
 import { Spectrum } from "../components/Visualizer";
 import { openFxMenu, fxLabel } from "../components/Layout";
 import { InfoLcd } from "../components/InfoLcd";
@@ -180,6 +180,8 @@ function allLiked(): Promise<Track[]> {
   return p;
 }
 
+/** Uzun listede bir seferde çizilen satır sayısı */
+const ROW_STEP = 120;
 const STEP_DEG = 22; // çarkta bir satır için gereken dönüş
 
 const names = (a: { name: string }[]) => a.map((x) => x.name).join(", ");
@@ -406,6 +408,14 @@ export function WheelView() {
   const [lists, setLists] = useState<Record<string, ListData>>({});
   /** Her liste için yükleme sırası (openList). */
   const listSeq = useRef<Record<string, number>>({});
+  /** Her liste en son ne zaman istendi, nasıl yeniden istenir ve o anki kitaplık (kaydedilen albüm, sanatçı) */
+  const listAt = useRef<Record<string, { at: number; rev: number; again: () => void }>>({});
+  /** Hazır liste yeterli mi? Uygulama günlerce açık kalabilir: yarım saatten eski liste yeniden istenir. */
+  const kept = (key: string) => {
+    const e = listAt.current[key];
+    return !!lists[key] && !lists[key].error && (!e || (Date.now() - e.at < 30 * 60_000 && e.rev === library.get().savedRev));
+  };
+  const asked = (key: string, again: () => void) => (listAt.current[key] = { at: Date.now(), rev: library.get().savedRev, again });
   const [angle, setAngle] = useState(0);
   const [press, setPress] = useState<string | null>(null);
   const [plOpen, setPlOpen] = useState(() => readOpen("wheel.pl", false));
@@ -776,7 +786,8 @@ export function WheelView() {
   /** Sanatçı profilinin sekmesini (en çok dinlenen, albümler, beğendiklerin) yükler. */
   function loadArtistTab(id: string, tab: ArtTab) {
     const key = `artist:${id}:${tab}`;
-    if (lists[key] && !lists[key].error) return;
+    if (kept(key)) return;
+    asked(key, () => loadArtistTab(id, tab));
     const meta = artMeta[id];
     const uri = meta?.uri ?? `spotify:artist:${id}`;
     const name = meta?.name ?? "";
@@ -1032,7 +1043,8 @@ export function WheelView() {
   /** Çok dinlediklerin / favori sanatçıların: seçili dönemin listesini yükler. */
   function loadTop(what: "tracks" | "artists", range: TopRange) {
     const key = `top:${what}:${range}`;
-    if (lists[key] && !lists[key].error) return;
+    if (kept(key)) return;
+    asked(key, () => loadTop(what, range));
     const title = what === "tracks" ? "Çok dinlediklerin" : "Favori sanatçıların";
     setLists((m) => ({ ...m, [key]: { title, rows: [], loading: true } }));
     const rank = (i: number) => `#${i + 1}`;
@@ -1066,7 +1078,11 @@ export function WheelView() {
   function openList(id: string, title: string, load: (append: (rows: Row[]) => void) => Promise<Row[]>, opt: { fresh?: boolean; empty?: string } = {}) {
     setQ("");
     push({ kind: "list", id, title });
-    if (!opt.fresh && lists[id] && !lists[id].error) return;
+    loadList(id, title, load, opt);
+  }
+  function loadList(id: string, title: string, load: (append: (rows: Row[]) => void) => Promise<Row[]>, opt: { fresh?: boolean; empty?: string }) {
+    if (!opt.fresh && kept(id)) return;
+    asked(id, () => loadList(id, title, load, { ...opt, fresh: true }));
     setLists((m) => ({ ...m, [id]: { title, rows: [], loading: true } }));
     // aynı liste yeniden açıldıysa eski yüklemenin geç gelen sayfaları yenisine karışmasın
     const seq = (listSeq.current[id] = (listSeq.current[id] ?? 0) + 1);
@@ -1593,7 +1609,23 @@ export function WheelView() {
   } else if (screen.kind === "now") title = "Şimdi çalıyor";
   else if (screen.kind === "lyrics") title = "Sözler";
 
+  // Açık liste internet yüzünden yüklenemediyse bağlantı dönünce kendiliğinden yeniden istenir
+  useRetryOnline(!!error, () => {
+    if (searching) return setSearchRetry((n) => n + 1);
+    const key = screen.kind === "top" ? `top:${screen.what}:${topRange}` : screen.kind === "list" ? (artistId ? `${screen.id}:${tabOf(artistId)}` : screen.id) : "";
+    listAt.current[key]?.again();
+  });
+
   const cur = Math.min(sel[sel.length - 1] ?? 0, Math.max(0, rows.length - 1));
+  // Uzun listede satırlar azar azar çizilir: binlerce beğenide her yeni sayfa ve her seçim hepsini yeniden çiziyordu.
+  // Sona yaklaşınca (kaydırma ya da ok tuşları) sınır büyür.
+  const rowsKey = searching ? "ara" : JSON.stringify(screen);
+  const [drawn, setDrawn] = useState({ key: rowsKey, n: ROW_STEP });
+  const limit = Math.max(drawn.key === rowsKey ? drawn.n : ROW_STEP, cur + ROW_STEP / 2);
+  const growRows = (e: Event) => {
+    const el = e.currentTarget as HTMLElement;
+    if (limit < rows.length && el.scrollTop + el.clientHeight * 3 > el.scrollHeight) setDrawn({ key: rowsKey, n: limit + ROW_STEP });
+  };
   const special = !searching && (screen.kind === "now" || screen.kind === "lyrics");
   const onSalon = !searching && screen.kind === "salon";
 
@@ -2107,11 +2139,11 @@ export function WheelView() {
               ) : special ? (
                 <LyricsScreen onCover={() => (stack[stack.length - 2]?.kind === "now" ? back() : push({ kind: "now" }))} />
               ) : (
-                <div class="wl" ref={listRef}>
+                <div class="wl" ref={listRef} onScroll={growRows}>
                   {loading && !rows.length ? <div class="wl-note">Yükleniyor…</div> : null}
                   {error ? <div class="wl-note err">{error}</div> : null}
                   {!loading && !error && !rows.length ? <div class="wl-note">{searching ? "Sonuç yok" : emptyNote ?? "Boş"}</div> : null}
-                  {rows.map((r, i) => (
+                  {rows.slice(0, limit).map((r, i) => (
                     <button
                       key={r.key}
                       class={`wl-row ${i === cur ? "on" : ""}`}
