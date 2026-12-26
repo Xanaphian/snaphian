@@ -919,9 +919,11 @@ export function initPlayer() {
 export async function setSpotifyUpcoming(entries: QueueEntry[]) {
   const s = soloist.get();
   if (!s.item) return;
+  const paused = s.status === "paused";
   soloist.set({ upcoming: entries });
   const uris = [s.item.uri, ...entries.map((q) => q.item.uri)].slice(0, 100);
   await playSpotify({ uris, startIndex: 0, positionMs: Math.round(currentPosition()) });
+  if (paused) send("pause"); // duraklatılmışken sırayı düzenlemek müziği başlatmasın
   if (entries.length > 99) toast("SIRANIN İLK 99 ŞARKISI KORUNDU", "info");
   window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
 }

@@ -38,8 +38,40 @@ export interface PatchNote {
 export const PATCH_NOTES: PatchNote[] = [
   {
     version: NEXT,
-    title: "Genel tarama ve düzeltmeler",
+    title: "Sana özel listeler, yıl özeti, ekolayzer ve eksik düğmeler",
     items: [
+      {
+        title: "Sana özel listeler",
+        text: "Ana sayfada dört hazır liste: Haftalık keşif (her pazartesi bilmediğin şarkılar), Günün karışımı, günün saatine göre değişen karışım ve sevdiğin sanatçıların yeni çıkanları (her cuma). Beğendiğin karışımı tek tuşla kendi listene çevirebilirsin.",
+        img: "next-sana-ozel.webp",
+      },
+      {
+        title: "Yıl özetin",
+        text: "Kaç dakika dinlediğin, en çok dinlediğin şarkılar ve sanatçılar, en sevdiğin saatler ve paylaşabileceğin bir görsel. Profil menüsünde, İstatistik sayfasında ve Çark menüsünde.",
+        img: "next-yil-ozeti.webp",
+      },
+      {
+        title: "Ekolayzer",
+        text: "6 bant ve 12 hazır ayar. Spotify şarkılarında da kasetlerde de çalışır; kapalıyken ses hiçbir işlemden geçmez. Efekt düğmesinde ve Ayarlar > Ses'te.",
+        img: "next-ekolayzer.webp",
+      },
+      {
+        title: "Şarkı ve sanatçı gizleme",
+        text: "Sağ tıkla gizlediğin şarkı ya da sanatçı sırada gelince atlanır, karışımlara ve önerilere girmez. Kendin açarsan yine çalar. Gizlediklerin Ayarlar > Ses'te durur.",
+      },
+      {
+        title: "Klasörler, sabitleme ve öneriler",
+        text: "Çalma listelerini klasörlere ayır, sevdiklerini en üste sabitle. Bir şarkı listede zaten varsa Naphian haber verir. Kendi listenin altındaki Şarkı öner düğmesi o listeye yakın şarkılar bulur.",
+        img: "next-klasorler.webp",
+      },
+      {
+        title: "Eksik düğmeler",
+        text: "Bir cihaza bağlan (telefon, hoparlör), listeye ekle ve mini oynatıcı alt çubukta. Podcastte 15 saniye geri ve ileri. Sıradan tek şarkı çıkarma ve Sırayı temizle. Karıştır düğmesine sağ tıkta Akıllı Mix. Sanatçı sayfasında Karışık ve Radyo. Mini oynatıcıda beğenme.",
+      },
+      {
+        title: "Yeni klavye kısayolları",
+        text: "Shift + ok tuşlarıyla sarma, M ile sessize alma, Ctrl + Shift + S karıştır, Ctrl + R tekrar, Ctrl + F listede ara, Alt + Shift + harf ile sayfalar arası geçiş. Hepsinin listesi Ctrl + / ile açılır.",
+      },
       {
         title: "İnternet geç gelince yeniden eşleştirme istemez",
         text: "librespot motorunda uygulama internetten önce açılırsa (bilgisayarla birlikte başlarken) kayıtlı Spotify girişi unutulmaz; bağlantı gelene kadar kendiliğinden yeniden dener.",

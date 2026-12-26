@@ -12244,3 +12244,4 @@ body.wh-resizing, body.wh-resizing * { cursor: nwse-resize !important; user-sele
   .deck-now .like.add, .deck-tools .t-mini { display: none; }
   .deck-now .cover { flex: none; }
 }
+.shelf.foryou .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }

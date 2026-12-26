@@ -2,7 +2,7 @@
 // Yeni çıkanlar) ve ana sayfadaki kartları. Listeler lib/discover.ts'te kurulur.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Track } from "../lib/types";
-import { Card, ErrorBox, Shelf, Skeleton } from "../components/common";
+import { Card, ErrorBox, Skeleton } from "../components/common";
 import { TrackList } from "../components/TrackList";
 import { Icon } from "../components/Icon";
 import { Header } from "./Collections";
@@ -28,11 +28,19 @@ export async function playMix(id: MixId) {
 /** Ana sayfadaki sıra. Karta basmadan hiçbir istek atılmaz. */
 export function ForYou() {
   return (
-    <Shelf title="Sana özel">
-      {MIXES.map((m) => (
-        <Card key={m.id} img={mixCover(m)} title={m.title()} sub={m.sub} onOpen={() => go({ page: "mix", id: m.id })} onPlay={() => playMix(m.id)} />
-      ))}
-    </Shelf>
+    <section class="shelf foryou">
+      <header class="shelf-head">
+        <h2 class="keep">Sana özel</h2>
+        <button class="link" onClick={() => go({ page: "recap" })}>
+          Yıl özetin
+        </button>
+      </header>
+      <div class="grid">
+        {MIXES.map((m) => (
+          <Card key={m.id} img={mixCover(m)} title={m.title()} sub={m.sub} onOpen={() => go({ page: "mix", id: m.id })} onPlay={() => playMix(m.id)} />
+        ))}
+      </div>
+    </section>
   );
 }
 
