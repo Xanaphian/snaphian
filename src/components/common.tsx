@@ -1,5 +1,6 @@
 import { Component, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { openCollectionMenu } from "../lib/collectionMenu";
 import { Icon } from "./Icon";
 import { upper } from "../lib/format";
 import { logLine } from "../lib/tauri";
@@ -30,6 +31,7 @@ export function Card({
   onOpen,
   onPlay,
   onContext,
+  uri,
 }: {
   img?: string;
   title: string;
@@ -38,9 +40,11 @@ export function Card({
   onOpen: () => void;
   onPlay?: () => void;
   onContext?: (e: MouseEvent) => void;
+  /** Spotify adresi: verilirse sağ tık menüsü kendiliğinden gelir */
+  uri?: string;
 }) {
   return (
-    <div class="card" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()} onContextMenu={onContext} title={title}>
+    <div class="card" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()} onContextMenu={onContext ?? (uri ? (e) => openCollectionMenu(e, uri, title) : undefined)} title={title}>
       <div class="card-art">
         <Cover src={img} size="100%" round={round} label={title} />
         {onPlay ? (

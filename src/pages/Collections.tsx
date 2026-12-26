@@ -71,10 +71,33 @@ const SORTS: [SortKey, string][] = [
   ["duration", "SÜRE"],
 ];
 
-function useFilterSort(tracks: Track[], initial: SortKey = "custom") {
+const SORT_KEY = "dalga.listSort.v1";
+type Saved = Record<string, [SortKey, boolean]>;
+const readSorts = (): Saved => {
+  try {
+    return JSON.parse(localStorage.getItem(SORT_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+};
+
+/** Listede arama ve sıralama. Sıralama liste başına hatırlanır (`key`: listenin kimliği). */
+function useFilterSort(tracks: Track[], key: string) {
   const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState<SortKey>(initial);
-  const [desc, setDesc] = useState(false);
+  const [[sort, desc], setOrder] = useState<[SortKey, boolean]>(() => readSorts()[key] ?? ["custom", false]);
+  useEffect(() => {
+    setFilter("");
+    setOrder(readSorts()[key] ?? ["custom", false]);
+  }, [key]);
+  const save = (s: SortKey, d: boolean) => {
+    setOrder([s, d]);
+    const { [key]: _, ...rest } = readSorts();
+    // Varsayılan sıra saklanmaz; en çok 200 liste
+    const next = s === "custom" && !d ? rest : { ...Object.fromEntries(Object.entries(rest).slice(-199)), [key]: [s, d] };
+    try {
+      localStorage.setItem(SORT_KEY, JSON.stringify(next));
+    } catch {}
+  };
   const list = useMemo(() => {
     const n = filter.trim().toLocaleLowerCase("tr-TR");
     let out = n
@@ -95,14 +118,14 @@ function useFilterSort(tracks: Track[], initial: SortKey = "custom") {
   const controls = (
     <div class="list-tools">
       <input class="input sm" placeholder="Listede ara…" value={filter} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />
-      <select class="input sm" value={sort} onChange={(e) => setSort((e.target as HTMLSelectElement).value as SortKey)}>
+      <select class="input sm" value={sort} onChange={(e) => save((e.target as HTMLSelectElement).value as SortKey, desc)}>
         {SORTS.map(([k, l]) => (
           <option key={k} value={k}>
             {l}
           </option>
         ))}
       </select>
-      <button class="icon-btn" title={desc ? "Azalan" : "Artan"} onClick={() => setDesc(!desc)}>
+      <button class="icon-btn" title={desc ? "Azalan" : "Artan"} onClick={() => save(sort, !desc)}>
         {desc ? "↓" : "↑"}
       </button>
     </div>
@@ -235,7 +258,7 @@ export function PlaylistPage({ id }: { id: string }) {
   };
 
   const viewTracks = restricted ? learned?.tracks ?? null : tracks;
-  const { list, controls, sorted } = useFilterSort(viewTracks ?? []);
+  const { list, controls, sorted } = useFilterSort(viewTracks ?? [], id);
 
   if (meta.error) return <div class="page"><ErrorBox error={meta.error} retry={meta.reload} /></div>;
   if (!pl) return <div class="page"><Skeleton /></div>;
@@ -412,7 +435,21 @@ export function AlbumPage({ id }: { id: string }) {
         {fmtDate(al.release_date)}
         {al.copyrights?.[0] ? ` · ${al.copyrights[0].text}` : ""}
       </div>
+      {al.artists?.[0]?.id ? <MoreByArtist artist={al.artists[0]} not={al.id} /> : null}
     </div>
+  );
+}
+
+/** Albümün altında sanatçının diğer albümleri. */
+function MoreByArtist({ artist, not }: { artist: { id: string; name: string }; not: string }) {
+  const { data } = useAsync(() => sp.artistLatest(artist.id).then((r) => r.items.filter((a): a is AlbumRef => !!a && a.id !== not)).catch(() => [] as AlbumRef[]), [artist.id, not]);
+  if (!data?.length) return null;
+  return (
+    <Shelf title={`${artist.name}: diğer albümler`} more={() => go({ page: "artist", id: artist.id })}>
+      {data.map((a) => (
+        <Card key={a.id} uri={a.uri} img={bestImage(a.images)} title={a.name} sub={`${year(a.release_date)} · ${a.album_type === "single" ? "Tekli" : "Albüm"}`} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+      ))}
+    </Shelf>
   );
 }
 
@@ -437,7 +474,7 @@ export function ArtistPage({ id }: { id: string }) {
   const { artist } = data;
   const grid = (list: (AlbumRef | undefined)[]) =>
     list.filter((a): a is AlbumRef => !!a).map((a) => (
-      <Card key={a.id} img={bestImage(a.images)} title={a.name} sub={`${year(a.release_date)} · ${a.album_type === "single" ? "Tekli" : "Albüm"}`} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+      <Card key={a.id} uri={a.uri} img={bestImage(a.images)} title={a.name} sub={`${year(a.release_date)} · ${a.album_type === "single" ? "Tekli" : "Albüm"}`} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
     ));
   return (
     <div class="page">
@@ -531,7 +568,7 @@ export function LikedPage() {
     load();
   }, []);
 
-  const { list, controls } = useFilterSort(tracks ?? []);
+  const { list, controls } = useFilterSort(tracks ?? [], "liked");
   const play = (t?: Track) => {
     const uris = (tracks ?? []).map((x) => x.uri);
     if (me) playSpotify({ contextUri: `spotify:user:${me.id}:collection`, startUri: t?.uri });
@@ -574,6 +611,12 @@ export function LikedPage() {
 
 // ---------------- Podcast ----------------
 
+const EP_TABS = [
+  ["all", "Tüm bölümler"],
+  ["new", "Dinlenmemiş"],
+  ["half", "Yarım kalan"],
+] as const;
+
 export function ShowPage({ id }: { id: string }) {
   const { data, error, reload } = useAsync(async () => {
     const [show, eps] = await Promise.all([sp.show(id), sp.showEpisodes(id)]);
@@ -581,6 +624,7 @@ export function ShowPage({ id }: { id: string }) {
   }, [id]);
   const [more, setMore] = useState<Track[]>([]);
   const [hasMore, setHasMore] = useState(true);
+  const [epTab, setEpTab] = useState<(typeof EP_TABS)[number][0]>("all");
   const moreBusy = useRef(false);
   useEffect(() => {
     setMore([]);
@@ -589,6 +633,7 @@ export function ShowPage({ id }: { id: string }) {
   if (error) return <div class="page"><ErrorBox error={error} retry={reload} /></div>;
   if (!data) return <div class="page"><Skeleton /></div>;
   const eps = [...data.eps, ...more];
+  const shown = eps.filter((e) => epTab === "all" || (!e.fully_played && (epTab === "new" || !!e.resume_ms)));
   const loadMore = async () => {
     if (moreBusy.current) return; // çift tık aynı bölümleri iki kez eklemesin
     moreBusy.current = true;
@@ -610,8 +655,16 @@ export function ShowPage({ id }: { id: string }) {
           <Icon name="share" />
         </button>
       </Header>
+      <div class="tabs ep-tabs">
+        {EP_TABS.map(([k, l]) => (
+          <button key={k} class={`tab ${epTab === k ? "on" : ""}`} onClick={() => setEpTab(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
       <div class="episodes">
-        {eps.map((e) => {
+        {!shown.length ? <div class="dim pad">{epTab === "half" ? "Yarım bıraktığın bölüm yok." : "Buradaki bölümlerin hepsini dinledin."}</div> : null}
+        {shown.map((e) => {
           const pct = e.resume_ms && e.duration_ms ? Math.min(100, (e.resume_ms / e.duration_ms) * 100) : 0;
           return (
             <div class="episode" key={e.uri}>

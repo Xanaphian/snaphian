@@ -16,6 +16,7 @@ import { loadHome, type HomeData } from "./Home";
 import { HomeExtras } from "./HomeExtras";
 import { MIXES, mixCover } from "../lib/discover";
 import { playMix } from "./Mix";
+import { openCollectionMenu } from "../lib/collectionMenu";
 
 type Src = "all" | "music" | "podcast" | "kaset";
 const SOURCES: [Src, string][] = [
@@ -103,9 +104,9 @@ function Row({ i, rank, img, title, sub, right, round, onPlay, onOpen }: { i: nu
   );
 }
 
-function Tile({ img, title, sub, round, onOpen, onPlay }: { img?: string; title: string; sub?: string; round?: boolean; onOpen: () => void; onPlay?: () => void }) {
+function Tile({ img, title, sub, round, onOpen, onPlay, uri }: { uri?: string; img?: string; title: string; sub?: string; round?: boolean; onOpen: () => void; onPlay?: () => void }) {
   return (
-    <div class="rk-tile" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()} title={title}>
+    <div class="rk-tile" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()} onContextMenu={uri ? (e) => openCollectionMenu(e, uri, title) : undefined} title={title}>
       <div class="rk-tart">
         <Cover src={img} size="100%" round={round} label={title} />
         {onPlay ? (
@@ -251,7 +252,7 @@ export function HomeRack() {
         <Module title="KAYDETTİĞİN ALBÜMLER" more={{ label: "TÜMÜ", run: () => go({ page: "library", tab: "albums" }) }}>
           <div class="rk-tiles">
             {data.albums.slice(0, 8).map((a) => (
-              <Tile key={a.id} img={bestImage(a.images)} title={a.name} sub={a.artists?.map((x) => x.name).join(", ")} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+              <Tile key={a.id} uri={a.uri} img={bestImage(a.images)} title={a.name} sub={a.artists?.map((x) => x.name).join(", ")} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
             ))}
           </div>
         </Module>
@@ -261,7 +262,7 @@ export function HomeRack() {
         <Module title="PODCAST'LERİN" more={{ label: "TÜMÜ", run: () => go({ page: "library", tab: "shows" }) }}>
           <div class="rk-tiles">
             {data.shows.slice(0, 8).map((s) => (
-              <Tile key={s.id} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "Podcast"} onOpen={() => go({ page: "show", id: s.id })} />
+              <Tile key={s.id} uri={s.uri} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "Podcast"} onOpen={() => go({ page: "show", id: s.id })} />
             ))}
           </div>
         </Module>

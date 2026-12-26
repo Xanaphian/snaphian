@@ -12,6 +12,7 @@ import { go, openMenu, type MenuItem } from "../lib/ui";
 import { trackMenuItems, trackTarget } from "../lib/trackMenu";
 import { settings } from "../lib/settings";
 import { isHidden } from "../lib/hidden";
+import { dragStart } from "../lib/drag";
 import { pickLoop, playPickLoop, stopPickLoop } from "../lib/pickLoop";
 
 export interface TrackListProps {
@@ -40,8 +41,6 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
   const [limit, setLimit] = useState(PAGE);
-  const [dragFrom, setDragFrom] = useState<number | null>(null);
-  const [dragOver, setDragOver] = useState<number | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   // Seçili şarkılar döngüsü (ayarlardan açılır): satır solundaki kutularla işaretlenen şarkılar
   const pickOn = useStore(settings, (s) => s.pickLoop);
@@ -208,26 +207,23 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
           <div
             key={t.uri + ":" + (t.pos ?? i)}
             data-row={i}
-            class={`tl-row ${pickOn && pickedSet.has(t.uri) ? "picked" : ""} ${selected.has(i) ? "sel" : ""} ${isNow ? "now" : ""} ${t.playable === false || isHidden(t) ? "dim" : ""} ${isHidden(t) ? "hid" : ""} ${dragOver === i ? "drop" : ""}`}
+            class={`tl-row ${pickOn && pickedSet.has(t.uri) ? "picked" : ""} ${selected.has(i) ? "sel" : ""} ${isNow ? "now" : ""} ${t.playable === false || isHidden(t) ? "dim" : ""} ${isHidden(t) ? "hid" : ""}`}
             onClick={(e) => click(e, i)}
             onDblClick={() => playRow(t, i)}
             onContextMenu={(e) => menu(e, i)}
-            draggable={!!onMove}
-            onDragStart={() => setDragFrom(i)}
-            onDragOver={(e) => {
-              if (dragFrom === null) return;
-              e.preventDefault();
-              setDragOver(i);
-            }}
-            onDragEnd={() => {
-              setDragFrom(null);
-              setDragOver(null);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (dragFrom !== null && dragFrom !== i && onMove) onMove(dragFrom, i);
-              setDragFrom(null);
-              setDragOver(null);
+            data-drop={onMove ? `row:${i}` : undefined}
+            onPointerDown={(e) => {
+              const list = (e.currentTarget as HTMLElement).parentElement!;
+              dragStart(e, () => {
+                // Seçili satırlardan biri tutulduysa hepsi, değilse yalnız o şarkı
+                const many = selected.has(i) && selected.size > 1 ? [...selected].sort((a, b) => a - b).map((k) => tracks[k]) : [t];
+                return {
+                  kind: "songs",
+                  label: many.length > 1 ? `${many.length} şarkı` : `${t.name} · ${t.artists[0]?.name ?? ""}`,
+                  uris: many.map((x) => x.uri).filter((u) => u.startsWith("spotify:")),
+                  move: onMove && many.length === 1 ? { list, from: i, to: onMove } : undefined,
+                };
+              });
             }}
           >
             {pickOn ? (

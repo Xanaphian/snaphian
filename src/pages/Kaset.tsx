@@ -16,6 +16,7 @@ import {
 } from "../lib/kaset";
 import { Cover, Empty } from "../components/common";
 import { BigCassette } from "../components/Hifi";
+import { dragStart } from "../lib/drag";
 import { Icon } from "../components/Icon";
 import { fmtTime, fmtTotal, plural } from "../lib/format";
 import { isTauri } from "../lib/tauri";
@@ -514,13 +515,11 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
                 }}
                 onDblClick={() => play(t)}
                 onContextMenu={(e) => rowMenu(e, t)}
-                draggable={!!tape && !filter}
-                onDragStart={(e) => e.dataTransfer?.setData("text/plain", String(i))}
-                onDragOver={(e) => tape && e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const from = Number(e.dataTransfer?.getData("text/plain"));
-                  if (!isNaN(from) && from !== i) moveInTape(from, i);
+                data-drop={tape && !filter ? `row:${i}` : undefined}
+                onPointerDown={(e) => {
+                  if (!tape || filter) return;
+                  const list = (e.currentTarget as HTMLElement).parentElement!;
+                  dragStart(e, () => ({ kind: "songs", label: t.title, move: { list, from: i, to: moveInTape } }));
                 }}
               >
                 <span class="c-num">

@@ -78,7 +78,7 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
             {match("Beğenilen Şarkılar") ? <Card img={LIKED_COVER} title="Beğenilen Şarkılar" sub="Çalma listesi" onOpen={() => go({ page: "liked" })} /> : null}
             {order(pls.playlists.filter((p) => match(p.name))).map((p) => (
               <Card
-                key={p.id}
+                key={p.id} uri={p.uri}
                 img={bestImage(p.images)}
                 title={p.name}
                 sub={`${p.owner.id === pls.me?.id ? "Sen" : p.owner.display_name ?? ""}${p.total ? " · " + p.total : ""}`}
@@ -107,7 +107,7 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
         ) : (
           <div class="grid wrap">
             {order((albums.data ?? []).filter((a) => match(a.name + " " + (a.artists?.map((x) => x.name).join(" ") ?? "")))).map((a) => (
-              <Card key={a.id} img={bestImage(a.images)} title={a.name} sub={a.artists?.map((x) => x.name).join(", ")} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+              <Card key={a.id} uri={a.uri} img={bestImage(a.images)} title={a.name} sub={a.artists?.map((x) => x.name).join(", ")} onOpen={() => go({ page: "album", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
             ))}
           </div>
         )
@@ -122,7 +122,7 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
         ) : (
           <div class="grid wrap">
             {order((artists.data ?? []).filter((a) => match(a.name))).map((a) => (
-              <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+              <Card key={a.id} uri={a.uri} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
             ))}
           </div>
         )
@@ -137,7 +137,7 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
         ) : (
           <div class="grid wrap">
             {order((shows.data ?? []).filter((s) => match(s.name))).map((s) => (
-              <Card key={s.id} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "PODCAST"} onOpen={() => go({ page: "show", id: s.id })} />
+              <Card key={s.id} uri={s.uri} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "PODCAST"} onOpen={() => go({ page: "show", id: s.id })} />
             ))}
           </div>
         )
@@ -148,10 +148,16 @@ export function LibraryPage({ tab: initial }: { tab?: string }) {
 
 // ---------------- Sıra ----------------
 
-function QueueHead({ onClear }: { onClear?: () => void }) {
+function QueueHead({ onClear, uris }: { onClear?: () => void; /** Sırayı listeye kaydet (Spotify şarkıları) */ uris?: string[] }) {
   return (
     <div class="row between q-head">
       <h2 class="sub-title">SIRADAKİLER</h2>
+      <span class="grow" />
+      {uris?.length ? (
+        <button class="btn sm" title="Çalan şarkıyı ve sıradakileri yeni listeye kaydet" onClick={() => ui.set({ dialog: { kind: "newPlaylist", uris, name: `Sıram · ${new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}` } })}>
+          <Icon name="plus" size={14} /> Liste olarak kaydet
+        </button>
+      ) : null}
       {onClear ? (
         <button class="btn sm" onClick={onClear}>
           <Icon name="trash" size={14} /> Sırayı temizle
@@ -241,7 +247,7 @@ export function QueuePage() {
           </div>
         </>
       ) : null}
-      <QueueHead onClear={s.upcoming.length ? clearQueue : undefined} />
+      <QueueHead onClear={s.upcoming.length ? clearQueue : undefined} uris={s.upcoming.length ? [now.item?.uri, ...s.upcoming.map((q) => q.item.uri)].filter((u): u is string => !!u?.startsWith("spotify:track:")) : undefined} />
       {s.upcoming.length ? (
         <QueueList items={upcoming.map((q, i) => toItem(q, i))} onMove={move} onPlay={(i) => playFromUpcoming(i)} onRemove={removeFromUpcoming} />
       ) : (
@@ -425,7 +431,7 @@ export function StatsPage() {
           <h2 class="sub-title keep">Spotify'a göre en çok dinlediğin sanatçılar</h2>
           <div class="grid wrap">
             {top.data[1].items.slice(0, 12).map((a, i) => (
-              <Card key={a.id} round img={bestImage(a.images)} title={`${i + 1}. ${a.name}`} onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+              <Card key={a.id} uri={a.uri} round img={bestImage(a.images)} title={`${i + 1}. ${a.name}`} onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
             ))}
           </div>
           <h2 class="sub-title">EN ÇOK DİNLEDİĞİN ŞARKILAR</h2>

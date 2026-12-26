@@ -137,6 +137,8 @@ export interface Settings {
   crtLines: boolean;
   uiScale: number;
   recentSearches: string[];
+  /** Soldaki kitaplık: liste, sıkışık (kapaksız) ya da ızgara */
+  libView: "list" | "compact" | "grid";
   kasetRepeat: "off" | "all" | "one";
   kasetShuffle: boolean;
   /** YouTube / YouTube Music hesabı bağlama (isteğe bağlı; açılmadıkça hiçbir şey değişmez) */
@@ -191,6 +193,7 @@ export const defaults: Settings = {
   crtLines: true,
   uiScale: 1,
   recentSearches: [],
+  libView: "list",
   kasetRepeat: "off",
   kasetShuffle: false,
   ytAccount: false,

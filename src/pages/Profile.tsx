@@ -68,7 +68,7 @@ export function ProfilePage() {
       {artists.items.length ? (
         <Shelf title="En çok dinlediğin sanatçılar" count={artists.items.length}>
           {artists.items.slice(0, 12).map((a: any) => (
-            <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+            <Card key={a.id} uri={a.uri} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
           ))}
         </Shelf>
       ) : null}
@@ -85,7 +85,7 @@ export function ProfilePage() {
       {publicLists.length ? (
         <Shelf title="Çalma listelerin" count={publicLists.length}>
           {publicLists.map((p) => (
-            <Card key={p.id} img={bestImage(p.images)} title={p.name} sub="Çalma listesi" onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
+            <Card key={p.id} uri={p.uri} img={bestImage(p.images)} title={p.name} sub="Çalma listesi" onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
           ))}
         </Shelf>
       ) : null}

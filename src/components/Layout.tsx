@@ -12,6 +12,8 @@ import { bestImage, idFromUri, sp } from "../lib/spotify";
 import { cycleRepeat, next, player, playSpotify, positionNow, prev, seek, seekBy, setLiked, setVolume, toggleMute, toggleShuffle, togglePlay, useNow, refreshLiked } from "../lib/player";
 import { folderMenu, groupLists, moveToFolderMenu, newFolder, toggleFolder, togglePin } from "../lib/folders";
 import { openDevices } from "../lib/devices";
+import { dragStart } from "../lib/drag";
+import { openCollectionMenu } from "../lib/collectionMenu";
 import { toggleSmartMix } from "../lib/smartMix";
 import { eqActive } from "../lib/eq";
 import type { Playlist } from "../lib/types";
@@ -50,6 +52,13 @@ export async function loadLibTab(tab: Exclude<LibTab, "lists">, force = false): 
   return libCache[tab]!.items;
 }
 
+/** Kitaplığın görünümü (sıralama menüsünde). */
+const VIEWS = [
+  ["list", "LİSTE GÖRÜNÜMÜ"],
+  ["compact", "SIKIŞIK GÖRÜNÜM"],
+  ["grid", "IZGARA GÖRÜNÜMÜ"],
+] as const;
+
 export function Sidebar() {
   const route = useStore(ui, (s) => s.route);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, loaded: s.loaded, me: s.me }));
@@ -78,6 +87,7 @@ export function Sidebar() {
     sort === "custom" ? arr : [...arr].sort((a, b) => name(a).localeCompare(name(b), "tr") * (sort === "az" ? 1 : -1));
   const lists = sorted(lib.playlists.filter((p) => match(p.name)), (p) => p.name);
   const { pins, folders } = useStore(settings, (s) => ({ pins: s.wheelPins ?? [], folders: s.listFolders }));
+  const view = useStore(settings, (s) => s.libView);
   const groups = groupLists(lists, pins, folders);
   const tapeRows = sorted(tapes.tapes.filter((t) => match(t.name)), (t) => t.name);
   const extraRows = sorted(extra.items.filter((x) => match(x.name ?? "")), (x) => x.name ?? "");
@@ -87,6 +97,8 @@ export function Sidebar() {
       { label: (sort === "custom" ? "● " : "  ") + "ÖZEL SIRA", run: () => setSort("custom") },
       { label: (sort === "az" ? "● " : "  ") + "A → Z", run: () => setSort("az") },
       { label: (sort === "za" ? "● " : "  ") + "Z → A", run: () => setSort("za") },
+      { label: "", sep: true },
+      ...VIEWS.map(([v, l]): MenuItem => ({ label: (view === v ? "● " : "  ") + l, run: () => setSetting("libView", v) })),
     ]);
   const plusMenu = (e: MouseEvent) =>
     openMenu(e, [
@@ -99,6 +111,8 @@ export function Sidebar() {
     <button
       key={(inFolder ? "f:" : "") + p.id}
       class={`lrow ${inFolder ? "in-folder" : ""} ${route.page === "playlist" && (route as any).id === p.id ? "on" : ""} ${ctx === p.uri && src === "spotify" ? "playing" : ""}`}
+      data-drop={p.owner.id === lib.me?.id || p.collaborative ? `pl:${p.id}` : inFolder ? undefined : "nofolder"}
+      onPointerDown={(e) => dragStart(e, () => ({ kind: "list", id: p.id, label: p.name }))}
       onClick={() => go({ page: "playlist", id: p.id })}
       onContextMenu={(e) =>
         openMenu(e, [
@@ -159,15 +173,15 @@ export function Sidebar() {
           <button class="lib-tool" title="Ekle" onClick={plusMenu}>
             <Icon name="plus" size={14} />
           </button>
-          <button class="lib-tool sort" onClick={sortMenu} title="Sıralama">
+          <button class="lib-tool sort" onClick={sortMenu} title="Sıralama ve görünüm">
             {sortLabel} <Icon name="queue" size={12} />
           </button>
         </div>
-        <div class="side-list">
+        <div class={`side-list v-${view}`} data-drop="nofolder">
           {tab === "lists" ? (
             <>
               {match("Beğenilen Şarkılar") ? (
-                <button class={`lrow ${route.page === "liked" ? "on" : ""}`} onClick={() => go({ page: "liked" })}>
+                <button data-drop="liked" class={`lrow ${route.page === "liked" ? "on" : ""}`} onClick={() => go({ page: "liked" })}>
                   <span class="lcover liked">
                     <Icon name="heart" size={18} />
                   </span>
@@ -216,7 +230,7 @@ export function Sidebar() {
                   {groups.pinned.map((p) => listRow(p))}
                   {groups.folders.map(({ f: fo, lists: inside }) => (
                     <Fragment key={fo.id}>
-                      <button class={`lrow folder ${fo.open ? "open" : ""}`} aria-expanded={fo.open} title={fo.name} onClick={() => toggleFolder(fo.id)} onContextMenu={(e) => openMenu(e, folderMenu(fo))}>
+                      <button data-drop={`folder:${fo.id}`} class={`lrow folder ${fo.open ? "open" : ""}`} aria-expanded={fo.open} title={fo.name} onClick={() => toggleFolder(fo.id)} onContextMenu={(e) => openMenu(e, folderMenu(fo))}>
                         <span class="lcover fold">
                           <Icon name="folder" size={18} />
                         </span>
@@ -227,7 +241,7 @@ export function Sidebar() {
                         <Icon name="forward" size={12} class="fold-arrow" />
                       </button>
                       {fo.open ? inside.map((p) => listRow(p, true)) : null}
-                      {fo.open && !inside.length ? <div class="side-loading in-folder">Boş. Bir listeye sağ tıklayıp Klasöre taşı de.</div> : null}
+                      {fo.open && !inside.length ? <div class="side-loading in-folder">Boş. Bir listeyi klasörün üstüne sürükle.</div> : null}
                     </Fragment>
                   ))}
                   {groups.rest.map((p) => listRow(p))}
@@ -244,7 +258,7 @@ export function Sidebar() {
                 const on = route.page === page && (route as any).id === x.id;
                 const sub = tab === "artists" ? "Sanatçı" : tab === "albums" ? (x.artists?.map((a: any) => a.name).join(", ") ?? "Albüm") : (x.publisher ?? "Podcast");
                 return (
-                  <button key={x.id} class={`lrow ${on ? "on" : ""} ${ctx === x.uri && src === "spotify" ? "playing" : ""}`} onClick={() => go({ page, id: x.id } as Route)} title={x.name}>
+                  <button key={x.id} class={`lrow ${on ? "on" : ""} ${ctx === x.uri && src === "spotify" ? "playing" : ""}`} onClick={() => go({ page, id: x.id } as Route)} onContextMenu={(e) => openCollectionMenu(e, x.uri, x.name)} title={x.name}>
                     <Cover src={bestImage(x.images, 64)} size={44} round={tab === "artists"} label={x.name} />
                     <span class="lrow-text">
                       <span class="lrow-name">{x.name}</span>
@@ -879,7 +893,7 @@ export function PlayerBar() {
           <button key="t1" class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => go({ page: "lyrics" })} title="Sözler" data-l="SÖZ">
             <Icon name="mic" />
           </button>,
-          <button key="t2" class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra" data-l="SIRA">
+          <button key="t2" data-drop="queue" class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra" data-l="SIRA">
             <Icon name="queue" />
           </button>,
           ...(rack

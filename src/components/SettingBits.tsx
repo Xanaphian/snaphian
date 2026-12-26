@@ -105,7 +105,7 @@ export function KeysList() {
         <div key={k} class="key-row">
           <span>{v}</span>
           <span class="kbd-group">
-            {k.split(" + ").map((p, i) => (
+            {k.replace("+ +", "+ ＋").split(" + ").map((p, i) => (
               <>
                 {i ? <span class="plus">+</span> : null}
                 <kbd>{p}</kbd>

@@ -11,6 +11,7 @@ import { initSoloistFx } from "./lib/soloistFx";
 import { initOutput } from "./lib/output";
 import { loadKaset } from "./lib/kaset";
 import { cycleRepeat, initPlayer, next, prev, seekBy, setLiked, setVolume, toggleMute, togglePlay, toggleShuffle, useNow, player } from "./lib/player";
+import { SCALE_OPTS } from "./components/SettingBits";
 import { initHiddenSkip } from "./lib/hiddenSkip";
 import { initSmartMix } from "./lib/smartMix";
 import { initPickLoop } from "./lib/pickLoop";
@@ -58,7 +59,7 @@ function Page({ route }: { route: Route }) {
     case "home":
       return <HomePage />;
     case "search":
-      return <SearchPage q={route.q} />;
+      return <SearchPage q={route.q} start={route.tab} />;
     case "library":
       return <LibraryPage tab={route.tab} />;
     case "liked":
@@ -153,6 +154,16 @@ function useShortcuts() {
         box?.select();
         return;
       }
+      if (ctrl && !e.altKey && ["+", "=", "-", "_", "0"].includes(e.key)) {
+        // Yakınlaştır / uzaklaştır (Ayarlar > Görünüm > Boyut ile aynı ayar)
+        e.preventDefault();
+        if (!inMain()) return;
+        const steps = SCALE_OPTS.map((o) => o[0] as number);
+        const at = steps.indexOf(settings.get().uiScale);
+        const to = e.key === "0" ? 1 : steps[Math.max(0, Math.min(steps.length - 1, (at < 0 ? steps.indexOf(1) : at) + (e.key === "-" || e.key === "_" ? -1 : 1)))];
+        setSetting("uiScale", to);
+        return;
+      }
       if (ctrl && !e.altKey && (e.key === "r" || e.key === "R")) {
         // Pencere yeniden yüklenmesin (müzik kesilirdi): Spotify'daki gibi tekrar düğmesi
         e.preventDefault();
@@ -167,6 +178,17 @@ function useShortcuts() {
           e.preventDefault();
           ui.set({ view: "app" });
           go(to);
+          return;
+        }
+        if (e.code === "KeyB") {
+          e.preventDefault();
+          const uri = (window as any).__dalgaNowUri as string | undefined;
+          if (inMain() && uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+          return;
+        }
+        if (e.code === "KeyP" && inMain()) {
+          e.preventDefault();
+          if (!ui.get().dialog) ui.set({ dialog: { kind: "newPlaylist" } });
           return;
         }
         if (e.code === "KeyR" && appView) {

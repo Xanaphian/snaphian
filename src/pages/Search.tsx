@@ -3,7 +3,9 @@ import { bestImage, rateLimitedFor, sp, type SpotifyError } from "../lib/spotify
 import type { AlbumRef, Artist, Playlist, Show, Track } from "../lib/types";
 import { Card, Empty, ErrorBox, Skeleton } from "../components/common";
 import { TrackList } from "../components/TrackList";
-import { go } from "../lib/ui";
+import { go, openMenu } from "../lib/ui";
+import { trackMenuItems, trackTarget } from "../lib/trackMenu";
+import { Icon } from "../components/Icon";
 import { playSpotify } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library } from "../lib/library";
@@ -42,9 +44,39 @@ function saveRecent(q: string) {
 
 const empty = (): Results => ({ tracks: [], artists: [], albums: [], playlists: [], shows: [], users: [], more: {} });
 
-export function SearchPage({ q }: { q?: string }) {
+/** Aramaya başlamadan: türlere göz at (Spotify'daki "Hepsine göz at"). Basınca o türün listeleri aranır. */
+const BROWSE: [string, string][] = [
+  ["Türkçe Pop", "#e0457b"],
+  ["Türkçe Rap", "#ba5d07"],
+  ["Türk Rock", "#8d3b2f"],
+  ["Arabesk", "#7358ff"],
+  ["Türkü", "#1e7a5f"],
+  ["90'lar Türkçe", "#c0392b"],
+  ["Pop", "#148a08"],
+  ["Hip-Hop", "#b5521b"],
+  ["Rock", "#a3262a"],
+  ["Elektronik", "#1f5fbf"],
+  ["R&B", "#7d3fa8"],
+  ["Metal", "#4a4f5c"],
+  ["Caz", "#8a6a1f"],
+  ["Klasik", "#5a4a7a"],
+  ["Lo-fi", "#476e8c"],
+  ["K-pop", "#d13b8a"],
+  ["Latin", "#c4441c"],
+  ["Odaklanma", "#3b6e63"],
+  ["Spor", "#5b6b12"],
+  ["Uyku", "#263a78"],
+  ["Parti", "#9b2fae"],
+  ["Yolculuk", "#2b7a9b"],
+  ["Oyun", "#5a35c8"],
+  ["Akustik", "#8c5a3c"],
+];
+
+export function SearchPage({ q, start }: { q?: string; start?: string }) {
   const query = (q ?? "").trim();
-  const [tab, setTab] = useState<Tab>("all");
+  const [tab, setTab] = useState<Tab>((start as Tab) ?? "all");
+  // Türe basınca aynı sayfa yeni sekmeyle açılır
+  useEffect(() => setTab((start as Tab) ?? "all"), [start]);
   const [res, setRes] = useState<Results>(empty());
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<unknown>(null);
@@ -166,25 +198,34 @@ export function SearchPage({ q }: { q?: string }) {
             <h2 class="sub-title">SON ARAMALAR</h2>
             <div class="chips">
               {recent.map((r) => (
-                <button key={r} class="chip" onClick={() => go({ page: "search", q: r })}>
-                  {r}
-                </button>
+                <span key={r} class="chip chip-x">
+                  <button onClick={() => go({ page: "search", q: r })}>{r}</button>
+                  <button title="Bu aramayı sil" onClick={() => setSetting("recentSearches", recent.filter((x) => x !== r))}>
+                    <Icon name="close" size={10} />
+                  </button>
+                </span>
               ))}
               <button class="chip dim" onClick={() => setSetting("recentSearches", [])}>
                 TEMİZLE
               </button>
             </div>
           </>
-        ) : (
-          <Empty icon="search" title="YUKARIDAKİ KUTUYA YAZ">
-            Şarkı, sanatçı, albüm, liste, podcast ya da profil arayabilirsin. Spotify artık aramada sayfa başına en çok 10 sonuç veriyor, fazlası için "DAHA FAZLA"ya bas.
-          </Empty>
-        )}
+        ) : null}
+        <h2 class="sub-title">HEPSİNE GÖZ AT</h2>
+        <div class="browse">
+          {BROWSE.map(([name, color]) => (
+            <button key={name} class="browse-tile" style={{ background: color }} onClick={() => go({ page: "search", q: name, tab: "playlist" })}>
+              {name}
+            </button>
+          ))}
+        </div>
       </div>
     );
   }
 
   const top = res.artists[0] && res.artists[0].name.toLocaleLowerCase("tr-TR") === query.toLocaleLowerCase("tr-TR") ? res.artists[0] : null;
+  // Aranan bir sanatçı değilse en iyi sonuç ilk şarkıdır
+  const topTrack = top ? null : res.tracks[0];
   const More = ({ type }: { type: SpTab }) =>
     res.more[type] && tab !== "all" ? (
       <button class="btn more" disabled={moreBusy} onClick={() => loadMore(type)}>
@@ -219,7 +260,7 @@ export function SearchPage({ q }: { q?: string }) {
           </header>
           <div class="grid">
             {libMatches.map((p) => (
-              <Card key={p.id} img={bestImage(p.images)} title={p.name} sub="Çalma listesi" onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
+              <Card key={p.id} uri={p.uri} img={bestImage(p.images)} title={p.name} sub="Çalma listesi" onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
             ))}
           </div>
         </section>
@@ -244,6 +285,26 @@ export function SearchPage({ q }: { q?: string }) {
         </div>
       ) : null}
 
+      {tab === "all" && topTrack ? (
+        <div class="top-result sq panel-inset" onClick={() => topTrack.album && go({ page: "album", id: topTrack.album.id })} onContextMenu={(e) => openMenu(e, trackMenuItems([trackTarget(topTrack)], { play: () => playSpotify({ uris: [topTrack.uri], radio: topTrack }) }))}>
+          <img src={bestImage(topTrack.album?.images)} alt="" />
+          <div>
+            <div class="dim">EN İYİ SONUÇ · ŞARKI</div>
+            <div class="top-name">{topTrack.name}</div>
+            <div class="dim">{topTrack.artists.map((a) => a.name).join(", ")}</div>
+          </div>
+          <button
+            class="btn primary"
+            onClick={(e) => {
+              e.stopPropagation();
+              playSpotify({ uris: res.tracks.map((x) => x.uri), startUri: topTrack.uri, radio: topTrack });
+            }}
+          >
+            ▶ Çal
+          </button>
+        </div>
+      ) : null}
+
       {(tab === "all" || tab === "track") && res.tracks.length ? (
         <section>
           <h2 class="sub-title">ŞARKILAR</h2>
@@ -259,7 +320,7 @@ export function SearchPage({ q }: { q?: string }) {
           </header>
           <div class="grid">
             {res.artists.map((a) => (
-              <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+              <Card key={a.id} uri={a.uri} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
             ))}
           </div>
           <More type="artist" />
@@ -274,7 +335,7 @@ export function SearchPage({ q }: { q?: string }) {
           <div class="grid">
             {res.albums.map((a) => (
               <Card
-                key={a.id}
+                key={a.id} uri={a.uri}
                 img={bestImage(a.images)}
                 title={a.name}
                 sub={`${year(a.release_date)} · ${a.artists?.map((x) => x.name).join(", ") ?? ""}`}
@@ -294,7 +355,7 @@ export function SearchPage({ q }: { q?: string }) {
           </header>
           <div class="grid">
             {res.playlists.map((p) => (
-              <Card key={p.id} img={bestImage(p.images)} title={p.name} sub={p.owner.display_name ?? ""} onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
+              <Card key={p.id} uri={p.uri} img={bestImage(p.images)} title={p.name} sub={p.owner.display_name ?? ""} onOpen={() => go({ page: "playlist", id: p.id })} onPlay={() => playSpotify({ contextUri: p.uri })} />
             ))}
           </div>
           <More type="playlist" />
@@ -308,7 +369,7 @@ export function SearchPage({ q }: { q?: string }) {
           </header>
           <div class="grid">
             {res.shows.map((s) => (
-              <Card key={s.id} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? ""} onOpen={() => go({ page: "show", id: s.id })} />
+              <Card key={s.id} uri={s.uri} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? ""} onOpen={() => go({ page: "show", id: s.id })} />
             ))}
           </div>
           <More type="show" />

@@ -180,7 +180,7 @@ function HomeClassic() {
       {show("music") && data?.topArtists.length ? (
         <Shelf title="SANATÇILARIN" count={data.topArtists.length}>
           {data.topArtists.slice(0, 18).map((a) => (
-            <Card key={a.id} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
+            <Card key={a.id} uri={a.uri} round img={bestImage(a.images)} title={a.name} sub="Sanatçı" onOpen={() => go({ page: "artist", id: a.id })} onPlay={() => playSpotify({ contextUri: a.uri })} />
           ))}
         </Shelf>
       ) : null}
@@ -189,7 +189,7 @@ function HomeClassic() {
         <Shelf title="ÇALMA LİSTELERİN" count={lib.playlists.length}>
           {lib.playlists.slice(0, 24).map((p) => (
             <Card
-              key={p.id}
+              key={p.id} uri={p.uri}
               img={bestImage(p.images)}
               title={p.name}
               sub={p.owner.display_name ?? ""}
@@ -204,7 +204,7 @@ function HomeClassic() {
         <Shelf title="KAYDETTİĞİN ALBÜMLER" count={data.albums.length}>
           {data.albums.slice(0, 18).map((a) => (
             <Card
-              key={a.id}
+              key={a.id} uri={a.uri}
               img={bestImage(a.images)}
               title={a.name}
               sub={a.artists?.map((x) => x.name).join(", ")}
@@ -218,7 +218,7 @@ function HomeClassic() {
       {show("podcast") && data?.shows.length ? (
         <Shelf title="PODCAST'LERİN" count={data.shows.length}>
           {data.shows.slice(0, 18).map((s) => (
-            <Card key={s.id} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "Podcast"} onOpen={() => go({ page: "show", id: s.id })} />
+            <Card key={s.id} uri={s.uri} img={bestImage(s.images)} title={s.name} sub={s.publisher ?? "Podcast"} onOpen={() => go({ page: "show", id: s.id })} />
           ))}
         </Shelf>
       ) : null}

@@ -69,8 +69,22 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Bir cihaza bağlan (telefon, hoparlör), listeye ekle ve mini oynatıcı alt çubukta. Podcastte 15 saniye geri ve ileri. Sıradan tek şarkı çıkarma ve Sırayı temizle. Karıştır düğmesine sağ tıkta Akıllı Mix. Sanatçı sayfasında Karışık ve Radyo. Mini oynatıcıda beğenme.",
       },
       {
+        title: "Sürükle bırak",
+        text: "Şarkıyı tutup soldaki bir listeye, Beğenilen Şarkılar'a ya da Sıra düğmesine bırak. Birden çok şarkı seçip birlikte de taşıyabilirsin. Listeler klasörlere sürüklenir. Kendi listende şarkıların yerini sürükleyerek değiştirmek Windows'ta da çalışır.",
+        img: "next-surukle.webp",
+      },
+      {
+        title: "Göz at ve sağ tık",
+        text: "Arama sayfası boşken türler görünür: Türkçe Pop, Türkçe Rap, Arabesk, Elektronik ve diğerleri. Albüm, liste, sanatçı ve podcast kapaklarına sağ tıklayınca çal, sıraya ekle, kitaplığa ekle, paylaş seçenekleri açılır.",
+        img: "next-goz-at.webp",
+      },
+      {
+        title: "Kitaplık ve sayfalar",
+        text: "Soldaki kitaplık sıkışık ya da ızgara görünebilir (sıralama düğmesinde). Her liste kendi sıralamasını hatırlar. Sıranı liste olarak kaydedebilirsin. Albümün altında sanatçının diğer albümleri, podcastte Dinlenmemiş ve Yarım kalan süzgeçleri var.",
+      },
+      {
         title: "Yeni klavye kısayolları",
-        text: "Shift + ok tuşlarıyla sarma, M ile sessize alma, Ctrl + Shift + S karıştır, Ctrl + R tekrar, Ctrl + F listede ara, Alt + Shift + harf ile sayfalar arası geçiş. Hepsinin listesi Ctrl + / ile açılır.",
+        text: "Shift + ok tuşlarıyla sarma, M ile sessize alma, Ctrl + Shift + S karıştır, Ctrl + R tekrar, Ctrl + F listede ara, Ctrl + artı ve eksi ile yakınlaştırma, Alt + Shift + harf ile sayfalar arası geçiş. Hepsinin listesi Ctrl + / ile açılır.",
       },
       {
         title: "İnternet geç gelince yeniden eşleştirme istemez",

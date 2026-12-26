@@ -4,7 +4,7 @@ import { setSetting, type Settings } from "./settings";
 
 export type Route =
   | { page: "home" }
-  | { page: "search"; q?: string }
+  | { page: "search"; q?: string; tab?: string }
   | { page: "library"; tab?: string }
   | { page: "liked" }
   | { page: "playlist"; id: string }
