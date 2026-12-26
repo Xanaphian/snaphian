@@ -12499,7 +12499,7 @@ button.rp-row:hover { background: var(--surface-hi); }
 .li-file { position: relative; overflow: hidden; }
 .li-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .li-rows { max-height: min(420px, calc(100vh - 270px)); overflow: auto; display: flex; flex-direction: column; gap: 2px; }
-.li-row { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 8px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+.li-row { display: flex; flex: none; align-items: center; gap: 10px; min-height: 46px; padding: 4px 8px; border-radius: 6px; font-size: 14px; cursor: pointer; }
 .li-row:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .li-row.none { cursor: default; color: var(--text-dim); }
 .li-row.off { opacity: 0.5; }
