@@ -145,6 +145,9 @@ export function createDjChain(ctx: BaseAudioContext, opts: { live?: boolean } = 
   const nyq = ctx.sampleRate / 2;
   const g = () => ctx.createGain();
   const input = g();
+  // Tek kanallı dosya da iki kanala yayılsın: yoksa genişlik matrisinin sağ girişi boş kalır, ses yalnız soldan çıkar
+  input.channelCount = 2;
+  input.channelCountMode = "explicit";
   const output = g();
   const gain = g();
   const lo = ctx.createBiquadFilter();

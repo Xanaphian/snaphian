@@ -127,6 +127,10 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Başka bir Spotify hesabına geçince beğenilenler, karışımlar ve son çalınanlar eski hesaptan kalmaz. Tarayıcıdaki giriş sekmesini kapattıysan yeniden deneyebilirsin. Açılan pencerelerde yazı alanı her zaman yazmaya hazır gelir.",
       },
       {
+        title: "Ses",
+        text: "DJ'de \"Bu haliyle kaydet\" tek kanallı (mono) şarkıları iki hoparlöre de yazar, sağ taraf sessiz kalmaz. Uygulama saatlerce açık kalınca kaset ve su altı gibi efektlerin dalgalanması bozulmaz.",
+      },
+      {
         title: "Klavye",
         text: "Ctrl + L artık Hi-Fi görünümünden, dinleme modundan ve Çark'tan da aramayı açar. Tuşu basılı tutmak görünümü ya da çalmayı durmadan açıp kapatmaz. Açık pencerede Tab arkadaki sayfaya kaçmaz, Esc yalnız en üsttekini kapatır.",
       },
