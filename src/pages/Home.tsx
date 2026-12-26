@@ -28,10 +28,11 @@ export interface HomeData {
   showsError?: unknown;
 }
 
-let cached: { at: number; data: HomeData } | null = null;
+let cached: { at: number; rev: number; data: HomeData } | null = null;
 
 export async function loadHome(): Promise<HomeData> {
-  if (cached && Date.now() - cached.at < 5 * 60000) return cached.data;
+  const rev = library.get().savedRev;
+  if (cached && cached.rev === rev && Date.now() - cached.at < 5 * 60000) return cached.data;
   // Biri başarısız olursa diğerleri yine gösterilsin.
   const failed: unknown[] = [];
   let showsError: unknown;
@@ -71,7 +72,7 @@ export async function loadHome(): Promise<HomeData> {
   if (failed.length === 5) throw failed[0];
   const data = { recent: recentTracks, playedAt, today, recentContexts, topTracks: top.items, topArtists: artists.items, albums: albums.items, shows: shows.items, showsError };
   // Eksik gelen sonucu 5 dakika saklama: bir sonraki açılışta yeniden denensin.
-  cached = failed.length ? null : { at: Date.now(), data };
+  cached = failed.length ? null : { at: Date.now(), rev, data };
   return data;
 }
 

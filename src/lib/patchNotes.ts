@@ -118,6 +118,10 @@ export const PATCH_NOTES: PatchNote[] = [
         title: "Kitaplık her yerde güncel",
         text: "Kaydettiğin albüm, sanatçı ya da listenin kitaplıkta görünmesi için beklemek gerekmez. Açık duran listeye başka yerden şarkı eklersen hemen görünür. A→Z sıralaması klasörlerin içinde ve sabitlenenlerde de geçerli.",
       },
+      {
+        title: "Kasetler ve sözler",
+        text: "Kaset çalarken Karışık düğmesi sıraya hemen uygulanır, kapatınca liste eski sırasına döner. Bilgisi geç gelen şarkılarda sözler doğru sanatçıyla aranır.",
+      },
     ],
   },
   {

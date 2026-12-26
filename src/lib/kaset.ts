@@ -194,11 +194,13 @@ function el(): HTMLAudioElement {
     kaset.set({ playing: false, error: `ÇALINAMADI: ${cur.title}` });
     logLine(`kaset error ${audio?.error?.code} ${cur.path}`);
     failStreak++;
+    const seq = loadSeq;
     // Bozuk dosyada takılma: birkaç saniye sonra sıradakine geç. Art arda hepsi açılmıyorsa
     // (ör. disk takılı değil) sırayı sonsuza kadar dolaşma.
     if (failStreak >= Math.min(5, kaset.get().queue.length)) return;
     window.setTimeout(() => {
-      if (kaset.get().current?.id === cur.id && !kaset.get().playing) nextKaset(true);
+      // Bu arada başka bir şey açıldıysa (ör. Spotify şarkısı) üstüne kaset başlatma
+      if (seq === loadSeq && kaset.get().current?.id === cur.id && !kaset.get().playing) nextKaset(true);
     }, 2500);
   });
   audio.volume = settings.get().volume / 100;
@@ -534,6 +536,7 @@ async function loadAndPlay(index: number) {
   try {
     await ensureGraph();
     if (ctx?.state === "suspended") await ctx.resume();
+    if (seq !== loadSeq) return; // hazırlanırken duraklatıldı ya da başka şarkı açıldı
     await a.play();
   } catch (e) {
     // Hızlı ileri/geri: önceki istek yarıda kesilir, bu bir hata değil. Dosya hatasını "error" olayı bildirir.
@@ -542,19 +545,46 @@ async function loadAndPlay(index: number) {
   }
 }
 
+function shuffled(ids: string[]): string[] {
+  const a = [...ids];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Çalınan listenin karıştırılmamış sırası (Karışık kapatılınca geri dönmek için). */
+let order: string[] = [];
+
+/** Karışık çalmayı aç/kapat. Çalan sıraya hemen uygulanır: açınca sıradakiler karışır, kapatınca liste sırasına döner. */
+export function setKasetShuffle(on: boolean) {
+  setSetting("kasetShuffle", on);
+  const { queue, index } = kaset.get();
+  const cur = queue[index];
+  if (!cur) return;
+  if (on) {
+    kaset.set({ queue: [...queue.slice(0, index + 1), ...shuffled(queue.slice(index + 1))] });
+    return;
+  }
+  const has = new Set(queue);
+  const list = order.filter((id) => has.has(id));
+  const at = list.indexOf(cur);
+  if (at < 0) return;
+  // Sonradan elle eklenenler çalan şarkının hemen ardında kalır
+  const extra = queue.slice(index + 1).filter((id) => !list.includes(id));
+  kaset.set({ queue: [...list.slice(0, at + 1), ...extra, ...list.slice(at + 1)], index: at });
+}
+
 /** Bir kaset listesini (ya da tüm kitaplığı) verilen şarkıdan başlat. */
 export function playKaset(ids: string[], startId?: string, tapeId: string | null = null) {
   if (ids.length === 0) return;
+  order = [...ids];
   let queue = [...ids];
   let start = startId ? Math.max(0, queue.indexOf(startId)) : 0;
   if (settings.get().kasetShuffle) {
     const first = queue[start];
-    const rest = queue.filter((_, i) => i !== start);
-    for (let i = rest.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [rest[i], rest[j]] = [rest[j], rest[i]];
-    }
-    queue = [first, ...rest];
+    queue = [first, ...shuffled(queue.filter((_, i) => i !== start))];
     start = 0;
   }
   kaset.set({ queue, tapeId });
@@ -564,6 +594,8 @@ export function playKaset(ids: string[], startId?: string, tapeId: string | null
 export function toggleKaset() {
   const a = el();
   if (!kaset.get().current) {
+    // Henüz çalmadan sıraya eklenmiş şarkılar varsa onlardan başla
+    if (kaset.get().queue.length) return void loadAndPlay(0);
     const ids = kaset.get().library.tracks.map((t) => t.id);
     if (ids.length) playKaset(ids);
     return;
@@ -575,6 +607,7 @@ export function toggleKaset() {
 }
 
 export function pauseKaset() {
+  loadSeq++;
   audio?.pause();
 }
 

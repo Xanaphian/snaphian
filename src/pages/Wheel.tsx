@@ -2339,7 +2339,7 @@ function LyricsBody() {
     return () => {
       alive = false;
     };
-  }, [now.item?.uri, now.item?.name]);
+  }, [now.item?.uri, now.item?.name, now.item?.artists[0]?.name]);
   useEffect(() => {
     const el = box.current;
     if (!el || idx < 0 || Date.now() - userAt.current < 3500) return;

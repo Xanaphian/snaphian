@@ -1052,7 +1052,7 @@ function MiniLyrics() {
     return () => {
       alive = false;
     };
-  }, [now.item?.uri, now.item?.name]);
+  }, [now.item?.uri, now.item?.name, now.item?.artists[0]?.name]);
   useEffect(() => {
     if (!lyr?.synced) return;
     const t = setInterval(() => setIdx(lineIndex(lyr.synced!, positionNow())), 250);

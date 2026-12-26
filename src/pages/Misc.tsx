@@ -277,7 +277,7 @@ export function LyricsPage() {
     return () => {
       alive = false;
     };
-  }, [now.item?.uri, now.item?.name]);
+  }, [now.item?.uri, now.item?.name, now.item?.artists[0]?.name]);
   useEffect(() => {
     if (Date.now() - userScroll.current < 4000) return;
     const el = box.current?.querySelector(`[data-l="${idx}"]`) as HTMLElement | null;

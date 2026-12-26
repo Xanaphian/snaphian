@@ -9,6 +9,7 @@ import {
   seekKaset,
   setKasetStartHook,
   setKasetEndHook,
+  setKasetShuffle,
   setKasetVolume,
   toggleKaset,
   coverSrc,
@@ -525,7 +526,7 @@ function flushVolume() {
 
 export function toggleShuffle() {
   if (player.get().source === "kaset") {
-    setSetting("kasetShuffle", !settings.get().kasetShuffle);
+    setKasetShuffle(!settings.get().kasetShuffle);
     return;
   }
   send("set_shuffle", { enabled: !soloist.get().shuffle });

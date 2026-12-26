@@ -58,6 +58,7 @@
   flex-direction: column;
   gap: 4px;
   scrollbar-width: thin;
+  overflow-anchor: none;
 }
 .sl-note {
   text-align: center;

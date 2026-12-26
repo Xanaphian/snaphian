@@ -244,7 +244,7 @@ function onPacket(p: any) {
         // Yukarı kaydırınca gelen eski mesajlar: seçim aynı mesajda kalsın
         const sel = s.sel >= 0 ? s.sel + msgs.length : s.sel;
         salon.set({ msgs: [...msgs, ...s.msgs], more: !!p.more, loadingMore: false, sel });
-      } else salon.set({ msgs, more: !!p.more, loadingMore: false });
+      } else salon.set({ msgs, more: !!p.more, loadingMore: false, sel: -1 });
       return;
     }
     case "msg": {

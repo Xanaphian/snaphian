@@ -22,7 +22,7 @@ export function useNowLyrics(): Lyrics | null | undefined {
     return () => {
       alive = false;
     };
-  }, [now.item?.uri, now.item?.name]);
+  }, [now.item?.uri, now.item?.name, now.item?.artists[0]?.name]);
   return lyr;
 }
 

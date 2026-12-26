@@ -49,7 +49,7 @@ export function useLyricLine(on = true): string {
     return () => {
       alive = false;
     };
-  }, [now.item?.uri, on]);
+  }, [now.item?.uri, now.item?.name, now.item?.artists[0]?.name, on]);
   useEffect(() => {
     const lines = lyr?.synced;
     if (!lines?.length) return;
