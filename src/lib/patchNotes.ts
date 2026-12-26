@@ -128,7 +128,7 @@ export const PATCH_NOTES: PatchNote[] = [
       },
       {
         title: "Ses",
-        text: "DJ'de \"Bu haliyle kaydet\" tek kanallı (mono) şarkıları iki hoparlöre de yazar, sağ taraf sessiz kalmaz. Uygulama saatlerce açık kalınca kaset ve su altı gibi efektlerin dalgalanması bozulmaz.",
+        text: "DJ'de \"Bu haliyle kaydet\" tek kanallı (mono) şarkıları iki hoparlöre de yazar, sağ taraf sessiz kalmaz; ekolayzer açıksa kayda da işlenir. Remikste ses kısayolu iki şarkıyı birlikte kısar. Tempo eşleme, Spotify çalarken eski kasetin temposunu kullanmaz. Uygulama saatlerce açık kalınca kaset ve su altı gibi efektlerin dalgalanması bozulmaz.",
       },
       {
         title: "Klavye",

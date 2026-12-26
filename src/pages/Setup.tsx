@@ -5,7 +5,7 @@ import { invoke, isTauri, listen, openUrl } from "../lib/tauri";
 import { useStore } from "../lib/store";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
-import { askConfirm, go, toast } from "../lib/ui";
+import { askConfirm, replaceRoute, toast } from "../lib/ui";
 import { signedIn } from "../lib/library";
 import { Icon } from "../components/Icon";
 import { clearApiCache, resetRateLimit } from "../lib/spotify";
@@ -385,7 +385,7 @@ export function SetupPage() {
   const finish = () => {
     setSetting("setupDone", true);
     setSetting("ownApiAsked", true); // API adımı kurulumda soruldu
-    go({ page: "home" });
+    replaceRoute({ page: "home" }); // "Geri" kuruluma dönmesin
   };
   const steps = ["HOŞ GELDİN", "SPOTIFY API", "SPOTIFY GİRİŞİ", "SES MOTORU", "EŞLEŞTİRME"];
   const last = steps.length - 1;

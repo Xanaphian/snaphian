@@ -5,7 +5,7 @@
 import { createStore } from "./store";
 import { coverSrc, kaset, mixInput, setKasetExtraLive, type KasetTrack } from "./kaset";
 import { fileSrc } from "./tauri";
-import { positionNow, setVolume } from "./player";
+import { player, positionNow, setVolume } from "./player";
 import { REMIX_VOL_KEY, settings } from "./settings";
 
 export interface DeckB {
@@ -299,17 +299,22 @@ export function brakeB(sec = 1) {
   const r0 = deckB.get().rate;
   const lock = deckB.get().keyLock;
   (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
+  const release = () => {
+    a.playbackRate = r0;
+    (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = lock;
+  };
   const t0 = performance.now();
   const step = () => {
     // fren sürerken B'ye başka şarkı kondu: yenisini yavaşlatma
     if (a.src !== src) return;
+    // fren bitmeden durduruldu: hız eski yerine dönsün, yeniden başlatılınca yavaşlayıp durmasın
+    if (a.paused) return release();
     const k = Math.min(1, (performance.now() - t0) / (sec * 1000));
     a.playbackRate = Math.max(0.0625, r0 * (1 - k * k));
     if (k < 1) requestAnimationFrame(step);
     else {
       a.pause();
-      a.playbackRate = r0;
-      (a as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = lock;
+      release();
     }
   };
   requestAnimationFrame(step);
@@ -658,8 +663,10 @@ export async function syncTempo(): Promise<string> {
   if (!b) return "ÖNCE B'YE ŞARKI YÜKLE";
   deckB.set({ busy: "TEMPO ÖLÇÜLÜYOR" });
   try {
-    const a = kaset.get().current;
+    // Spotify çalarken en son çalınmış kasetin temposuna eşlenmesin
+    const a = player.get().source === "kaset" ? kaset.get().current : null;
     const [ba, bb] = await Promise.all([a ? measureBpm(a) : Promise.resolve(null), measureBpm(b)]);
+    if (deckB.get().track?.id !== b.id) return "B DEĞİŞTİ, YENİDEN DENE";
     deckB.set({ bpmA: ba, bpmB: bb });
     if (!bb) return "B'NİN TEMPOSU BULUNAMADI";
     if (!ba) return `B ${Math.round(bb)} BPM · A SPOTIFY'DAN, TEMPOSU ÖLÇÜLEMEZ`;

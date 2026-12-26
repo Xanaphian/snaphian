@@ -120,6 +120,12 @@ function isTyping(e: KeyboardEvent) {
 /** Pencerelerin (komut paleti, hızlı ayarlar…) göründüğü bir ekranda mıyız? Mini oynatıcıda ve kurulumda değil. */
 const inMain = () => ui.get().view !== "mini" && ui.get().route.page !== "setup";
 
+/** Ses kısayolu. DJ remiksinde ses ayarı yalnız A'nın payıdır: orada ikisinin ortak düzeyi değişir. */
+function nudgeVolume(d: number) {
+  if (!settings.get().djMode) return setVolume(settings.get().volume + d);
+  import("./lib/deckB").then(({ deckB, setBaseVol }) => (deckB.get().on ? setBaseVol(deckB.get().baseVol + d) : setVolume(settings.get().volume + d)));
+}
+
 /** Geri/ileri yalnız sayfaların göründüğü ekranda: Hi-Fi, dinleme modu, çark ve DJ'de arkadaki sayfa gizlice değişmesin. */
 const onPages = () => inMain() && ui.get().view === "app" && !settings.get().wheelMode && !settings.get().djMode;
 
@@ -273,10 +279,10 @@ function useShortcuts() {
         prev();
       } else if (ctrl && e.key === "ArrowUp") {
         e.preventDefault();
-        setVolume(settings.get().volume + 5);
+        nudgeVolume(5);
       } else if (ctrl && e.key === "ArrowDown") {
         e.preventDefault();
-        setVolume(settings.get().volume - 5);
+        nudgeVolume(-5);
       } else if (ctrl && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
         const uri = (window as any).__dalgaNowUri as string | undefined;
