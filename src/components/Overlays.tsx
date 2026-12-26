@@ -204,16 +204,36 @@ export function Toasts() {
   );
 }
 
+/** Tab, açık pencerenin içinde döner; arkadaki sayfanın düğmelerine kaçmaz. */
+function keepTab(e: KeyboardEvent, box: HTMLElement) {
+  const els = [...box.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex]")].filter((x) => !(x as HTMLButtonElement).disabled && x.tabIndex >= 0 && x.offsetParent !== null);
+  if (!els.length) return e.preventDefault();
+  const at = els.indexOf(document.activeElement as HTMLElement);
+  const edge = e.shiftKey ? at <= 0 : at === -1 || at === els.length - 1;
+  if (!edge) return;
+  e.preventDefault();
+  els[e.shiftKey ? els.length - 1 : 0].focus();
+}
+
 function Modal({ title, children, onClose }: { title: string; children: any; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  // Yazı kutusu olmayan pencerede odak arkadaki düğmede kalmasın (Boşluk onu yeniden tıklardı)
   useEffect(() => {
-    // preventDefault: aynı Esc alttaki ekranı (DJ, dinleme modu) da kapatmasın
-    const k = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), onClose());
+    if (!box.current?.contains(document.activeElement)) box.current?.focus();
+  }, []);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (ui.get().palette) return; // üstte komut paleti açık: Esc yalnız onu kapatsın
+      // preventDefault: aynı Esc alttaki ekranı (DJ, dinleme modu) da kapatmasın
+      if (e.key === "Escape") (e.preventDefault(), onClose());
+      else if (e.key === "Tab" && box.current) keepTab(e, box.current);
+    };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
     <div class="modal-back" onPointerDown={onClose}>
-      <div class="modal panel" onPointerDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+      <div class="modal panel" ref={box} tabIndex={-1} onPointerDown={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <header class="modal-head">
           <span>{title}</span>
           <button class="icon-btn" onClick={onClose} title="Kapat (Esc)">

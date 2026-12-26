@@ -126,6 +126,10 @@ export const PATCH_NOTES: PatchNote[] = [
         title: "Hesap değiştirme ve giriş",
         text: "Başka bir Spotify hesabına geçince beğenilenler, karışımlar ve son çalınanlar eski hesaptan kalmaz. Tarayıcıdaki giriş sekmesini kapattıysan yeniden deneyebilirsin. Açılan pencerelerde yazı alanı her zaman yazmaya hazır gelir.",
       },
+      {
+        title: "Klavye",
+        text: "Ctrl + L artık Hi-Fi görünümünden, dinleme modundan ve Çark'tan da aramayı açar. Tuşu basılı tutmak görünümü ya da çalmayı durmadan açıp kapatmaz. Açık pencerede Tab arkadaki sayfaya kaçmaz, Esc yalnız en üsttekini kapatır.",
+      },
       { title: "Okunaklı yazılar", text: "Bazı renklerde zemine karışan yazılar düzeldi: açık renk raflarda yama notları, komut paleti ve sağ tık menüsü, Çark'ın turuncu, mavi ve gri kasaları, Buzlu Cam ve Ukiyo-e tarzları, Standart görünümde yeşil düğmeler." },
       {
         title: "Küçük pencere",

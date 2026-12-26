@@ -12322,3 +12322,6 @@ body.dnd, body.dnd * { cursor: grabbing !important; user-select: none !important
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+/* ses yüzdesi kasanın üstünde durur: tekerlek etiketi rengi turuncu kasada kayboluyordu */
+:root .wheel-app.skinned .wh-device:not(.sk-foto) .wk-pct { color: var(--sk-ink); }
+.modal[tabindex]:focus { outline: none; }

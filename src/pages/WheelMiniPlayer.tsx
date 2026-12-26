@@ -46,7 +46,7 @@ export function WheelMiniPlayer() {
       if (e.key === "Escape") exitMini();
       else if (e.key === " ") {
         e.preventDefault();
-        togglePlay();
+        if (!e.repeat) togglePlay();
       }
     };
     window.addEventListener("keydown", onKey);
