@@ -5,6 +5,7 @@ import { recentRequests, sp } from "./spotify";
 import { buildRadio } from "./radio";
 import { history } from "./history";
 import { isHidden } from "./hidden";
+import { onAccountSwitch } from "./library";
 import { logLine } from "./tauri";
 import type { AlbumRef, Track } from "./types";
 
@@ -50,6 +51,14 @@ function save(prefix: string, key: string, tracks: Track[]) {
     localStorage.setItem(key, JSON.stringify(tracks));
   } catch {}
 }
+
+/** Karışımlar dinlenenlerden kurulur: başka hesaba geçilince eskininkiler çıkmasın. */
+onAccountSwitch(() => {
+  for (const p of ["naphian.discover.", "naphian.dailymix.", "naphian.moment.", "naphian.releases."])
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith(p)) localStorage.removeItem(k);
+    } catch {}
+});
 
 /** Tohumlar: farklı sanatçılardan, döneme göre değişen şarkılar. */
 function pickSeeds(pool: Track[], n: number, r: () => number): Track[] {

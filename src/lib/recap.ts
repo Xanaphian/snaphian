@@ -112,7 +112,8 @@ export function recapOf(y: Tally, year: number): Recap {
     .map(([uri, [n, ms, name, artist, cover]]) => ({ uri, n, ms, name, artist, cover }))
     .sort((a, b) => b.n - a.n || b.ms - a.ms);
   const artists = Object.entries(y.a)
-    .map(([name, [n, ms]]) => ({ name, n, minutes: Math.round(ms / 60000), ms, cover: tracks.find((t) => t.artist.startsWith(name))?.cover ?? "" }))
+    .map(([name, [n, ms]]) => ({ name, n, minutes: Math.round(ms / 60000), ms, // "Ece" için "Ece Seçkin"in kapağı gelmesin: ad tam eşleşir ya da konuk sanatçıyla sürer
+      cover: tracks.find((t) => t.cover && (t.artist === name || t.artist.startsWith(`${name}, `)))?.cover ?? "" }))
     .sort((a, b) => b.ms - a.ms);
   const days = Object.entries(y.d)
     .map(([k, ms]) => ({ date: new Date(year, Number(k.slice(0, 2)) - 1, Number(k.slice(3))), ms }))

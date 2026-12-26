@@ -159,19 +159,27 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
     moreReq.current = null;
     setMoreBusy(false);
   }, [query, tab]);
+  /** Tür başına Spotify'dan kaç sonuç istendi. Listedeki sayıya bakılmaz: Spotify bazı satırları boş gönderir, onlar elenir. */
+  const nextAt = useRef<Record<string, number>>({});
+  useEffect(() => {
+    nextAt.current = {};
+  }, [query, tab, retry]);
   const loadMore = async (type: SpTab) => {
     if (moreReq.current) return;
     const req = (moreReq.current = {});
     setMoreBusy(true);
     const key = (type + "s") as keyof Results;
-    const offset = (res[key] as unknown[]).length;
+    const offset = nextAt.current[type] ?? 10;
     const asked = query;
     try {
       const r = await sp.search(query, [type], offset, 10);
       // bu arada arama değiştiyse eski sonuçları yeni listeye ekleme
       if (asked === lastQuery.current && moreReq.current === req) {
         const page = (r as any)[type + "s"];
-        setRes((cur) => ({ ...cur, [key]: [...(cur[key] as unknown[]), ...(page?.items ?? [])], more: { ...cur.more, [type]: !!page?.next } }));
+        nextAt.current[type] = offset + 10;
+        const seen = new Set((res[key] as { uri: string }[]).map((x) => x.uri));
+        const fresh = ((page?.items ?? []) as { uri: string }[]).filter((x) => !seen.has(x.uri));
+        setRes((cur) => ({ ...cur, [key]: [...(cur[key] as unknown[]), ...fresh], more: { ...cur.more, [type]: !!page?.next } }));
       }
     } catch (e) {
       if (moreReq.current === req) setErr(e);

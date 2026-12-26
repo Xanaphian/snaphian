@@ -412,6 +412,8 @@ function page<T>(raw: any, map: (x: any) => T | null): Page<T> {
 // ---- Uç noktalar ----
 
 let recentMemo: { at: number; data: { track: Track; played_at: string; context: any }[] } | null = null;
+/** Başka hesaba geçildi: son çalınanlar eski hesabındı. */
+export const forgetRecent = () => void (recentMemo = null);
 async function fetchRecent(): Promise<{ track: Track; played_at: string; context: any }[]> {
   const raw = await api<any>("/me/player/recently-played", { query: { limit: 50 }, cache: false });
   return (raw?.items ?? []).map((it: any) => ({ track: toTrack(it.track)!, played_at: it.played_at, context: it.context })).filter((x: any) => x.track);
@@ -637,8 +639,13 @@ export const sp = {
     }
   },
 
-  removeFromPlaylist: (id: string, items: { uri: string; positions?: number[] }[], snapshot_id?: string) =>
-    api(`/playlists/${id}/items`, { method: "DELETE", body: { items, ...(snapshot_id ? { snapshot_id } : {}) } }),
+  /** Spotify bir istekte en çok 100 şarkı kaldırır: fazlası parça parça gider. */
+  async removeFromPlaylist(id: string, items: { uri: string }[], snapshot_id?: string) {
+    for (let i = 0; i < items.length; i += 100) {
+      const r = await api<{ snapshot_id?: string } | null>(`/playlists/${id}/items`, { method: "DELETE", body: { items: items.slice(i, i + 100), ...(snapshot_id ? { snapshot_id } : {}) } });
+      snapshot_id = r?.snapshot_id ?? snapshot_id;
+    }
+  },
 
   reorderPlaylist: (id: string, range_start: number, insert_before: number, snapshot_id?: string) =>
     api<any>(`/playlists/${id}/items`, { method: "PUT", body: { range_start, insert_before, range_length: 1, snapshot_id } }),

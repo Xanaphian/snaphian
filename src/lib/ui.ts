@@ -164,6 +164,12 @@ export function closeMenu() {
 }
 
 /** Uygulama içi onay penceresi (tarayıcının confirm()'i yerine). */
+/**
+ * Açılınca odaklansın: ref olarak verilir. (autofocus özelliğini tarayıcı bir sayfada yalnız ilk
+ * seferinde uyguluyor; ikinci açılan pencerede yazı kutusu odaklanmıyordu.)
+ */
+export const focusOnMount = (el: HTMLElement | null) => el?.focus();
+
 export function askConfirm(text: string, ok = "TAMAM", danger = false): Promise<boolean> {
   return new Promise((resolve) => ui.set({ dialog: { kind: "confirm", text, ok, danger, done: resolve } }));
 }

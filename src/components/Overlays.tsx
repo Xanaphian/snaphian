@@ -2,8 +2,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
 import { sentence } from "../lib/format";
-import { closeMenu, go, toast, toastError, ui, type MenuItem, type MenuSlider, type Route } from "../lib/ui";
-import { library, loadLibrary, ownPlaylists } from "../lib/library";
+import { closeMenu, go, toast, toastError, ui, type MenuItem, type MenuSlider, type Route, focusOnMount } from "../lib/ui";
+import { library, loadLibrary, ownPlaylists, signedIn } from "../lib/library";
 import { clearApiCache, sp } from "../lib/spotify";
 import { Icon } from "./Icon";
 import { PatchNotesDialog } from "./PatchNotes";
@@ -244,7 +244,7 @@ function AddToPlaylist({ uris }: { uris: string[] }) {
   };
   return (
     <Modal title={uris.length > 1 ? `${uris.length} ŞARKIYI LİSTEYE EKLE` : "LİSTEYE EKLE"} onClose={close}>
-      <input class="input" autoFocus placeholder="Liste ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      <input class="input" ref={focusOnMount} placeholder="Liste ara…" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       <button class="pick-row new" onClick={() => ui.set({ dialog: { kind: "newPlaylist", uris } })}>
         <Icon name="plus" /> YENİ LİSTE OLUŞTUR
       </button>
@@ -298,7 +298,7 @@ function PlaylistForm({ id, uris, suggest }: { id?: string; uris?: string[]; sug
       <form class="form" onSubmit={save}>
         <label>
           AD
-          <input class="input" autoFocus maxLength={100} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+          <input class="input" ref={focusOnMount} maxLength={100} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
         </label>
         <label>
           AÇIKLAMA
@@ -422,7 +422,7 @@ function AutostartDialog() {
       </label>
       <div class="dim">Sonradan Ayarlar &gt; Görünüm'den ya da Windows'un Başlangıç uygulamaları listesinden değiştirebilirsin.</div>
       <div class="form-actions">
-        <button class="btn primary" autoFocus disabled={busy} onClick={() => finish(true)}>TAMAM</button>
+        <button class="btn primary" ref={focusOnMount} disabled={busy} onClick={() => finish(true)}>TAMAM</button>
       </div>
     </Modal>
   );
@@ -470,8 +470,7 @@ function OwnApiDialog() {
       const st = await invoke<AuthStatus>("auth_login");
       setAuth(st);
       setSetting("ownApiAsked", true);
-      clearApiCache();
-      loadLibrary(true);
+      signedIn();
       toast("KENDİ API'NLE BAĞLANDIN", "ok");
     } catch (e) {
       setErr(authErrorText(e));
@@ -585,7 +584,7 @@ function OwnApiDialog() {
         {err ? <div class="err-line">{err}</div> : null}
         <div class="form-actions">
           {done ? (
-            <button class="btn primary" autoFocus onClick={() => close(true)}>
+            <button class="btn primary" ref={focusOnMount} onClick={() => close(true)}>
               BİTTİ
             </button>
           ) : (
@@ -612,7 +611,7 @@ function ConfirmDialog({ text, ok, danger, done }: { text: string; ok: string; d
       <p class="lead" style="margin:0">{text}</p>
       <div class="form-actions">
         <button class="btn" onClick={() => finish(false)}>VAZGEÇ</button>
-        <button class={`btn ${danger ? "danger" : "primary"}`} autoFocus onClick={() => finish(true)}>{ok}</button>
+        <button class={`btn ${danger ? "danger" : "primary"}`} ref={focusOnMount} onClick={() => finish(true)}>{ok}</button>
       </div>
     </Modal>
   );
@@ -633,7 +632,7 @@ function PromptDialog({ title, value, done }: { title: string; value: string; do
           if (v.trim()) finish(v.trim());
         }}
       >
-        <input class="input" autoFocus value={v} maxLength={80} onInput={(e) => setV((e.target as HTMLInputElement).value)} />
+        <input class="input" ref={focusOnMount} value={v} maxLength={80} onInput={(e) => setV((e.target as HTMLInputElement).value)} />
         <div class="form-actions">
           <button type="button" class="btn" onClick={() => finish(null)}>VAZGEÇ</button>
           <button type="submit" class="btn primary" disabled={!v.trim()}>KAYDET</button>
@@ -730,7 +729,6 @@ export function CommandPalette() {
         <input
           class="input big"
           ref={inp}
-          autoFocus
           placeholder="Sayfa, liste ya da komut…"
           value={q}
           onInput={(e) => {

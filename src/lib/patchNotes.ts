@@ -122,6 +122,14 @@ export const PATCH_NOTES: PatchNote[] = [
         title: "Kasetler ve sözler",
         text: "Kaset çalarken Karışık düğmesi sıraya hemen uygulanır, kapatınca liste eski sırasına döner. Bilgisi geç gelen şarkılarda sözler doğru sanatçıyla aranır.",
       },
+      {
+        title: "Hesap değiştirme ve giriş",
+        text: "Başka bir Spotify hesabına geçince beğenilenler, karışımlar ve son çalınanlar eski hesaptan kalmaz. Tarayıcıdaki giriş sekmesini kapattıysan yeniden deneyebilirsin. Açılan pencerelerde yazı alanı her zaman yazmaya hazır gelir.",
+      },
+      {
+        title: "Daha sağlam",
+        text: "100'den çok şarkı listeden bir kerede kaldırılabilir. Kaset kitaplığı bilgisayar aniden kapansa da korunur. Art arda şarkı açınca hep son seçtiğin çalar. Tekrar açıkken dinlediğin her tur istatistiklere ayrı yazılır.",
+      },
     ],
   },
   {

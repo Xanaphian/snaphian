@@ -2,7 +2,7 @@ import { startAutoUpdate } from "./lib/updater";
 import { ProfilePage } from "./pages/Profile";
 import { useEffect, useState } from "preact/hooks";
 import { useStore } from "./lib/store";
-import { go, goBack, goForward, routeKey, ui, type Route, replaceRoute } from "./lib/ui";
+import { go, goBack, goForward, routeKey, ui, type Route, replaceRoute, focusOnMount } from "./lib/ui";
 import { loadSettings, pingUsage, settings, setSetting } from "./lib/settings";
 import { invoke, isTauri, setMock } from "./lib/tauri";
 import { loadLibrary } from "./lib/library";
@@ -321,7 +321,7 @@ function AccessGate() {
         <input
           class="input mono"
           type="password"
-          autofocus
+          ref={focusOnMount}
           placeholder="xxxx-xxxx-xxxx-xxxx"
           value={code}
           spellcheck={false}

@@ -488,6 +488,9 @@ export function soloistErrorText(e: unknown): string {
 }
 
 let starting: Promise<void> | null = null;
+/** Motor kaç kez durduruldu: açılırken durdurulan ya da değiştirilen motor sonradan bağlanmasın. */
+let stops = 0;
+let startedAt = 0;
 
 /** Seçili motoru başlat (gerekirse) ve WebSocket'e bağlan. */
 export async function ensureSoloist(): Promise<void> {
@@ -498,16 +501,27 @@ export async function ensureSoloist(): Promise<void> {
   wanted = true;
   // Bağlantı kuruluyorsa (açılışta çal'a basınca) motoru ikinci kez başlatıp yarım bağlantıyı kesme
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
-  if (starting) return starting;
+  if (starting) {
+    if (startedAt === stops) return starting;
+    // Açılmakta olan motor bu arada durduruldu (motor değiştirildi): bitmesini bekle, sonra yenisini aç
+    await starting.catch(() => {});
+    return ensureSoloist();
+  }
+  const at = (startedAt = stops);
   starting = (async () => {
     soloist.set({ phase: "starting", error: null });
     try {
       const engine: Engine = settings.get().engine ?? "soloist";
       runningEngine = engine;
       const port = await invoke<number>(`${engine}_start`, { deviceName: settings.get().deviceName || "Naphian", volume: Math.round(settings.get().volume) });
+      if (at !== stops) {
+        await invoke(`${engine}_stop`).catch(() => {});
+        return;
+      }
       soloist.set({ port });
       connect(port);
     } catch (e) {
+      if (at !== stops) return;
       soloist.set({ phase: "error", error: String(e) });
       throw e;
     } finally {
@@ -530,6 +544,7 @@ export async function ensureSoloist(): Promise<void> {
 
 export async function stopSoloist() {
   wanted = false;
+  stops++;
   stopAuthPoll();
   clearTimeout(reconnectTimer);
   if (ws) {

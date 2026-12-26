@@ -6,7 +6,7 @@ import { useStore } from "../lib/store";
 import { ensureSoloist, loginBrowser, soloist, soloistErrorText } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
 import { askConfirm, go, toast } from "../lib/ui";
-import { loadLibrary } from "../lib/library";
+import { signedIn } from "../lib/library";
 import { Icon } from "../components/Icon";
 import { clearApiCache, resetRateLimit } from "../lib/spotify";
 
@@ -183,7 +183,7 @@ export function SpotifyAppStep({ status, onChange }: { status: AuthStatus | null
     try {
       onChange(await invoke<AuthStatus>("auth_login"));
       toast("SPOTIFY GİRİŞİ TAMAM", "ok");
-      loadLibrary(true);
+      signedIn();
     } catch (e) {
       setErr(authErrorText(e));
     }

@@ -15,6 +15,8 @@ export interface Lyrics {
 }
 
 const cache = new Map<string, Promise<Lyrics | null>>();
+/** Site yanıt vermezse söz ekranı "aranıyor"da kalmasın. */
+const WAIT_MS = 20_000;
 
 const WORD_TAG = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
 
@@ -117,7 +119,7 @@ async function fetchLyrics(title: string, artist: string, album: string, duratio
   if (album) q.set("album_name", album);
   if (durationMs) q.set("duration", String(Math.round(durationMs / 1000)));
   try {
-    const r = await fetch(`https://lrclib.net/api/get?${q}`, { headers });
+    const r = await fetch(`https://lrclib.net/api/get?${q}`, { headers, signal: AbortSignal.timeout(WAIT_MS) });
     if (r.ok) {
       const got = to(await r.json());
       if (got && (got.synced?.length || got.plain || got.instrumental)) return got;
@@ -126,7 +128,7 @@ async function fetchLyrics(title: string, artist: string, album: string, duratio
   // Tam eşleşme yoksa arama yap ve süresi en yakın olanı seç.
   try {
     const sq = new URLSearchParams({ track_name: cleanTitle(title), artist_name: artist });
-    const r = await fetch(`https://lrclib.net/api/search?${sq}`, { headers });
+    const r = await fetch(`https://lrclib.net/api/search?${sq}`, { headers, signal: AbortSignal.timeout(WAIT_MS) });
     if (!r.ok) return null;
     const list: any[] = await r.json();
     if (!Array.isArray(list) || list.length === 0) return null;

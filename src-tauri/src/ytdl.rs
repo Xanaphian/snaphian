@@ -52,6 +52,8 @@ async fn http_download(app: &AppHandle, url: &str, dest: &Path) -> Result<(), St
 pub async fn http_download_stage(app: &AppHandle, url: &str, dest: &Path, stage: &'static str) -> Result<(), String> {
     let http = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(15))
+        // bağlantı donarsa indirme sonsuza kadar beklemesin
+        .read_timeout(Duration::from_secs(60))
         .user_agent("Naphian")
         .build()
         .map_err(|e| e.to_string())?;
@@ -99,9 +101,13 @@ fn extract_ffmpeg(zip_path: &Path, tools: &Path) -> Result<(), String> {
         let name = entry.name().replace('\\', "/");
         let base = name.rsplit('/').next().unwrap_or("").to_ascii_lowercase();
         if (base == "ffmpeg.exe" || base == "ffprobe.exe") && name.contains("/bin/") {
+            // Yarıda kalan çıkarma (uygulama kapandı, disk doldu) "kurulu" sanılmasın: bitince yerine geçer
             let dest = tools.join(&base);
-            let mut out = std::fs::File::create(&dest).map_err(|e| e.to_string())?;
+            let part = dest.with_extension("part");
+            let mut out = std::fs::File::create(&part).map_err(|e| e.to_string())?;
             std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
+            drop(out);
+            std::fs::rename(&part, &dest).map_err(|e| e.to_string())?;
             if base == "ffmpeg.exe" {
                 found = true;
             }
@@ -121,7 +127,7 @@ pub(crate) async fn ensure_tools(app: &AppHandle, tools: &Path) -> Result<(), St
         emit(app, "tools", Some(0.0));
         http_download(app, YTDLP_URL, &ytdlp).await?;
     }
-    if !exe(tools, "ffmpeg").exists() {
+    if !exe(tools, "ffmpeg").exists() || !exe(tools, "ffprobe").exists() {
         emit(app, "tools", Some(0.0));
         let zip_path = tools.join("ffmpeg.zip");
         http_download(app, FFMPEG_URL, &zip_path).await?;

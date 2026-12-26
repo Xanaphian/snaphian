@@ -8,7 +8,7 @@
 import { createStore } from "./store";
 import { invoke, isTauri, listen, logLine } from "./tauri";
 import { settings } from "./settings";
-import { library } from "./library";
+import { library, onAccountSwitch } from "./library";
 import { soloist, send as soloistSend } from "./soloist";
 import { toast } from "./ui";
 
@@ -161,6 +161,19 @@ function sendHost() {
   const name = (settings.get().profileName || library.get().me?.display_name || "").trim();
   ws.send(JSON.stringify({ t: "host", name, s: lastHost }));
 }
+
+// Başka hesaba geçildi: kod ve anahtar eski hesabındı
+onAccountSwitch(() => {
+  token = "";
+  close();
+  try {
+    localStorage.removeItem(CODE_KEY);
+  } catch {}
+  esle.set({ code: "", followers: 0 });
+  retry = 0;
+  // yeni hesabın adı bu çağrıdan hemen sonra yazılır: onunla bağlansın
+  retryTimer = window.setTimeout(connect, 0);
+});
 
 /**
  * Dinleyen tarafı: Discord durumu her güncellendiğinde çağrılır. s null: durdu ya da
