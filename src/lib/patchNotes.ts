@@ -97,6 +97,10 @@ export const PATCH_NOTES: PatchNote[] = [
         text: "Listede şarkıları seçip Ctrl + C, başka bir listende Ctrl + V. Shift + ok tuşlarıyla seçim uzar. Kopyalanan şarkılar bağlantı olarak da paylaşılabilir.",
       },
       {
+        title: "Aramada podcast bölümleri",
+        text: "Arama artık podcast bölümlerini de bulur, Bölümler sekmesinde hepsi görünür. Beğendiğin şarkılar arasında eşleşen varsa ayrıca gösterilir.",
+      },
+      {
         title: "Diskografi",
         text: "Sanatçı sayfasında Albümler'in yanındaki Tümünü göster, sanatçının bütün albüm ve teklilerini açar. Yıla ya da ada göre sırala, içinde ara. Aynı sayfada sanatçının geçtiği çalma listeleri de görünür.",
         img: "next-diskografi.webp",

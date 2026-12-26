@@ -11,11 +11,13 @@ import { Icon } from "../components/Icon";
 import { playSpotify } from "../lib/player";
 import { useStore } from "../lib/store";
 import { library } from "../lib/library";
+import { knownLiked } from "../lib/liked";
+import { EpisodeRow } from "./Episodes";
 import { settings, setSetting } from "../lib/settings";
 import { sentence, year } from "../lib/format";
 import { searchProfiles, type ProfileHit } from "../lib/profiles";
 
-type Tab = "all" | "track" | "artist" | "album" | "playlist" | "show" | "user";
+type Tab = "all" | "track" | "artist" | "album" | "playlist" | "show" | "episode" | "user";
 type SpTab = Exclude<Tab, "all" | "user">;
 const TABS: [Tab, string][] = [
   ["all", "TÜMÜ"],
@@ -24,6 +26,7 @@ const TABS: [Tab, string][] = [
   ["album", "ALBÜMLER"],
   ["playlist", "LİSTELER"],
   ["show", "PODCAST"],
+  ["episode", "BÖLÜMLER"],
   ["user", "PROFİLLER"],
 ];
 
@@ -33,6 +36,7 @@ interface Results {
   albums: AlbumRef[];
   playlists: Playlist[];
   shows: Show[];
+  episodes: Track[];
   users: ProfileHit[];
   more: Record<string, boolean>;
 }
@@ -70,7 +74,7 @@ function Hit({ uri, title, sub, img, onForget }: { uri: string; title: string; s
   );
 }
 
-const empty = (): Results => ({ tracks: [], artists: [], albums: [], playlists: [], shows: [], users: [], more: {} });
+const empty = (): Results => ({ tracks: [], artists: [], albums: [], playlists: [], shows: [], episodes: [], users: [], more: {} });
 
 export function SearchPage({ q, start }: { q?: string; start?: string }) {
   const query = (q ?? "").trim();
@@ -104,7 +108,7 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
           if (alive) setRes({ ...empty(), users });
           return;
         }
-        const types = tab === "all" ? ["track", "artist", "album", "playlist", "show"] : [tab];
+        const types = tab === "all" ? ["track", "artist", "album", "playlist", "show", "episode"] : [tab];
         const r = await sp.search(query, types, 0, 10);
         if (!alive) return;
         if (tab === "all")
@@ -119,12 +123,14 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
           albums: r.albums?.items ?? [],
           playlists: r.playlists?.items ?? [],
           shows: r.shows?.items ?? [],
+          episodes: r.episodes?.items ?? [],
           more: {
             track: !!r.tracks?.next,
             artist: !!r.artists?.next,
             album: !!r.albums?.next,
             playlist: !!r.playlists?.next,
             show: !!r.shows?.next,
+            episode: !!r.episodes?.next,
           },
         }));
       } catch (e) {
@@ -191,6 +197,12 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
     }
   };
 
+  // Beğenilenler bu oturumda okunduysa içlerinden eşleşenler: Spotify'a istek gitmez
+  const likedMatches = useMemo(() => {
+    const n = query.toLocaleLowerCase("tr-TR");
+    if (n.length < 2) return [];
+    return (knownLiked() ?? []).filter((t) => `${t.name} ${t.artists.map((a) => a.name).join(" ")}`.toLocaleLowerCase("tr-TR").includes(n)).slice(0, 5);
+  }, [query, res]);
   // Kitaplığında eşleşen listeler
   const libMatches = useMemo(() => {
     if (!query) return [];
@@ -263,7 +275,7 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
     ) : null;
 
   // Yalnız açık sekmenin sonuçları sayılır: diğer sekmeden kalanlar "sonuç yok"u gizlemesin.
-  const found = tab === "all" ? res.tracks.length + res.artists.length + res.albums.length + res.playlists.length + res.shows.length + res.users.length : (res[`${tab}s`] as unknown[]).length;
+  const found = tab === "all" ? res.tracks.length + res.artists.length + res.albums.length + res.playlists.length + res.shows.length + res.episodes.length + res.users.length : (res[`${tab}s`] as unknown[]).length;
   const pickTab = (id: Tab) => {
     if (id === tab) return;
     setTab(id);
@@ -342,6 +354,13 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
         </section>
       ) : null}
 
+      {tab === "all" && likedMatches.length ? (
+        <section>
+          <h2 class="sub-title keep">Beğendiklerinden</h2>
+          <TrackList tracks={likedMatches} onPlay={(t) => playSpotify({ uris: likedMatches.map((x) => x.uri), startUri: t.uri, radio: t })} />
+        </section>
+      ) : null}
+
       {(tab === "all" || tab === "artist") && res.artists.length ? (
         <section class="shelf">
           <header class="shelf-head">
@@ -395,6 +414,16 @@ export function SearchPage({ q, start }: { q?: string; start?: string }) {
             ))}
           </div>
           <More type="show" />
+        </section>
+      ) : null}
+
+      {(tab === "all" || tab === "episode") && res.episodes.length ? (
+        <section>
+          <h2 class="sub-title keep">Podcast bölümleri</h2>
+          {(tab === "all" ? res.episodes.slice(0, 3) : res.episodes).map((e) => (
+            <EpisodeRow key={e.uri} e={e} show onPlay={() => playSpotify({ uris: [e.uri] })} />
+          ))}
+          <More type="episode" />
         </section>
       ) : null}
 

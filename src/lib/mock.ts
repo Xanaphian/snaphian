@@ -132,6 +132,8 @@ export async function mockApi(path: string, opts: any): Promise<unknown> {
       albums: pageOf(albums.slice(0, 6)),
       playlists: pageOf(playlists.slice(0, 6)),
       shows: pageOf(shows),
+      // Spotify aramada bölümün podcastini vermez
+      episodes: pageOf(Array.from({ length: 6 }, (_, i) => ({ ...mockEpisode(i), images: shows[i % 3].images }))),
     };
   }
   if (p === "/me/tracks") {
