@@ -2,7 +2,7 @@
 // dinlenen şarkılar kaydedilir; son 60 gün tutulur.
 import { soloist } from "./soloist";
 import { kaset, coverSrc } from "./kaset";
-import { isSilentRead, player } from "./player";
+import { isSilentRead, playedFrom, player } from "./player";
 import { isPrivate, privacy } from "./privacy";
 import { addToRecap } from "./recap";
 import { isOffTaste } from "./taste";
@@ -111,7 +111,7 @@ function update() {
     if (s.item) {
       key = s.item.uri;
       playing = s.status === "playing";
-      info = { uri: s.item.uri, name: s.item.name, artist: s.item.artists.map((a) => a.name).join(", "), cover: s.item.cover, dur: s.item.durationMs, lead: s.item.artists[0]?.name, source: "spotify", ...(isOffTaste(s.contextUri) || isOffTaste(s.item.uri) ? { off: 1 as const } : {}) };
+      info = { uri: s.item.uri, name: s.item.name, artist: s.item.artists.map((a) => a.name).join(", "), cover: s.item.cover, dur: s.item.durationMs, lead: s.item.artists[0]?.name, source: "spotify", ...(isOffTaste(s.contextUri ?? playedFrom(s.item.uri)) || isOffTaste(s.item.uri) ? { off: 1 as const } : {}) };
     }
   }
   if (!cur || cur.key !== key) {

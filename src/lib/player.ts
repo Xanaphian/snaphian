@@ -244,6 +244,8 @@ soloist.sub(() => {
 export interface PlayRequest {
   /** Albüm, liste, sanatçı ya da podcast URI'si. */
   contextUri?: string;
+  /** Şarkılar bir listeden tek tek verildiyse (karışık çal) o listenin adresi */
+  from?: string;
   /** Bağlam yoksa çalınacak URI listesi (en çok 100 gönderilir). */
   uris?: string[];
   /** Bağlam içinde başlanacak şarkı. */
@@ -378,12 +380,17 @@ async function buildAndPlayRadio(seed: Track, opts: { quiet?: boolean }) {
   window.setTimeout(() => send("get_queue", { limit: 0 }), 1200);
 }
 
+/** Karışık çalınan listenin adresi: Spotify tek tek verilen şarkılarda hangi listeden geldiğini söylemez. */
+let origin: { uri: string; tracks: Set<string> } | null = null;
+export const playedFrom = (track: string) => (origin?.tracks.has(track) ? origin.uri : null);
+
 /**
  * Spotify'da çal. Önce Web API ile (bağlam + başlangıç şarkısı birlikte),
  * olmazsa Soloist'in kendi "play" komutuyla dener.
  */
 export async function playSpotify(req: PlayRequest, internal = false) {
   if (!internal) {
+    origin = req.from && req.uris ? { uri: req.from, tracks: new Set(req.uris) } : null;
     radioSeq++; // yeni bir çalma, yarım kalan öneri kurulumunu iptal eder
     markUserPlay();
     // Kullanıcının kendi açtığı şarkı gizli olsa da çalar

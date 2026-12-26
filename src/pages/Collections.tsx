@@ -393,7 +393,7 @@ export function PlaylistPage({ id }: { id: string }) {
           </>
         }
       >
-        <PlayButtons onPlay={() => play()} onShuffle={viewTracks?.length ? () => playSpotify({ uris: shuffled(viewTracks.map((t) => t.uri)).slice(0, 100) }) : undefined} />
+        <PlayButtons onPlay={() => play()} onShuffle={viewTracks?.length ? () => playSpotify({ uris: shuffled(viewTracks.map((t) => t.uri)).slice(0, 100), from: pl.uri }) : undefined} />
         {!own ? <SaveButton uri={pl.uri} /> : null}
         <button
           class="icon-btn"
@@ -484,7 +484,7 @@ export function AlbumPage({ id }: { id: string }) {
           </>
         }
       >
-        <PlayButtons onPlay={() => playSpotify({ contextUri: al.uri })} onShuffle={() => playSpotify({ uris: shuffled(al.tracks.map((t) => t.uri)) })} />
+        <PlayButtons onPlay={() => playSpotify({ contextUri: al.uri })} onShuffle={() => playSpotify({ uris: shuffled(al.tracks.map((t) => t.uri)), from: al.uri })} />
         <SaveButton uri={al.uri} />
         <button class="icon-btn" title="Daha fazla" onClick={(e) => openMenu(e, [
           { label: "HEPSİNİ SIRAYA EKLE", icon: "queue", run: () => addToSpotifyQueue(al.tracks.map((t) => t.uri)) },

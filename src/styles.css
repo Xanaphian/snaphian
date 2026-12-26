@@ -12413,3 +12413,6 @@ button.rp-ctxname:hover { text-decoration: underline; }
 .mix-maker .chip.on { background: var(--text); color: var(--base); }
 .mm-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
 .share-card:has(.sc-stat) .ls-card, .share-card:has(.sc-stat) .ls-card canvas { min-height: 0; max-height: min(430px, calc(100vh - 385px)); }
+
+/* Dar pencerede kitaplık yalnız kapaklardır: alttaki büyük kapak sığmıyor, yarısı kesik duruyordu */
+@media (max-width: 1000px) { .sidebar .side-cover { display: none; } }
