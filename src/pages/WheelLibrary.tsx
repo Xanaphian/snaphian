@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
 import { Cover } from "../components/common";
+import { SORT_NAMES, playedLists, sortLib } from "../lib/recentLists";
 import { loadLibTab } from "../components/Layout";
 import { useStore } from "../lib/store";
-import { settings } from "../lib/settings";
+import { setSetting, settings } from "../lib/settings";
 import { library, loadLibrary } from "../lib/library";
 import { kaset } from "../lib/kaset";
 import { folderMenu, groupLists, newFolder, toggleFolder, type ListFolder } from "../lib/folders";
@@ -14,7 +15,6 @@ import { openMenu, toastError, ui } from "../lib/ui";
 import type { Playlist } from "../lib/types";
 
 export type WTab = "lists" | "artists" | "albums" | "shows" | "tapes";
-type Sort = "custom" | "az" | "za";
 
 const TABS: [WTab, string][] = [
   ["lists", "LİSTE"],
@@ -97,7 +97,8 @@ export function WheelLibrary(a: LibActions) {
   const tapes = useStore(kaset, (s) => s.library);
   const [tab, setTabRaw] = useState<WTab>(readTab);
   const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState<Sort>("custom");
+  const sort = useStore(settings, (s) => s.libSort);
+  useStore(playedLists, (s) => (sort === "recent" ? s.at : null));
   const [extra, setExtra] = useState<{ tab: WTab; items: any[]; loading: boolean; error: boolean }>({ tab: "lists", items: [], loading: false, error: false });
   const setTab = (t: WTab) => {
     setTabRaw(t);
@@ -245,7 +246,7 @@ export function WheelLibrary(a: LibActions) {
   const f = filter.toLocaleLowerCase("tr-TR");
   const pinned = rows.filter((r) => r.pin && (!f || r.name.toLocaleLowerCase("tr-TR").includes(f)));
   let rest = rows.filter((r) => !r.pin && (!f || r.name.toLocaleLowerCase("tr-TR").includes(f)));
-  if (sort !== "custom") rest = [...rest].sort((x, y) => x.name.localeCompare(y.name, "tr") * (sort === "az" ? 1 : -1));
+  if (sort !== "custom") rest = sortLib(rest, sort, (r) => ({ name: r.name, uri: r.opt?.kind === "playlist" ? r.opt.p.uri : r.opt && "uri" in r.opt ? r.opt.uri : undefined, owner: r.sub }));
   else {
     // özel sıra: basılı tutup sürükleyerek kaydedilen düzen (bu bilgisayarda saklanır)
     const pos = new Map(order.map((k, i) => [k, i]));
@@ -262,8 +263,7 @@ export function WheelLibrary(a: LibActions) {
   restRef.current = rest;
   pinCount.current = pinned.length;
   const loading = (tab === "lists" && !lib.loaded) || (tab !== "lists" && tab !== "tapes" && extra.loading);
-  const nextSort: Record<Sort, Sort> = { custom: "az", az: "za", za: "custom" };
-  const sortLabel = sort === "custom" ? "ÖZEL" : sort === "az" ? "A→Z" : "Z→A";
+  const sortLabel = { custom: "ÖZEL", recent: "SON", owner: "KİŞİ", az: "A→Z", za: "Z→A" }[sort];
   const plus = (e: MouseEvent) =>
     openMenu(e, [
       { label: "YENİ ÇALMA LİSTESİ", run: () => ui.set({ dialog: { kind: "newPlaylist" } }) },
@@ -297,7 +297,7 @@ export function WheelLibrary(a: LibActions) {
             </button>
           ) : null}
         </label>
-        <button class="wlb-key" onClick={() => setSort(nextSort[sort])} title="Sıralama: özel sıra, A→Z, Z→A">
+        <button class="wlb-key" onClick={(e) => openMenu(e, SORT_NAMES.map(([k, l]) => ({ label: (sort === k ? "● " : "  ") + l, raw: true, run: () => setSetting("libSort", k) })))} title={`Sıralama: ${SORT_NAMES.find(([k]) => k === sort)?.[1]}`}>
           {sortLabel}
         </button>
         <button class="wlb-key sq" onClick={plus} title="Ekle / yenile">

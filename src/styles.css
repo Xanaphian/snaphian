@@ -12331,3 +12331,11 @@ body.dnd, body.dnd * { cursor: grabbing !important; user-select: none !important
   .ls-card { height: 230px; }
   .ls-card canvas { max-height: 230px; }
 }
+
+/* ---- Sık şarkı listesi ---- */
+.tight .tl-row { min-height: 34px; contain-intrinsic-size: auto 34px; }
+.tight .tl-row .tt { flex-direction: row; align-items: baseline; gap: 8px; overflow: hidden; }
+.tight .tl-row .t-name { flex: 0 1 auto; min-width: 0; font-size: 14px; }
+.tight .tl-row .t-artist { flex: 1 1 0; min-width: 0; font-size: 12.5px; }
+.list-tools .icon-btn.lit { color: var(--accent); }
+.liked-of { margin: 4px 0 20px; }

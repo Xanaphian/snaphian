@@ -88,6 +88,7 @@ import { eqActive } from "../lib/eq";
 import { folderMenu, groupLists, moveToFolderMenu, togglePin as togglePinId } from "../lib/folders";
 import { listenerType, recapImage, recapOf, recapYears } from "../lib/recap";
 import { privacy, togglePrivate } from "../lib/privacy";
+import { allLiked } from "../lib/liked";
 import { BROWSE } from "../lib/browse";
 import { epPercent, newEpisodes, savedEpisodes } from "../lib/episodes";
 import { genreCounts, inGenre, learnGenres } from "../lib/genres";
@@ -161,27 +162,6 @@ const ART_TABS: [ArtTab, string][] = [
   ["albums", "Albümler"],
   ["liked", "Beğendiklerin"],
 ];
-
-/** Beğenilen şarkıların hepsi (sanatçı profilindeki "Beğendiklerin" için); oturum boyunca 10 dk saklanır. */
-let likedAll: { at: number; p: Promise<Track[]> } | null = null;
-function allLiked(): Promise<Track[]> {
-  // beğeni değiştiyse (kalp, sağ tık, Ctrl+S) saklanan liste eskidir
-  if (likedAll && Date.now() - likedAll.at < 10 * 60_000 && likesChanged() <= likedAll.at) return likedAll.p;
-  const p = (async () => {
-    const out: Track[] = [];
-    let off: number | null = 0;
-    while (off !== null && out.length < 10000) {
-      const pg = await sp.savedTracks(off, 50);
-      out.push(...pg.items.filter(Boolean));
-      const n: number = pg.next ? Number(new URL(pg.next).searchParams.get("offset")) : NaN;
-      off = Number.isFinite(n) && n > off && pg.items.length ? n : null;
-    }
-    return out;
-  })();
-  likedAll = { at: Date.now(), p };
-  p.catch(() => (likedAll = null));
-  return p;
-}
 
 const STEP_DEG = 22; // çarkta bir satır için gereken dönüş
 

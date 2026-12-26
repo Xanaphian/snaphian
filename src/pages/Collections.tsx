@@ -14,9 +14,10 @@ import { useStore } from "../lib/store";
 import { isOwn, library, loadLibrary } from "../lib/library";
 import { moveToFolderMenu, togglePin } from "../lib/folders";
 import { hideArtist, isArtistHidden, showArtist } from "../lib/hidden";
-import { settings } from "../lib/settings";
+import { setSetting, settings } from "../lib/settings";
 import { cachedTracks, learnFromQueue, learnOrPlay, silentLearn, type Learned } from "../lib/contextTracks";
 import { soloist } from "../lib/soloist";
+import { allLiked, keepLiked, knownLiked } from "../lib/liked";
 import { EpisodeRow } from "./Episodes";
 import { genreCounts, inGenre, learnGenres } from "../lib/genres";
 import { fmtDate, fmtTotal, plural, stripHtml, upper, year } from "../lib/format";
@@ -117,6 +118,7 @@ function useFilterSort(tracks: Track[], key: string) {
     } else if (desc) out = [...out].reverse();
     return out;
   }, [tracks, filter, sort, desc]);
+  const tight = useStore(settings, (s) => s.trackView === "compact");
   const controls = (
     <div class="list-tools">
       <input class="input sm" placeholder="Listede ara…" value={filter} onInput={(e) => setFilter((e.target as HTMLInputElement).value)} />
@@ -129,6 +131,9 @@ function useFilterSort(tracks: Track[], key: string) {
       </select>
       <button class="icon-btn" title={desc ? "Azalan" : "Artan"} onClick={() => save(sort, !desc)}>
         {desc ? "↓" : "↑"}
+      </button>
+      <button class={`icon-btn ${tight ? "lit" : ""}`} aria-pressed={tight} title={tight ? "Kapaklı liste" : "Sık liste: kapaksız, tek satır"} onClick={() => setSetting("trackView", tight ? "list" : "compact")}>
+        <Icon name="rows" size={14} />
       </button>
     </div>
   );
@@ -515,11 +520,41 @@ export function ArtistPage({ id }: { id: string }) {
           <TrackList tracks={data.top.slice(0, 10)} numbered showAlbum={!data.plays} plays={data.plays} onPlay={(t) => playSpotify({ uris: data.top.map((x) => x.uri), startUri: t.uri })} />
         </section>
       ) : null}
+      <LikedOf id={artist.id} name={artist.name} />
       {data.albums.length ? <Shelf title="Albümler" count={data.albums.length}>{grid(data.albums)}</Shelf> : null}
       {data.singles.length ? <Shelf title="Tekliler ve EP'ler" count={data.singles.length}>{grid(data.singles)}</Shelf> : null}
       {data.comps.length ? <Shelf title="Yer aldığı albümler" count={data.comps.length}>{grid(data.comps)}</Shelf> : null}
       {!data.top.length && !data.albums.length && !data.singles.length ? <Empty title="Bu sanatçı için içerik alınamadı">Spotify bu sanatçının albümlerini şu an vermedi. Sanatçıyı çalmak için yukarıdaki Çal düğmesini kullanabilirsin.</Empty> : null}
     </div>
+  );
+}
+
+/** Bu sanatçıdan beğendiklerin. Beğenilenler daha önce okunduysa hemen, yoksa düğmeye basınca gelir. */
+function LikedOf({ id, name }: { id: string; name: string }) {
+  const [all, setAll] = useState<Track[] | null>(knownLiked);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [id]);
+  const mine = useMemo(() => all?.filter((t) => t.artists.some((a) => a.id === id)) ?? [], [all, id]);
+  if (!all)
+    return (
+      <button class="btn liked-of" disabled={busy} onClick={() => (setBusy(true), allLiked().then(setAll, toastError).finally(() => setBusy(false)))}>
+        <Icon name="heart" size={14} /> {busy ? "Beğendiklerin aranıyor…" : "Beğendiklerin arasında ara"}
+      </button>
+    );
+  if (!mine.length) return null;
+  return (
+    <section class="shelf">
+      <div class="shelf-head">
+        <h2 class="keep">Beğendiklerin · {plural(mine.length, "şarkı")}</h2>
+        {mine.length > 5 ? (
+          <button class="link" onClick={() => setOpen(!open)}>
+            {open ? "Daralt" : "Tümünü göster"}
+          </button>
+        ) : null}
+      </div>
+      <TrackList tracks={open ? mine : mine.slice(0, 5)} onPlay={(t) => playSpotify({ uris: mine.map((x) => x.uri), startUri: t.uri })} emptyText={`${name} şarkısı beğenmedin`} />
+    </section>
   );
 }
 
@@ -562,6 +597,7 @@ export function LikedPage() {
         offset += 50;
       }
       likedCache = { at: Date.now(), tracks: all, total: all.length };
+      keepLiked(all);
     } catch (e) {
       setErr(e);
     }

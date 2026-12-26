@@ -24,6 +24,7 @@ import { salon } from "../lib/salon";
 import { fmtTime } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { privacy, togglePrivate } from "../lib/privacy";
+import { SORT_NAMES, playedLists, sortLib } from "../lib/recentLists";
 import { enterMini } from "../lib/window";
 import { invoke, isTauri } from "../lib/tauri";
 import { QuickSettings } from "./QuickSettings";
@@ -38,7 +39,6 @@ import { themeById } from "../lib/themes";
 
 /** Spotify düzeni: üstte gezinme kutusu, altında "Kitaplığın" kutusu. */
 export type LibTab = "lists" | "artists" | "albums" | "shows";
-type SortMode = "custom" | "az" | "za";
 const libCache: Partial<Record<Exclude<LibTab, "lists">, { at: number; items: any[] }>> = {};
 export async function loadLibTab(tab: Exclude<LibTab, "lists">, force = false): Promise<any[]> {
   const c = libCache[tab];
@@ -69,7 +69,8 @@ export function Sidebar() {
   const kTape = useStore(kaset, (s) => (s.playing ? s.tapeId ?? "all" : null));
   const [filter, setFilter] = useState("");
   const [tab, setTab] = useState<LibTab>("lists");
-  const [sort, setSort] = useState<SortMode>("custom");
+  const sort = useStore(settings, (s) => s.libSort);
+  useStore(playedLists, (s) => (sort === "recent" ? s.at : null)); // yeni çalınan liste üste çıksın
   const [extra, setExtra] = useState<{ tab: LibTab; items: any[]; loading: boolean; error: boolean }>({ tab: "lists", items: [], loading: false, error: false });
   useEffect(() => {
     if (tab === "lists") return;
@@ -84,20 +85,16 @@ export function Sidebar() {
   }, [tab]);
   const f = filter.toLocaleLowerCase("tr-TR");
   const match = (n: string) => !f || n.toLocaleLowerCase("tr-TR").includes(f);
-  const sorted = <T,>(arr: T[], name: (x: T) => string) =>
-    sort === "custom" ? arr : [...arr].sort((a, b) => name(a).localeCompare(name(b), "tr") * (sort === "az" ? 1 : -1));
-  const lists = sorted(lib.playlists.filter((p) => match(p.name)), (p) => p.name);
+  const lists = sortLib(lib.playlists.filter((p) => match(p.name)), sort, (p) => ({ name: p.name, uri: p.uri, owner: p.owner.display_name }));
   const { pins, folders } = useStore(settings, (s) => ({ pins: s.wheelPins ?? [], folders: s.listFolders }));
   const view = useStore(settings, (s) => s.libView);
   const groups = groupLists(lists, pins, folders);
-  const tapeRows = sorted(tapes.tapes.filter((t) => match(t.name)), (t) => t.name);
-  const extraRows = sorted(extra.items.filter((x) => match(x.name ?? "")), (x) => x.name ?? "");
-  const sortLabel = sort === "custom" ? "Özel sıra" : sort === "az" ? "A → Z" : "Z → A";
+  const tapeRows = sortLib(tapes.tapes.filter((t) => match(t.name)), sort, (t) => ({ name: t.name }));
+  const extraRows = sortLib(extra.items.filter((x) => match(x.name ?? "")), sort, (x) => ({ name: x.name ?? "", uri: x.uri, owner: x.artists?.[0]?.name ?? x.publisher ?? "" }));
+  const sortLabel = SORT_NAMES.find(([k]) => k === sort)?.[1] ?? "Özel sıra";
   const sortMenu = (e: MouseEvent) =>
     openMenu(e, [
-      { label: (sort === "custom" ? "● " : "  ") + "ÖZEL SIRA", run: () => setSort("custom") },
-      { label: (sort === "az" ? "● " : "  ") + "A → Z", run: () => setSort("az") },
-      { label: (sort === "za" ? "● " : "  ") + "Z → A", run: () => setSort("za") },
+      ...SORT_NAMES.map(([k, l]): MenuItem => ({ label: (sort === k ? "● " : "  ") + l, raw: true, run: () => setSetting("libSort", k) })),
       { label: "", sep: true },
       ...VIEWS.map(([v, l]): MenuItem => ({ label: (view === v ? "● " : "  ") + l, run: () => setSetting("libView", v) })),
     ]);

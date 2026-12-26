@@ -5,6 +5,8 @@ import { THEMES } from "./themes";
 
 export type FxMode = "off" | "plak" | "kaset" | "radyo" | "salon" | "bas" | "lofi" | "gramofon" | "konser" | "telefon" | "sualti" | "oyun" | "eko" | "uzay" | "robot" | "megafon" | "ruya";
 
+export type LibSort = "custom" | "recent" | "owner" | "az" | "za";
+
 export interface Settings {
   theme: string;
   deviceName: string;
@@ -139,6 +141,10 @@ export interface Settings {
   recentSearches: string[];
   /** Soldaki kitaplık: liste, sıkışık (kapaksız) ya da ızgara */
   libView: "list" | "compact" | "grid";
+  /** Kitaplık sıralaması: özel sıra, son çalınanlar, oluşturan, A→Z, Z→A */
+  libSort: LibSort;
+  /** Şarkı listelerinde satırlar: kapaklı ya da sık (tek satır, kapaksız) */
+  trackView: "list" | "compact";
   kasetRepeat: "off" | "all" | "one";
   kasetShuffle: boolean;
   /** YouTube / YouTube Music hesabı bağlama (isteğe bağlı; açılmadıkça hiçbir şey değişmez) */
@@ -194,6 +200,8 @@ export const defaults: Settings = {
   uiScale: 1,
   recentSearches: [],
   libView: "list",
+  libSort: "custom",
+  trackView: "list",
   kasetRepeat: "off",
   kasetShuffle: false,
   ytAccount: false,

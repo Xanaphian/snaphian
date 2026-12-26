@@ -16,6 +16,7 @@ import { initHiddenSkip } from "./lib/hiddenSkip";
 import { initSmartMix } from "./lib/smartMix";
 import { initPickLoop } from "./lib/pickLoop";
 import { initHistory } from "./lib/history";
+import { initRecentLists } from "./lib/recentLists";
 import { applyVars, paletteVars, tarzVars } from "./lib/rackPalette";
 import { themeById } from "./lib/themes";
 import { PlayerBar, RightPanel, Sidebar, TopBar, UpdateBanner, WindowControls } from "./components/Layout";
@@ -380,6 +381,7 @@ export function App() {
       initHiddenSkip();
       initEsle();
       initHistory();
+      initRecentLists();
       startEnergyLoop();
       loadKaset();
       startAutoUpdate();

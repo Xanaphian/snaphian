@@ -42,6 +42,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   useStore(settings, (s) => [s.hiddenTracks, s.hiddenArtists]); // gizlenince satır hemen solsun
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
+  const tight = useStore(settings, (s) => s.trackView === "compact");
   const box = useRef<HTMLDivElement>(null);
   const win = useRowWindow(box, tracks.length);
   // Seçili şarkılar döngüsü (ayarlardan açılır): satır solundaki kutularla işaretlenen şarkılar
@@ -149,7 +150,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
   const cols = ["num", "title", showAlbum || playsCol ? "album" : "", showAdded ? "added" : "", "like", "dur"].filter(Boolean).join(" ");
 
   return (
-    <div class={`tracklist cols-${cols.replace(/ /g, "-")} ${pickOn ? "picking" : ""}`} tabIndex={0} onKeyDown={keydown} ref={box}>
+    <div class={`tracklist cols-${cols.replace(/ /g, "-")} ${pickOn ? "picking" : ""} ${tight ? "tight" : ""}`} tabIndex={0} onKeyDown={keydown} ref={box}>
       {pickOn ? (
         <div class={`tl-pickbar ${loopHere ? "looping" : ""}`}>
           <span class="tl-pickinfo">
@@ -198,7 +199,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
       {visible.map((t, k) => {
         const i = win.from + k;
         const isNow = nowUri === t.uri;
-        const img = showCover ? bestImage(t.album?.images ?? t.images, 60) : undefined;
+        const img = showCover && !tight ? bestImage(t.album?.images ?? t.images, 60) : undefined;
         return (
           <div
             key={t.uri + ":" + (t.pos ?? i)}
@@ -250,7 +251,7 @@ export function TrackList({ tracks, onPlay, showAlbum = true, showAdded = false,
               </button>
             </span>
             <span class="c-title">
-              {showCover ? <Cover src={img} size={36} label={t.name} /> : null}
+              {showCover && !tight ? <Cover src={img} size={36} label={t.name} /> : null}
               <span class="tt">
                 <span class="t-name">
                   {isHidden(t) ? <Icon name="hide" size={12} class="t-hid" /> : null}
