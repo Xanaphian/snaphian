@@ -1619,6 +1619,35 @@ select.input {
   -webkit-text-fill-color: transparent;
   transform: translateY(calc(var(--p, 0) * -0.05em));
 }
+/* Harf harf dolan satır: ışık tam söylenen harfte (--w) yanar, harf hafifçe kalkar, sonra yerine oturur.
+   Aralık ayarı kapalı: satır harflere bölününce genişliği değişmesin. */
+.kw-x {
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
+.kl {
+  display: inline-block;
+}
+:root:not(.no-motion) .kl {
+  transition: opacity 0.45s, transform 0.45s, text-shadow 0.45s;
+}
+:root:not(.no-motion) .cur > .kw-x {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  transform: none;
+}
+:root:not(.no-motion) .cur > .kw-x > .kl {
+  --rest: calc(1 - var(--in, 0) * (1 - var(--kl-off, 0.4)));
+  opacity: calc(var(--rest) + var(--p, 0) * (1 - var(--rest)));
+  transform: translateY(calc(var(--p, 0) * -0.03em + var(--w, 0) * -0.11em));
+  transition: none;
+}
+/* Standart görünümün "yazı gölgesi yok" kuralını (standart.css) yalnız bu ışık için geçersiz kılar */
+:root:root:root:root:not(.no-motion) .cur > .kw-x > .kl {
+  text-shadow:
+    0 0 calc(var(--w, 0) * 0.16em) color-mix(in srgb, currentColor calc(var(--w, 0) * 60%), transparent),
+    0 0 calc(var(--w, 0) * 0.6em) color-mix(in srgb, currentColor calc(var(--w, 0) * 90%), transparent) !important;
+}
 /* Saydam dolgunun arkasından gölge görünür; satırın parıltısı kelimeye inmesin */
 :root:root:root.std-mode .app.std .cur > .kw,
 .cur > .kw {

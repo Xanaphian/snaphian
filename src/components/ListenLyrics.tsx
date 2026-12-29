@@ -1,5 +1,5 @@
 // Dinleme modunda kapağın iki yanında akan sözler. Satırlar sırayla sola ve sağa düşer (düet gibi):
-// çalan satır kendi tarafında büyür, kelime kelime dolar ve şarkının sesine göre titrer; öbür taraf
+// çalan satır kendi tarafında büyür, söylenen harfte parlayıp hafifçe kalkarak dolar ve şarkının sesine göre titrer; öbür taraf
 // sıradaki satırı soluk gösterir. Renk kapaktan alınır.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RefObject } from "preact";
@@ -159,7 +159,7 @@ export function LyricColumn({ lines, idx, side, onSide }: { lines: LyricLine[]; 
       <div class="lsn-lyr-track" ref={track}>
         {lines.map((l, i) => (
           <div key={i} data-i={i} class={`lsn-l ${i === idx ? "cur" : i === idx + 1 ? "next" : i < focus ? "past" : "later"}`}>
-            <LyricWords text={l.text} />
+            <LyricWords text={l.text} letters={Math.abs(i - focus) <= 1} />
           </div>
         ))}
       </div>

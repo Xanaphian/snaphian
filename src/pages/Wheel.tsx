@@ -2522,7 +2522,7 @@ function LyricsBody() {
           }}
           title="Buraya atla"
         >
-          <LyricWords text={l.text} />
+          <LyricWords text={l.text} letters={Math.abs(i - Math.max(0, idx)) <= 1} />
         </button>
       ))}
       <span class="wly-pad" />

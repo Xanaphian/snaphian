@@ -37,6 +37,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Sözlerde kayan parlama",
+    items: [
+      {
+        title: "Sözler söylendiği yerden parlıyor",
+        text: "Çalan satır artık harf harf doluyor: ışık söylenen yerde soldan sağa akıyor, harfler hafifçe yukarı kalkıp yerine oturuyor. Dinleme modunda, sözler sayfasında ve çark ekranında çalışır.",
+        img: "next-kayan-sozler.webp",
+      },
+    ],
+  },
+  {
     version: "0.8.159",
     date: "2026-12-26",
     title: "Sana özel listeler, karışımlar, yıl özeti, ekolayzer ve düzeltmeler",
