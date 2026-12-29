@@ -368,7 +368,7 @@ export function LyricsPage() {
                 }}
                 title="Bu satıra atla"
               >
-                <LyricWords text={l.text} />
+                <LyricWords text={l.text} letters={Math.abs(i - Math.max(0, idx)) <= 1} />
               </div>
             ))
           : lyr?.plain

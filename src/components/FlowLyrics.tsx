@@ -10,19 +10,58 @@ import { settings } from "../lib/settings";
 /** Hareketli süslemeler açık ve tasarruf modunda değil. */
 const moving = () => settings.get().motion && settings.get().perf !== "eco";
 
-/** Bir söz satırı, kelime kelime. Satır "cur" olunca kelimeler useLyricSync ile dolar. */
-export function LyricWords({ text }: { text: string }) {
+/** Harf harf bölününce bozulmayan yazılar. Arap, Hint vb. yazılarda harfler birbirine bağlanır; onlar bütün kalır. */
+const SPLITS = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{N}\p{P}\p{Sm}\p{Sc}ー]+$/u;
+
+/**
+ * Bir söz satırı, kelime kelime. Satır "cur" olunca kelimeler useLyricSync ile dolar.
+ * `letters` verilirse satır harf harf dolar (söylenen yerde parlayıp kalkan dalga). Yalnız çalan satır ve
+ * komşuları true alır: bütün şarkıyı harflere bölmek binlerce öğe demek.
+ */
+export function LyricWords({ text, letters }: { text: string; letters?: boolean }) {
   if (!text) return <>♪</>;
+  const word = (w: string) => {
+    const n = w.normalize("NFC");
+    if (letters === undefined || !SPLITS.test(n)) return <span class="kw">{w}</span>;
+    return <span class="kw kw-x">{letters ? [...n].map((c) => <span class="kl">{c}</span>) : n}</span>;
+  };
   return (
     <>
       {text.split(/\s+/).map((w, i) => (
         <>
           {i ? " " : ""}
-          <span class="kw">{w}</span>
+          {word(w)}
         </>
       ))}
     </>
   );
+}
+
+/** Harf dalgası: öndeki yumuşama en az/en çok bu kadar (ms), arkada ışığın sönmesi ve çalan satıra geçiş. */
+const WAVE_MIN = 90;
+const WAVE_MAX = 260;
+const WAVE_FADE = 420;
+const LINE_IN = 380;
+
+const setVar = (el: HTMLElement, k: string, v: number) => {
+  const s = v.toFixed(3);
+  if (el.style.getPropertyValue(k) !== s) el.style.setProperty(k, s);
+};
+
+/**
+ * Kelimenin harflerini doldurur. Her harfin söylendiği an, kelimenin süresi harflere bölünerek bulunur:
+ * --p doluluk, --w o an söylenen yerdeki dalga (ışık ve yükselme; ses geçince yavaşça söner).
+ */
+function fillLetters(els: HTMLCollection, span: { from: number; to: number }, pos: number) {
+  const step = (span.to - span.from) / els.length;
+  const ramp = Math.max(WAVE_MIN, Math.min(WAVE_MAX, step * 1.5));
+  for (let k = 0; k < els.length; k++) {
+    const d = pos - (span.from + (k + 0.5) * step);
+    const x = Math.max(0, Math.min(1, (d + ramp) / (2 * ramp)));
+    const p = x * x * (3 - 2 * x);
+    setVar(els[k] as HTMLElement, "--p", p);
+    setVar(els[k] as HTMLElement, "--w", d > ramp ? Math.exp(-(d - ramp) / WAVE_FADE) : p);
+  }
 }
 
 /**
@@ -43,6 +82,8 @@ export function useLyricSync(lines: LyricLine[] | null | undefined, box: RefObje
     let rawPos = -1;
     let rawAt = 0;
     let shown = -1;
+    let shownAt = 0;
+    let wave = false; // çalan satır harf harf doluyor: dalga akıcı görünsün diye daha sık çizilir
     let spans: { from: number; to: number }[] = [];
     // Dolacak kelime yokken (duraklatılmış, hareket kapalı, tasarruf) her karede uyanmaya gerek yok
     const next = (busy: boolean) => {
@@ -50,7 +91,7 @@ export function useLyricSync(lines: LyricLine[] | null | undefined, box: RefObje
       else timer = window.setTimeout(() => tick(performance.now()), 200);
     };
     const tick = (t: number) => {
-      if (t - last < (settings.get().perf === "full" ? 0 : 31)) return next(true);
+      if (t - last < (settings.get().perf === "full" ? 0 : wave ? 14 : 31)) return next(true);
       last = t;
       // Kasetin konumu saniyede birkaç kez gelir: çalarken aradaki kareleri tamamla.
       const raw = positionNow();
@@ -64,8 +105,14 @@ export function useLyricSync(lines: LyricLine[] | null | undefined, box: RefObje
       const i = lineIndex(lines, pos);
       if (i !== shown) {
         // Biten satırın doluluğu kalmasın (geri sarınca dolu görünür); yeni satır bir sonraki karede yazılır
-        box.current?.querySelectorAll<HTMLElement>(".kw[style]").forEach((w) => w.style.removeProperty("--p"));
+        box.current?.querySelectorAll<HTMLElement>(":is(.kw, .kl)[style]").forEach((w) => {
+          w.style.removeProperty("--p");
+          w.style.removeProperty("--w");
+          w.style.removeProperty("--in");
+        });
         shown = i;
+        shownAt = t;
+        wave = false;
         spans = i < 0 ? [] : wordSpans(lines, i, dur.current);
         setIdx(i);
         return;
@@ -74,8 +121,13 @@ export function useLyricSync(lines: LyricLine[] | null | undefined, box: RefObje
       const words = box.current?.querySelectorAll<HTMLElement>(".cur .kw");
       if (words?.length !== spans.length) return;
       spans.forEach((s, k) => {
-        const p = Math.max(0, Math.min(1, (pos + 150 - s.from) / Math.max(1, s.to - s.from))).toFixed(3);
-        if (words[k].style.getPropertyValue("--p") !== p) words[k].style.setProperty("--p", p);
+        const w = words[k];
+        if (w.firstElementChild) {
+          wave = true;
+          // Satır öne çıkarken söylenmemiş harfler birden sönmesin
+          setVar(w, "--in", Math.min(1, (t - shownAt) / LINE_IN));
+          fillLetters(w.children, s, pos);
+        } else setVar(w, "--p", Math.max(0, Math.min(1, (pos + 150 - s.from) / Math.max(1, s.to - s.from))));
       });
     };
     next(true);
