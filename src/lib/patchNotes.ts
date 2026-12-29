@@ -37,7 +37,8 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
-    version: NEXT,
+    version: "0.8.160",
+    date: "2026-12-29",
     title: "Sözlerde kayan parlama",
     items: [
       {
