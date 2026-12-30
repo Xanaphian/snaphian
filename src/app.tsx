@@ -14,7 +14,7 @@ import { cycleRepeat, initPlayer, next, prev, seekBy, setLiked, setVolume, toggl
 import { SCALE_OPTS } from "./components/SettingBits";
 import { initAutoplayStop } from "./lib/autoplayStop";
 import { initHiddenSkip } from "./lib/hiddenSkip";
-import { initSmartMix } from "./lib/smartMix";
+import { initSmartMix, pressShuffle } from "./lib/smartMix";
 import { initPickLoop } from "./lib/pickLoop";
 import { jumpToPlaying } from "./lib/jump";
 import { initHistory } from "./lib/history";
@@ -294,7 +294,8 @@ function useShortcuts() {
         if (first) toggleMute();
       } else if (ctrl && e.shiftKey && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
-        if (first) toggleShuffle();
+        // Çark ve DJ'de karıştırma düğmesi Akıllı Mix'i göstermez (çarkta ayrı anahtarı var)
+        if (first) settings.get().wheelMode || settings.get().djMode ? toggleShuffle() : pressShuffle();
       } else if (ctrl && e.key === "ArrowRight") {
         e.preventDefault();
         next();

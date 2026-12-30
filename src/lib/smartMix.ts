@@ -6,7 +6,7 @@
 import { createStore } from "./store";
 import { settings, setSetting } from "./settings";
 import { soloist, send, type NowItem } from "./soloist";
-import { player, isSilentRead } from "./player";
+import { player, isSilentRead, toggleShuffle } from "./player";
 import { buildRadio } from "./radio";
 import { isHidden } from "./hidden";
 import { recentRequests } from "./spotify";
@@ -162,6 +162,19 @@ export function toggleSmartMix() {
   smartMix.set({ note: "" });
   toast("AKILLI MİX AÇIK: DİNLEDİĞİN TÜRDE ŞARKILAR SIRAYA KARIŞACAK", "ok");
   step(false);
+}
+
+/** Akıllı Mix yalnız Spotify çalarken iş görür; kasette karıştırma düğmesini yakmaz. */
+export const mixLit = () => settings.get().smartMix && player.get().source !== "kaset";
+
+/**
+ * Karıştırma düğmesi. Düğme Akıllı Mix yüzünden de yandığı için, mix açıkken tıklama ikisini birden
+ * kapatır: yanan düğme her zaman aynı yerden söner. (Yalnız birini değiştirmek için sağ tık menüsü var.)
+ */
+export function pressShuffle() {
+  if (!mixLit()) return toggleShuffle();
+  toggleSmartMix();
+  if (soloist.get().shuffle) toggleShuffle();
 }
 
 let lastUri = "";
