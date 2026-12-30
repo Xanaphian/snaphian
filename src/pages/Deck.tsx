@@ -9,13 +9,13 @@ import { ui } from "../lib/ui";
 import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, toggleShuffle, togglePlay, useNow } from "../lib/player";
 import { soloist } from "../lib/soloist";
 import { kaset, setFx } from "../lib/kaset";
-import { isFast } from "../lib/tempo";
-import { pressSlowed, pressSpeedUp } from "../lib/tempoApply";
 import { settings, type FxMode } from "../lib/settings";
 import { fmtTime, upper } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini, exitMini, setPinned } from "../lib/window";
 import { LyricRoll } from "../components/FlowLyrics";
+import { isFast } from "../lib/tempo";
+import { pressSlowed, pressSpeedUp } from "../lib/tempoApply";
 
 const FX_MODES: { id: FxMode; label: string }[] = [
   { id: "off", label: "DÜZ" },
@@ -68,7 +68,7 @@ function useDeckState() {
   const now = useNow();
   const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, status: s.status, ctx: s.contextName, phase: s.phase }));
   const k = useStore(kaset, (s) => ({ index: s.index, queue: s.queue.length, tapeId: s.tapeId, tapes: s.library.tapes }));
-  const set = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, tempo: s.tempo, amount: s.fxAmount, volume: s.volume, lsFx: true }));
+  const set = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, volume: s.volume, lsFx: true }));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
   const isK = now.source === "kaset";
@@ -130,6 +130,7 @@ function TapePosition({ durationMs }: { durationMs: number }) {
 }
 
 export function DeckView() {
+  const tempo = useStore(settings, (s) => s.tempo);
   const d = useDeckState();
   const { now, isK } = d;
   const pos = useTicker(positionNow, 200);
@@ -306,8 +307,8 @@ export function DeckView() {
               {FX_MODES.map((f) => (
                 <LedButton key={f.id} on={d.set.fx === f.id} label={f.label} onClick={() => setFx(f.id)} />
               ))}
-              <LedButton on={d.set.tempo === "slowrev"} label="SLOWED" onClick={pressSlowed} title="Slowed + Reverb (efektten bağımsız)" />
-              <LedButton on={isFast(d.set.tempo)} label={d.set.tempo === "fastrev" ? "SPEED+REV" : "SPEED UP"} onClick={pressSpeedUp} title="Bastıkça: Speed Up + Reverb, Speed Up, Normal (efektten bağımsız)" />
+              <LedButton on={tempo === "slowrev"} label="SLOWED" onClick={pressSlowed} title="Slowed + Reverb (efektten bağımsız)" />
+              <LedButton on={isFast(tempo)} label={tempo === "fastrev" ? "SPEED+REV" : "SPEED UP"} onClick={pressSpeedUp} title="Bastıkça: Speed Up + Reverb, Speed Up, Normal (efektten bağımsız)" />
             </div>
           </div>
           <div class="knobs">
