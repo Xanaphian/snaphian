@@ -7,6 +7,7 @@ import { next, playSpotify, prev, seek, togglePlay, useNow } from "../../lib/pla
 import { settings } from "../../lib/settings";
 import { library } from "../../lib/library";
 import { kaset, playKaset, coverSrc, setFx, setFx16d } from "../../lib/kaset";
+import { LIKED_TAPE, likedKasetIds, tapeIds } from "../../lib/kasetLikes";
 import { bestImage, sp } from "../../lib/spotify";
 import { fmtTime } from "../../lib/format";
 import { Spectrum } from "../../components/Visualizer";
@@ -95,6 +96,8 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
   const dj = useStore(djfx, (s) => s);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me }));
   const tapes = useStore(kaset, (s) => s.library);
+  const kLikes = useStore(settings, (s) => s.kasetLiked);
+  const likedTapes = likedKasetIds(tapes, kLikes).length;
   const [rows, setRows] = useState<Row[]>([]);
   const [q, setQ] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
@@ -144,6 +147,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
       case "home":
         set([
           { key: "liked", label: "Beğenilen şarkılar", sub: "Spotify'da beğendiklerin", more: true, img: "", run: () => setPlace({ k: "liked" }) },
+          ...(likedTapes ? [{ key: "likedTapes", label: "Beğenilen kasetler", sub: `${likedTapes} şarkı · yalnız Naphian'da`, more: true, img: "", run: () => setPlace({ k: "tape" as const, id: LIKED_TAPE, name: "Beğenilen kasetler" }) }] : []),
           { key: "tapes", label: "Kasetler", sub: `${tapes.tracks.length} şarkı · bilgisayarındaki dosyalar`, more: true, img: "", run: () => setPlace({ k: "tapes" }) },
           ...lib.playlists.map((p) => ({ key: p.id, label: p.name, sub: p.owner.display_name ?? "Çalma listesi", img: bestImage(p.images, 64) ?? "", more: true, run: () => setPlace({ k: "pl", id: p.id, uri: p.uri, name: p.name }) })),
         ]);
@@ -177,7 +181,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
         break;
       case "tape": {
         const id = place.id;
-        const ids = id ? (tapes.tapes.find((t) => t.id === id)?.track_ids ?? []) : tapes.tracks.map((t) => t.id);
+        const ids = tapeIds(tapes, id);
         const byId = new Map(tapes.tracks.map((t) => [t.id, t]));
         set(
           ids
@@ -192,7 +196,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
       dead = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, place, q, lib.playlists, tapes, now.item?.uri]);
+  }, [tab, place, q, lib.playlists, tapes, kLikes, now.item?.uri]);
 
   useEffect(() => {
     listRef.current?.querySelector(".dj-row.sel")?.scrollIntoView({ block: "nearest" });
@@ -229,7 +233,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
             {rows.length === 0 && tab === "lib" ? <div class="dj-empty">Burada bir şey yok</div> : null}
             {rows.map((r, i) => (
               <button key={r.key} class={`dj-row ${i === sel ? "sel" : ""} ${r.on ? "on" : ""}`} onClick={() => (setSel(i), r.run())} onMouseEnter={() => setSel(i)} tabIndex={-1}>
-                {r.img !== undefined ? <span class="dj-ri">{r.img ? <img src={r.img} alt="" /> : <Icon name={r.key === "liked" ? "heart" : r.key === "tapes" || r.key === "all" ? "tape" : "disc"} size={12} />}</span> : null}
+                {r.img !== undefined ? <span class="dj-ri">{r.img ? <img src={r.img} alt="" /> : <Icon name={r.key === "liked" || r.key === "likedTapes" ? "heart" : r.key === "tapes" || r.key === "all" ? "tape" : "disc"} size={12} />}</span> : null}
                 <span class="dj-rt">
                   <b>{r.label}</b>
                   {r.sub ? <small>{r.sub}</small> : null}

@@ -89,6 +89,8 @@ export interface Settings {
   wheelPins: string[];
   /** Çalma listesi klasörleri (yalnız Naphian'da; folders.ts) */
   listFolders: { id: string; name: string; open: boolean; ids: string[] }[];
+  /** Beğenilen kasetler (yalnız Naphian'da; kasetLikes.ts), son beğenilen başta */
+  kasetLiked: { id: string; at: number }[];
   /** Gizlenen şarkılar ve sanatçılar: sırada atlanır, önerilere girmez (hidden.ts) */
   hiddenTracks: { uri: string; name: string; artist: string; /** Süreli gizleme: bu ana kadar (ms) */ until?: number }[];
   hiddenArtists: { uri?: string; name: string }[];
@@ -240,6 +242,7 @@ export const defaults: Settings = {
   wheelScale: 1,
   wheelPins: [],
   listFolders: [],
+  kasetLiked: [],
   hiddenTracks: [],
   hiddenArtists: [],
   noExplicit: false,

@@ -5,6 +5,7 @@ import { Cover } from "./common";
 import { Icon } from "./Icon";
 import { fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
+import { canLike } from "../lib/kasetLikes";
 import { player, setLiked } from "../lib/player";
 import { idFromUri, openLink } from "../lib/spotify";
 import { closeMenu, go, openMenu, toast, ui, type MenuItem } from "../lib/ui";
@@ -227,9 +228,9 @@ export function QueueList({
       const uris = picked.map((k) => items[k].uri).filter((u): u is string => !!u?.startsWith("spotify:"));
       if (onTop) its.push({ label: `${sel.size} ŞARKIYI EN ÜSTE TAŞI`, run: () => onTop(picked) });
       its.push({ label: `${sel.size} ŞARKIYI SIRADAN ÇIKAR`, key: "delete", run: () => onRemoveMany!(picked) });
+      const likes = picked.map((k) => items[k].uri).filter((u): u is string => canLike(u));
+      if (likes.length) its.push({ label: "", sep: true }, { label: "BEĞEN", run: () => setLiked(likes, true) });
       if (uris.length) {
-        its.push({ label: "", sep: true });
-        its.push({ label: "BEĞEN", run: () => setLiked(uris, true) });
         its.push({ label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris } }) });
       }
       return openMenu(e, its);
@@ -247,9 +248,11 @@ export function QueueList({
     if (ar) its.push({ label: "SANATÇIYA GİT", run: () => nav.artist(ar.uri!, ar.name) });
     if (q.album?.uri?.startsWith("spotify:album:")) its.push({ label: "ALBÜME GİT", run: () => nav.album(q.album!.uri!, q.album!.name) });
     if (q.album?.uri?.startsWith("spotify:show:")) its.push({ label: "PODCAST'E GİT", run: () => nav.album(q.album!.uri!, q.album!.name) });
-    if (q.uri?.startsWith("spotify:")) {
-      const on = !!liked[q.uri];
+    if (canLike(q.uri)) {
+      const on = !!liked[q.uri!];
       its.push({ label: on ? "BEĞENİLENLERDEN ÇIKAR" : "BEĞEN", run: () => setLiked([q.uri!], !on) });
+    }
+    if (q.uri?.startsWith("spotify:")) {
       its.push({ label: "LİSTEYE EKLE…", run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: [q.uri!] } }) });
       its.push({ label: "BAĞLANTIYI KOPYALA", run: () => navigator.clipboard.writeText(openLink(q.uri!)).then(() => toast("BAĞLANTI KOPYALANDI", "ok")) });
     }

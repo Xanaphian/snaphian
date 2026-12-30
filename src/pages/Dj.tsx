@@ -9,6 +9,7 @@
 //            ses efekti seçimi; crossfader balans
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useStore } from "../lib/store";
+import { canLike } from "../lib/kasetLikes";
 import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, startRadio, toggleShuffle, togglePlay, useNow } from "../lib/player";
 import { go, toast, ui } from "../lib/ui";
 import { enterMini } from "../lib/window";
@@ -311,7 +312,7 @@ export function DjView() {
     osd(`DÖNGÜ ${len} SN`);
   };
   const toggleLike = () => {
-    if (!uri.startsWith("spotify:")) return osd("KASET ŞARKISI BEĞENİLEMEZ");
+    if (!canLike(uri)) return;
     setLiked([uri], !liked);
     osd(liked ? "BEĞENİ KALDIRILDI" : "BEĞENİLDİ ♥");
   };

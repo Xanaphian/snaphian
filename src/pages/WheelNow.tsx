@@ -6,6 +6,7 @@ import { Marquee } from "../components/common";
 import { Spectrum } from "../components/Visualizer";
 import { useTicker } from "../components/Hifi";
 import { useStore } from "../lib/store";
+import { canLike } from "../lib/kasetLikes";
 import { cycleRepeat, player, positionNow, seek, setLiked, toggleShuffle, useNow } from "../lib/player";
 import { soloist } from "../lib/soloist";
 import { settings } from "../lib/settings";
@@ -125,7 +126,7 @@ export function NowVariant({ v, onArtist, onAlbum, onLyrics }: { v: number } & N
   const goAlbum = () => it.album?.uri && onAlbum(it.album.uri, it.album.name);
   const acts = (
     <div class="wv-acts">
-      {isSp ? (
+      {canLike(it.uri) ? (
         <button class={`wn-act ${liked ? "on" : ""}`} onClick={() => setLiked([it.uri], !liked)} title="Beğen">
           <Icon name={liked ? "heart" : "heartOutline"} size={12} />
         </button>

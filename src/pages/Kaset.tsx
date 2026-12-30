@@ -15,13 +15,14 @@ import {
   type Tape,
 } from "../lib/kaset";
 import { Cover, Empty } from "../components/common";
+import { KasetLike } from "../components/KasetLiked";
 import { BigCassette } from "../components/Hifi";
 import { dragStart } from "../lib/drag";
 import { Icon } from "../components/Icon";
 import { fmtTime, fmtTotal, plural } from "../lib/format";
 import { isTauri } from "../lib/tauri";
 import { askConfirm, askText, openMenu, toast, toastError, focusOnMount } from "../lib/ui";
-import { player } from "../lib/player";
+import { player, setLiked } from "../lib/player";
 import { useRowWindow } from "../lib/rowWindow";
 import { hasSingleVideo, isPlaylistUrl, linkJob, playlistJob, runLinkImport, runPlaylistImport, stopPlaylistImport } from "../lib/linkImport";
 import { settings } from "../lib/settings";
@@ -346,10 +347,13 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
       toast(ids.length > 1 ? `${ids.length} ŞARKI SIRAYA EKLENDİ` : "SIRAYA EKLENDİ", "ok");
     };
     if (!sel.has(t.id)) setSel(new Set([t.id]));
+    const uris = ids.map((id) => `kaset:${id}`);
+    const allLiked = uris.every((u) => player.get().liked[u]);
     openMenu(e, [
       { label: "ÇAL", run: () => play(t) },
       { label: "SIRADAKİ OLARAK ÇAL", run: () => enqueue(true) },
       { label: "SIRAYA EKLE", run: () => enqueue(false) },
+      { label: allLiked ? "BEĞENİLENLERDEN ÇIKAR" : "BEĞENİLENLERE EKLE", run: () => setLiked(uris, !allLiked) },
       { label: "", sep: true },
       ...s.lib.tapes.filter((tp) => tp.id !== tape?.id).map((tp) => ({ label: `KASETE EKLE: ${tp.name.toLocaleUpperCase("tr-TR")}`, run: () => addToTape(tp.id, ids) })),
       { label: "YENİ KASETE EKLE…", run: () => createTape(`Kaset ${s.lib.tapes.length + 1}`, ids) },
@@ -503,11 +507,12 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
             : "mp3, m4a, flac, wav, ogg dosyalarını bu pencereye sürükle, Dosya ekle'ye bas ya da yukarıya bir YouTube / SoundCloud linki yapıştır. YouTube playlist linki yapıştırırsan bütün liste iner ve kendi kasetine konur. Ad, sanatçı ve kapak dosyanın içinden okunur; dosyalar kopyalanmaz."}
         </Empty>
       ) : (
-        <div class="tracklist kaset-list" tabIndex={0} ref={rowsBox}>
+        <div class="tracklist cols-num-title-album-like-dur" tabIndex={0} ref={rowsBox}>
           <div class="tl-head">
             <span class="c-num">#</span>
             <span class="c-title">Başlık</span>
             <span class="c-album">Albüm</span>
+            <span class="c-like" />
             <span class="c-dur">Süre</span>
           </div>
           {win.top ? <div key="gap" class="tl-gap" style={{ height: `${win.top}px` }} /> : null}
@@ -527,9 +532,15 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
                 onContextMenu={(e) => rowMenu(e, t)}
                 data-drop={tape && !filter ? `row:${i}` : undefined}
                 onPointerDown={(e) => {
-                  if (!tape || filter) return;
-                  const list = (e.currentTarget as HTMLElement).parentElement!;
-                  dragStart(e, () => ({ kind: "songs", label: t.title, move: { list, from: i, to: moveInTape } }));
+                  const box = (e.currentTarget as HTMLElement).parentElement!;
+                  // Soldaki Beğenilen Şarkılar'a bırakılabilir; kasetin içinde satırın yeri de değişir
+                  const many = sel.has(t.id) ? list.filter((x) => sel.has(x.id)) : [t];
+                  dragStart(e, () => ({
+                    kind: "songs",
+                    label: many.length > 1 ? `${many.length} şarkı` : t.title,
+                    uris: many.map((x) => `kaset:${x.id}`),
+                    move: tape && !filter && many.length === 1 ? { list: box, from: i, to: moveInTape } : undefined,
+                  }));
                 }}
               >
                 <span class="c-num">
@@ -552,6 +563,9 @@ export function KasetPage({ tape: tapeId }: { tape?: string }) {
                   </span>
                 </span>
                 <span class="c-album">{t.album}</span>
+                <span class="c-like">
+                  <KasetLike id={t.id} />
+                </span>
                 <span class="c-dur">{fmtTime(t.duration_ms)}</span>
               </div>
             );

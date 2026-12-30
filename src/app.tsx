@@ -10,6 +10,7 @@ import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
 import { initSoloistFx } from "./lib/soloistFx";
 import { initOutput } from "./lib/output";
 import { loadKaset } from "./lib/kaset";
+import { canLike } from "./lib/kasetLikes";
 import { cycleRepeat, initPlayer, next, prev, seekBy, setLiked, setVolume, toggleMute, togglePlay, toggleShuffle, useNow, player } from "./lib/player";
 import { SCALE_OPTS } from "./components/SettingBits";
 import { initAutoplayStop } from "./lib/autoplayStop";
@@ -220,7 +221,7 @@ function useShortcuts() {
         if (e.code === "KeyB") {
           e.preventDefault();
           const uri = (window as any).__dalgaNowUri as string | undefined;
-          if (first && inMain() && uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+          if (first && inMain() && uri && canLike(uri)) setLiked([uri], !player.get().liked[uri]);
           return;
         }
         if (e.code === "KeyP" && inMain()) {
@@ -311,7 +312,7 @@ function useShortcuts() {
       } else if (ctrl && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
         const uri = (window as any).__dalgaNowUri as string | undefined;
-        if (first && uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+        if (first && uri && canLike(uri)) setLiked([uri], !player.get().liked[uri]);
       }
     };
     // Fare yan tuşları ile geri/ileri

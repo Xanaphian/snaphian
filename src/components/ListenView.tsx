@@ -129,7 +129,7 @@ export function ListenView() {
           </div>
           <div class="lsn-controls">
             <div class="lsn-side">
-              {!isK && now.item ? (
+              {now.item ? (
                 <button
                   class={`lsn-btn like ${liked ? "on" : ""}`}
                   title={liked ? "Beğenilenlerden çıkar (Ctrl+S)" : "Beğenilenlere ekle (Ctrl+S)"}
