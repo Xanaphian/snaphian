@@ -1234,18 +1234,20 @@
 .listen.with-lyrics .lsn-shade::after {
   content: "";
   position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at var(--halo-x, 50%) 46%, color-mix(in srgb, var(--lsn-acc) 45%, transparent), transparent 42%);
+  inset: 0 -50%;
+  background: radial-gradient(circle 33vw at 50% 46%, color-mix(in srgb, var(--lsn-acc) 45%, transparent), transparent);
+  translate: var(--halo-x, 0) 0;
+  transition: translate 0.65s cubic-bezier(0.3, 0.7, 0.15, 1);
   opacity: calc(0.3 + var(--lv, 0) * 0.6);
   transform: scale(calc(1 + var(--kick, 0) * 0.12));
   /* ayrı katman: ses her değiştiğinde tam ekran yeniden boyanmaz, yalnız saydamlığı değişir */
   will-change: transform, opacity;
 }
 .listen.lyr-right {
-  --halo-x: 27%;
+  --halo-x: -23vw;
 }
 .listen.lyr-left {
-  --halo-x: 73%;
+  --halo-x: 23vw;
 }
 .listen.with-lyrics .lsn-cover {
   transform: scale(calc(1 + var(--kick, 0) * 0.018));
@@ -1269,6 +1271,7 @@
   cursor: grab;
   touch-action: none;
   user-select: none;
+  transition: opacity 0.25s;
 }
 .listen .lsn-lyr.dragging {
   cursor: grabbing;
@@ -1293,7 +1296,17 @@
   right: 30px;
   transition: transform 0.7s cubic-bezier(0.2, 0.75, 0.2, 1);
 }
+/* tekerlekle gezinirken şerit tekerleği yakından izler, bütün satırlar okunur */
+.listen .lsn-lyr.browsing .lsn-lyr-track {
+  transition: transform 0.22s ease-out;
+}
+.listen .lsn-lyr.browsing .lsn-l:not(.cur) {
+  opacity: 0.7;
+  filter: none;
+}
 .listen .lsn-l {
+  /* çalan satır sesle en çok 1.16 kat büyür: büyümüş hali de sütuna sığsın, uzun satırın başı kesilmesin */
+  max-width: 86%;
   padding: 0.3em 0;
   font: 800 clamp(18px, 2.2vw, 40px) / 1.18 var(--f-ui);
   letter-spacing: -0.01em;
@@ -1306,6 +1319,9 @@
     opacity 0.45s,
     filter 0.45s,
     transform 0.45s;
+}
+.listen.lyr-left .lsn-l {
+  margin-left: auto;
 }
 .listen.lyr-right .lsn-l {
   transform-origin: left center;
@@ -1337,6 +1353,7 @@
 .listen.eco .lsn-l {
   filter: none;
 }
+:root.no-motion .listen.with-lyrics .lsn-shade::after,
 :root.no-motion .listen .lsn-lyr,
 :root.no-motion .listen .lsn-lyr-track,
 :root.no-motion .listen .lsn-l {

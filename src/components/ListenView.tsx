@@ -14,7 +14,7 @@ import { pressShuffle } from "../lib/smartMix";
 import { setListenFullscreen } from "../lib/window";
 import { QueuePage } from "../pages/Misc";
 import { useLyricSync } from "./FlowLyrics";
-import { LyricColumn, useCoverAccent, useLoudness, useNowLyrics } from "./ListenLyrics";
+import { LyricColumn, useCoverAccent, useLoudness, useNowLyrics, useSideGlide } from "./ListenLyrics";
 
 const IDLE_MS = 3000;
 
@@ -82,6 +82,11 @@ export function ListenView() {
   const idx = useLyricSync(hasLyr ? lines : null, stage, now.durationMs);
   const acc = useCoverAccent(cover);
   useLoudness(root, hasLyr && now.playing);
+  const markSides = useSideGlide(stage, lyrSide);
+  const setSide = (v: "left" | "right") => {
+    markSides();
+    setSetting("listenLyricsSide", v);
+  };
 
   return (
     <div
@@ -92,6 +97,7 @@ export function ListenView() {
       aria-label="Dinleme modu"
       onPointerMove={wake}
       onPointerDown={wake}
+      onWheel={wake}
     >
       <div class="lsn-bg" aria-hidden="true">
         {cover ? <img key={cover} src={cover} alt="" draggable={false} /> : null}
@@ -109,7 +115,7 @@ export function ListenView() {
         {hasLyr ? (
           <button
             class="lsn-icon"
-            onClick={() => setSetting("listenLyricsSide", lyrSide === "left" ? "right" : "left")}
+            onClick={() => setSide(lyrSide === "left" ? "right" : "left")}
             title={lyrSide === "left" ? "Sözleri sağa al" : "Sözleri sola al"}
           >
             <Icon name={lyrSide === "left" ? "forward" : "back"} size={15} />
@@ -168,7 +174,7 @@ export function ListenView() {
             <SeekBar durationMs={now.durationMs} />
           </div>
         </div>
-        {hasLyr ? <LyricColumn lines={lines!} idx={idx} side={lyrSide} onSide={(v) => setSetting("listenLyricsSide", v)} /> : null}
+        {hasLyr ? <LyricColumn lines={lines!} idx={idx} side={lyrSide} onSide={setSide} /> : null}
       </div>
 
       {queue ? (
