@@ -37,6 +37,24 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Tam ekran sözler",
+    items: [
+      {
+        title: "Uzun satırlar kesilmiyor",
+        text: "Tam ekranda söylenen satır büyüyünce kenardan taşmıyor, başı da sonu da görünüyor.",
+      },
+      {
+        title: "Sözlerde tekerlekle gezin",
+        text: "Tekerleği çevirip sözlerin tamamına bakabilirsin. Dört saniye dokunmazsan çalan satıra geri döner; bir satıra tıklarsan şarkı oraya atlar.",
+      },
+      {
+        title: "Sözler ve kapak kayarak yer değiştiriyor",
+        text: "Sözleri öbür yana sürükleyip bırakınca ikisi de yumuşakça yeni yerine kayar.",
+      },
+    ],
+  },
+  {
     version: "0.8.162",
     date: "2026-12-30",
     title: "Slowed ve Speed Up yalnız kasetlerde",
