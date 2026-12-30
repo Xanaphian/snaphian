@@ -256,7 +256,7 @@ export function WheelView() {
   const mixOn = useStore(settings, (s) => !!s.smartMix);
   const mix = useStore(smartMix, (s) => s);
   const quick = useStore(ui, (s) => s.quick);
-  const fxOn = useStore(settings, (s) => s.fxMode !== "off" || s.fx16d || s.tempo !== "off");
+  const fxOn = useStore(settings, (s) => s.fxMode !== "off" || s.fx16d || (now.source === "kaset" && s.tempo !== "off"));
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "", body: s.wheelBody ?? "yeni" }));
   // yeni MP3 çalar: görsel metal gövde, seçilen kaplama ve renkle boyanır (tarz seçiliyken devre dışı)
   const foto = skin.body === "yeni" && skin.finish !== "plain" && !skin.tarz;
@@ -1605,8 +1605,8 @@ export function WheelView() {
   // Ses efektleri: türler, ardından etki miktarı
   const fxRows: Row[] = [
     // Efektlerden bağımsız iki tuş; Speed Up'a bastıkça seçenek değişir
-    { key: "t:slow", icon: "moon", label: "Slowed + Reverb", sub: "Yavaş, kalın, yankılı", value: tempo === "slowrev" ? "●" : "", run: pressSlowed },
-    { key: "t:fast", icon: "next", label: speedUpLabel(tempo), sub: "Bastıkça: Speed Up + Reverb, Speed Up, Normal", value: isFast(tempo) ? "●" : "", run: pressSpeedUp },
+    { key: "t:slow", icon: "moon", label: "Slowed + Reverb", sub: "Kasetlerde: yavaş, kalın, yankılı", value: tempo === "slowrev" ? "●" : "", run: pressSlowed },
+    { key: "t:fast", icon: "next", label: speedUpLabel(tempo), sub: "Kasetlerde: + Reverb, sade, Normal", value: isFast(tempo) ? "●" : "", run: pressSpeedUp },
     ...FX_LIST.map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
     ...FX_AMOUNTS.map(([l, v, ic]) => ({
       key: `a:${v}`,

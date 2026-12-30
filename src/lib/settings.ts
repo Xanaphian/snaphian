@@ -17,7 +17,7 @@ export interface Settings {
   fxAmount: number; // 0..1
   /** 16D: sesi kafanın etrafında döndürür; seçili efektin (Salon vb.) üstüne açılıp kapanır. */
   fx16d: boolean;
-  /** Slowed + Reverb / Speed Up tuşları: efektlerden bağımsız, her şarkıda geçerli (tempo.ts) */
+  /** Slowed + Reverb / Speed Up tuşları: efektlerden bağımsız, yalnız kasetlerde (tempo.ts) */
   tempo: TempoMode;
   /** Ses çıkış aygıtının Windows kimliği; "" = sistemin varsayılanı (varsayılan değişince onu izler). */
   outputDevice: string;

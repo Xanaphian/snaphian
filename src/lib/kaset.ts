@@ -211,7 +211,6 @@ function el(): HTMLAudioElement {
 
 // ---- Slowed + Reverb / Speed Up ----
 let kasetRate = 1;
-let pcmRate = 1;
 let roomAmt = 0;
 let room: TempoRoom | null = null;
 
@@ -225,15 +224,11 @@ function setElRate(a: HTMLAudioElement) {
 /** Çalan kasetin hızı (1 = normal). */
 export const kasetSpeed = () => kasetRate;
 
-/** Kasetin ve librespot sesinin hızı ile oda (reverb) miktarı. tempoApply.ts çağırır. */
-export function setTempoAudio(kasetR: number, pcmR: number, reverb: number) {
+/** Kasetin hızı ve oda (reverb) miktarı. tempoApply.ts çağırır. */
+export function setTempoAudio(kasetR: number, reverb: number) {
   if (kasetR !== kasetRate) {
     kasetRate = kasetR;
     if (audio) setElRate(audio);
-  }
-  if (pcmR !== pcmRate) {
-    pcmRate = pcmR;
-    pcmNode?.port.postMessage({ speed: pcmR });
   }
   if (reverb !== roomAmt) {
     roomAmt = reverb;
@@ -332,7 +327,6 @@ async function ensureGraph() {
     try {
       await ctx.audioWorklet.addModule(pcmUrl);
       pcmNode = new AudioWorkletNode(ctx, "dalga-pcm", { numberOfInputs: 0, outputChannelCount: [2] });
-      pcmNode.port.postMessage({ speed: pcmRate });
       pcmGain = ctx.createGain();
       pcmGain.gain.value = pcmVolume;
       pcmNode.connect(pcmGain);

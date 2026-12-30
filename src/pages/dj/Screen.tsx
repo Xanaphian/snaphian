@@ -262,7 +262,7 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
               <input type="range" min={0} max={1} step={0.01} value={fx.amount} onInput={(e) => setFx(settings.get().fxMode, Number((e.target as HTMLInputElement).value))} />
               <span class="dj-mx-v">%{Math.round(fx.amount * 100)}</span>
             </div>
-            <div class="dj-sec">HIZ · efektten bağımsız</div>
+            <div class="dj-sec">HIZ · yalnız kasetlerde</div>
             <div class="dj-chips">
               <button class={`dj-chip ${fx.tempo === "slowrev" ? "on" : ""}`} onClick={() => (pressSlowed(), osd(TEMPO[settings.get().tempo].label.toUpperCase()))} title="Yavaş, kalın, yankılı">
                 Slowed + Reverb

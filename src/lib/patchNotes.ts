@@ -37,6 +37,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.8.162",
+    date: "2026-12-30",
+    title: "Slowed ve Speed Up yalnız kasetlerde",
+    items: [
+      {
+        title: "Slowed + Reverb ve Speed Up kasetlere özel",
+        text: "İki tuş artık yalnız kasetlerde çalışır. Spotify şarkıları hep normal hızda çalar ve ses motoru uyarısı çıkmaz.",
+      },
+    ],
+  },
+  {
     version: "0.8.161",
     date: "2026-12-30",
     title: "Slowed + Reverb, Speed Up ve kaset beğenileri",

@@ -678,7 +678,7 @@ function fxMenuItems(): MenuItem[] {
   return [
     { label: (eqActive() ? "● " : "  ") + "Ekolayzer…", run: () => ui.set({ dialog: { kind: "eq" } }) },
     { label: "", sep: true },
-    // Efektlerden bağımsız iki tuş: hız (ve oda) her şarkıda geçerli kalır.
+    // Efektlerden bağımsız iki tuş; yalnız kasetlerde çalışır.
     { label: (tempo === "slowrev" ? "● " : "  ") + "Slowed + Reverb", raw: true, run: pressSlowed },
     { label: (isFast(tempo) ? "● " : "  ") + "Speed Up", raw: true, sub: SPEED_OPTS.map(([id, l]) => ({ label: (tempo === id ? "● " : "  ") + l, raw: true, run: () => setTempo(id) })) },
     { label: "", sep: true },
@@ -930,7 +930,7 @@ export function PlayerBar() {
   }, [now.item?.uri]);
 
   const fxMenu = (e: MouseEvent) => openFxMenu(e, isK);
-  const eqOn = useStore(settings, (s) => eqActive() || s.tempo !== "off");
+  const eqOn = useStore(settings, (s) => eqActive() || (isK && s.tempo !== "off"));
   const mixOn = useStore(settings, (s) => s.smartMix);
   const mix = mixOn && !isK; // mixLit() ile aynı koşul
   const episode = !isK && !!now.item?.uri.startsWith("spotify:episode:");

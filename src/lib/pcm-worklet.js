@@ -4,8 +4,7 @@
 // arkasından kasetlerle aynı yol gelir: efekt → analyser → hoparlör.
 //
 // Mesajlar: { pcm: Float32Array } ses ekler, { flush: true } bekleyen sesi atar
-// (duraklatma ve sarmada eski ses çalmaya devam etmesin), { speed } çalma hızı
-// (Slowed / Speed Up: plak gibi perde de değişir).
+// (duraklatma ve sarmada eski ses çalmaya devam etmesin).
 
 const SRC_RATE = 44100;
 const CAP = SRC_RATE * 4; // 4 saniyelik halka tampon (kare)
@@ -31,7 +30,6 @@ class DalgaPcm extends AudioWorkletProcessor {
         this.waiting = true;
         return;
       }
-      if (d.speed) this.step = (SRC_RATE / sampleRate) * d.speed;
       if (d.pcm) this.push(d.pcm);
     };
   }
