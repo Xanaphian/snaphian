@@ -37,7 +37,8 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
-    version: NEXT,
+    version: "0.8.163",
+    date: "2026-12-30",
     title: "Tam ekran sözler",
     items: [
       {
