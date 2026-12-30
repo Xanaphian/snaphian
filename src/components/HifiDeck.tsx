@@ -131,7 +131,7 @@ export function HifiDeck({ shuffle, repeat, liked, isK, episode, mix, onShuffleM
             <button class="hd-cover" onClick={() => ui.set({ view: "deck" })} title="Hi-Fi görünümü (Ctrl+D)">
               <Cover src={item?.cover} size={128} label={item?.name ?? "N"} />
             </button>
-            {item && !isK ? (
+            {item ? (
               <button class={`hd-like ${liked ? "on" : ""}`} title={liked ? "Beğenilenlerden çıkar (Ctrl+S)" : "Beğenilenlere ekle (Ctrl+S)"} onClick={() => setLiked([item.uri], !liked)}>
                 <Icon name={liked ? "heart" : "heartOutline"} size={14} />
               </button>

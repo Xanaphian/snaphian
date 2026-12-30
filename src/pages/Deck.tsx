@@ -288,7 +288,7 @@ export function DeckView() {
                 <Icon name={d.repeat === "track" ? "repeatOne" : "repeat"} />
                 <span>TEKRAR</span>
               </button>
-              {!isK && now.item ? (
+              {now.item ? (
                 <button class={`pkey ${d.liked ? "lit" : ""}`} onClick={() => setLiked([now.item!.uri], !d.liked)} title="Beğen">
                   <Icon name={d.liked ? "heart" : "heartOutline"} />
                   <span>BEĞEN</span>
@@ -367,7 +367,7 @@ export function MiniPlayer() {
             <Icon name="next" />
           </button>
           <Spectrum bars={14} height={28} segs={7} class="mini-spec" />
-          {now.source === "spotify" && now.item ? (
+          {now.item ? (
             <button class={`icon-btn ${d.liked ? "lit" : ""}`} title={d.liked ? "Beğenilenlerden çıkar" : "Beğen"} onClick={() => setLiked([now.item!.uri], !d.liked)}>
               <Icon name={d.liked ? "heart" : "heartOutline"} />
             </button>

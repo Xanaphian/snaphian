@@ -1014,12 +1014,12 @@ export function PlayerBar() {
               </div>
               <span class={`dev-tag ${isK || sol.active ? "here" : ""}`}>{isK ? "KASET · BU BİLGİSAYAR" : sol.active ? "NAPHIAN'DA ÇALIYOR" : "BAŞKA CİHAZDA ÇALIYOR"}</span>
             </div>
-            {!isK ? (
+            {now.item ? (
               <>
                 <button class={`like ${liked ? "on" : ""}`} title={liked ? "Beğenilenlerden çıkar (Ctrl+S)" : "Beğenilenlere ekle (Ctrl+S)"} onClick={() => setLiked([now.item!.uri], !liked)}>
                   <Icon name={liked ? "heart" : "heartOutline"} />
                 </button>
-                {episode ? null : (
+                {episode || isK ? null : (
                   <button class="like add" title="Çalma listesine ekle" onClick={() => ui.set({ dialog: { kind: "addToPlaylist", uris: [now.item!.uri] } })}>
                     <Icon name="plus" />
                   </button>
@@ -1161,7 +1161,7 @@ export function RightPanel() {
             <Marquee text={now.item?.name ?? "—"} class="rp-title" />
             <div class="rp-artist">{now.item?.artists?.map((a) => a.name).join(", ")}</div>
           </div>
-          {now.item && !isK ? (
+          {now.item ? (
             <button class={`like ${liked ? "on" : ""}`} onClick={() => setLiked([now.item!.uri], !liked)} title="Beğen">
               <Icon name={liked ? "heart" : "heartOutline"} />
             </button>

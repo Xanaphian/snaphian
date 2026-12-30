@@ -1201,10 +1201,10 @@ select.input {
 .cols-num-title-added-like-dur .tl-row {
   grid-template-columns: 44px minmax(0, 1fr) 110px 36px 60px;
 }
-.kaset-list .tl-head,
-.kaset-list .tl-row {
-  grid-template-columns: 44px minmax(0, 4fr) minmax(0, 3fr) 60px;
-}
+.kaset-liked { margin: 18px 0 26px; }
+.kaset-liked .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.kaset-liked .row-between > span { display: flex; gap: 8px; }
+.kaset-liked .tracklist { margin-top: 8px; }
 .tl-head {
   font-family: var(--f-label);
   font-size: 9px;
@@ -6268,14 +6268,12 @@ input[type="range"]::-webkit-slider-thumb {
 :root.rack .tl-head { margin-bottom: 8px; }
 :root.rack .tl-head,
 :root.rack .tl-row { gap: 16px; }
-:root.rack .tracklist:not(.kaset-list) .tl-head,
-:root.rack .tracklist:not(.kaset-list) .tl-row { grid-template-columns: 54px minmax(0, 5fr) minmax(0, 3.2fr) 34px 84px; }
+:root.rack .tracklist .tl-head,
+:root.rack .tracklist .tl-row { grid-template-columns: 54px minmax(0, 5fr) minmax(0, 3.2fr) 34px 84px; }
 :root.rack .tracklist.cols-num-title-like-dur .tl-head,
 :root.rack .tracklist.cols-num-title-like-dur .tl-row { grid-template-columns: 54px minmax(0, 1fr) 34px 84px; }
 :root.rack .tracklist.cols-num-title-added-like-dur .tl-head,
 :root.rack .tracklist.cols-num-title-added-like-dur .tl-row { grid-template-columns: 54px minmax(0, 1fr) 120px 34px 84px; }
-:root.rack .kaset-list .tl-head,
-:root.rack .kaset-list .tl-row { grid-template-columns: 54px minmax(0, 5fr) minmax(0, 3.2fr) 84px; }
 :root.rack .tl-head { padding: 0 22px; }
 :root.rack .tl-row {
   min-height: 84px;
@@ -6327,8 +6325,6 @@ input[type="range"]::-webkit-slider-thumb {
 @media (max-width: 1000px) {
   :root.rack .tl-head,
   :root.rack .tl-row { grid-template-columns: 44px minmax(0, 1fr) 34px 84px !important; }
-  :root.rack .kaset-list .tl-head,
-  :root.rack .kaset-list .tl-row { grid-template-columns: 44px minmax(0, 1fr) 84px !important; }
 }
 /* albüm + eklenme tarihi: ayrı sütunlar */
 :root.rack .tracklist.cols-num-title-album-added-like-dur .tl-head,

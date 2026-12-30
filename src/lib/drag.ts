@@ -4,6 +4,7 @@
 //
 // Bırakılabilen yerler `data-drop` taşır: "pl:<id>", "liked", "queue", "folder:<id>", "nofolder", "row:<n>".
 import { folderOf, moveToFolder } from "./folders";
+import { isKasetUri } from "./kasetLikes";
 import { library } from "./library";
 import { addToSpotifyQueue, setLiked } from "./player";
 import { addToList } from "./playlistAdd";
@@ -27,6 +28,8 @@ function accepts(it: DragItem, el: HTMLElement): boolean {
   const d = el.dataset.drop ?? "";
   if (d.startsWith("row:")) return !!it.move?.list.contains(el) && Number(d.slice(4)) !== it.move.from;
   if (it.kind === "list") return (d.startsWith("folder:") && d.slice(7) !== folderOf(it.id!)?.id) || (d === "nofolder" && !!folderOf(it.id!));
+  // Kaset yalnız Beğenilenler'e bırakılabilir: Spotify listesine ve sırasına giremez
+  if (it.uris?.some(isKasetUri)) return d === "liked";
   return !!it.uris?.length && (d.startsWith("pl:") || d === "liked" || d === "queue");
 }
 

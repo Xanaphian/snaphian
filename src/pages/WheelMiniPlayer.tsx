@@ -126,7 +126,7 @@ export function WheelMiniPlayer() {
   );
   const tools = (
     <div class="wmp-tools">
-      {now.source === "spotify" && it ? (
+      {it ? (
         <button class={`wmp-tool ${liked ? "on" : ""}`} aria-pressed={!!liked} onClick={() => setLiked([it.uri], !liked)} title={liked ? "Beğenilenlerden çıkar" : "Beğen"}>
           <Icon name={liked ? "heart" : "heartOutline"} size={12} />
         </button>
