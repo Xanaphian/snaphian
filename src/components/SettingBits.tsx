@@ -84,7 +84,7 @@ export const FX_OPTS = [
 
 export function perfHint(p: string) {
   return p === "eco"
-    ? "Tasarruf: göstergeler saniyede 15 kare ve düşük çözünürlükte, dalga arka planı, kayan yazılar, geçiş animasyonları ve cam bulanıklığı kapalı, çalma çubuğu saniyede bir ilerler. En az işlemci ve pil."
+    ? "Tasarruf: göstergeler saniyede 15 kare ve düşük çözünürlükte, dalga arka planı, kayan yazılar, geçiş animasyonları ve cam bulanıklığı kapalı, çalma çubuğu saniyede bir ilerler. Sözlerin parlaması açık kalır. En az işlemci ve pil."
     : p === "full"
       ? "Akıcı: göstergeler ekranın yenileme hızında (60 Hz ve üstü) ve tam keskinlikte, pencere arkadayken de saniyede 30 kare, çalma çubuğu saniyede 10 kez ilerler. En çok işlemci ve ekran kartı harcar."
       : "Dengeli: göstergeler saniyede 30 kare, tüm animasyonlar açık. Pencere arkadayken göstergeler yavaşlar. Çoğu bilgisayar için önerilen.";

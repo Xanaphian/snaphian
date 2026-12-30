@@ -7,7 +7,7 @@ import { kaset } from "../lib/kaset";
 import { player, positionNow, useNow } from "../lib/player";
 import { settings } from "../lib/settings";
 
-/** Hareketli süslemeler açık ve tasarruf modunda değil. */
+/** Akan arka plan için: hareketli süslemeler açık ve tasarruf modunda değil. Sözlerin dolması buna bağlı DEĞİL. */
 const moving = () => settings.get().motion && settings.get().perf !== "eco";
 
 /** Harf harf bölününce bozulmayan yazılar. Arap, Hint vb. yazılarda harfler birbirine bağlanır; onlar bütün kalır. */
@@ -67,6 +67,8 @@ function fillLetters(els: HTMLCollection, span: { from: number; to: number }, po
 /**
  * Çalan satırın sırasını izler ve o satırdaki (box içinde .cur) kelimeleri doldurur. Doluluk doğrudan
  * CSS değişkenine yazılır; her karede bileşen yeniden çizilmez.
+ * Söz efekti süs değil, sözün kendisidir: her görsel yük modunda ve "Hareketli süslemeler" kapalıyken de
+ * çalışır. Tasarruf modunda yalnız daha seyrek (saniyede yaklaşık 30 kez) çizilir.
  */
 export function useLyricSync(lines: LyricLine[] | null | undefined, box: RefObject<HTMLElement | null>, durationMs: number): number {
   const [idx, setIdx] = useState(-1);
@@ -85,18 +87,18 @@ export function useLyricSync(lines: LyricLine[] | null | undefined, box: RefObje
     let shownAt = 0;
     let wave = false; // çalan satır harf harf doluyor: dalga akıcı görünsün diye daha sık çizilir
     let spans: { from: number; to: number }[] = [];
-    // Dolacak kelime yokken (duraklatılmış, hareket kapalı, tasarruf) her karede uyanmaya gerek yok
+    // Dolacak kelime yokken (duraklatılmış) her karede uyanmaya gerek yok
     const next = (busy: boolean) => {
       if (busy) raf = requestAnimationFrame(tick);
       else timer = window.setTimeout(() => tick(performance.now()), 200);
     };
     const tick = (t: number) => {
-      if (t - last < (settings.get().perf === "full" ? 0 : wave ? 14 : 31)) return next(true);
+      if (t - last < (settings.get().perf === "full" ? 0 : wave && settings.get().perf !== "eco" ? 14 : 31)) return next(true);
       last = t;
       // Kasetin konumu saniyede birkaç kez gelir: çalarken aradaki kareleri tamamla.
       const raw = positionNow();
       const tape = player.get().source === "kaset" && kaset.get().playing;
-      next(moving() && (tape || raw !== rawPos));
+      next(tape || raw !== rawPos);
       if (raw !== rawPos) {
         rawPos = raw;
         rawAt = t;
@@ -117,7 +119,7 @@ export function useLyricSync(lines: LyricLine[] | null | undefined, box: RefObje
         setIdx(i);
         return;
       }
-      if (!spans.length || !moving()) return;
+      if (!spans.length) return;
       const words = box.current?.querySelectorAll<HTMLElement>(".cur .kw");
       if (words?.length !== spans.length) return;
       spans.forEach((s, k) => {

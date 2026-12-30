@@ -37,6 +37,16 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: NEXT,
+    title: "Söz efekti her modda",
+    items: [
+      {
+        title: "Sözler her modda parlıyor",
+        text: "Söylenen harfin parlayıp yükselmesi artık Tasarruf, Dengeli ve Akıcı modlarının hepsinde görünür; \"Hareketli süslemeler\" kapalıyken de çalışır.",
+      },
+    ],
+  },
+  {
     version: "0.8.160",
     date: "2026-12-29",
     title: "Sözlerde kayan parlama",

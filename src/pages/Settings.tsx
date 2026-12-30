@@ -234,7 +234,7 @@ function Appearance() {
         <SetRow title="Arayüz boyutu" hint="Yazıları ve düğmeleri büyütür ya da küçültür.">
           <Segmented value={st.scale} options={SCALE_OPTS} onChange={(v) => setSetting("uiScale", v)} />
         </SetRow>
-        <SetRow title="Hareketli süslemeler" hint="Açılış ve geçiş animasyonları.">
+        <SetRow title="Hareketli süslemeler" hint="Açılış ve geçiş animasyonları. Sözlerin parlaması buna bağlı değildir.">
           <Switch label="Hareketli süslemeler" value={st.motion} onChange={(v) => setSetting("motion", v)} />
         </SetRow>
         {st.std ? null : (
