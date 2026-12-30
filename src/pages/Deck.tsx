@@ -6,7 +6,8 @@ import { Spectrum, VuMeters, energy } from "../components/Visualizer";
 import { BigCassette, Knob, LedButton, TapeCounter, Turntable, useTicker } from "../components/Hifi";
 import { useStore } from "../lib/store";
 import { ui } from "../lib/ui";
-import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, toggleShuffle, togglePlay, useNow } from "../lib/player";
+import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, togglePlay, useNow } from "../lib/player";
+import { pressShuffle } from "../lib/smartMix";
 import { soloist } from "../lib/soloist";
 import { kaset, setFx } from "../lib/kaset";
 import { settings, type FxMode } from "../lib/settings";
@@ -68,7 +69,7 @@ function useDeckState() {
   const now = useNow();
   const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, status: s.status, ctx: s.contextName, phase: s.phase }));
   const k = useStore(kaset, (s) => ({ index: s.index, queue: s.queue.length, tapeId: s.tapeId, tapes: s.library.tapes }));
-  const set = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, volume: s.volume, lsFx: true }));
+  const set = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, volume: s.volume, mix: s.smartMix, lsFx: true }));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
   const isK = now.source === "kaset";
@@ -80,6 +81,7 @@ function useDeckState() {
     set,
     k,
     sol,
+    mix: set.mix && !isK,
     shuffle: isK ? set.shuffle : sol.shuffle,
     repeat: isK ? (set.repeat === "all" ? "context" : set.repeat === "one" ? "track" : "off") : sol.repeat,
     buffering: !isK && sol.status === "buffering",
@@ -271,9 +273,9 @@ export function DeckView() {
           <div class="transport-col">
             <TapePosition durationMs={now.durationMs} />
             <div class="piano">
-              <button class={`pkey ${d.shuffle ? "lit" : ""}`} onClick={toggleShuffle} title="Karıştır">
-                <Icon name="shuffle" />
-                <span>KARIŞIK</span>
+              <button class={`pkey ${d.shuffle || d.mix ? "lit" : ""}`} onClick={pressShuffle} title={d.mix ? "Akıllı Mix'i kapat" : d.shuffle ? "Karıştırmayı kapat" : "Karıştır"}>
+                <Icon name={d.mix ? "mixSmart" : "shuffle"} />
+                <span>{d.mix ? "AKILLI" : "KARIŞIK"}</span>
               </button>
               <button class="pkey" onClick={prev} title="Önceki">
                 <Icon name="prev" />

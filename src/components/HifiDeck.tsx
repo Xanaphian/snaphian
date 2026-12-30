@@ -3,7 +3,8 @@ import type { ComponentChildren } from "preact";
 import { Icon } from "./Icon";
 import { Cover, Marquee } from "./common";
 import { VolumeKnob } from "./VolumeKnob";
-import { cycleRepeat, next, positionNow, prev, seek, seekBy, setLiked, toggleShuffle, togglePlay, useNow } from "../lib/player";
+import { cycleRepeat, next, positionNow, prev, seek, seekBy, setLiked, togglePlay, useNow } from "../lib/player";
+import { pressShuffle } from "../lib/smartMix";
 import { fmtTime } from "../lib/format";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
@@ -157,7 +158,7 @@ export function HifiDeck({ shuffle, repeat, liked, isK, episode, mix, onShuffleM
                 <span>15 SN</span>
               </button>
             ) : (
-              <button class={`hd-key ${shuffle || mix ? "lit" : ""}`} onClick={toggleShuffle} onContextMenu={onShuffleMenu} title={`${shuffle ? "Karıştırmayı kapat" : "Karıştır"} (Ctrl+Shift+S) · sağ tık: Akıllı Mix${mix ? " açık" : ""}`}>
+              <button class={`hd-key ${shuffle || mix ? "lit" : ""}`} onClick={pressShuffle} onContextMenu={onShuffleMenu} title={`${mix ? "Akıllı Mix'i kapat" : shuffle ? "Karıştırmayı kapat" : "Karıştır"} (Ctrl+Shift+S) · sağ tık: Akıllı Mix${mix ? " açık" : ""}`}>
                 <Icon name={mix ? "mixSmart" : "shuffle"} size={15} />
                 <span>{mix ? "AKILLI" : "KARIŞIK"}</span>
               </button>

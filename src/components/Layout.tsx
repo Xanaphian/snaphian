@@ -5,7 +5,7 @@ import { Icon } from "./Icon";
 import { Cover, Marquee, useRetryOnline } from "./common";
 import { Spectrum, VuMeters, posTickMs } from "./Visualizer";
 import { useStore } from "../lib/store";
-import { go, goBack, goForward, openMenu, toastError, ui, type MenuItem, type Route } from "../lib/ui";
+import { go, goBack, goForward, openMenu, toast, toastError, togglePage, ui, type MenuItem, type Route } from "../lib/ui";
 import { outputMenuItems, refreshOpenMenu } from "../lib/output";
 import { library, loadLibrary } from "../lib/library";
 import { bestImage, idFromUri, sp } from "../lib/spotify";
@@ -17,7 +17,7 @@ import { pressSlowed, setTempo } from "../lib/tempoApply";
 import { dragStart } from "../lib/drag";
 import { openCollectionMenu, shareItem } from "../lib/collectionMenu";
 import { tasteItem } from "../lib/taste";
-import { toggleSmartMix } from "../lib/smartMix";
+import { pressShuffle, toggleSmartMix } from "../lib/smartMix";
 import { eqActive } from "../lib/eq";
 import { AboutArtist } from "./AboutArtist";
 import type { Playlist } from "../lib/types";
@@ -395,7 +395,10 @@ function SideCover() {
         <div class={`sc-state ${now.playing ? "on" : ""}`}>{item ? (now.playing ? "▶ ÇALIYOR" : "❚❚ DURDU") : ""}</div>
       </div>
       )}
-      <button class="icon-btn sc-close" title="Paneli gizle (Ayarlar > Görünüm'den geri açılır)" onClick={() => setSetting("sideCover", false)}>
+      <button class="icon-btn sc-close" title="Paneli gizle (Ayarlar > Görünüm'den geri açılır)" onClick={() => {
+          setSetting("sideCover", false);
+          toast("KAPAK PANELİ GİZLENDİ", "info", { label: "GERİ AL", run: () => setSetting("sideCover", true) });
+        }}>
         <Icon name="close" size={14} />
       </button>
     </section>
@@ -913,7 +916,7 @@ export function PlayerBar() {
   const now = useNow();
   const route = useStore(ui, (s) => s.route);
   const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, phase: s.phase, active: s.isActive }));
-  const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, panel: s.rightPanel, lsFx: true }));
+  const kSet = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, d16: s.fx16d, amount: s.fxAmount, panel: s.rightPanel, lsFx: true }));
   const liked = useStore(player, (s) => (now.item ? s.liked[now.item.uri] : false));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const rack = useStore(settings, (s) => !!themeById(s.theme).rack && !s.standardMode);
@@ -928,19 +931,20 @@ export function PlayerBar() {
 
   const fxMenu = (e: MouseEvent) => openFxMenu(e, isK);
   const eqOn = useStore(settings, (s) => eqActive() || s.tempo !== "off");
-  const mix = useStore(settings, (s) => s.smartMix);
+  const mixOn = useStore(settings, (s) => s.smartMix);
+  const mix = mixOn && !isK; // mixLit() ile aynı koşul
   const episode = !isK && !!now.item?.uri.startsWith("spotify:episode:");
-  const mixItem: MenuItem = { label: (mix ? "● " : "  ") + "AKILLI MİX", run: toggleSmartMix };
+  const mixItem: MenuItem = { label: (mixOn ? "● " : "  ") + "AKILLI MİX", run: toggleSmartMix };
   const shuffleMenu = (e: MouseEvent) => openMenu(e, [{ label: (shuffle ? "● " : "  ") + "KARIŞTIR", run: toggleShuffle }, mixItem]);
 
   const tools = [
           <button key="t0" class={`tbtn ${kSet.panel ? "lit" : ""}`} onClick={() => setSetting("rightPanel", !kSet.panel)} title="Şimdi çalıyor paneli" data-l="PANEL">
             <Icon name="panel" />
           </button>,
-          <button key="t1" class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => go({ page: "lyrics" })} title="Sözler" data-l="SÖZ">
+          <button key="t1" class={`tbtn ${route.page === "lyrics" ? "lit" : ""}`} onClick={() => togglePage({ page: "lyrics" })} title={route.page === "lyrics" ? "Sözleri kapat" : "Sözler"} data-l="SÖZ">
             <Icon name="mic" />
           </button>,
-          <button key="t2" data-drop="queue" class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => go({ page: "queue" })} title="Sıra" data-l="SIRA">
+          <button key="t2" data-drop="queue" class={`tbtn ${route.page === "queue" ? "lit" : ""}`} onClick={() => togglePage({ page: "queue" })} title={route.page === "queue" ? "Sırayı kapat" : "Sıra"} data-l="SIRA">
             <Icon name="queue" />
           </button>,
           ...(rack
@@ -953,7 +957,7 @@ export function PlayerBar() {
           <button key="t3" class={`tbtn t-sleep ${sleep ? "lit" : ""}`} onClick={() => ui.set({ dialog: { kind: "sleep" } })} title="Uyku zamanlayıcısı" data-l="UYKU">
             <Icon name="moon" />
           </button>,
-          <button key="t4" class={`tbtn ${eqOn || kSet.fx !== "off" && (isK || kSet.lsFx) ? "lit" : ""} ${isK || kSet.lsFx ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={`Ekolayzer ve efekt: ${FX.find((f) => f.id === kSet.fx)?.label}`}>
+          <button key="t4" class={`tbtn ${eqOn || (kSet.fx !== "off" || kSet.d16) && (isK || kSet.lsFx) ? "lit" : ""} ${isK || kSet.lsFx ? "" : "dim"}`} onClick={fxMenu} data-l="EQ" title={`Ekolayzer ve efekt: ${FX.find((f) => f.id === kSet.fx)?.label}`}>
             <Icon name="fx" />
           </button>,
           <button key="t5"
@@ -1046,7 +1050,7 @@ export function PlayerBar() {
               <Icon name="back15" size={18} />
             </button>
           ) : (
-            <button class={`tbtn ${shuffle || mix ? "lit" : ""}`} onClick={toggleShuffle} onContextMenu={shuffleMenu} title={`${shuffle ? "Karıştırmayı kapat" : "Karıştır"} (Ctrl+Shift+S) · sağ tık: Akıllı Mix${mix ? " açık" : ""}`}>
+            <button class={`tbtn ${shuffle || mix ? "lit" : ""}`} onClick={pressShuffle} onContextMenu={shuffleMenu} title={`${mix ? "Akıllı Mix'i kapat" : shuffle ? "Karıştırmayı kapat" : "Karıştır"} (Ctrl+Shift+S) · sağ tık: Akıllı Mix${mix ? " açık" : ""}`}>
               <Icon name={mix ? "mixSmart" : "shuffle"} />
             </button>
           )}
