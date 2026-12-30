@@ -70,12 +70,8 @@ export function useNow(): Now {
   return { source: "spotify", playing: sp.status === "playing" || sp.status === "buffering", item: spItem, durationMs: spItem?.durationMs ?? 0 };
 }
 
-/** Çalan sesin hızı (Slowed / Speed Up; 1 = normal). */
-export function speedNow(): number {
-  if (player.get().source === "kaset") return kasetSpeed();
-  const s = soloist.get();
-  return s.status === "playing" && s.speed > 0 ? s.speed : 1;
-}
+/** Çalan sesin hızı (Slowed / Speed Up yalnız kasetlerde; 1 = normal). */
+export const speedNow = () => (player.get().source === "kaset" ? kasetSpeed() : 1);
 
 export function positionNow(): number {
   return player.get().source === "kaset" ? kaset.get().positionMs : currentPosition();

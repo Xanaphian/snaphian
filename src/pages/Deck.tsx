@@ -309,8 +309,8 @@ export function DeckView() {
               {FX_MODES.map((f) => (
                 <LedButton key={f.id} on={d.set.fx === f.id} label={f.label} onClick={() => setFx(f.id)} />
               ))}
-              <LedButton on={tempo === "slowrev"} label="SLOWED" onClick={pressSlowed} title="Slowed + Reverb (efektten bağımsız)" />
-              <LedButton on={isFast(tempo)} label={tempo === "fastrev" ? "SPEED+REV" : "SPEED UP"} onClick={pressSpeedUp} title="Bastıkça: Speed Up + Reverb, Speed Up, Normal (efektten bağımsız)" />
+              <LedButton on={tempo === "slowrev"} label="SLOWED" onClick={pressSlowed} title="Slowed + Reverb (yalnız kasetlerde)" />
+              <LedButton on={isFast(tempo)} label={tempo === "fastrev" ? "SPEED+REV" : "SPEED UP"} onClick={pressSpeedUp} title="Bastıkça: Speed Up + Reverb, Speed Up, Normal (yalnız kasetlerde)" />
             </div>
           </div>
           <div class="knobs">

@@ -108,22 +108,6 @@ enum Out {
     Pcm(Arc<Vec<u8>>),
 }
 
-/// Çalma hızı (Slowed / Speed Up). Çıkış iş parçacığı ile komutlar arasında paylaşılır.
-/// f32 bitleri olarak tutulur; 0 = hiç ayarlanmadı = normal hız.
-#[derive(Clone, Default)]
-struct Speed(Arc<std::sync::atomic::AtomicU32>);
-
-impl Speed {
-    fn get(&self) -> f32 {
-        let v = f32::from_bits(self.0.load(std::sync::atomic::Ordering::Relaxed));
-        if v > 0.0 { v } else { 1.0 }
-    }
-    fn set(&self, v: f32) {
-        let v = if v.is_finite() { v.clamp(0.5, 2.0) } else { 1.0 };
-        self.0.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
-    }
-}
-
 /// Arayüzün `get_state` ile istediği anlık durum.
 #[derive(Default)]
 struct State {
@@ -140,12 +124,11 @@ struct State {
     repeat: &'static str,
     position_ms: u32,
     position_at_ms: u64,
-    speed: Speed,
 }
 
 impl State {
     fn position_json(&self) -> Value {
-        json!({ "position_ms": self.position_ms, "timestamp_ms": self.position_at_ms, "speed": self.speed.get() })
+        json!({ "position_ms": self.position_ms, "timestamp_ms": self.position_at_ms, "speed": 1 })
     }
     fn playback_json(&self) -> Value {
         json!({
@@ -162,18 +145,6 @@ impl State {
     }
     fn auth_json(&self) -> Value {
         json!({ "type": "auth_state", "logged_in": self.logged_in, "is_active": self.is_active, "device_name": self.device_name })
-    }
-    /// Hızı değiştirir; o ana kadar eski hızla ilerlemiş konumu sabitler.
-    fn set_speed(&mut self, v: f32) {
-        if self.status == "playing" {
-            let gone = now_ms().saturating_sub(self.position_at_ms) as f64 * self.speed.get() as f64;
-            let mut ms = self.position_ms.saturating_add(gone as u32);
-            if self.duration_ms > 0 {
-                ms = ms.min(self.duration_ms);
-            }
-            self.set_position(ms);
-        }
-        self.speed.set(v);
     }
     fn set_position(&mut self, ms: u32) {
         self.position_ms = ms;
@@ -352,11 +323,10 @@ impl Engine {
         };
         let mut session = Session::new(session_config.clone(), self.cache.clone());
         let sink_out = out.clone();
-        let sink_speed = state.lock().unwrap().speed.clone();
         // Ses düzeyi arayüzde uygulanır (düğme anında duyulsun, tampondaki ses beklemesin);
         // motor sesi tam seviyede gönderir, mikser yalnız Spotify'daki ses göstergesini tutar.
         let player = Player::new(player_config, session.clone(), Box::new(NoOpVolume), move || {
-            Box::new(PcmSink::new(sink_out, sink_speed)) as Box<dyn Sink>
+            Box::new(PcmSink::new(sink_out)) as Box<dyn Sink>
         });
         let mut events = player.get_player_event_channel();
 
@@ -593,15 +563,6 @@ fn on_command(v: Value, state: &Arc<Mutex<State>>, spirc: Option<&Spirc>, cmd_tx
             emit(state.lock().unwrap().playback_json());
             Ok(())
         }
-        ("set_speed", _) => {
-            let pos = {
-                let mut st = state.lock().unwrap();
-                st.set_speed(v.get("speed").and_then(Value::as_f64).unwrap_or(1.0) as f32);
-                st.position_json()
-            };
-            emit(json!({ "type": "position_sync", "position": pos }));
-            Ok(())
-        }
         // Librespot sırayı dışarı vermez; arayüz sırayı Web API'den okur.
         ("get_queue", _) => Ok(()),
         ("login_browser", _) => {
@@ -830,27 +791,25 @@ fn item_json(item: &AudioItem, album_uri: Option<String>) -> Value {
 struct PcmSink {
     out: broadcast::Sender<Out>,
     started: Option<Instant>,
-    /// Şimdiye kadar gönderilen sesin çalma süresi (saniye; hız hesaba katılmış).
-    sent: f64,
-    speed: Speed,
+    frames: u64,
 }
 
 impl PcmSink {
-    fn new(out: broadcast::Sender<Out>, speed: Speed) -> Self {
-        Self { out, started: None, sent: 0.0, speed }
+    fn new(out: broadcast::Sender<Out>) -> Self {
+        Self { out, started: None, frames: 0 }
     }
 }
 
 impl Sink for PcmSink {
     fn start(&mut self) -> SinkResult<()> {
         self.started = None;
-        self.sent = 0.0;
+        self.frames = 0;
         Ok(())
     }
 
     fn stop(&mut self) -> SinkResult<()> {
         self.started = None;
-        self.sent = 0.0;
+        self.frames = 0;
         Ok(())
     }
 
@@ -867,16 +826,15 @@ impl Sink for PcmSink {
         let _ = self.out.send(Out::Pcm(Arc::new(bytes)));
 
         let started = *self.started.get_or_insert_with(Instant::now);
-        // Arayüz sesi seçilen hızda tüketir: yavaşta daha seyrek, hızlıda daha sık gönder.
-        self.sent += (f.len() / CHANNELS) as f64 / SAMPLE_RATE as f64 / self.speed.get() as f64;
-        let sent = Duration::from_secs_f64(self.sent);
+        self.frames += (f.len() / CHANNELS) as u64;
+        let sent = Duration::from_secs_f64(self.frames as f64 / SAMPLE_RATE as f64);
         let elapsed = started.elapsed();
         if sent > elapsed + LEAD {
             std::thread::sleep(sent - elapsed - LEAD);
         } else if elapsed > sent + Duration::from_secs(1) {
             // Uzun bir takılmadan sonra saati baştan kur, art arda hızlı gönderip arayüzü taşırma.
             self.started = Some(Instant::now());
-            self.sent = 0.0;
+            self.frames = 0;
         }
         Ok(())
     }
@@ -985,38 +943,6 @@ mod tests {
     }
 
     #[test]
-    fn speed_rebases_position() {
-        let mut st = State { status: "playing", ..Default::default() };
-        assert_eq!(st.position_json()["speed"], 1.0);
-        st.position_ms = 10_000;
-        st.position_at_ms = now_ms() - 2_000;
-        st.set_speed(0.5);
-        // Değişene kadar normal hızla geçen 2 sn eklenir
-        assert!((12_000..12_500).contains(&st.position_ms), "{}", st.position_ms);
-        assert_eq!(st.speed.get(), 0.5);
-        st.set_speed(99.0);
-        assert_eq!(st.speed.get(), 2.0);
-    }
-
-    /// Çıkış, sesi seçilen hızda gönderir: 1 sn'lik ses 2x hızda ~0,5 sn, 0,5x hızda ~2 sn sürer.
-    #[test]
-    fn sink_paces_by_speed() {
-        for (v, want) in [(2.0f32, 0.5f64), (0.5, 2.0)] {
-            let (tx, _rx) = broadcast::channel(256);
-            let speed = Speed::default();
-            speed.set(v);
-            let mut sink = PcmSink::new(tx, speed);
-            let mut conv = Converter::new(None);
-            let t = Instant::now();
-            for _ in 0..100 {
-                sink.write(AudioPacket::Samples(vec![0.0; 441 * CHANNELS]), &mut conv).unwrap();
-            }
-            let took = t.elapsed().as_secs_f64() + LEAD.as_secs_f64();
-            assert!((took - want).abs() < 0.15, "{v}x: {took}");
-        }
-    }
-
-    #[test]
     fn volume_roundtrip() {
         for v in 0..=100u8 {
             assert_eq!(vol_from_u16(vol_to_u16(v)), v);
@@ -1081,7 +1007,7 @@ mod tests {
     #[test]
     fn sink_paces_to_real_time() {
         let (tx, mut rx) = broadcast::channel(64);
-        let mut sink = PcmSink::new(tx, Speed::default());
+        let mut sink = PcmSink::new(tx);
         let mut conv = Converter::new(None);
         let t = Instant::now();
         // 1 saniyelik ses: en çok LEAD kadar önden gitmeli.

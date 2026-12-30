@@ -1,5 +1,5 @@
 // Slowed + Reverb ve Speed Up: ses efektlerinden (Plak, Salon…) bağımsız iki tuş.
-// Seçim kalıcıdır; sonraki şarkılar da kendiliğinden öyle çalar. Hız plak gibi değişir:
+// Yalnız kasetlerde çalışır. Seçim kalıcıdır; sonraki kasetler de kendiliğinden öyle çalar. Hız plak gibi değişir:
 // yavaşlayınca ses kalınlaşır, hızlanınca incelir. Sese uygulanması tempoApply.ts'de.
 import { createStore } from "./store";
 import type { TempoMode } from "./settings";
@@ -18,7 +18,7 @@ export const SPEED_OPTS: [TempoMode, string][] = [
   ["off", "Normal"],
 ];
 
-/** Şu an gerçekten uygulanan hız ve oda (remikste ve eşlik ederken normaldir). */
+/** Şu an gerçekten uygulanan hız ve oda (remikste normaldir). */
 export const tempoLive = createStore<{ rate: number; reverb: number }>({ rate: 1, reverb: 0 });
 
 export const isFast = (m: TempoMode) => m === "fast" || m === "fastrev";
