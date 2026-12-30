@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { RefObject } from "preact";
 import { getLyrics, lineIndex, wordSpans, type LyricLine, type Lyrics } from "../lib/lyrics";
 import { kaset } from "../lib/kaset";
-import { player, positionNow, useNow } from "../lib/player";
+import { player, positionNow, speedNow, useNow } from "../lib/player";
 import { settings } from "../lib/settings";
 
 /** Hareketli süslemeler açık ve tasarruf modunda değil. */
@@ -101,7 +101,7 @@ export function useLyricSync(lines: LyricLine[] | null | undefined, box: RefObje
         rawPos = raw;
         rawAt = t;
       }
-      const pos = raw + (tape ? Math.min(300, t - rawAt) : 0);
+      const pos = raw + (tape ? Math.min(300, t - rawAt) * speedNow() : 0);
       const i = lineIndex(lines, pos);
       if (i !== shown) {
         // Biten satırın doluluğu kalmasın (geri sarınca dolu görünür); yeni satır bir sonraki karede yazılır

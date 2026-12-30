@@ -16,6 +16,7 @@ const BODY_OPTS = [
   ["eski", "Eski MP3 çalar"],
   ["yeni", "Yeni MP3 çalar"],
 ] as const;
+import { TempoKeys } from "./TempoKeys";
 import { setFx } from "../lib/kaset";
 import { isTauri } from "../lib/tauri";
 
@@ -323,6 +324,11 @@ export function QuickSettings() {
           options={FX_OPTS}
           onChange={(v) => setFx(v as FxMode)}
         />
+      </div>
+
+      <div class="qs-sec">
+        <div class="qs-label">Hız</div>
+        <TempoKeys />
       </div>
 
       <div class="qs-sec">

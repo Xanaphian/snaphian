@@ -5,6 +5,8 @@ import { THEMES } from "./themes";
 
 export type FxMode = "off" | "plak" | "kaset" | "radyo" | "salon" | "bas" | "lofi" | "gramofon" | "konser" | "telefon" | "sualti" | "oyun" | "eko" | "uzay" | "robot" | "megafon" | "ruya";
 
+export type TempoMode = "off" | "slowrev" | "fast" | "fastrev";
+
 export type LibSort = "custom" | "recent" | "owner" | "az" | "za";
 
 export interface Settings {
@@ -15,6 +17,8 @@ export interface Settings {
   fxAmount: number; // 0..1
   /** 16D: sesi kafanın etrafında döndürür; seçili efektin (Salon vb.) üstüne açılıp kapanır. */
   fx16d: boolean;
+  /** Slowed + Reverb / Speed Up tuşları: efektlerden bağımsız, her şarkıda geçerli (tempo.ts) */
+  tempo: TempoMode;
   /** Ses çıkış aygıtının Windows kimliği; "" = sistemin varsayılanı (varsayılan değişince onu izler). */
   outputDevice: string;
   /** Seçilen aygıtın adı (aygıt takılı değilken de gösterebilmek için). */
@@ -177,6 +181,7 @@ export const defaults: Settings = {
   fxMode: "off",
   fxAmount: 0.5,
   fx16d: false,
+  tempo: "off",
   outputDevice: "",
   outputName: "",
   // Spotify bazı hesaplarda librespot'a şarkı anahtarı vermiyor; varsayılan resmi motor.

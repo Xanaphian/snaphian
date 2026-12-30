@@ -6,6 +6,8 @@ import { Cover, Marquee, useRetryOnline } from "./common";
 import { Spectrum, VuMeters, posTickMs } from "./Visualizer";
 import { useStore } from "../lib/store";
 import { go, goBack, goForward, openMenu, toastError, ui, type MenuItem, type Route } from "../lib/ui";
+import { SPEED_OPTS, isFast } from "../lib/tempo";
+import { pressSlowed, setTempo } from "../lib/tempoApply";
 import { outputMenuItems, refreshOpenMenu } from "../lib/output";
 import { library, loadLibrary } from "../lib/library";
 import { bestImage, idFromUri, sp } from "../lib/spotify";
@@ -669,9 +671,13 @@ const FX: { id: FxMode; label: string }[] = [
 
 /** Kaset efekti (EQ) menüsü: deck ve Çark görünümü ortak kullanır. */
 function fxMenuItems(): MenuItem[] {
-  const { fxMode: fx, fx16d: d16 } = settings.get();
+  const { fxMode: fx, fx16d: d16, tempo } = settings.get();
   return [
     { label: (eqActive() ? "● " : "  ") + "Ekolayzer…", run: () => ui.set({ dialog: { kind: "eq" } }) },
+    { label: "", sep: true },
+    // Efektlerden bağımsız iki tuş: hız (ve oda) her şarkıda geçerli kalır.
+    { label: (tempo === "slowrev" ? "● " : "  ") + "Slowed + Reverb", raw: true, run: pressSlowed },
+    { label: (isFast(tempo) ? "● " : "  ") + "Speed Up", raw: true, sub: SPEED_OPTS.map(([id, l]) => ({ label: (tempo === id ? "● " : "  ") + l, raw: true, run: () => setTempo(id) })) },
     { label: "", sep: true },
     ...FX.map((f) => ({ label: (fx === f.id ? "● " : "  ") + f.label, run: () => setFx(f.id) })),
     { label: "", sep: true },
@@ -692,7 +698,6 @@ function fxMenuItems(): MenuItem[] {
     { label: "", sep: true },
     { label: (d16 ? "  " : "● ") + "16D kapalı", run: () => setFx16d(false) },
     { label: (d16 ? "● " : "  ") + "16D açık", run: () => setFx16d(true) },
-    { label: "", sep: true },
     ...outputMenuItems(fxMenuItems),
   ];
 }
@@ -922,7 +927,7 @@ export function PlayerBar() {
   }, [now.item?.uri]);
 
   const fxMenu = (e: MouseEvent) => openFxMenu(e, isK);
-  const eqOn = useStore(settings, () => eqActive());
+  const eqOn = useStore(settings, (s) => eqActive() || s.tempo !== "off");
   const mix = useStore(settings, (s) => s.smartMix);
   const episode = !isK && !!now.item?.uri.startsWith("spotify:episode:");
   const mixItem: MenuItem = { label: (mix ? "● " : "  ") + "AKILLI MİX", run: toggleSmartMix };

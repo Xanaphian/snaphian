@@ -9,6 +9,7 @@ import { kaset, type KasetTrack } from "./kaset";
 import { settings } from "./settings";
 import { createDjChain } from "./djfx";
 import { createEqChain, eqActive, eqArray } from "./eq";
+import { createTempoRoom, tempoLive } from "./tempo";
 import fxUrl from "./fx-worklet.js?url";
 
 export type RenderProgress = (stage: "okunuyor" | "işleniyor" | "mp3" | "kaydediliyor", pct: number) => void;
@@ -89,10 +90,13 @@ export async function renderKaset(t: KasetTrack, onStage: RenderProgress, b?: Re
   }
   // yankı ve oda kuyruğu kesilmesin
   const tail = 3;
-  const total = Math.max(decoded.duration, decB ? t0 + decB.duration / b!.rate : 0);
+  // Slowed / Speed Up (remikste kapalıdır)
+  const { rate, reverb } = b ? { rate: 1, reverb: 0 } : tempoLive.get();
+  const total = Math.max(decoded.duration / rate, decB ? t0 + decB.duration / b!.rate : 0);
   const ctx = new OfflineAudioContext(2, Math.ceil((total + tail) * sr), sr);
   const srcA = ctx.createBufferSource();
   srcA.buffer = decoded;
+  srcA.playbackRate.value = rate;
   const src = ctx.createGain();
   src.gain.value = b ? b.gainA : 1;
   srcA.connect(src);
@@ -107,12 +111,18 @@ export async function renderKaset(t: KasetTrack, onStage: RenderProgress, b?: Re
     src.connect(fx);
     head = fx;
   }
-  // canlıdaki sıra: efekt → ekolayzer → DJ mikseri
+  // canlıdaki sıra: efekt → ekolayzer → oda (Slowed / Speed Up) → DJ mikseri
   if (eqActive()) {
     const eq = createEqChain(ctx);
     eq.set(eqArray(), true);
     head.connect(eq.input);
     head = eq.output;
+  }
+  if (reverb) {
+    const room = createTempoRoom(ctx);
+    room.set(reverb, true);
+    head.connect(room.input);
+    head = room.output;
   }
   const dj = createDjChain(ctx, { live: false });
   head.connect(dj.input);

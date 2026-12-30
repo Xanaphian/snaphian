@@ -15,6 +15,7 @@ import { SCALE_OPTS } from "./components/SettingBits";
 import { initAutoplayStop } from "./lib/autoplayStop";
 import { initHiddenSkip } from "./lib/hiddenSkip";
 import { initSmartMix } from "./lib/smartMix";
+import { initTempo } from "./lib/tempoApply";
 import { initPickLoop } from "./lib/pickLoop";
 import { jumpToPlaying } from "./lib/jump";
 import { initHistory } from "./lib/history";
@@ -410,6 +411,7 @@ export function App() {
       initSoloistFx();
       initOutput();
       initPlayer();
+      initTempo();
       initSmartMix();
       initPickLoop();
       initHiddenSkip();

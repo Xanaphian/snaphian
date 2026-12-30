@@ -5046,6 +5046,11 @@ input[type="range"]::-webkit-slider-thumb {
   width: 100%;
 }
 
+/* Slowed + Reverb / Speed Up tuşları */
+.tempo-keys { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.tempo-keys .seg { display: flex; flex-wrap: nowrap; }
+.tempo-keys .seg button { flex: 1; padding-left: 8px; padding-right: 8px; }
+
 /* Anahtar */
 .switch {
   position: relative;

@@ -17,6 +17,7 @@ import { useStore as useUpd } from "../lib/store";
 import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, KeysList, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
 import { OwnApiStep, SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
+import { TempoKeys } from "../components/TempoKeys";
 import { setFx, setFx16d } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
 import { MAX_BG_BYTES, clearStdBg, loadStdBg, pickStdBg, stdBgFile } from "../lib/stdBg";
@@ -346,6 +347,11 @@ function Sound() {
         </SetRow>
         <SetRow title="Etki miktarı" hint={st.fx === "off" && !st.d16 ? "Önce bir efekt seç." : `%${Math.round(st.amount * 100)}`}>
           <input type="range" min={0} max={100} disabled={st.fx === "off" && !st.d16} value={Math.round(st.amount * 100)} onChange={(e) => setFx(st.fx, Number((e.target as HTMLInputElement).value) / 100)} />
+        </SetRow>
+      </SetCard>
+      <SetCard title="Slowed ve Speed Up" hint="Efektlerden bağımsızdır, istersen bir efektle birlikte kullan. Slowed şarkıyı yavaşlatıp kalınlaştırır, Speed Up hızlandırıp inceltir.">
+        <SetRow title="Hız" stack>
+          <TempoKeys />
         </SetRow>
       </SetCard>
     </>

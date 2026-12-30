@@ -7,7 +7,7 @@ import { createStore } from "./store";
 import { revBus } from "./djfx";
 import { kaset, revMessage } from "./kaset";
 import { invoke, isTauri } from "./tauri";
-import { player, positionNow, seek } from "./player";
+import { player, positionNow, seek, speedNow } from "./player";
 import { engineName, soloist } from "./soloist";
 import { soloistCapturing } from "./soloistFx";
 
@@ -41,7 +41,8 @@ let armed = false;
 /** Kendi sarmamızdan sonra bir süre "biri sardı" sanma. */
 let ignoreUntil = 0;
 let busyUntil = 0;
-let press: { p0: number; maxBack: number; t0: number } | null = null;
+/** maxBack: tampondaki süre (ms); şarkıdaki karşılığı hızla (rate) çarpılır. */
+let press: { p0: number; maxBack: number; t0: number; rate: number } | null = null;
 let raf = 0;
 
 function clear() {
@@ -67,7 +68,7 @@ function tick() {
   } else if (pl && armed && t > ignoreUntil) {
     const dt = t - lastAt;
     // Konum beklenenden çok farklı: biri sardı, tampondaki geçmiş artık bu yerin geçmişi değil.
-    if (Math.abs(pos - (lastPos + dt)) > 900) clear();
+    if (Math.abs(pos - (lastPos + dt * speedNow())) > 900) clear();
     else histMs = Math.min(HIST_MS, histMs + dt);
   }
   setArm(pl);
@@ -107,14 +108,15 @@ export function startRev(): string | null {
   if (isTauri && !isKaset() && engineName() === "soloist" && !soloistCapturing()) return "GERİ ÇAL HAZIRLANIYOR, BİRAZDAN DENE";
   tick();
   const p0 = positionNow();
-  const maxBack = Math.min(p0, histMs);
+  const rate = speedNow();
+  const maxBack = Math.min(p0 / rate, histMs);
   if (maxBack < 250) return "GERİ ÇALACAK SES YOK (ŞARKI YENİ BAŞLADI)";
-  press = { p0, maxBack, t0: performance.now() };
+  press = { p0, maxBack, t0: performance.now(), rate };
   send({ rev: true, maxBackMs: maxBack });
   revState.set({ on: true, posMs: p0 });
   const step = () => {
     if (!press) return;
-    revState.set({ posMs: press.p0 - backAt(performance.now() - press.t0, press.maxBack) });
+    revState.set({ posMs: press.p0 - backAt(performance.now() - press.t0, press.maxBack) * press.rate });
     raf = requestAnimationFrame(step);
   };
   raf = requestAnimationFrame(step);
@@ -125,14 +127,14 @@ export function startRev(): string | null {
 export function stopRev() {
   if (!press) return;
   cancelAnimationFrame(raf);
-  const { p0, maxBack, t0 } = press;
+  const { p0, maxBack, t0, rate } = press;
   press = null;
   const back = backAt(performance.now() - t0, maxBack);
   const lat = seekLatency();
   const settle = Math.max(2 * RAMP_MS, lat);
   // Bırakınca okuma başı 2×RAMP içinde ileri döner (net yer değişmez), köprüde tampondan
   // ileri çalar; köprü bitince canlı ses tam o yerden gelsin diye kaynak şimdi sarılır.
-  const target = Math.max(0, p0 - back - 2 * RAMP_MS + lat);
+  const target = Math.max(0, p0 + (lat - back - 2 * RAMP_MS) * rate);
   send({ rev: false, settleMs: settle });
   seek(target);
   histMs = Math.max(0, histMs - back);
@@ -140,7 +142,7 @@ export function stopRev() {
   ignoreUntil = busyUntil + 1200;
   lastPos = target;
   lastAt = performance.now();
-  revState.set({ on: false, posMs: p0 - back });
+  revState.set({ on: false, posMs: p0 - back * rate });
   setTimeout(() => {
     lastPos = positionNow();
     lastAt = performance.now();

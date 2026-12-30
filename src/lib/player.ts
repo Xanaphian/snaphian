@@ -4,6 +4,7 @@ import { createStore, useStore } from "./store";
 import { currentPosition, ensureSoloist, noteLocalVolume, send, soloist, soloistErrorText, waitLoggedIn, type NowItem, type QueueEntry } from "./soloist";
 import {
   kaset,
+  kasetSpeed,
   nextKaset,
   pauseKaset,
   prevKaset,
@@ -66,6 +67,13 @@ export function useNow(): Now {
     };
   }
   return { source: "spotify", playing: sp.status === "playing" || sp.status === "buffering", item: spItem, durationMs: spItem?.durationMs ?? 0 };
+}
+
+/** Çalan sesin hızı (Slowed / Speed Up; 1 = normal). */
+export function speedNow(): number {
+  if (player.get().source === "kaset") return kasetSpeed();
+  const s = soloist.get();
+  return s.status === "playing" && s.speed > 0 ? s.speed : 1;
 }
 
 export function positionNow(): number {
@@ -752,9 +760,9 @@ function presenceKey(): string {
   const playing = src === "kaset" ? k.playing : s.status === "playing";
   const dur = src === "kaset" ? Math.round(k.durationMs / 1000) : s.item?.durationMs;
   // Konum ileri/geri atlarsa (sarma) da güncelle: beklenen konumdan 3 sn'den fazla sapma
-  const drift = Math.round((positionNow() - (playing ? performance.now() : 0)) / 3000);
+  const drift = Math.round((positionNow() / speedNow() - (playing ? performance.now() : 0)) / 3000);
   const liked = src === "kaset" || !s.item ? "" : player.get().liked[s.item.uri];
-  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${s.item?.artists.length}|${showOutside()}|${DISCORD_APP_ID}|${drift}|${liked}|${esle.get().code}`;
+  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${s.item?.artists.length}|${showOutside()}|${DISCORD_APP_ID}|${drift}|${speedNow()}|${liked}|${esle.get().code}`;
 }
 
 /** Çalan şarkı beğenilmiş mi (görev çubuğu önizlemesindeki beğen tuşu için); null: beğenilemez. */
@@ -824,11 +832,13 @@ function pushPresence() {
       return;
     }
     const share = shareable ? esleUrl() : null;
-    const key = `${item?.uri}|${item?.name}|${artist}|${item?.cover}|${playing}|${Math.round(pos / 5000)}|${share}`;
+    const key = `${item?.uri}|${item?.name}|${artist}|${item?.cover}|${playing}|${Math.round(pos / 5000)}|${speedNow()}|${share}`;
     if (key === lastPresenceKey) return;
     lastPresenceKey = key;
     const now = Math.round(Date.now());
-    const startMs = Math.round(now - pos);
+    // Discord çubuğu gerçek zamanla ilerler: hız değiştiyse süreler ona göre
+    const speed = speedNow();
+    const startMs = Math.round(now - pos / speed);
     invoke("discord_set", {
       appId,
       presence:
@@ -839,7 +849,7 @@ function pushPresence() {
               album: item.album?.name ?? null,
               cover_url: item.cover?.startsWith("https://") ? item.cover : null,
               start_ms: startMs,
-              end_ms: item.durationMs ? startMs + Math.round(item.durationMs) : null,
+              end_ms: item.durationMs ? startMs + Math.round(item.durationMs / speed) : null,
               // "Eşlik et": Naphian'da canlı eşlik sayfası; kod henüz yoksa Spotify bağlantısı.
               url: share ?? (item.uri?.startsWith("spotify:") ? `https://open.spotify.com/${item.uri.split(":")[1]}/${item.uri.split(":")[2]}` : null),
             }

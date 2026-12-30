@@ -11,6 +11,8 @@ import { bestImage, sp } from "../../lib/spotify";
 import { fmtTime } from "../../lib/format";
 import { Spectrum } from "../../components/Visualizer";
 import { Icon } from "../../components/Icon";
+import { TEMPO, isFast } from "../../lib/tempo";
+import { pressSlowed, pressSpeedUp, speedUpLabel } from "../../lib/tempoApply";
 import { FX_LIST } from "../WheelExtras";
 import { DJ_NEUTRAL, MACROS, djEffective, djfx, djRange, resetDj, setDj, setMacro, type DjKey } from "../../lib/djfx";
 import type { Track } from "../../lib/types";
@@ -89,7 +91,7 @@ function MixSlider({ k, label, show }: { k: DjKey; label: string; show: (v: numb
 export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big, setBig, pos, dur, booting }: { tab: Tab; setTab: (t: Tab) => void; place: LibPlace; setPlace: (p: LibPlace) => void; sel: number; setSel: (n: number) => void; rowsOut: (r: Row[]) => void; big: boolean; setBig: (b: boolean) => void; pos: number; dur: number; booting: boolean }) {
   const now = useNow();
   const vol = useStore(settings, (s) => s.volume);
-  const fx = useStore(settings, (s) => ({ mode: s.fxMode, amount: s.fxAmount, d16: s.fx16d }));
+  const fx = useStore(settings, (s) => ({ mode: s.fxMode, amount: s.fxAmount, d16: s.fx16d, tempo: s.tempo }));
   const dj = useStore(djfx, (s) => s);
   const lib = useStore(library, (s) => ({ playlists: s.playlists, me: s.me }));
   const tapes = useStore(kaset, (s) => s.library);
@@ -255,6 +257,15 @@ export function Screen({ tab, setTab, place, setPlace, sel, setSel, rowsOut, big
               <span class="dj-mx-l">Etkisi</span>
               <input type="range" min={0} max={1} step={0.01} value={fx.amount} onInput={(e) => setFx(settings.get().fxMode, Number((e.target as HTMLInputElement).value))} />
               <span class="dj-mx-v">%{Math.round(fx.amount * 100)}</span>
+            </div>
+            <div class="dj-sec">HIZ · efektten bağımsız</div>
+            <div class="dj-chips">
+              <button class={`dj-chip ${fx.tempo === "slowrev" ? "on" : ""}`} onClick={() => (pressSlowed(), osd(TEMPO[settings.get().tempo].label.toUpperCase()))} title="Yavaş, kalın, yankılı">
+                Slowed + Reverb
+              </button>
+              <button class={`dj-chip ${isFast(fx.tempo) ? "on" : ""}`} onClick={() => (pressSpeedUp(), osd(TEMPO[settings.get().tempo].label.toUpperCase()))} title="Bastıkça: Speed Up + Reverb, Speed Up, Normal">
+                {speedUpLabel(fx.tempo)}
+              </button>
             </div>
             <div class="dj-sec">HAZIR KARIŞIMLAR · tıkla aç/kapa, sürgüyle miktar</div>
             {MACROS.map((m) => {

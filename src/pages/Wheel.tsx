@@ -78,6 +78,8 @@ import {
   useNow,
   shownUpcoming,
 } from "../lib/player";
+import { TEMPO, isFast } from "../lib/tempo";
+import { pressSlowed, pressSpeedUp, speedUpLabel } from "../lib/tempoApply";
 import { removeFromKasetQueue, setFx, setFx16d } from "../lib/kaset";
 import { hideItems } from "../lib/trackMenu";
 import { collectionItems } from "../lib/collectionMenu";
@@ -253,7 +255,7 @@ export function WheelView() {
   const mixOn = useStore(settings, (s) => !!s.smartMix);
   const mix = useStore(smartMix, (s) => s);
   const quick = useStore(ui, (s) => s.quick);
-  const fxOn = useStore(settings, (s) => s.fxMode !== "off" || s.fx16d);
+  const fxOn = useStore(settings, (s) => s.fxMode !== "off" || s.fx16d || s.tempo !== "off");
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "", body: s.wheelBody ?? "yeni" }));
   // yeni MP3 çalar: görsel metal gövde, seçilen kaplama ve renkle boyanır (tarz seçiliyken devre dışı)
   const foto = skin.body === "yeni" && skin.finish !== "plain" && !skin.tarz;
@@ -1435,6 +1437,7 @@ export function WheelView() {
   const fxMode = useStore(settings, (s) => s.fxMode);
   const fxAmount = useStore(settings, (s) => s.fxAmount);
   const fx16d = useStore(settings, (s) => s.fx16d);
+  const tempo = useStore(settings, (s) => s.tempo);
   const eqOn = useStore(settings, () => eqActive());
   const hiddenN = useStore(settings, (s) => s.hiddenTracks.length + s.hiddenArtists.length);
   // Ses çıkışı satırları: aygıt listesi ya da seçim değişince yeniden çiz
@@ -1466,7 +1469,7 @@ export function WheelView() {
     { key: "recap", icon: "spark", label: `${recapY} özetin`, more: true, run: openRecap },
     { key: "rand", label: "Şansına bir albüm", run: randomAlbum },
     ...(salonOn ? [{ key: "salon", icon: "chat" as const, label: "Sohbet", value: salonUnread ? String(salonUnread) : "", more: true, run: () => push({ kind: "salon" }) }] : []),
-    { key: "fx", label: "Ses efektleri", value: fxMode === "off" ? "" : FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "fx" })) },
+    { key: "fx", label: "Ses efektleri", value: fxMode !== "off" ? FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR") : tempo !== "off" ? TEMPO[tempo].label.toUpperCase() : "", more: true, run: () => (refreshOutputs(), push({ kind: "fx" })) },
     { key: "eq", label: "Ekolayzer", value: eqOn ? "AÇIK" : "", more: true, run: () => ui.set({ dialog: { kind: "eq" } }) },
     { key: "auto", label: "Liste bitince devam et", value: autoOn ? "AÇIK" : "KAPALI", run: () => setSetting("autoplayOn", !autoOn) },
     { key: "search", label: "Ara", more: true, run: openSearch },
@@ -1600,6 +1603,9 @@ export function WheelView() {
 
   // Ses efektleri: türler, ardından etki miktarı
   const fxRows: Row[] = [
+    // Efektlerden bağımsız iki tuş; Speed Up'a bastıkça seçenek değişir
+    { key: "t:slow", icon: "moon", label: "Slowed + Reverb", sub: "Yavaş, kalın, yankılı", value: tempo === "slowrev" ? "●" : "", run: pressSlowed },
+    { key: "t:fast", icon: "next", label: speedUpLabel(tempo), sub: "Bastıkça: Speed Up + Reverb, Speed Up, Normal", value: isFast(tempo) ? "●" : "", run: pressSpeedUp },
     ...FX_LIST.map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
     ...FX_AMOUNTS.map(([l, v, ic]) => ({
       key: `a:${v}`,
