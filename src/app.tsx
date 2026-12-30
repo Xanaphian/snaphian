@@ -10,14 +10,16 @@ import { ensureSoloist, initSoloistEvents } from "./lib/soloist";
 import { initSoloistFx } from "./lib/soloistFx";
 import { initOutput } from "./lib/output";
 import { loadKaset } from "./lib/kaset";
+import { canLike } from "./lib/kasetLikes";
 import { cycleRepeat, initPlayer, next, prev, seekBy, setLiked, setVolume, toggleMute, togglePlay, toggleShuffle, useNow, player } from "./lib/player";
 import { SCALE_OPTS } from "./components/SettingBits";
 import { initAutoplayStop } from "./lib/autoplayStop";
 import { initHiddenSkip } from "./lib/hiddenSkip";
-import { initSmartMix } from "./lib/smartMix";
+import { initSmartMix, pressShuffle } from "./lib/smartMix";
 import { initPickLoop } from "./lib/pickLoop";
 import { jumpToPlaying } from "./lib/jump";
 import { initHistory } from "./lib/history";
+import { initTempo } from "./lib/tempoApply";
 import { initRecentLists } from "./lib/recentLists";
 import { applyVars, paletteVars, tarzVars } from "./lib/rackPalette";
 import { themeById } from "./lib/themes";
@@ -219,7 +221,7 @@ function useShortcuts() {
         if (e.code === "KeyB") {
           e.preventDefault();
           const uri = (window as any).__dalgaNowUri as string | undefined;
-          if (first && inMain() && uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+          if (first && inMain() && uri && canLike(uri)) setLiked([uri], !player.get().liked[uri]);
           return;
         }
         if (e.code === "KeyP" && inMain()) {
@@ -294,7 +296,8 @@ function useShortcuts() {
         if (first) toggleMute();
       } else if (ctrl && e.shiftKey && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
-        if (first) toggleShuffle();
+        // Çark ve DJ'de karıştırma düğmesi Akıllı Mix'i göstermez (çarkta ayrı anahtarı var)
+        if (first) settings.get().wheelMode || settings.get().djMode ? toggleShuffle() : pressShuffle();
       } else if (ctrl && e.key === "ArrowRight") {
         e.preventDefault();
         next();
@@ -310,7 +313,7 @@ function useShortcuts() {
       } else if (ctrl && (e.key === "s" || e.key === "S")) {
         e.preventDefault();
         const uri = (window as any).__dalgaNowUri as string | undefined;
-        if (first && uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+        if (first && uri && canLike(uri)) setLiked([uri], !player.get().liked[uri]);
       }
     };
     // Fare yan tuşları ile geri/ileri
@@ -410,6 +413,7 @@ export function App() {
       initSoloistFx();
       initOutput();
       initPlayer();
+      initTempo();
       initSmartMix();
       initPickLoop();
       initHiddenSkip();

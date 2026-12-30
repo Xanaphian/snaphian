@@ -78,6 +78,8 @@ import {
   useNow,
   shownUpcoming,
 } from "../lib/player";
+import { TEMPO, isFast } from "../lib/tempo";
+import { pressSlowed, pressSpeedUp, speedUpLabel } from "../lib/tempoApply";
 import { removeFromKasetQueue, setFx, setFx16d } from "../lib/kaset";
 import { hideItems } from "../lib/trackMenu";
 import { collectionItems } from "../lib/collectionMenu";
@@ -92,6 +94,7 @@ import { eqActive } from "../lib/eq";
 import { folderMenu, groupLists, moveToFolderMenu, togglePin as togglePinId } from "../lib/folders";
 import { listenerType, recapImage, recapOf, recapYears } from "../lib/recap";
 import { privacy, togglePrivate } from "../lib/privacy";
+import { canLike, LIKED_TAPE, likedKasetIds, tapeIds } from "../lib/kasetLikes";
 import { allLiked } from "../lib/liked";
 import { BROWSE } from "../lib/browse";
 import { epDone, epPercent, epStart, newEpisodes, savedEpisodes } from "../lib/episodes";
@@ -253,7 +256,7 @@ export function WheelView() {
   const mixOn = useStore(settings, (s) => !!s.smartMix);
   const mix = useStore(smartMix, (s) => s);
   const quick = useStore(ui, (s) => s.quick);
-  const fxOn = useStore(settings, (s) => s.fxMode !== "off" || s.fx16d);
+  const fxOn = useStore(settings, (s) => s.fxMode !== "off" || s.fx16d || s.tempo !== "off");
   const skin = useStore(settings, (s) => ({ finish: s.wheelFinish ?? "alu", color: s.wheelColor ?? "gumus", tarz: s.wheelTarz ?? "", body: s.wheelBody ?? "yeni" }));
   // yeni MP3 çalar: görsel metal gövde, seçilen kaplama ve renkle boyanır (tarz seçiliyken devre dışı)
   const foto = skin.body === "yeni" && skin.finish !== "plain" && !skin.tarz;
@@ -935,7 +938,7 @@ export function WheelView() {
   const openTape = (id: string | null, name: string) =>
     openList(`tape:${id ?? "all"}`, name, async () => {
       const lib = kaset.get().library;
-      const ids = id ? lib.tapes.find((t) => t.id === id)?.track_ids ?? [] : lib.tracks.map((t) => t.id);
+      const ids = tapeIds(lib, id);
       return ids
         .map((tid) => lib.tracks.find((t) => t.id === tid))
         .filter(Boolean)
@@ -1435,6 +1438,7 @@ export function WheelView() {
   const fxMode = useStore(settings, (s) => s.fxMode);
   const fxAmount = useStore(settings, (s) => s.fxAmount);
   const fx16d = useStore(settings, (s) => s.fx16d);
+  const tempo = useStore(settings, (s) => s.tempo);
   const eqOn = useStore(settings, () => eqActive());
   const hiddenN = useStore(settings, (s) => s.hiddenTracks.length + s.hiddenArtists.length);
   // Ses çıkışı satırları: aygıt listesi ya da seçim değişince yeniden çiz
@@ -1466,7 +1470,7 @@ export function WheelView() {
     { key: "recap", icon: "spark", label: `${recapY} özetin`, more: true, run: openRecap },
     { key: "rand", label: "Şansına bir albüm", run: randomAlbum },
     ...(salonOn ? [{ key: "salon", icon: "chat" as const, label: "Sohbet", value: salonUnread ? String(salonUnread) : "", more: true, run: () => push({ kind: "salon" }) }] : []),
-    { key: "fx", label: "Ses efektleri", value: fxMode === "off" ? "" : FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR"), more: true, run: () => (refreshOutputs(), push({ kind: "fx" })) },
+    { key: "fx", label: "Ses efektleri", value: fxMode !== "off" ? FX_LIST.find((f) => f.id === fxMode)?.label.toLocaleUpperCase("tr-TR") : tempo !== "off" ? TEMPO[tempo].label.toUpperCase() : "", more: true, run: () => (refreshOutputs(), push({ kind: "fx" })) },
     { key: "eq", label: "Ekolayzer", value: eqOn ? "AÇIK" : "", more: true, run: () => ui.set({ dialog: { kind: "eq" } }) },
     { key: "auto", label: "Liste bitince devam et", value: autoOn ? "AÇIK" : "KAPALI", run: () => setSetting("autoplayOn", !autoOn) },
     { key: "search", label: "Ara", more: true, run: openSearch },
@@ -1489,7 +1493,7 @@ export function WheelView() {
     const ar = it.artists.find((a) => a.uri?.startsWith("spotify:artist:"));
     const al = it.album?.uri?.startsWith("spotify:album:") || it.album?.uri?.startsWith("spotify:show:") ? it.album : undefined;
     const out: Row[] = [];
-    if (isSp) out.push({ key: "like", icon: "heart", label: on ? "Beğenilenlerden çıkar" : "Beğen", value: on ? "♥" : "♡", run: () => setLiked([it.uri], !on) });
+    if (canLike(it.uri)) out.push({ key: "like", icon: "heart", label: on ? "Beğenilenlerden çıkar" : "Beğen", value: on ? "♥" : "♡", run: () => setLiked([it.uri], !on) });
     if (isTrack) out.push({ key: "addpl", icon: "plus", label: "Bir listeye ekle", more: true, run: () => ui.set({ dialog: { kind: "addToPlaylist", uris: [it.uri] } }) });
     if (isTrack)
       out.push({
@@ -1600,6 +1604,9 @@ export function WheelView() {
 
   // Ses efektleri: türler, ardından etki miktarı
   const fxRows: Row[] = [
+    // Efektlerden bağımsız iki tuş; Speed Up'a bastıkça seçenek değişir
+    { key: "t:slow", icon: "moon", label: "Slowed + Reverb", sub: "Yavaş, kalın, yankılı", value: tempo === "slowrev" ? "●" : "", run: pressSlowed },
+    { key: "t:fast", icon: "next", label: speedUpLabel(tempo), sub: "Bastıkça: Speed Up + Reverb, Speed Up, Normal", value: isFast(tempo) ? "●" : "", run: pressSpeedUp },
     ...FX_LIST.map((f) => ({ key: `m:${f.id}`, icon: f.icon, label: f.label, sub: f.sub, value: fxMode === f.id ? "●" : "", run: () => setFx(f.id) })),
     ...FX_AMOUNTS.map(([l, v, ic]) => ({
       key: `a:${v}`,
@@ -1641,12 +1648,12 @@ export function WheelView() {
     run: async () => {
       if (job.busy) return;
       const v = await askText("YouTube / SoundCloud linki", "");
-      if (v?.trim()) runLinkImport(v, screen.kind === "list" && screen.id.startsWith("tape:") && screen.id !== "tape:all" ? screen.id.slice(5) : null);
+      if (v?.trim()) runLinkImport(v, screen.kind === "list" && screen.id.startsWith("tape:") && screen.id !== "tape:all" && screen.id !== `tape:${LIKED_TAPE}` ? screen.id.slice(5) : null);
     },
   };
   // Kaset listesi her çizimde kitaplıktan taze kurulur (yeni indirilen şarkı hemen görünsün).
   const tapeTrackRows = (id: string | null): Row[] => {
-    const ids = id ? tapes.tapes.find((t) => t.id === id)?.track_ids ?? [] : tapes.tracks.map((t) => t.id);
+    const ids = tapeIds(tapes, id);
     return ids
       .map((tid) => tapes.tracks.find((t) => t.id === tid))
       .filter(Boolean)
@@ -1714,7 +1721,7 @@ export function WheelView() {
     error = d?.error;
   } else if (screen.kind === "list" && screen.id.startsWith("tape:")) {
     title = screen.title;
-    rows = [linkRow, ...tapeTrackRows(screen.id === "tape:all" ? null : screen.id.slice(5))];
+    rows = [...(screen.id === `tape:${LIKED_TAPE}` ? [] : [linkRow]), ...tapeTrackRows(screen.id === "tape:all" ? null : screen.id.slice(5))];
   } else if (screen.kind === "list" && screen.id.startsWith("folder:")) {
     // Klasör her çizimde ayarlardan taze kurulur
     const fo = groups.folders.find(({ f }) => f.id === screen.id.slice(7));
@@ -1728,6 +1735,9 @@ export function WheelView() {
     rows = d?.rows ?? [];
     loading = d?.loading ?? true;
     error = d?.error;
+    // Beğenilen kasetler her çizimde taze: Spotify'a sorulmaz, yalnız Naphian'da durur
+    const tapesLiked = screen.id === "liked" ? likedKasetIds(tapes).length : 0;
+    if (tapesLiked) rows = [{ key: "tapes", icon: "tape", label: "Kasetlerden", sub: `${tapesLiked} şarkı · yalnız Naphian'da`, more: true, run: () => openTape(LIKED_TAPE, "Beğenilen kasetler") }, ...rows];
   } else if (screen.kind === "now") title = "Şimdi çalıyor";
   else if (screen.kind === "lyrics") title = "Sözler";
 
@@ -1808,7 +1818,9 @@ export function WheelView() {
     }
     if (r.kid) {
       const kid = r.kid;
-      const tapeId = listId.startsWith("tape:") && listId !== "tape:all" ? listId.slice(5) : null;
+      const tapeId = listId.startsWith("tape:") && listId !== "tape:all" && listId !== `tape:${LIKED_TAPE}` ? listId.slice(5) : null;
+      const on = !!likedMap[`kaset:${kid}`];
+      items.push({ label: on ? "BEĞENİLENLERDEN ÇIKAR" : "BEĞEN", run: () => setLiked([`kaset:${kid}`], !on) });
       items.push({ label: "", sep: true });
       if (tapeId) items.push({ label: "BU KASETTEN ÇIKAR", run: () => removeFromTape(tapeId, kid) });
       items.push({

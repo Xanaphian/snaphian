@@ -125,6 +125,13 @@ export function goBack() {
   if (persistable(prev)) setSetting("lastRoute", routeKey(prev));
 }
 
+/** Alttaki SÖZ ve SIRA gibi düğmeler: sayfayı açar, sayfa zaten açıksa geldiğin yere döner. */
+export function togglePage(route: Route) {
+  if (ui.get().route.page !== route.page) go(route);
+  else if (ui.get().back.length) goBack();
+  else go({ page: "home" });
+}
+
 export function goForward() {
   const s = ui.get();
   const next = s.forward[0];

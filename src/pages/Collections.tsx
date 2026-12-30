@@ -5,6 +5,7 @@ import { bestImage, clearApiCache, openLink, recentRequests, sp } from "../lib/s
 import type { AlbumRef, Artist, Playlist, Track } from "../lib/types";
 import { Card, Cover, Empty, ErrorBox, Shelf, Skeleton, useAsync, useRetryOnline } from "../components/common";
 import { TrackList, type ListSort, type SortKey } from "../components/TrackList";
+import { KasetLiked } from "../components/KasetLiked";
 import { PlaylistRecs } from "../components/PlaylistRecs";
 import { albumPlays, artistStats, fmtPlays } from "../lib/stats";
 import { Icon } from "../components/Icon";
@@ -844,6 +845,7 @@ export function LikedPage() {
           </button>
         ) : null}
       </Header>
+      <KasetLiked />
       {genres.length ? (
         <div class="chips genres" role="group" aria-label="Türe göre süz">
           {genres.slice(0, 14).map(([g, n]) => (

@@ -1201,10 +1201,10 @@ select.input {
 .cols-num-title-added-like-dur .tl-row {
   grid-template-columns: 44px minmax(0, 1fr) 110px 36px 60px;
 }
-.kaset-list .tl-head,
-.kaset-list .tl-row {
-  grid-template-columns: 44px minmax(0, 4fr) minmax(0, 3fr) 60px;
-}
+.kaset-liked { margin: 18px 0 26px; }
+.kaset-liked .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.kaset-liked .row-between > span { display: flex; gap: 8px; }
+.kaset-liked .tracklist { margin-top: 8px; }
 .tl-head {
   font-family: var(--f-label);
   font-size: 9px;
@@ -1605,13 +1605,14 @@ select.input {
   color: var(--text);
 }
 
-/* Çalan satır kelime kelime dolar (--p: 0..1, FlowLyrics.tsx yazar). Renk satırın kendi renginden gelir. */
+/* Çalan satır kelime kelime dolar (--p: 0..1, FlowLyrics.tsx yazar). Renk satırın kendi renginden gelir.
+   Bilerek .no-motion'a bağlı değil: söz efekti Tasarruf'ta ve hareketli süslemeler kapalıyken de görünür. */
 .kw {
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-:root:not(.no-motion) .cur > .kw {
+:root:root .cur > .kw {
   --e: calc(var(--p, 0) * 130%);
   background: linear-gradient(90deg, currentColor calc(var(--e) - 30%), color-mix(in srgb, currentColor var(--kw-off, 42%), transparent) var(--e));
   -webkit-background-clip: text;
@@ -1628,22 +1629,22 @@ select.input {
 .kl {
   display: inline-block;
 }
-:root:not(.no-motion) .kl {
+:root:root .kl {
   transition: opacity 0.45s, transform 0.45s, text-shadow 0.45s;
 }
-:root:not(.no-motion) .cur > .kw-x {
+:root:root .cur > .kw-x {
   background: none;
   -webkit-text-fill-color: currentColor;
   transform: none;
 }
-:root:not(.no-motion) .cur > .kw-x > .kl {
+:root:root .cur > .kw-x > .kl {
   --rest: calc(1 - var(--in, 0) * (1 - var(--kl-off, 0.4)));
   opacity: calc(var(--rest) + var(--p, 0) * (1 - var(--rest)));
   transform: translateY(calc(var(--p, 0) * -0.03em + var(--w, 0) * -0.11em));
   transition: none;
 }
 /* Standart görünümün "yazı gölgesi yok" kuralını (standart.css) yalnız bu ışık için geçersiz kılar */
-:root:root:root:root:not(.no-motion) .cur > .kw-x > .kl {
+:root:root:root:root:root .cur > .kw-x > .kl {
   text-shadow:
     0 0 calc(var(--w, 0) * 0.16em) color-mix(in srgb, currentColor calc(var(--w, 0) * 60%), transparent),
     0 0 calc(var(--w, 0) * 0.6em) color-mix(in srgb, currentColor calc(var(--w, 0) * 90%), transparent) !important;
@@ -5046,6 +5047,11 @@ input[type="range"]::-webkit-slider-thumb {
   width: 100%;
 }
 
+/* Slowed + Reverb / Speed Up tuşları */
+.tempo-keys { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.tempo-keys .seg { display: flex; flex-wrap: nowrap; }
+.tempo-keys .seg button { flex: 1; padding-left: 8px; padding-right: 8px; }
+
 /* Anahtar */
 .switch {
   position: relative;
@@ -6268,14 +6274,12 @@ input[type="range"]::-webkit-slider-thumb {
 :root.rack .tl-head { margin-bottom: 8px; }
 :root.rack .tl-head,
 :root.rack .tl-row { gap: 16px; }
-:root.rack .tracklist:not(.kaset-list) .tl-head,
-:root.rack .tracklist:not(.kaset-list) .tl-row { grid-template-columns: 54px minmax(0, 5fr) minmax(0, 3.2fr) 34px 84px; }
+:root.rack .tracklist .tl-head,
+:root.rack .tracklist .tl-row { grid-template-columns: 54px minmax(0, 5fr) minmax(0, 3.2fr) 34px 84px; }
 :root.rack .tracklist.cols-num-title-like-dur .tl-head,
 :root.rack .tracklist.cols-num-title-like-dur .tl-row { grid-template-columns: 54px minmax(0, 1fr) 34px 84px; }
 :root.rack .tracklist.cols-num-title-added-like-dur .tl-head,
 :root.rack .tracklist.cols-num-title-added-like-dur .tl-row { grid-template-columns: 54px minmax(0, 1fr) 120px 34px 84px; }
-:root.rack .kaset-list .tl-head,
-:root.rack .kaset-list .tl-row { grid-template-columns: 54px minmax(0, 5fr) minmax(0, 3.2fr) 84px; }
 :root.rack .tl-head { padding: 0 22px; }
 :root.rack .tl-row {
   min-height: 84px;
@@ -6327,8 +6331,6 @@ input[type="range"]::-webkit-slider-thumb {
 @media (max-width: 1000px) {
   :root.rack .tl-head,
   :root.rack .tl-row { grid-template-columns: 44px minmax(0, 1fr) 34px 84px !important; }
-  :root.rack .kaset-list .tl-head,
-  :root.rack .kaset-list .tl-row { grid-template-columns: 44px minmax(0, 1fr) 84px !important; }
 }
 /* albüm + eklenme tarihi: ayrı sütunlar */
 :root.rack .tracklist.cols-num-title-album-added-like-dur .tl-head,

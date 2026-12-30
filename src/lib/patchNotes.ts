@@ -37,6 +37,29 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.8.161",
+    date: "2026-12-30",
+    title: "Slowed + Reverb, Speed Up ve kaset beğenileri",
+    items: [
+      {
+        title: "Slowed + Reverb ve Speed Up",
+        text: "Efektlerden bağımsız iki yeni tuş. Seçtiğin, sonraki şarkılarda da kendiliğinden geçerli kalır. Kasetlerde her zaman çalışır; Spotify şarkıları için Ayarlar > Ses motoru'ndan Librespot seçili olmalı.",
+      },
+      {
+        title: "Kasetleri beğen",
+        text: "Kasetçalardaki şarkıları da beğenebilirsin. Beğenilen Şarkılar'da Kasetlerden bölümünde çıkar, Spotify hesabına eklenmez.",
+      },
+      {
+        title: "Sözler her modda parlıyor",
+        text: "Söylenen harfin parlayıp yükselmesi artık Tasarruf, Dengeli ve Akıcı modlarının hepsinde görünür; \"Hareketli süslemeler\" kapalıyken de çalışır.",
+      },
+      {
+        title: "Yanan düğmeler aynı yerden kapanıyor",
+        text: "Karıştırma düğmesi Akıllı Mix'i de kapatır; Sözler ve Sıra düğmelerine ikinci kez basınca önceki sayfaya dönersin.",
+      },
+    ],
+  },
+  {
     version: "0.8.160",
     date: "2026-12-29",
     title: "Sözlerde kayan parlama",

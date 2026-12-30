@@ -4,6 +4,7 @@ import { createStore, useStore } from "./store";
 import { currentPosition, ensureSoloist, noteLocalVolume, send, soloist, soloistErrorText, waitLoggedIn, type NowItem, type QueueEntry } from "./soloist";
 import {
   kaset,
+  kasetSpeed,
   nextKaset,
   pauseKaset,
   prevKaset,
@@ -17,6 +18,7 @@ import {
 } from "./kaset";
 import { settings, setSetting, DISCORD_APP_ID } from "./settings";
 import { esle, esleUrl, hostUpdate } from "./esle";
+import { canLike, isKasetUri, restoreKasetLikes, setKasetLikes } from "./kasetLikes";
 import { fetchMeta, useFilledItem } from "./fillMeta";
 import { sp, SpotifyError } from "./spotify";
 import { buildRadio, RADIO_SIZE } from "./radio";
@@ -66,6 +68,13 @@ export function useNow(): Now {
     };
   }
   return { source: "spotify", playing: sp.status === "playing" || sp.status === "buffering", item: spItem, durationMs: spItem?.durationMs ?? 0 };
+}
+
+/** Çalan sesin hızı (Slowed / Speed Up; 1 = normal). */
+export function speedNow(): number {
+  if (player.get().source === "kaset") return kasetSpeed();
+  const s = soloist.get();
+  return s.status === "playing" && s.speed > 0 ? s.speed : 1;
 }
 
 export function positionNow(): number {
@@ -582,8 +591,20 @@ export function cycleRepeat() {
 const askingLiked = new Map<string, Promise<void>>();
 onAccountSwitch(() => {
   askingLiked.clear();
-  player.set({ liked: {} });
+  player.set({ liked: kasetHearts() });
 });
+
+/** Kaset beğenileri ayarlarda durur; kalp düğmeleri hepsini tek yerden (player.liked) okur. */
+const kasetHearts = () => Object.fromEntries(settings.get().kasetLiked.map((l) => [`kaset:${l.id}`, true]));
+let heartsOf: unknown;
+function syncKasetHearts() {
+  const now = settings.get().kasetLiked;
+  if (now === heartsOf) return;
+  heartsOf = now;
+  player.set((s) => ({ liked: { ...Object.fromEntries(Object.entries(s.liked).filter(([u]) => !isKasetUri(u))), ...kasetHearts() } }));
+}
+settings.sub(syncKasetHearts);
+syncKasetHearts();
 
 export async function refreshLiked(uris: string[]) {
   const unknown = uris.filter((u) => u.startsWith("spotify:") && !(u in player.get().liked));
@@ -614,8 +635,17 @@ async function askLiked(uris: string[]) {
 let likesChangedAt = 0;
 export const likesChanged = () => likesChangedAt;
 
-/** Beğen / beğeniyi kaldır. Spotify kabul ettiyse true döner. */
+/** Beğen / beğeniyi kaldır. Spotify kabul ettiyse true döner. Kasetler Spotify'a gönderilmez, yalnız Naphian'da saklanır. */
 export async function setLiked(uris: string[], value: boolean): Promise<boolean> {
+  const tapes = uris.filter(isKasetUri);
+  if (tapes.length) {
+    const gone = setKasetLikes(tapes.map((u) => u.slice(6)), value);
+    uris = uris.filter((u) => !isKasetUri(u));
+    if (!uris.length) {
+      toast(value ? "BEĞENİLENLERE EKLENDİ · YALNIZ NAPHIAN'DA" : "BEĞENİLENLERDEN ÇIKARILDI", "ok", value ? undefined : { label: "GERİ AL", run: () => restoreKasetLikes(gone) });
+      return true;
+    }
+  }
   const before = player.get().liked;
   player.set((s) => {
     const liked = { ...s.liked };
@@ -752,18 +782,22 @@ function presenceKey(): string {
   const playing = src === "kaset" ? k.playing : s.status === "playing";
   const dur = src === "kaset" ? Math.round(k.durationMs / 1000) : s.item?.durationMs;
   // Konum ileri/geri atlarsa (sarma) da güncelle: beklenen konumdan 3 sn'den fazla sapma
-  const drift = Math.round((positionNow() - (playing ? performance.now() : 0)) / 3000);
-  const liked = src === "kaset" || !s.item ? "" : player.get().liked[s.item.uri];
-  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${s.item?.artists.length}|${showOutside()}|${DISCORD_APP_ID}|${drift}|${liked}|${esle.get().code}`;
+  const drift = Math.round((positionNow() / speedNow() - (playing ? performance.now() : 0)) / 3000);
+  const liked = likedNow();
+  return `${src}|${id}|${playing}|${dur}|${s.item?.cover}|${s.item?.artists.length}|${showOutside()}|${DISCORD_APP_ID}|${drift}|${speedNow()}|${liked}|${esle.get().code}`;
+}
+
+/** Çalan şarkının beğenilebilen adresi. */
+function likeUri(): string | null {
+  const k = kaset.get().current;
+  const uri = player.get().source === "kaset" ? k && `kaset:${k.id}` : soloist.get().item?.uri;
+  return uri && canLike(uri) ? uri : null;
 }
 
 /** Çalan şarkı beğenilmiş mi (görev çubuğu önizlemesindeki beğen tuşu için); null: beğenilemez. */
 function likedNow(): boolean | null {
-  if (player.get().source === "kaset") return null;
-  const uri = soloist.get().item?.uri;
-  if (!uri?.startsWith("spotify:")) return null;
-  const v = player.get().liked[uri];
-  return v === undefined ? false : v;
+  const uri = likeUri();
+  return uri ? !!player.get().liked[uri] : null;
 }
 
 // Pencere başlığı: görev çubuğu önizlemesinde ve Alt+Tab'da çalan şarkı görünsün.
@@ -824,11 +858,13 @@ function pushPresence() {
       return;
     }
     const share = shareable ? esleUrl() : null;
-    const key = `${item?.uri}|${item?.name}|${artist}|${item?.cover}|${playing}|${Math.round(pos / 5000)}|${share}`;
+    const key = `${item?.uri}|${item?.name}|${artist}|${item?.cover}|${playing}|${Math.round(pos / 5000)}|${speedNow()}|${share}`;
     if (key === lastPresenceKey) return;
     lastPresenceKey = key;
     const now = Math.round(Date.now());
-    const startMs = Math.round(now - pos);
+    // Discord çubuğu gerçek zamanla ilerler: hız değiştiyse süreler ona göre
+    const speed = speedNow();
+    const startMs = Math.round(now - pos / speed);
     invoke("discord_set", {
       appId,
       presence:
@@ -839,7 +875,7 @@ function pushPresence() {
               album: item.album?.name ?? null,
               cover_url: item.cover?.startsWith("https://") ? item.cover : null,
               start_ms: startMs,
-              end_ms: item.durationMs ? startMs + Math.round(item.durationMs) : null,
+              end_ms: item.durationMs ? startMs + Math.round(item.durationMs / speed) : null,
               // "Eşlik et": Naphian'da canlı eşlik sayfası; kod henüz yoksa Spotify bağlantısı.
               url: share ?? (item.uri?.startsWith("spotify:") ? `https://open.spotify.com/${item.uri.split(":")[1]}/${item.uri.split(":")[2]}` : null),
             }
@@ -960,9 +996,9 @@ export function initPlayer() {
       else if (k === "pause") stopAll();
       else if (k === "next") next();
       else if (k === "prev") prev();
-      else if (k === "like" && player.get().source !== "kaset") {
-        const uri = soloist.get().item?.uri;
-        if (uri?.startsWith("spotify:")) setLiked([uri], !player.get().liked[uri]);
+      else if (k === "like") {
+        const uri = likeUri();
+        if (uri) setLiked([uri], !player.get().liked[uri]);
       }
     });
   }

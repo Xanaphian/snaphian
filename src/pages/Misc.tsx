@@ -222,7 +222,7 @@ export function QueuePage({ tabs = true }: { tabs?: boolean }) {
     const items = k.queue
       .map((id, i) => {
         const t = k.lib.tracks.find((x) => x.id === id);
-        return t ? { key: `${id}:${i}`, name: t.title, artists: [{ name: t.artist }], cover: coverSrc(t), durationMs: t.duration_ms, abs: i } : null;
+        return t ? { key: `${id}:${i}`, name: t.title, artists: [{ name: t.artist }], cover: coverSrc(t), durationMs: t.duration_ms, uri: `kaset:${id}`, abs: i } : null;
       })
       .filter(Boolean) as (QItem & { abs: number })[];
     const cur = items.find((x) => x.abs === k.index);

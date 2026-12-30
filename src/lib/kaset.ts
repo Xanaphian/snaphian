@@ -5,6 +5,7 @@ import { createDjChain } from "./djfx";
 import { createEqChain, eqNeeded, eqParams, type EqChain } from "./eq";
 import { fileSrc, invoke, isTauri, logLine } from "./tauri";
 import { settings, setSetting, type FxMode } from "./settings";
+import { createTempoRoom, type TempoRoom } from "./tempo";
 import fxUrl from "./fx-worklet.js?url";
 import pcmUrl from "./pcm-worklet.js?url";
 import revUrl from "./rev-worklet.js?url";
@@ -204,7 +205,40 @@ function el(): HTMLAudioElement {
     }, 2500);
   });
   audio.volume = settings.get().volume / 100;
+  setElRate(audio);
   return audio;
+}
+
+// ---- Slowed + Reverb / Speed Up ----
+let kasetRate = 1;
+let pcmRate = 1;
+let roomAmt = 0;
+let room: TempoRoom | null = null;
+
+/** Hız plak gibi değişir: perde de hızla birlikte iner ya da çıkar. */
+function setElRate(a: HTMLAudioElement) {
+  a.preservesPitch = false;
+  a.defaultPlaybackRate = kasetRate; // yeni şarkı yüklenince hız buna döner
+  a.playbackRate = kasetRate;
+}
+
+/** Çalan kasetin hızı (1 = normal). */
+export const kasetSpeed = () => kasetRate;
+
+/** Kasetin ve librespot sesinin hızı ile oda (reverb) miktarı. tempoApply.ts çağırır. */
+export function setTempoAudio(kasetR: number, pcmR: number, reverb: number) {
+  if (kasetR !== kasetRate) {
+    kasetRate = kasetR;
+    if (audio) setElRate(audio);
+  }
+  if (pcmR !== pcmRate) {
+    pcmRate = pcmR;
+    pcmNode?.port.postMessage({ speed: pcmR });
+  }
+  if (reverb !== roomAmt) {
+    roomAmt = reverb;
+    room?.set(reverb);
+  }
 }
 
 let srcNode: MediaElementAudioSourceNode | null = null;
@@ -279,6 +313,11 @@ async function ensureGraph() {
       logLine(`rev worklet failed: ${e}`);
       afterEq = dj.input;
     }
+    // Slowed / Speed Up odası: kapalıyken ses olduğu gibi geçer
+    room = createTempoRoom(ctx);
+    room.output.connect(afterEq);
+    afterEq = room.input;
+    room.set(roomAmt);
     bus.connect(afterEq);
     applyEq();
     dj.output.connect(analyser);
@@ -293,6 +332,7 @@ async function ensureGraph() {
     try {
       await ctx.audioWorklet.addModule(pcmUrl);
       pcmNode = new AudioWorkletNode(ctx, "dalga-pcm", { numberOfInputs: 0, outputChannelCount: [2] });
+      pcmNode.port.postMessage({ speed: pcmRate });
       pcmGain = ctx.createGain();
       pcmGain.gain.value = pcmVolume;
       pcmNode.connect(pcmGain);

@@ -9,7 +9,8 @@ import { useStore } from "../lib/store";
 import { ui } from "../lib/ui";
 import { setSetting, settings } from "../lib/settings";
 import { soloist } from "../lib/soloist";
-import { cycleRepeat, next, player, prev, refreshLiked, setLiked, togglePlay, toggleShuffle, useNow } from "../lib/player";
+import { cycleRepeat, next, player, prev, refreshLiked, setLiked, togglePlay, useNow } from "../lib/player";
+import { pressShuffle } from "../lib/smartMix";
 import { setListenFullscreen } from "../lib/window";
 import { QueuePage } from "../pages/Misc";
 import { useLyricSync } from "./FlowLyrics";
@@ -31,6 +32,7 @@ export function ListenView() {
   const [idle, setIdle] = useState(false);
   const idleT = useRef<number | undefined>(undefined);
   const isK = now.source === "kaset";
+  const mix = useStore(settings, (s) => s.smartMix) && !isK;
   const shuffle = isK ? kSet.shuffle : sol.shuffle;
   const repeat = isK ? (kSet.repeat === "all" ? "context" : kSet.repeat === "one" ? "track" : "off") : sol.repeat;
   const close = () => ui.set({ view: "app" });
@@ -129,7 +131,7 @@ export function ListenView() {
           </div>
           <div class="lsn-controls">
             <div class="lsn-side">
-              {!isK && now.item ? (
+              {now.item ? (
                 <button
                   class={`lsn-btn like ${liked ? "on" : ""}`}
                   title={liked ? "Beğenilenlerden çıkar (Ctrl+S)" : "Beğenilenlere ekle (Ctrl+S)"}
@@ -138,8 +140,8 @@ export function ListenView() {
                   <Icon name={liked ? "heart" : "heartOutline"} size={15} />
                 </button>
               ) : null}
-              <button class={`lsn-btn ${shuffle ? "lit" : ""}`} onClick={toggleShuffle} title={shuffle ? "Karıştırmayı kapat" : "Karıştır"}>
-                <Icon name="shuffle" size={15} />
+              <button class={`lsn-btn ${shuffle || mix ? "lit" : ""}`} onClick={pressShuffle} title={mix ? "Akıllı Mix'i kapat" : shuffle ? "Karıştırmayı kapat" : "Karıştır"}>
+                <Icon name={mix ? "mixSmart" : "shuffle"} size={15} />
               </button>
             </div>
             <div class="lsn-mid">

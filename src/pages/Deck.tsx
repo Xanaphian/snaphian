@@ -6,7 +6,8 @@ import { Spectrum, VuMeters, energy } from "../components/Visualizer";
 import { BigCassette, Knob, LedButton, TapeCounter, Turntable, useTicker } from "../components/Hifi";
 import { useStore } from "../lib/store";
 import { ui } from "../lib/ui";
-import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, toggleShuffle, togglePlay, useNow } from "../lib/player";
+import { cycleRepeat, next, player, positionNow, prev, seek, setLiked, setVolume, togglePlay, useNow } from "../lib/player";
+import { pressShuffle } from "../lib/smartMix";
 import { soloist } from "../lib/soloist";
 import { kaset, setFx } from "../lib/kaset";
 import { settings, type FxMode } from "../lib/settings";
@@ -14,6 +15,8 @@ import { fmtTime, upper } from "../lib/format";
 import { getLyrics, lineIndex, type Lyrics } from "../lib/lyrics";
 import { enterMini, exitMini, setPinned } from "../lib/window";
 import { LyricRoll } from "../components/FlowLyrics";
+import { isFast } from "../lib/tempo";
+import { pressSlowed, pressSpeedUp } from "../lib/tempoApply";
 
 const FX_MODES: { id: FxMode; label: string }[] = [
   { id: "off", label: "DÜZ" },
@@ -66,7 +69,7 @@ function useDeckState() {
   const now = useNow();
   const sol = useStore(soloist, (s) => ({ shuffle: s.shuffle, repeat: s.repeat, status: s.status, ctx: s.contextName, phase: s.phase }));
   const k = useStore(kaset, (s) => ({ index: s.index, queue: s.queue.length, tapeId: s.tapeId, tapes: s.library.tapes }));
-  const set = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, volume: s.volume, lsFx: true }));
+  const set = useStore(settings, (s) => ({ shuffle: s.kasetShuffle, repeat: s.kasetRepeat, fx: s.fxMode, amount: s.fxAmount, volume: s.volume, mix: s.smartMix, lsFx: true }));
   const sleep = useStore(player, (s) => s.sleepAt !== null || s.sleepEndOfTrack);
   const liked = useStore(player, (s) => (now.item ? !!s.liked[now.item.uri] : false));
   const isK = now.source === "kaset";
@@ -78,6 +81,7 @@ function useDeckState() {
     set,
     k,
     sol,
+    mix: set.mix && !isK,
     shuffle: isK ? set.shuffle : sol.shuffle,
     repeat: isK ? (set.repeat === "all" ? "context" : set.repeat === "one" ? "track" : "off") : sol.repeat,
     buffering: !isK && sol.status === "buffering",
@@ -128,6 +132,7 @@ function TapePosition({ durationMs }: { durationMs: number }) {
 }
 
 export function DeckView() {
+  const tempo = useStore(settings, (s) => s.tempo);
   const d = useDeckState();
   const { now, isK } = d;
   const pos = useTicker(positionNow, 200);
@@ -268,9 +273,9 @@ export function DeckView() {
           <div class="transport-col">
             <TapePosition durationMs={now.durationMs} />
             <div class="piano">
-              <button class={`pkey ${d.shuffle ? "lit" : ""}`} onClick={toggleShuffle} title="Karıştır">
-                <Icon name="shuffle" />
-                <span>KARIŞIK</span>
+              <button class={`pkey ${d.shuffle || d.mix ? "lit" : ""}`} onClick={pressShuffle} title={d.mix ? "Akıllı Mix'i kapat" : d.shuffle ? "Karıştırmayı kapat" : "Karıştır"}>
+                <Icon name={d.mix ? "mixSmart" : "shuffle"} />
+                <span>{d.mix ? "AKILLI" : "KARIŞIK"}</span>
               </button>
               <button class="pkey" onClick={prev} title="Önceki">
                 <Icon name="prev" />
@@ -288,7 +293,7 @@ export function DeckView() {
                 <Icon name={d.repeat === "track" ? "repeatOne" : "repeat"} />
                 <span>TEKRAR</span>
               </button>
-              {!isK && now.item ? (
+              {now.item ? (
                 <button class={`pkey ${d.liked ? "lit" : ""}`} onClick={() => setLiked([now.item!.uri], !d.liked)} title="Beğen">
                   <Icon name={d.liked ? "heart" : "heartOutline"} />
                   <span>BEĞEN</span>
@@ -304,6 +309,8 @@ export function DeckView() {
               {FX_MODES.map((f) => (
                 <LedButton key={f.id} on={d.set.fx === f.id} label={f.label} onClick={() => setFx(f.id)} />
               ))}
+              <LedButton on={tempo === "slowrev"} label="SLOWED" onClick={pressSlowed} title="Slowed + Reverb (efektten bağımsız)" />
+              <LedButton on={isFast(tempo)} label={tempo === "fastrev" ? "SPEED+REV" : "SPEED UP"} onClick={pressSpeedUp} title="Bastıkça: Speed Up + Reverb, Speed Up, Normal (efektten bağımsız)" />
             </div>
           </div>
           <div class="knobs">
@@ -367,7 +374,7 @@ export function MiniPlayer() {
             <Icon name="next" />
           </button>
           <Spectrum bars={14} height={28} segs={7} class="mini-spec" />
-          {now.source === "spotify" && now.item ? (
+          {now.item ? (
             <button class={`icon-btn ${d.liked ? "lit" : ""}`} title={d.liked ? "Beğenilenlerden çıkar" : "Beğen"} onClick={() => setLiked([now.item!.uri], !d.liked)}>
               <Icon name={d.liked ? "heart" : "heartOutline"} />
             </button>
