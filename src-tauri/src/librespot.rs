@@ -46,6 +46,8 @@ use tokio_tungstenite::tungstenite::Message;
 /// Tarayıcıyla giriş için librespot'un kayıtlı geri dönüş adresi.
 const OAUTH_REDIRECT: &str = "http://127.0.0.1:5588/login";
 const LOGIN_PORT: u16 = 5588;
+/// Yerel ağda keşif çalışmıyorsa yeniden deneme aralığı.
+const DISCOVERY_RETRY: Duration = Duration::from_secs(30);
 /// Kaçıncı tarayıcı girişi: yenisi başlayınca bekleyen eskisi bırakılır.
 static LOGIN_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -331,7 +333,7 @@ impl Engine {
         let mut events = player.get_player_event_channel();
 
         // Yerel ağda keşif: telefondaki Spotify "Naphian"ı cihaz olarak görür.
-        let mut discovery = match librespot_discovery::Discovery::builder(self.device_id.clone(), client_id.clone())
+        let launch_discovery = || match librespot_discovery::Discovery::builder(self.device_id.clone(), client_id.clone())
             .name(self.name.clone())
             .device_type(DeviceType::Computer)
             .launch()
@@ -342,6 +344,10 @@ impl Engine {
                 None
             }
         };
+        let mut discovery = launch_discovery();
+        // Keşif açılamadıysa ya da durduysa (ör. açılışta ağ henüz yok) yeniden denenir;
+        // yoksa cihaz, Naphian yeniden başlatılana kadar Spotify'ın listesinde hiç çıkmıyordu.
+        let mut discovery_retry = tokio::time::Instant::now() + DISCOVERY_RETRY;
 
         let mut credentials = self.cache.as_ref().and_then(|c| c.credentials());
         let mut connecting = credentials.is_some();
@@ -381,8 +387,14 @@ impl Engine {
                         None => {
                             log::warn!(target: "naphian", "keşif durdu");
                             discovery = None;
+                            discovery_retry = tokio::time::Instant::now() + DISCOVERY_RETRY;
                         }
                     }
+                },
+
+                _ = tokio::time::sleep_until(discovery_retry), if discovery.is_none() => {
+                    discovery = launch_discovery();
+                    discovery_retry = tokio::time::Instant::now() + DISCOVERY_RETRY;
                 },
 
                 _ = tokio::time::sleep_until(retry_at.unwrap_or_else(tokio::time::Instant::now)), if retry_at.is_some() => {

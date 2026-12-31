@@ -6,7 +6,7 @@ import { WheelSkinPicker } from "../components/WheelSkinPicker";
 import { THEMES } from "../lib/themes";
 import { RackPalettePicker } from "../components/RackPalette";
 import { invoke, isTauri } from "../lib/tauri";
-import { ensureSoloist, loginBrowser, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
+import { ensureSoloist, soloist, soloistErrorText, stopSoloist } from "../lib/soloist";
 import { askConfirm, go, toast, toastError } from "../lib/ui";
 import { library, loadLibrary, signedOut } from "../lib/library";
 import { clearApiCache } from "../lib/spotify";
@@ -16,7 +16,7 @@ import { checkForUpdate, installUpdate, updates } from "../lib/updater";
 import { useStore as useUpd } from "../lib/store";
 import { bestImage } from "../lib/spotify";
 import { FX_OPTS, PERF_OPTS, SCALE_OPTS, KeysList, Segmented, SetCard, SetRow, Switch, perfHint } from "../components/SettingBits";
-import { OwnApiStep, SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
+import { OwnApiStep, PairHelp, SoloistStep, SpotifyAppStep, type AuthStatus, type SoloistStatus } from "./Setup";
 import { TempoKeys } from "../components/TempoKeys";
 import { setFx, setFx16d } from "../lib/kaset";
 import type { FxMode } from "../lib/settings";
@@ -482,18 +482,11 @@ function Engine() {
           <div class="pair-box">
             <Icon name="disc" size={28} class="spin" />
             <div>
-              <b>Tek seferlik eşleştirme:</b> Telefonunda Spotify'ı aç (bilgisayarla aynı Wi-Fi), bir şarkı başlat, alttaki <b>cihazlar</b> simgesine bas ve listeden <b>"{name}"</b> cihazını seç. Naphian bunu görünce kendiliğinden "Hazır" olur. Listede yoksa Windows güvenlik duvarında Naphian'a izin ver ve Yeniden başlat'a bas.
-              {ls ? " Ya da aşağıdaki Tarayıcıyla giriş tuşuyla Spotify hesabınla bir kez giriş yap." : ""}
+              <b>Tek seferlik eşleştirme:</b> Telefonunda Spotify'ı aç (bilgisayarla aynı Wi-Fi), bir şarkı başlat, alttaki <b>cihazlar</b> simgesine bas ve listeden <b>"{name}"</b> cihazını seç. Naphian bunu görünce kendiliğinden "Hazır" olur.
             </div>
           </div>
         ) : null}
-        {ls && s.phase === "waiting_pair" && !s.restoring ? (
-          <div class="row gap wrap">
-            <button class="btn primary" onClick={() => (loginBrowser() ? toast("TARAYICIDA SPOTIFY GİRİŞİ AÇILDI", "info") : toast("SES MOTORUNA ULAŞILAMADI", "error"))}>
-              Tarayıcıyla giriş yap
-            </button>
-          </div>
-        ) : null}
+        {s.phase === "waiting_pair" && !s.restoring ? <PairHelp /> : null}
         <div class="row gap wrap">
           <button class="btn primary" onClick={restart}>
             Yeniden başlat

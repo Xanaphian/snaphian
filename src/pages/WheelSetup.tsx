@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../components/Icon";
 import { useStore } from "../lib/store";
 import { settings, setSetting } from "../lib/settings";
-import { ensureSoloist, loginBrowser, soloist, soloistErrorText } from "../lib/soloist";
+import { connectWithoutPairing, ensureSoloist, soloist, soloistErrorText } from "../lib/soloist";
 import { invoke, isTauri, listen, openUrl } from "../lib/tauri";
 import { replaceRoute, toast, ui, focusOnMount } from "../lib/ui";
 import { signedIn } from "../lib/library";
@@ -133,6 +133,15 @@ export function WheelSetup() {
     } catch {}
     setBusy(null);
   };
+  const connectBrowser = async () => {
+    setBusy("web");
+    try {
+      if (!(await connectWithoutPairing())) setErr("SES MOTORUNA ULAŞILAMADI");
+    } catch (e) {
+      setErr(soloistErrorText(e));
+    }
+    setBusy(null);
+  };
   const finish = () => {
     setSetting("setupDone", true);
     setSetting("ownApiAsked", true); // API adımı kurulumda soruldu
@@ -254,7 +263,14 @@ export function WheelSetup() {
     });
     if (field !== "name" && !so.loggedIn && so.phase !== "waiting_pair" && so.phase !== "starting")
       rows.push({ key: "name", label: "Cihaz adı", icon: "tape", value: deviceName || "Naphian", run: () => openField("name", deviceName) });
-    if (ls && so.phase === "waiting_pair") rows.push({ key: "web", label: "Tarayıcıyla giriş yap", icon: "external", run: () => loginBrowser() });
+    if (so.phase === "waiting_pair")
+      rows.push({
+        key: "web",
+        label: ls ? "Tarayıcıyla bağlan" : "Listede yoksa tarayıcıyla bağlan (Librespot)",
+        icon: "external",
+        dim: !!busy,
+        run: () => !busy && void connectBrowser(),
+      });
     rows.push({ key: "done", label: so.loggedIn ? "Başla" : "Sonra eşleştir, başla", more: true, run: finish });
   }
   if (step === LAST && so.phase === "error" && so.error && !err) lead = soloistErrorText(so.error);

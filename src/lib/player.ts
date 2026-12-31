@@ -116,7 +116,9 @@ async function ready(): Promise<boolean> {
   // Web API'den doğrudan bu cihaza çalabiliriz, telefondan seçmeye gerek kalmaz.
   if (await deviceId()) return true;
   toast("SPOTIFY UYGULAMASINDAN CİHAZ OLARAK '" + (settings.get().deviceName || "Naphian").toLocaleUpperCase("tr-TR") + "' SEÇ", "info");
-  return waitLoggedIn(60000);
+  if (await waitLoggedIn(60000)) return true;
+  if (soloist.get().phase === "waiting_pair") toast("CİHAZ LİSTEDE ÇIKMIYOR MU? AYARLAR > SES MOTORU'NDAN TARAYICIYLA BAĞLAN", "info");
+  return false;
 }
 
 let deviceIdCache: { id: string; at: number } | null = null;

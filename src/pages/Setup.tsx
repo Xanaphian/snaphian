@@ -3,7 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { invoke, isTauri, listen, openUrl } from "../lib/tauri";
 import { useStore } from "../lib/store";
-import { ensureSoloist, loginBrowser, soloist, soloistErrorText } from "../lib/soloist";
+import { connectWithoutPairing, ensureSoloist, soloist, soloistErrorText } from "../lib/soloist";
 import { settings, setSetting } from "../lib/settings";
 import { askConfirm, replaceRoute, toast } from "../lib/ui";
 import { signedIn } from "../lib/library";
@@ -327,9 +327,38 @@ export function EngineStep({ status, onChange }: { status: SoloistStatus | null;
   );
 }
 
+/** Cihaz Spotify'ın listesinde çıkmıyorsa: nedenler ve ağda bulunmayı gerektirmeyen tarayıcı girişi. */
+export function PairHelp() {
+  const ls = useStore(settings, (x) => x.engine === "librespot");
+  const [busy, setBusy] = useState(false);
+  const connect = async () => {
+    setBusy(true);
+    try {
+      if (!(await connectWithoutPairing())) toast("SES MOTORUNA ULAŞILAMADI", "error");
+      else if (!soloist.get().loggedIn) toast("TARAYICIDA SPOTIFY GİRİŞİ AÇILDI", "info");
+    } catch (e) {
+      toast(soloistErrorText(e), "error");
+    }
+    setBusy(false);
+  };
+  return (
+    <>
+      <p class="note">
+        <b>Listede çıkmıyorsa:</b> VPN'i kapat, iki cihazın da aynı ağda olduğuna bak (misafir Wi-Fi olmaz) ve Windows güvenlik duvarında <b>{ls ? "Naphian" : "soloist.exe"}</b> için izin ver.{" "}
+        {ls ? "" : "Soloist anahtarı, onu oluşturan hesaba aittir; başkasının anahtarı girildiyse kendi anahtarını oluştur. "}
+        Ya da tarayıcıyla bağlan: telefon ve aynı ağ gerekmez{ls ? "" : ", ses motoru Librespot'a (deneysel, resmi değil) geçer"}.
+      </p>
+      <div class="row gap wrap">
+        <button class="btn primary" disabled={busy} onClick={connect}>
+          {busy ? "AÇILIYOR…" : "TARAYICIYLA BAĞLAN"}
+        </button>
+      </div>
+    </>
+  );
+}
+
 export function PairStep() {
   const s = useStore(soloist, (x) => ({ phase: x.phase, error: x.error, loggedIn: x.loggedIn }));
-  const ls = useStore(settings, (x) => x.engine === "librespot");
   const name = useStore(settings, (x) => x.deviceName);
   const [busy, setBusy] = useState(false);
   const start = async () => {
@@ -355,17 +384,10 @@ export function PairStep() {
           <Icon name="disc" size={32} class="spin" />
           <div>
             <b>Son adım (yalnız ilk seferde):</b> Telefonunda ya da bilgisayarında Spotify uygulamasını aç, aynı Wi-Fi ağında olduğundan emin ol, alttaki <b>cihazlar</b> düğmesine bas ve listeden <b>"{name || "Naphian"}"</b> cihazını seç. Bir şarkı başlat. Naphian bunu görünce otomatik devam eder.
-            {ls ? " Telefon elinde değilse alttaki tuşla tarayıcıda Spotify'a giriş yapman da yeter." : ""}
           </div>
         </div>
       ) : null}
-      {ls && s.phase === "waiting_pair" ? (
-        <div class="row gap">
-          <button class="btn" onClick={() => loginBrowser()}>
-            TARAYICIYLA GİRİŞ YAP
-          </button>
-        </div>
-      ) : null}
+      {s.phase === "waiting_pair" ? <PairHelp /> : null}
       {s.phase === "error" && s.error ? <div class="err-line">{soloistErrorText(s.error)}</div> : null}
       {s.loggedIn ? <div class="ok-line">✓ SPOTIFY CONNECT OTURUMU KAYDEDİLDİ. BUNDAN SONRA OTOMATİK BAĞLANIR.</div> : null}
     </div>
