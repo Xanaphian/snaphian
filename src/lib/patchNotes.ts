@@ -37,6 +37,17 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: "0.8.164",
+    date: "2026-12-31",
+    title: "Spotify'da görünmeyen Naphian",
+    items: [
+      {
+        title: "Listede çıkmıyorsa tarayıcıyla bağlan",
+        text: "Naphian, Spotify'ın cihaz listesinde görünmüyorsa Ayarlar > Ses Motoru'ndan tarayıcıda giriş yapıp bağlanabilirsin. Telefon ve aynı ağ gerekmez; ses motoru Librespot'a geçer.",
+      },
+    ],
+  },
+  {
     version: "0.8.163",
     date: "2026-12-30",
     title: "Tam ekran sözler",

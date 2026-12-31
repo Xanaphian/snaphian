@@ -101,7 +101,7 @@ Telefonundaki ya da bilgisayarındaki Spotify uygulamasında bir şarkı çal, *
 
 - **"Port meşgul" hatası:** 5589 numaralı portu başka bir program kullanıyor. Onu kapatıp tekrar dene.
 - **Motor başlamıyor:** Ayarlar > Ses Motoru > **SON GÜNLÜK SATIRLARI** ile kayıtlara bak. Anahtar reddedildiyse yeni anahtar oluştur. Sürüm eskidiyse güncelle.
-- **Naphian Spotify'da cihaz olarak görünmüyor:** bilgisayar ile telefon aynı Wi-Fi ağında olmalı. Windows güvenlik duvarı sorarsa Naphian'a izin ver.
+- **Naphian Spotify'da cihaz olarak görünmüyor:** bilgisayar ile telefon aynı ağda olmalı (misafir Wi-Fi olmaz), VPN kapalı olmalı. Windows güvenlik duvarında Soloist motoru için `soloist.exe`'ye, librespot için Naphian'a izin ver. Soloist anahtarı onu oluşturan hesaba aittir, başkasının anahtarını kullanma. Yine çıkmıyorsa Ayarlar > Ses Motoru > **Tarayıcıyla bağlan** aynı ağı gerektirmez (motor librespot'a geçer).
 - Kayıtlar ve veriler: `%APPDATA%\com.dalga.player` ve `%LOCALAPPDATA%\com.dalga.player`.
 
 ## Geliştirme

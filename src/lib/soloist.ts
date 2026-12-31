@@ -9,7 +9,7 @@
 // position_sync, queue_changed, command_result, error
 import { createStore } from "./store";
 import { invoke, isTauri, listen, logLine } from "./tauri";
-import { settings } from "./settings";
+import { setSetting, settings } from "./settings";
 import { flushPcm, pushPcm, setPcmLive, setPcmVolume } from "./kaset";
 
 export type Engine = "librespot" | "soloist";
@@ -449,7 +449,6 @@ async function fallbackToSoloist() {
   if (Date.now() - fellBack < 15000 || !isLibrespot()) return;
   fellBack = Date.now();
   logLine("librespot: şarkılar açılmıyor, Soloist'e geçiliyor");
-  const { setSetting } = await import("./settings");
   const { toast } = await import("./ui");
   await stopSoloist();
   setSetting("engine", "soloist");
@@ -465,6 +464,24 @@ async function fallbackToSoloist() {
 /** Librespot: tarayıcıda Spotify ile giriş (telefondan eşleştirmeye alternatif). */
 export function loginBrowser(): boolean {
   return send("login_browser");
+}
+
+/**
+ * Naphian, Spotify'ın cihaz listesinde çıkmıyorsa: yerel ağda bulunmayı gerektirmeyen yol.
+ * Librespot'a geçer ve tarayıcıda Spotify girişini açar; giriş bitince cihaz hesaba doğrudan bağlanır.
+ * Kayıtlı giriş varsa tarayıcı açılmadan bağlanır. Motora ulaşılamazsa false.
+ */
+export async function connectWithoutPairing(): Promise<boolean> {
+  if (engineName() !== "librespot" || settings.get().engine !== "librespot") {
+    await stopSoloist();
+    setSetting("engine", "librespot");
+  }
+  await ensureSoloist();
+  const saved = isTauri && (await invoke<{ has_credentials: boolean }>("librespot_status").catch(() => null))?.has_credentials;
+  if (saved && (await waitLoggedIn(8000))) return true;
+  // Motor açıldı ama WebSocket'in bağlanması bir an sürer
+  for (let i = 0; i < 50 && !soloist.get().connected; i++) await new Promise((r) => setTimeout(r, 100));
+  return soloist.get().loggedIn || loginBrowser();
 }
 
 export const soloistErrors: Record<string, string> = {
