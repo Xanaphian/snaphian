@@ -37,7 +37,8 @@ export interface PatchNote {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
-    version: NEXT,
+    version: "0.8.164",
+    date: "2026-12-31",
     title: "Spotify'da görünmeyen Naphian",
     items: [
       {
